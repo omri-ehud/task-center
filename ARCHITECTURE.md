@@ -77,14 +77,6 @@ exactly the head it read. If another device got there first, it starts
 over. It runs 2 s after an edit, when the app comes back into view, and
 once a minute while it's open.
 
-## A new release on the web
-
-sw.js serves the files it stored, so opening the app after a release still
-runs the old one while the new files are fetched. When the new service
-worker takes over, `watchVersion` in app.js shows the update bar with
-Reload. It follows `CACHE` in sw.js, which only a release changes, so a
-merge without a version bump isn't announced.
-
 The person's own choices are in `meta/prefs`: `tabs` (names, which show)
 and `features` (`{ idleon: false }` is off). tasks.js keeps every stored
 task in `stored` and draws only `items`, the ones whose feature is on, so
@@ -95,6 +87,14 @@ and a `due`. Ticking it writes no tick: it moves `due` to the next date,
 sets `lastDone`, and keeps the day of the month in `repeatDay` when a
 short month cut it. Idleon's dailies and weeklies are the exception: they
 clear themselves by the clock, ticked or not.
+
+## A new release on the web
+
+sw.js serves the files it stored, so opening the app after a release still
+runs the old one while the new files are fetched. When the new service
+worker takes over, `watchVersion` in app.js shows the update bar with
+Reload. It follows `CACHE` in sw.js, which only a release changes, so a
+merge without a version bump isn't announced.
 
 ## Trade-offs
 

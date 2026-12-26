@@ -4,6 +4,14 @@ Every release of Task Center, newest first, in words a person using it would
 use. Written only by `node tools/release.js x.y.z`, from the notes in
 `changes/`.
 
+## [0.5.0] - 2026-12-26
+
+### Added
+- The app tells you when a new version is ready, with a button to reload.
+
+### Changed
+- The app asks your browser to keep your tasks when space runs short. The browser can still say no, so sync or a saved copy is the safest.
+
 ## [0.3.0] - 2026-12-26
 
 ### Added
