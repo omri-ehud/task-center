@@ -21,7 +21,7 @@ src/week.js          the Week tab: seven days, a list of every day, or a month
 src/quickadd.js      finds the day and time in a typed line, English or Hebrew
 src/templates.js     task templates: their icons, tiles, chips and suggestions
 src/tasks.js         the lists, exam pages, tracker, and the add and edit form
-src/settings.js      sync setup, tabs, looks, backup
+src/settings.js      sync setup a page at a time, tabs, looks, backup
 src/welcome.js       the welcome page and the Get started card, for a device with no tasks yet
 src/scan.js          reads the setup QR code with the camera, on the device
 src/vendor/jsqr/     jsQR 1.4.0, the QR reader scan.js loads, with its licence

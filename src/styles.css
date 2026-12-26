@@ -1456,6 +1456,10 @@ button.tbtn {
   gap: 12px;
   margin-top: 10px;
 }
+.stack[hidden],
+.stack label[hidden] {
+  display: none;
+}
 .stack label {
   display: grid;
   gap: 4px;
@@ -1476,18 +1480,99 @@ button.tbtn {
   background: var(--bg);
   color: var(--ink);
 }
-.steps {
-  margin: 8px 0;
-  padding-inline-start: 22px;
+/* Setting sync up, a page at a time (settings.js). */
+#syncOff {
+  overflow-x: clip;
 }
-.steps li a {
+.card .setup h3 {
+  font-size: 18px;
+}
+.setup h3:focus {
+  outline: none;
+}
+.setup .act {
+  min-height: 48px;
+}
+.setup a.act {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
+}
+.setup .eq .act {
+  flex: 1;
+}
+.choice {
+  display: block;
+  width: 100%;
+  margin-top: 10px;
+  padding: 14px;
+  text-align: start;
+  font: inherit;
+  color: var(--ink);
+  background: var(--bg);
+  border: 1px solid var(--field);
+  border-radius: 12px;
+  cursor: pointer;
+}
+.choice b,
+.choice span {
   display: block;
 }
-.steps li {
-  margin: 6px 0;
+.choice span {
+  margin-top: 2px;
+  font-size: 14px;
+  color: var(--mut);
+}
+.bars {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  margin: 16px 0;
+}
+.bars[hidden] {
+  display: none;
+}
+.bars i {
+  height: 5px;
+  border-radius: 3px;
+  background: var(--line);
+}
+.bars .on {
+  background: var(--brand);
+}
+.pick {
+  margin: 12px 0;
+  padding: 2px 12px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  font-size: 14px;
+}
+.pick div {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  padding: 8px 0;
+}
+.pick div + div {
+  border-top: 1px solid var(--line);
+}
+.pick dt {
+  color: var(--mut);
+}
+.pick dd {
+  margin: 0;
+  font-weight: 600;
 }
 .card a {
   color: inherit;
+}
+.facts {
+  margin: 8px 0 0;
+  padding-inline-start: 20px;
+  display: grid;
+  gap: 8px;
 }
 .card .eq {
   margin-top: 10px;
@@ -1763,7 +1848,7 @@ body:not([data-tab="today"]) .start {
   font-size: 14px;
   color: var(--mut);
 }
-.step .act {
+.step .eq {
   margin-top: 10px;
 }
 .step.done b {

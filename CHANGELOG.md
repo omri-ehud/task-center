@@ -4,6 +4,15 @@ Every release of Task Center, newest first, in words a person using it would
 use. Written only by `node tools/release.js x.y.z`, from the notes in
 `changes/`.
 
+## [0.10.0] - 2026-12-26
+
+### Added
+- Settings says where your tasks and token are kept, and who could see them.
+
+### Changed
+- Setting up sync first asks if you already use Task Center on another device, then shows one step at a time and remembers the step while you're on GitHub.
+- The Get started card asks if you want your tasks on your other devices before it shows how to set that up.
+
 ## [0.9.0] - 2026-12-26
 
 ### Added
