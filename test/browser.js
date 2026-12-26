@@ -2545,6 +2545,19 @@ async function moving(browser, base, { name, viewport, lang, touch, android }) {
     await page.evaluate(() => { location.hash = ""; });
 
     if (!touch) {
+      step = "a menu goes with its select when the screen gets lower, as a phone's does with its keyboard";
+      await page.waitForFunction(() => document.getElementById("settings").hidden);
+      await press("#addTask");
+      await menuOf("#ed-place");
+      await page.setViewportSize({ width: 1280, height: 780 });
+      await page.waitForFunction(() => innerHeight === 780);
+      await still();
+      const off = await page.evaluate(() => { const m = document.querySelector(".menu:not([inert])"), s = document.getElementById("ed-place").getBoundingClientRect(); return m && [m.getBoundingClientRect().top - s.bottom, s.top - m.getBoundingClientRect().bottom]; });
+      assert.ok(off && off.some((x) => Math.abs(x - 4) < 1), "the menu didn't follow: " + off);
+      await page.keyboard.press("Escape");
+      await gone();
+      await press(".edf [data-ea=cancel]");
+      await page.waitForSelector(".edf", { state: "detached" });
       step = "the wheel and a drag move the board bar";
       await page.setViewportSize({ width: 800, height: 860 });
       await page.waitForFunction(() => document.getElementById("settings").hidden);
