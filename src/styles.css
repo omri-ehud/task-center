@@ -16,6 +16,7 @@
   --late: #b3341f;
   --mail: #7a5f06;
   --ok: #2e7d50;
+  --shade: #051914a8;
   color-scheme: light;
 }
 :root[data-theme="dark"] {
@@ -29,6 +30,7 @@
   --late: #ff8a78;
   --mail: #e3c14f;
   --ok: #7fd3a3;
+  --shade: #000000b3;
   color-scheme: dark;
 }
 @font-face {
@@ -2571,7 +2573,6 @@ input.sw:checked::after {
   padding: 12px 10px;
 }
 .tip p {
-  display: inline;
   margin: 0;
 }
 .tipn > .ic {
@@ -2580,18 +2581,16 @@ input.sw:checked::after {
   margin-top: 11px;
   color: var(--ok);
 }
-.tipgo {
-  margin: -12px 0;
-  padding: 12px 0;
-  border: 0;
-  background: none;
-  color: var(--brand);
-  font-size: 14px;
-  line-height: 1.4;
-  font-weight: 700;
-  text-align: start;
-  text-decoration: underline;
-  text-underline-offset: 3px;
+#hintGo {
+  grid-column: 1 / -1;
+  justify-self: end;
+  min-height: 44px;
+  margin: 0 10px 10px;
+}
+.tipb #hintGo {
+  border-color: var(--lime);
+  background: var(--lime);
+  color: #00463c;
 }
 .tipx {
   display: grid;
@@ -2645,7 +2644,7 @@ input.sw:checked::after {
   background: var(--g);
   transform: rotate(45deg);
 }
-.tipb :is(.tipgo, .tipx) {
+.tipb .tipx {
   color: var(--lime);
 }
 .bulb {
@@ -2716,4 +2715,91 @@ input.sw:checked::after {
   body:has(.update:not([hidden])) #hintBar {
     display: none;
   }
+}
+.hints {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.hints li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: 4px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--line);
+}
+#settings .hints p {
+  grid-column: 1;
+  margin: 2px 0 0;
+  color: var(--mut);
+  font-size: 14px;
+}
+.hints .tipx {
+  grid-area: 1 / 2 / 3;
+  margin-block: -10px 0;
+  margin-inline: 0 -12px;
+}
+.hints .act {
+  grid-column: 1 / -1;
+  justify-self: end;
+  margin-top: 8px;
+}
+/* The guide: over everything, dark but for the part to press */
+.guide {
+  position: fixed;
+  z-index: 40;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  pointer-events: none;
+}
+.gdim {
+  position: absolute;
+  inset: 0;
+  pointer-events: auto;
+}
+.gring {
+  position: absolute;
+  border-radius: 12px;
+  outline: 3px solid var(--lime);
+  box-shadow: 0 0 0 200vmax var(--shade);
+}
+#hintName:focus {
+  outline: none;
+}
+#hintCard h3 {
+  margin: 24px 0 4px;
+}
+.gbox {
+  position: absolute;
+  width: min(360px, calc(100vw - 24px));
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: var(--bg);
+  color: var(--ink);
+  font-size: 15px;
+  line-height: 1.45;
+  pointer-events: auto;
+}
+.gbox:empty {
+  display: none;
+}
+.gbox:focus {
+  outline: none;
+}
+.gbox small {
+  color: var(--mut);
+  font-size: 13px;
+}
+.gbox p {
+  margin: 2px 0 12px;
+}
+.gbox .eq {
+  margin: 0;
+}
+.gbox .act {
+  min-height: 44px;
+}
+.gbox #guideStop {
+  margin-inline-end: auto;
 }

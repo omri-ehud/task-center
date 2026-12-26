@@ -22,6 +22,8 @@ src/quickadd.js      finds the day and time in a typed line, English or Hebrew
 src/templates.js     task templates: their icons, tiles, chips and suggestions
 src/boards.js        which boards there are, their settings window, list and tiles
 src/tasks.js         the lists, exam pages, tracker, and the add and edit form
+src/hints.js         the hints: when each shows and where, their look, and the list in Settings
+src/guide.js         what a hint's Proceed starts: dims all but the next thing to press
 src/settings.js      sync setup a page at a time, boards, features, looks, backup
 src/history.js       the Earlier versions page: what each sync changed, and putting it back
 src/report.js        the Reporting and Debugging page: this device's errors in a box to copy or post
@@ -118,6 +120,12 @@ Task templates are in `meta/prefs.templates` (`{ <id>: { icon, n, task } }`).
 `task` holds an item's own fields, so adding from one copies them and gives
 the copy a date. Where templates show (`tpltiles`, `tplbar`, `tpltype`) are
 features; the last two are off until switched on (`OFF` in tasks.js).
+
+Hints are the entries of `HINTS` in hints.js, which decides by `facts()` from
+tasks.js. What the person did with them is in `meta/prefs.hints`: `off`, `look`
+(`bulb`, or the note), `closed` (they don't pop up again) and `removed` (not in
+the list either), so it follows them between devices. How many days each has
+shown is only this device's (`task-center.hints` in localStorage).
 
 ## Earlier versions
 

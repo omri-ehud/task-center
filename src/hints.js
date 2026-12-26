@@ -5,8 +5,9 @@
 // One shows at a time, and one new one a day, except the `first` ones,
 // which answer what the person just made or is typing. In a list a hint comes only
 // with a new view, never under a finger that is ticking tasks. Closing one
-// or pressing its button ends it on every device: meta/prefs.hints holds
-// { off, look: "bulb", closed: { <id>: day } }. Which day each showed, and
+// or pressing Proceed stops it popping up on every device, and removing it
+// from the list in Settings takes it off there: meta/prefs.hints holds
+// { off, look: "bulb", closed: { <id>: day }, removed: { <id>: day } }. Which day each showed, and
 // what the person already knows how to do, is this device's own.
 (function () {
   const KEY = "task-center.hints", DAYS = 3; // one that's ignored stops after this many days
@@ -31,95 +32,168 @@
     const field = (k) => $("ed-" + k);
     const hintIcon = (k) => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${PATH[k]}</svg>`;
 
-    // when(f) is told tasks.js's facts(). at() is what the hint goes after. known(f) is true once the person has used what it's
-    // about. go is its button, if it has one. In the add and edit form only the `form` ones show, and there only they do.
+    // What each hint is. fits(f), told tasks.js's facts(), is what the hint is about, such as a task or a board, or nothing when
+    // it has nothing to say: the list in Settings shows the ones that fit. when(f) is the same for showing it in the app, where
+    // it isn't just that. at() is what it goes after, and known(f) is true once the person has used what it's about.
+    // Proceed calls start(x), if there is one, and then guides through steps(x), see guide.js. A tip with nothing to change has
+    // no steps. In the add and edit form only the `form` ones show, and there only they do.
+    const named = (title) => (i) => bare(i.title) === bare(title);
+    const mine = (f) => f.tasks.filter((i) => i.own);
+    const inForm = (f) => f.form && f.form.isNew && f.form.title;
+    const visit = (hash) => { location.hash = hash; };
+    // Proceed goes to the right place by itself: a step with `press` is a button the guide presses, unless it's done already.
+    const openTask = (x) => ({ press: true, at: () => (x.id ? document.querySelector(`#list [data-ed="${CSS.escape(x.id)}"]`) : null), done: () => !!$("ed-title") });
+    const saveForm = () => ({ at: () => document.querySelector(".edf [type=submit]"), done: () => !document.querySelector(".edf"), text: () => t("Press the button to keep it.") });
+    const toBoard = (x) => {
+      if (!x.id) return; // it's the form that is open now
+      visit("");
+      tasks.show(x.tab);
+    };
     const HINTS = [
       {
         id: "boards", first: true, bar: true,
-        when: (f) => !f.pageSet && f.boards > BOARDS,
-        text: (f) => t("You have {n} boards. One page of tiles keeps this bar short.", { n: f.boards }),
-        go: [() => t("Use one page"), async () => {
-          const p = prefs();
-          await store.doc("meta/prefs").set({ ...p, features: { ...p.features, boardpage: true } });
-          tasks.show("boards");
-        }],
+        fits: (f) => (!f.onePage && f.shown > BOARDS ? { n: f.shown } : null),
+        when: (f) => !f.pageSet && f.shown > BOARDS && { n: f.shown },
+        title: () => t("Shorten the board bar"),
+        text: (x) => t("You have {n} boards. One page of tiles keeps this bar short.", x),
+        start: () => visit("#settings"),
+        steps: () => [
+          { at: () => document.querySelector("[data-feature=boardpage]").closest("label"), done: () => tasks.facts().onePage, text: () => t("Tick “One page for all boards”. You can untick it here any time."), after: () => { visit(""); tasks.show("boards"); } },
+          { at: () => $("tabs"), text: () => t("All your boards are under Boards now.") },
+        ],
       },
       {
         id: "exam", form: true, first: true, at: () => $("ed-exl"),
-        when: (f) => !field("exam").checked && EXAM.test(f.form.title),
+        fits: (f) => f.tasks.find((i) => i.canExam && !i.done && EXAM.test(i.title)),
+        when: (f) => !field("exam").checked && EXAM.test(f.form.title) && { title: f.form.title },
+        title: (x) => t("Make “{t}” an exam", { t: x.title }),
         text: () => t("Is this an exam? Switch this on for sittings and a prep page."),
-        go: [() => t("Make it an exam"), () => field("exam").click()],
+        start: toBoard,
+        steps: (x) => [
+          openTask(x),
+          { at: () => $("ed-exl"), done: () => !!field("sits"), text: () => t("Switch on “This is an exam”. Its date becomes the first sitting.") },
+          { at: () => field("sits"), text: () => t("Check the sitting's date. You can add more sittings later.") },
+        ],
       },
       {
         id: "repeat", form: true, first: true, at: () => $("eh-repeat"),
-        known: (f) => f.stored.some((i) => i.repeat && i.source === "page"),
-        when: (f) => f.form.isNew && f.form.date && !field("repeat").value && f.stored.some((i) => bare(i.title) === bare(f.form.title) && weekBefore(i.due, f.form.date)),
+        known: (f) => mine(f).some((i) => i.repeat),
+        fits: (f) => f.canRepeat && mine(f).find((i) => !i.done && i.due && mine(f).some((o) => named(i.title)(o) && weekBefore(o.due, i.due.slice(0, 10)))),
+        when: (f) => inForm(f) && f.form.date && field("repeat") && !field("repeat").value && mine(f).some((i) => named(f.form.title)(i) && weekBefore(i.due, f.form.date)) && { title: f.form.title },
+        title: (x) => t("Make “{t}” repeat", { t: x.title }),
         text: () => t("Every week? Set it to repeat, and ticking it moves it to the next one."),
-        go: [() => t("Repeat every week"), () => {
-          field("repeat").value = "weekly";
-          field("repeat").dispatchEvent(new Event("input", { bubbles: true }));
-        }],
+        start: toBoard,
+        steps: (x) => [openTask(x), { at: () => field("repeat").closest(".ef"), done: () => !!field("repeat").value, text: () => t("Choose how often it comes back.") }, saveForm()],
       },
       {
         id: "templates", form: true, first: true, at: () => $("eh-title"),
         known: () => !!Object.keys(prefs().templates || {}).length,
-        when: (f) => f.form.isNew && !!$("ed-tpls") && !!f.form.title && f.stored.filter((i) => bare(i.title) === bare(f.form.title)).length >= SAME,
-        text: () => t("You add this often. Save it as a template?"),
-        go: [() => t("Save as template"), () => $("ed-tpls").querySelector("[data-tplnew]").click()],
+        fits: (f) => f.canTile && mine(f).find((i) => mine(f).filter(named(i.title)).length > SAME),
+        when: (f) => f.canTile && inForm(f) && mine(f).filter(named(f.form.title)).length >= SAME && { title: f.form.title },
+        title: (x) => t("Save “{t}” as a template", { t: x.title }),
+        text: () => t("You add this often. As a template, it's one tap."),
+        start: (x) => { if (x.id) visit(""); },
+        steps: (x) => [
+          { press: true, at: () => $("addTask"), done: () => !!$("ed-title") },
+          { press: true, at: () => document.querySelector("#ed-tpls [data-tplnew]"), done: () => !!field("icon"), after: () => { field("title").value = x.title; } },
+          { at: () => field("icon").closest(".ef"), text: () => t("Pick an icon for it.") },
+          { ...saveForm(), done: () => !field("icon") },
+        ],
       },
       {
         id: "subtasks", form: true, first: true, at: () => $("eh-note"),
-        known: (f) => f.stored.some((i) => (i.subtasks || (i.mine || {}).subtasks)),
-        when: () => !!field("subs") && !field("subs").children.length && lines(field("note").value).length >= LINES,
+        known: (f) => f.tasks.some((i) => i.steps),
+        fits: (f) => f.canSplit && f.tasks.find((i) => !i.done && lines(i.note).length >= LINES),
+        when: (f) => !!field("subs") && !field("subs").children.length && lines(field("note").value).length >= LINES && { title: f.form.title },
+        title: (x) => t("Split “{t}” into subtasks", { t: x.title }),
         text: () => t("Is this a list of steps? Subtasks give each one its own tick."),
-        go: [() => t("Make them subtasks"), () => {
-          for (const l of lines(field("note").value)) {
-            document.querySelector(".edf [data-ea=addsub]").click();
-            field("subs").lastElementChild.querySelector("input").value = l;
-          }
-        }],
+        start: toBoard,
+        steps: (x) => [
+          openTask(x),
+          {
+            before() {
+              if (field("subs").children.length) return;
+              for (const l of lines(field("note").value)) {
+                document.querySelector(".edf [data-ea=addsub]").click();
+                field("subs").lastElementChild.querySelector("input").value = l;
+              }
+            },
+            at: () => field("subs").closest(".ef"), text: () => t("Each line of the note is a subtask now. Change any you like."),
+          },
+          saveForm(),
+        ],
       },
       {
         id: "date", form: true, at: () => $("eh-title"),
-        when: (f) => f.form.isNew && !f.form.title && f.stored.filter((i) => i.source === "page" && i.due && i.type !== "exam").length >= DATED,
-        text: () => t("You can type “Dentist Tuesday 10:30” here. The app then offers to set the date."),
+        fits: (f) => mine(f).filter((i) => i.due).length >= DATED,
+        when: (f) => f.form.isNew && !f.form.title && mine(f).filter((i) => i.due).length >= DATED,
+        title: () => t("Type the date in the title"),
+        text: (x, listed) => (listed ? t("In a new task, type “Dentist Tuesday 10:30”. The app then offers to set the date.") : t("You can type “Dentist Tuesday 10:30” here. The app then offers to set the date.")),
       },
       {
         id: "prep", at: () => $("prepForm"),
-        when: (f) => !!f.exam && !f.exam.prep && !!f.exam.next && f.exam.next - Date.now() < EXAM_SOON * MS,
+        fits: (f) => f.exams.find((x) => !x.prep && x.next && x.next - Date.now() < EXAM_SOON * MS),
+        when: (f) => !!f.exam && !f.exam.prep && !!f.exam.next && f.exam.next - Date.now() < EXAM_SOON * MS && f.exam,
+        title: (x) => t("Plan how to prepare for {t}", { t: x.title }),
         text: () => t("Add prep tasks with dates, and they show on your main list too."),
+        start: (x) => visit("#exam/" + encodeURIComponent(x.id)),
+        steps: (x) => [
+          { at: () => $("prepTitle"), field: true, text: () => t("Write something to do before the exam. Then press Next."), ok: () => !!$("prepTitle").value.trim() },
+          { at: () => $("prepDate"), text: () => t("Pick a day for it, or leave it empty.") },
+          { at: () => document.querySelector("#prepForm [type=submit]"), done: () => tasks.facts().exams.some((e) => e.id === x.id && e.prep), text: () => t("Press Add.") },
+        ],
       },
       {
         id: "backup", at: () => $("sync"),
         known: () => mode !== "device",
-        when: (f) => f.stored.length >= UNSYNCED,
+        fits: (f) => f.tasks.length >= UNSYNCED,
+        title: () => t("Back up your tasks"),
         text: () => t("These tasks are only on this device. Turn on sync or save a copy in Settings."),
-        go: [() => t("Open Settings"), () => { location.hash = "#settings"; }],
+        start: () => visit("#settings"),
+        steps: () => [
+          { at: () => $("setup"), text: () => t("Sync keeps a private copy in your own GitHub account. To set it up, press Stop and answer the question here.") },
+          { at: () => $("saveCopy"), text: () => t("Or save a copy to a file now and then, with this button.") },
+        ],
       },
       {
         id: "week", bar: true,
         known: (f) => f.tab === "week",
-        when: (f) => !!document.querySelector(".tab[data-tab=week]") && f.busiest.n >= DAY_LOAD,
-        text: (f) => t("{day} has {n} tasks. See the whole week.", { day: f.busiest.day.toLocaleDateString(tasks.locale, { weekday: "long" }), n: f.busiest.n }),
-        go: [() => t("Open Week"), () => tasks.show("week")],
+        fits: (f) => f.canWeek && f.busiest.n >= DAY_LOAD && f.busiest,
+        title: () => t("See your whole week"),
+        text: (x) => t("{day} has {n} tasks. See the whole week.", { day: x.day.toLocaleDateString(tasks.locale, { weekday: "long" }), n: x.n }),
+        start: () => { visit(""); tasks.show("week"); },
+        steps: () => [
+          { at: () => $("list"), text: () => t("Here is how full each day is. Move a task by changing its date.") },
+        ],
       },
       {
         id: "sort", at: () => document.querySelector("#tools .srt"),
         known: (f) => f.sorted,
-        when: (f) => !!f.board && f.board.open > TASKS,
+        fits: (f) => f.boards.find((b) => b.open > TASKS),
+        when: (f) => f.boards.find((b) => b.tab === f.tab && b.open > TASKS),
+        title: (x) => t("Sort {b}", { b: x.name }),
         text: () => t("Long list? Sort it by priority or course."),
-        go: [() => t("Choose the order"), () => {
-          if ($("filt").getClientRects().length && !document.body.classList.contains("filters")) $("filt").click();
-          $("sortA").focus();
-        }],
+        start: (x) => { visit(""); tasks.show(x.tab); },
+        steps: () => [
+          { press: true, at: () => $("filt"), done: () => $("sortA").getClientRects().length > 0 },
+          { at: () => $("sortA").closest("label"), done: () => tasks.facts().sorted, text: () => t("Choose what comes first.") },
+        ],
       },
       {
         id: "quiet", at: () => document.querySelector("#list > .empty"),
-        when: (f) => !!f.board && !f.board.open && !!f.board.last && Date.now() - f.board.last > QUIET * MS,
+        fits: (f) => f.boards.find(unused),
+        when: (f) => f.boards.find((b) => b.tab === f.tab && unused(b)),
+        title: (x) => t("Hide {b} from the bar", { b: x.name }),
         text: () => t("Not using this board? You can hide it from the bar."),
-        go: [() => t("Board settings"), () => $("boardSet").click()],
+        start: (x) => { visit(""); tasks.show(x.tab); },
+        steps: () => [
+          { press: true, at: () => $("boardSet"), done: () => $("boardBox").open },
+          { at: () => $("bd-show").closest("label"), done: () => !$("bd-show").checked, text: () => t("Switch off “Show in the bar”. Its tasks stay.") },
+          { at: () => document.querySelector("#boardBox [type=submit]"), done: () => !$("boardBox").open, text: () => t("Press the button to keep it.") },
+        ],
       },
     ];
+    const unused = (b) => b.shown && !b.open && !!b.last && Date.now() - b.last > QUIET * MS;
     function weekBefore(due, date) {
       const [y, m, d] = date.split("-").map(Number);
       return !!due && due.slice(0, 10) === isoDay(new Date(y, m - 1, d - 7));
@@ -150,7 +224,8 @@
 
     // ---- Which one shows ----
     const node = document.createElement("div");
-    let ready = false, mode = "device", now = null, view = "", drawn = "", open = false;
+    const guide = window.TaskCenter.createGuide({ i18n, motion });
+    let ready = false, mode = "device", now = null, about = null, view = "", drawn = "", open = false;
     // An empty line of a form's hints isn't drawn, so its field answers for it.
     const seen = (el) => !!el && (el.matches(".ehint:empty") ? el.parentElement : el).getClientRects().length > 0;
     const covered = () => !$("welcome").hidden || seen($("start")) || !!document.querySelector("dialog[open]");
@@ -160,30 +235,32 @@
       const f = tasks.facts(), today = isoDay(new Date()), at = [location.hash, f.tab, !!f.form].join(), fresh = at !== view;
       view = at;
       for (const h of HINTS) if (h.known && h.known(f)) learn(h.id);
-      const can = set().off || covered() ? [] : HINTS.filter((h) =>
-        !!h.form === !!f.form && !ended(h.id, today) && (h.first || own.day !== today || own.id === h.id) && seen(h.bar ? $("tabs") : h.at()) && h.when(f));
+      drawList(f);
+      const can = set().off || covered() || guide.on() ? [] : HINTS.filter((h) =>
+        !!h.form === !!f.form && !ended(h.id, today) && (h.first || own.day !== today || own.id === h.id) && seen(h.bar ? $("tabs") : h.at()) && (h.when || h.fits)(f));
       const h = can.find((x) => x === now) || (f.form || fresh ? can[0] : null) || null;
       if (h !== now) open = false;
       now = h;
+      about = h && (h.when || h.fits)(f);
       if (h) count(h, today);
-      drawTip(f);
+      drawTip();
     }
 
     // ---- Drawing it ----
-    function drawTip(f) {
+    function drawTip() {
       const bulb = set().look === "bulb", h = now;
       if (!h) {
         node.remove();
         drawn = "";
       } else {
-        const text = h.text(f), was = [h.id, bulb, open, text].join("|");
+        const text = h.text(about), was = [h.id, bulb, open, text].join("|");
         if (was !== drawn) {
           drawn = was;
           node.dataset.hint = h.id;
           node.className = "tip" + (bulb ? " tipb" : "") + (h.form ? " ew" : "");
           node.innerHTML = (bulb ? `<button type="button" class="bulb" id="hintBulb" aria-expanded="${open}" aria-label="${t("Hint")}"><span>${hintIcon("bulb")}</span></button>` : "") +
-            (bulb && !open ? "" : `<div class="tipn" role="note">${bulb ? "" : hintIcon("bulb")}<div class="tipt"><p></p>${h.go ? ` <button type="button" class="tipgo" id="hintGo">${h.go[0]()}</button>` : ""}</div>
-<button type="button" class="tipx" id="hintHelp" aria-label="${t("About hints")}" title="${t("About hints")}">${hintIcon("help")}</button><button type="button" class="tipx" id="hintClose" aria-label="${t("Close this hint")}" title="${t("Close this hint")}">${hintIcon("close")}</button></div>`);
+            (bulb && !open ? "" : `<div class="tipn" role="note">${bulb ? "" : hintIcon("bulb")}<div class="tipt"><p></p></div>
+<button type="button" class="tipx" id="hintHelp" aria-label="${t("About hints")}" title="${t("About hints")}">${hintIcon("help")}</button><button type="button" class="tipx" id="hintClose" aria-label="${t("Close this hint")}" title="${t("Close this hint")}">${hintIcon("close")}</button>${h.steps ? `<button type="button" class="act go" id="hintGo">${t("Proceed")}</button>` : ""}</div>`);
           if (node.querySelector("p")) node.querySelector("p").textContent = text;
         }
         // A redraw of the list takes the hint away with the rows, so it goes back in.
@@ -213,10 +290,16 @@
       else if (b.id === "hintHelp") location.hash = "#hints";
       else if (b.id === "hintClose") leave(h.id);
       else {
+        const x = about;
         await end(h.id);
-        h.go[1]();
+        proceed(h, x);
       }
     });
+    function proceed(h, x) {
+      if (h.start) h.start(x);
+      guide.run(h.title(x), h.steps(x), lookNow, () => tasks.toast(t("Couldn't get there from here. Try again from the list.")));
+      lookNow();
+    }
     node.addEventListener("keydown", (e) => {
       if (e.key !== "Escape" || !open) return;
       e.stopPropagation();
@@ -238,16 +321,49 @@
       $("hintsOn").checked = !set().off;
       $("hintLook").value = set().look || "";
       $("hintLook").disabled = !!set().off;
-      $("hintsBack").disabled = !Object.keys(set().closed || {}).length && !Object.keys(own.seen || {}).length;
     };
+    // What fits the way the app is used now, most useful first. Tasks change it, so it's drawn again with them.
+    let listed = "";
+    function drawList(f) {
+      if ($("settings").hidden) return;
+      const gone = set().removed || {}, fit = HINTS.map((h) => ({ h, x: !gone[h.id] && !(own.known || {})[h.id] && h.fits(f) })).filter(({ x }) => x);
+      const rows = fit.map(({ h, x }) => ({ h, x, title: h.title(x), text: h.text(x, true) }));
+      $("hintsBack").disabled = ![gone, set().closed, own.seen, own.known].some((o) => o && Object.keys(o).length);
+      const is = JSON.stringify(rows.map((r) => [r.title, r.text]));
+      if (is === listed) return;
+      listed = is;
+      $("hintNone").hidden = !!rows.length;
+      $("hintList").replaceChildren(...rows.map(({ h, x, title, text }) => {
+        const li = document.createElement("li");
+        li.innerHTML = `<b dir="auto"></b><p dir="auto"></p><button type="button" class="tipx" data-hintrm="${h.id}">${hintIcon("close")}</button>${h.steps ? `<button type="button" class="act go" data-hintgo="${h.id}">${t("Proceed")}</button>` : ""}`;
+        li.querySelector("b").textContent = title;
+        li.querySelector("p").textContent = text;
+        li.querySelector(".tipx").setAttribute("aria-label", t("Remove “{t}” from the list", { t: title }));
+        li.querySelector(".tipx").addEventListener("click", async () => {
+          await saveSet({ removed: { ...set().removed, [h.id]: isoDay(new Date()) } });
+          $("hintList").querySelector("button")?.focus();
+          tasks.toast(t("Removed"), async () => {
+            const { [h.id]: day, ...rest } = set().removed || {};
+            await saveSet({ removed: rest });
+          });
+        });
+        if (h.steps) li.querySelector(".act").addEventListener("click", () => {
+          if (!tasks.facts().form) return proceed(h, x);
+          location.hash = "";
+          tasks.toast(t("Save or cancel this one first."));
+        });
+        return li;
+      }));
+    }
     $("hintsOn").addEventListener("change", (e) => saveSet({ off: !e.target.checked }));
     $("hintLook").addEventListener("change", (e) => saveSet({ look: e.target.value }));
     $("hintsBack").addEventListener("click", async () => {
       own = {};
       keepOwn({});
-      await saveSet({ closed: {} });
+      await saveSet({ closed: {}, removed: {} });
       drawSet();
-      tasks.toast(t("Hints can show again"));
+      lookNow();
+      tasks.toast(t("The list is reset, and closed hints can show again"));
     });
     // #hints is Settings, opened at its hints. route() in tasks.js has shown the page by the time this runs.
     const toCard = () => {

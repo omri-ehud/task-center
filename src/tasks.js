@@ -2246,22 +2246,31 @@ ${k === "weekly" ? edF("scope", i18n.t("Apply changes to"), edS("scope", "week",
     });
     // What hints.js decides by.
     function facts() {
-      const board = !find && boards.list().find((b) => b.key === tab),
-        its = board ? stored.filter((i) => tabOf(i) === tab) : [],
-        x = curExam && items.find((i) => i.id === curExam && isExam(i)),
-        next = x && nextSit(x),
-        ahead = [1, 2, 3, 4, 5, 6].map((n) => parse(inDays(n))).map((day) => ({ day, n: onDay(iso(day)).n }));
-      // The last day anything happened on a board: a task added or due, or the board made (its key holds when).
-      const days = [...its.flatMap((i) => [i.added, i.due]).filter(Boolean).map((d) => +parse(d)), /^b/.test(tab) ? parseInt(tab.slice(1), 36) : 0];
+      const ahead = [1, 2, 3, 4, 5, 6].map((n) => parse(inDays(n))).map((day) => ({ day, n: onDay(iso(day)).n }));
+      const exams = items.filter(isExam).map((i) => ({ id: i.id, title: exName(i), prep: prepOf(i).length, next: nextSit(i) && sDay(nextSit(i)) }));
+      const all = boards.list().map((b) => {
+        const its = stored.filter((i) => tabOf(i) === b.key);
+        // The last day anything happened there: a task added or due, or the board made (its key holds when).
+        const days = [...its.flatMap((i) => [i.added, i.due]).filter(Boolean).map((d) => +parse(d)), b.made ? parseInt(b.key.slice(1), 36) : 0];
+        return { tab: b.key, name: b.name, shown: !b.hidden && !isOn("boardpage"), open: its.filter((i) => !isDone(i) && !isExam(i) && !isStudy(i)).length, last: Math.max(...days) };
+      });
       return {
         tab: find ? "find" : tab,
-        board: board && { open: its.filter((i) => !isDone(i) && !isExam(i) && !isStudy(i)).length, last: Math.max(...days) },
-        boards: boards.list().filter((b) => !b.hidden).length,
+        boards: all,
+        shown: boards.list().filter((b) => !b.hidden).length,
+        onePage: isOn("boardpage"),
         pageSet: switches.boardpage != null,
         sorted: sA !== "date" || sB !== "prio",
+        canRepeat: isOn("repeat"),
+        canTile: isOn("tpltiles"),
+        canSplit: isOn("subtasks"),
+        canWeek: canShow("week"),
         busiest: ahead.reduce((a, b) => (b.n > a.n ? b : a)),
-        stored,
-        exam: x && { id: x.id, prep: prepOf(x).length, next: next && sDay(next) },
+        tasks: items
+          .filter((i) => !isExam(i) && !isStudy(i) && !isPrep(i))
+          .map((i) => ({ id: i.id, title: i.title || "", tab: tabOf(i), note: i.note || "", due: i.due, done: isDone(i), own: ownFields(i._raw), repeat: !!i.repeat && ownFields(i._raw) && !isRep(i), steps: subsOf(i).length, canExam: hasExams(tabOf(i)) })),
+        exams,
+        exam: exams.find((x) => x.id === curExam),
         form: ed && (ed.kind === "own" || ed.kind === "moodle") ? { isNew: ed.isNew && ed.kind === "own", title: $e("title").value.trim(), date: $e("date").value } : ed && {},
       };
     }

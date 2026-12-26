@@ -269,7 +269,7 @@
         <div class="card" id="hintCard">
           <h2 id="hintName" tabindex="-1" data-t>Hints</h2>
           <p data-t>A hint is a small tip that shows up when it can help, right beside the part of the app it's about. With many boards, for example, one suggests a shorter bar.</p>
-          <p data-t>Only one shows at a time. Close it, or do what it says, and it won't come back on any of your devices.</p>
+          <p data-t>Only one shows at a time. Closing it stops it popping up on all your devices. It stays in the list of things you can improve until you remove it there.</p>
           <label class="swl"><b data-t>Show hints</b><input type="checkbox" class="sw" id="hintsOn" /></label>
           <div class="stack">
             <label
@@ -280,7 +280,11 @@
               </select></label
             >
           </div>
-          <div class="eq"><button class="act" type="button" id="hintsBack" data-t>Show closed hints again</button></div>
+          <h3 data-t>Things you can improve</h3>
+          <p class="hint" data-t>Hints that fit how you use the app right now. Proceed shows you the way, one step at a time.</p>
+          <ul class="hints" id="hintList"></ul>
+          <p id="hintNone" data-t>Nothing to improve right now.</p>
+          <div class="eq"><button class="act" type="button" id="hintsBack" data-t>Reset the list</button></div>
         </div>
         <div class="card">
           <h2 data-t>Look and language</h2>
@@ -468,6 +472,7 @@
     <script src="src/scan.js?v=0.12.1"></script>
     <script src="src/settings.js?v=0.12.1"></script>
     <script src="src/welcome.js?v=0.12.1"></script>
+    <script src="src/guide.js?v=0.12.1"></script>
     <script src="src/hints.js?v=0.12.1"></script>
     <script src="src/history.js?v=0.12.1"></script>
     <script src="src/report.js?v=0.12.1"></script>
