@@ -127,6 +127,7 @@ const inFront = () => {
   } catch (e) { return "\n    The phone didn't say what it showed: " + e.message.split("\n")[0]; }
 };
 const NOW = new Date("2026-12-29T07:10:00Z");
+const { zip, workbook } = require("./fixtures/workbook.js");
 const SAMPLE = fs.readFileSync(path.join(__dirname, "fixtures", "sample-tasks.js"), "utf8");
 
 // What a step can use, named the same for every row it's repeated in.
@@ -136,7 +137,7 @@ function watchControls() {
     if (el.closest("#update")) return null;
     for (const k of ["ea", "s", "sf", "k", "restore", "q", "wk", "wl", "setup", "bd", "sh", "way"]) if (el.dataset[k]) return k + "=" + el.dataset[k];
     for (const k of ["ask", "do", "cancel"]) if (el.dataset[k]) return k + "=" + el.dataset[k].split(":")[0];
-    for (const k of ["ed", "p", "id", "pe", "score", "tab", "sugyes", "sugno", "again", "rmprep", "undo", "before", "found", "feature", "subs", "sub", "day", "ic", "tpl", "tpled", "tplnew", "tplmode", "board", "tg", "tgnew", "tgadd", "hintgo", "th", "hintrm", "xt", "xr", "askt", "askq", "set", "who", "base"]) if (el.dataset[k] !== undefined) return k;
+    for (const k of ["ed", "p", "id", "pe", "score", "tab", "sugyes", "sugno", "again", "rmprep", "undo", "before", "found", "feature", "subs", "sub", "day", "ic", "tpl", "tpled", "tplnew", "tplmode", "board", "tg", "tgnew", "tgadd", "hintgo", "th", "hintrm", "xt", "xr", "xs", "xto", "xh", "xc", "xw", "askt", "askq", "set", "who", "base"]) if (el.dataset[k] !== undefined) return k;
     if (el.id) return "#" + el.id;
     if (el.closest(".edf") && el.type === "submit") return "save task";
     if (el.closest("#boardBox") && el.type === "submit") return "save board";
@@ -486,10 +487,11 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
     assert.ok(await text("#ee-url"));
     await page.fill("#ed-url", "https://example.com/card");
     await page.fill("#ed-note", "Bring a photo");
+    await page.fill("#ed-takes", "1-2h");
     await save();
     await until("the task", () => itemNamed("Renew the card"));
     const [, i] = await itemNamed("Renew the card");
-    assert.deepStrictEqual([i.type, i.tab, i.course, i.due, i.prio, i.url, i.note, i.cat], ["errand", "other", "Home", "2026-12-29T20:15", 1, "https://example.com/card", "Bring a photo", undefined]);
+    assert.deepStrictEqual([i.type, i.tab, i.course, i.due, i.prio, i.url, i.note, i.takes, i.cat], ["errand", "other", "Home", "2026-12-29T20:15", 1, "https://example.com/card", "Bring a photo", "1-2h", undefined]);
   });
   it("undoes, cancels, edits and removes it", async () => {
     await undo();
@@ -2108,6 +2110,51 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
     await page.click("#xCancel");
     await page.click("[data-way=out]");
     assert.strictEqual(Object.keys((await data()).items).length, before);
+  });
+  it("imports an Excel file sheet by sheet, onto a new board, and takes both out again", async () => {
+    await at("#settings/copy");
+    const before = Object.keys((await data()).items).length;
+    const open = async () => {
+      await page.click("[data-way=in]");
+      await page.click("[data-xt=sheet]");
+      await page.setInputFiles("#openCopy", { name: "Study.xlsx", mimeType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", buffer: Buffer.from(zip(workbook())) });
+      await until("the sheets", () => page.isVisible("#xRead"));
+    };
+    const made = async () => Object.entries(((await data()).meta.prefs || {}).tabs || {}).filter(([, b]) => ["Thesis", "Plan"].includes(b.name));
+    await open();
+    assert.deepStrictEqual(await page.locator("[data-xs]").evaluateAll((l) => l.map((b) => b.checked)), [true, true, false], "the sheet that repeats another starts off");
+    assert.strictEqual(await page.locator("[data-xc='0,3']").inputValue(), "estimate");
+    await page.selectOption("[data-xh='0']", "0");
+    await page.selectOption("[data-xh='0']", "1");
+    await page.selectOption("[data-xc='0,1']", "");
+    assert.strictEqual(await page.isDisabled("#xRead"), true, "a sheet needs its titles");
+    await page.selectOption("[data-xc='0,1']", "title");
+    await page.click("[data-xw='1']");
+    await page.selectOption("[data-xto='0']", "other");
+    await note(page);
+    await page.click("#xRead");
+    await until("the tasks", () => page.isVisible("#xAdd"));
+    assert.strictEqual(await page.locator("[data-xr]").count(), 8);
+    assert.strictEqual(await page.locator("[data-xr]:checked").count(), 4);
+    await page.click("#xDone");
+    assert.strictEqual(await page.locator("[data-xr]:checked").count(), 8);
+    await note(page);
+    await page.click("#xAdd");
+    await until("added", async () => Object.keys((await data()).items).length === before + 8);
+    const [[key, board]] = await made(), [, read] = await itemNamed("לקרוא מאמר"), [id] = await itemNamed("Wörter üben");
+    assert.deepStrictEqual([(await made()).length, board.name], [1, "Plan"]);
+    assert.deepStrictEqual([read.tab, read.due, read.takes, read.note, read.url], [key, "2027-01-04", "1-2h", "עמודים 1-10\nלסכם", "https://example.com/paper?a=1&b=2"]);
+    assert.ok((await data()).ticks[id].done);
+    assert.strictEqual((await itemNamed("Pick a topic"))[1].tab, "other");
+    await open();
+    await page.click("[data-xs='0']");
+    await page.click("#xRead");
+    await until("the tasks again", () => page.isVisible("#xAdd"));
+    assert.strictEqual(await page.locator("[data-xr]:checked").count(), 0, "what's on the list already starts unticked");
+    await page.click("#xCancel");
+    await page.click("#xUndo");
+    await until("taken out", async () => Object.keys((await data()).items).length === before && !(await made()).length);
+    await page.click("[data-way=out]");
   });
   it("shows what each version changed, and undoes one change without the later ones", async () => {
     const sent = async (what, ok) => { await page.evaluate(() => { location.hash = "#settings/sync"; }); await page.click("#ghNow"); await until(what, ok); };

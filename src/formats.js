@@ -130,10 +130,10 @@
   const safeCell = (v) => cell(RISKY.test(v) ? "'" + v : v);
   const csv = (rows, how) => rows.map((r) => r.map(how).join(",")).join("\r\n") + "\r\n";
   const BOM = "\uFEFF"; // without it Excel shows Hebrew as gibberish
-  const COLUMNS = ["title", "date", "time", "repeat", "priority", "category", "board", "tags", "subtasks", "note", "link", "done"];
+  const COLUMNS = ["title", "date", "time", "repeat", "priority", "category", "board", "tags", "subtasks", "note", "estimate", "link", "done"];
   const sheet = (tasks, heads) => BOM + csv([COLUMNS.map((c) => (heads && heads[c]) || c), ...tasks.map((t) => {
     const [date, time] = (t.due || "").split("T");
-    return [t.title, date, time, t.repeat, t.prio || "", t.category, t.board, (t.tags || []).join(", "), (t.subs || []).map((s) => (s.done ? "[x] " : "[ ] ") + s.title).join("\n"), t.note, t.url, t.done ? "x" : ""];
+    return [t.title, date, time, t.repeat, t.prio || "", t.category, t.board, (t.tags || []).join(", "), (t.subs || []).map((s) => (s.done ? "[x] " : "[ ] ") + s.title).join("\n"), t.note, t.takes, t.url, t.done ? "x" : ""];
   })], safeCell);
 
   function table(text) {
@@ -172,10 +172,11 @@
     subtasks: "subtasks|checklist|תתי משימות|תת-משימות",
     note: "note|notes|description|details|comments|הערה|הערות|תיאור|פרטים",
     link: "link|url|קישור",
-    done: "done|completed|complete|status|בוצע|בוצעה|הושלם|סטטוס",
+    estimate: "estimate|estimated|estimation|est|est.|estimated time|time estimate|time needed|duration|effort|הערכה|הערכת זמן|זמן משוער|זמן נדרש|משך",
+    done: "done|done?|completed|complete|status|✔|✓|☑|✅|בוצע|בוצעה|הושלם|סטטוס",
   };
   const FIELD = Object.fromEntries(Object.entries(NAMES).flatMap(([k, names]) => names.split("|").map((n) => [n, k])));
-  const plainName = (s) => s.replace(/[\u200e\u200f\ufeff*]/g, "").trim().toLowerCase();
+  const plainName = (s) => s.replace(/[\u200e\u200f\ufeff\ufe0f*]/g, "").trim().toLowerCase();
   const DONE = /^(x|v|✓|✔|yes|true|1|done|completed?|כן|בוצעה?|הושלמה?)$/i;
   const SLASH = /^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4}|\d{2})\b/;
   // A date as a cell has it. `dayFirst` reads 1/2 as 1 February.
@@ -195,25 +196,57 @@
   };
   const stepsOf = (text) => text.split(/\r\n?|\n/).map((l) => /^\s*(?:[-*]\s+)?(?:\[([ xX])\]|([☐☑✓▫▪]))?\s*(.*)$/.exec(l)).filter((m) => m[3].trim()).map((m) => ({ title: m[3].trim(), done: /x/i.test(m[1] || "") || /[☑✓▪]/.test(m[2] || "") }));
   const EVERY = { "every day": "daily", "every week": "weekly", "every 2 weeks": "2weeks", "every month": "monthly", "every year": "yearly", "כל יום": "daily", "כל שבוע": "weekly", "כל שבועיים": "2weeks", "כל חודש": "monthly", "כל שנה": "yearly" };
-  function readSheet(rows, lost, now) {
-    const heads = rows[0].map((h) => FIELD[plainName(h)]);
-    if (!heads.includes("title")) throw new Error("unknown");
-    const col = (k) => heads.indexOf(k), body = rows.slice(1);
+  const LEVEL = { high: 1, urgent: 1, medium: 2, normal: 2, low: 3, "גבוהה": 1, "דחוף": 1, "בינונית": 2, "רגילה": 2, "נמוכה": 3 };
+  const prioOf = (s) => LEVEL[s.toLowerCase()] || +(/[1-5]/.exec(s) || [0])[0];
+  // Which row has the headings, and what each column is: a name from NAMES, "extra" (kept in the note) or "" (nothing in it).
+  // `sure` is false when no heading was known, and the column with the longest run of different words is taken for the title.
+  // `at` is the headings' row when the person chose it.
+  function guess(rows, at) {
+    const known = (r) => r.map((h) => FIELD[plainName(h)] || ""), score = (r) => (known(r).includes("title") ? new Set(known(r).filter(Boolean)).size : 0);
+    let head = 0;
+    rows.slice(0, 20).forEach((r, n) => { if (score(r) > score(rows[head])) head = n; });
+    if (at != null) head = at;
+    const sure = score(rows[head]) > 0;
+    if (!sure && at == null) head = Math.max(0, rows.slice(0, 20).findIndex((r) => r.filter((x) => x.trim()).length > 1));
+    const body = rows.slice(head + 1), used = new Set(), map = [];
+    for (let c = 0; c < Math.max(...rows.map((r) => r.length)); c++) {
+      const field = known(rows[head])[c] || "", some = body.some((r) => (r[c] || "").trim());
+      map.push(field && !used.has(field) ? field : some ? "extra" : "");
+      used.add(field);
+    }
+    if (!sure) {
+      const kinds = map.map((m, c) => (m === "extra" ? new Set(body.map((r) => (r[c] || "").trim()).filter((x) => /\p{L}/u.test(x) && !DONE.test(x) && !/^false$/i.test(x))).size : 0));
+      if (Math.max(...kinds) > 0) map[kinds.indexOf(Math.max(...kinds))] = "title";
+    }
+    return { head, map, sure };
+  }
+  // `how` is what guess gives, or what the person changed it to. `more(row, column)` gives a cell's link and comment, which only Excel files have.
+  function readTable(rows, how, lost, now, more = () => ({})) {
+    const heads = how.map, col = (k) => heads.indexOf(k), body = rows.slice(how.head + 1);
+    if (col("title") < 0) throw new Error("unknown");
     // Excel writes dates back the way its country does, so the whole column decides which number is the day.
     const slashes = body.map((r) => SLASH.exec((r[col("date")] || "").trim())).filter(Boolean);
     const dayFirst = slashes.some((m) => +m[1] > 12) || !slashes.some((m) => +m[2] > 12);
-    const tasks = body.map((r) => {
-      const v = (k) => { const s = (col(k) < 0 ? "" : r[col(k)] || "").trim(); return /^'+[=+\-@\t\r\n＝＋－＠]/.test(s) ? s.slice(1) : s; };
+    const unquoted = (x) => { const s = (x || "").trim(); return /^'+[=+\-@\t\r\n＝＋－＠]/.test(s) ? s.slice(1) : s; };
+    const tasks = body.map((r, n) => {
+      const v = (k) => unquoted(col(k) < 0 ? "" : r[col(k)]);
       const day = v("date") && cellDate(v("date"), dayFirst, now), time = cellTime(v("time")) || cellTime(v("date")), repeat = EVERY[v("repeat").toLowerCase()] || (RULE[v("repeat")] ? v("repeat") : "");
       if (v("repeat") && !(repeat && day)) lost("repeats");
-      const unread = v("date") && !day ? v("date") : "";
+      const unread = v("date") && !day ? v("date") : "", named = (c) => (rows[how.head][c] || "").trim();
       if (unread) lost("dates");
+      const beside = heads.map((k, c) => ({ ...more(how.head + 1 + n, c), c })), links = beside.map((x) => x.link).filter(Boolean);
+      const extras = heads.map((k, c) => (k === "extra" && unquoted(r[c]) ? (named(c) ? named(c) + ": " : "") + unquoted(r[c]) : "")), url = v("link") || links.shift();
       return {
-        title: v("title"), due: day ? day + (time ? "T" + time : "") : "", repeat, prio: +(/[1-5]/.exec(v("priority")) || [0])[0], category: v("category"), board: v("board"),
-        tags: v("tags").split(/[,;\n]/), subs: stepsOf(v("subtasks")), note: [v("note"), unread].filter(Boolean).join("\n"), url: v("link"), done: DONE.test(v("done")),
+        title: v("title"), due: day ? day + (time ? "T" + time : "") : "", repeat, prio: prioOf(v("priority")), category: v("category"), board: v("board"), takes: v("estimate"),
+        tags: v("tags").split(/[,;\n]/), subs: stepsOf(v("subtasks")), note: [v("note"), unread, ...extras, ...beside.map((x) => x.note), ...links].filter(Boolean).join("\n"), url, done: DONE.test(v("done")),
       };
     });
     return { tasks, dayFirst: slashes.length ? dayFirst : undefined };
+  }
+  // A sheet whose rows are nearly all on another one, such as a filtered view of it, would add every task twice.
+  function repeats(rows, others) {
+    const flat = (r) => r.map((x) => x.trim()).filter(Boolean).join("\n"), there = new Set(others.map(flat)), its = rows.map(flat).filter((x) => x.includes("\n"));
+    return its.length > 0 && its.filter((x) => there.has(x)).length >= its.length * 0.9;
   }
 
   // ---- Todoist ----
@@ -374,9 +407,9 @@
     }
     return new Uint8Array(await new Blob(parts).arrayBuffer());
   }
-  async function unzip(bytes) {
+  async function unzip(bytes, { also = () => false, most = MOST } = {}) {
     const v = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength), out = [];
-    let end = bytes.length - 22, room = MOST;
+    let end = bytes.length - 22, room = most;
     while (end >= 0 && v.getUint32(end, true) !== 0x06054b50) end--;
     if (end < 0) throw new Error("unknown");
     try {
@@ -385,7 +418,7 @@
         const how = v.getUint16(at + 10, true), size = v.getUint32(at + 20, true), named = v.getUint16(at + 28, true), from = v.getUint32(at + 42, true);
         const name = new TextDecoder().decode(bytes.subarray(at + 46, at + 46 + named));
         at += 46 + named + v.getUint16(at + 30, true) + v.getUint16(at + 32, true);
-        if (!WORTH.test(name) || (how !== 0 && how !== 8)) continue;
+        if (!(WORTH.test(name) || also(name)) || (how !== 0 && how !== 8)) continue;
         const start = from + 30 + v.getUint16(from + 26, true) + v.getUint16(from + 28, true), body = bytes.subarray(start, start + size);
         const got = how ? await inflate(body, room) : body;
         room -= got.length;
@@ -403,6 +436,7 @@
     give("due", t.due);
     give("repeat", t.due && t.repeat);
     give("prio", t.prio >= 1 && t.prio <= 5 ? t.prio : 0);
+    give("takes", clean(t.takes).slice(0, 40));
     give("category", clean(t.category));
     give("board", clean(t.board));
     give("tags", [...new Set((t.tags || []).map(clean).filter(Boolean))]);
@@ -429,7 +463,7 @@
       else if (rows.slice(0, 12).some((r) => { const h = r.map(plainName); return h.includes("list name") && h.includes("title"); })) [from, tasks] = ["ticktick", readTickTick(rows, lose)];
       else if (first.length > 1 && first.some((h) => FIELD[h] === "title")) {
         from = "sheet";
-        ({ tasks, dayFirst } = readSheet(rows, lose, now));
+        ({ tasks, dayFirst } = readTable(rows, { ...guess(rows), head: 0 }, lose, now));
       } else tasks = readList(first.length === 1 && FIELD[first[0]] === "title" && rows.length > 1 ? text.replace(/^.*[\r\n]+/, "") : text, now); // one column of titles, with its heading
     }
     tasks = tasks.map(tidyTask).filter((t) => t.title);
@@ -437,7 +471,21 @@
     return { from, tasks, lost, dayFirst };
   }
 
-  const api = { write: { calendar, sheet, todoist, list: checklist }, decode, unzip, read: readAny, COLUMNS };
+  // A file's rows when it's a table with columns to choose from. Todoist's and TickTick's own files are known, and a list isn't one.
+  function asTable(text) {
+    if (/^\s*([{]|\[\s*[{[]|BEGIN:VCALENDAR)/i.test(text)) return null;
+    const rows = table(text.replace(/^\ufeff/, "")), heads = rows.slice(0, 12).map((r) => r.map(plainName)), wide = rows.filter((r) => r.filter((x) => x.trim()).length > 1).length;
+    if (rows.length < 2 || heads.some((h) => (h.includes("type") && h.includes("content")) || (h.includes("list name") && h.includes("title")))) return null;
+    return guess(rows).sure && wide > 1 ? rows : null;
+  }
+  // One sheet's tasks, with its columns as `how` says.
+  function readSheet(sheet, how, { now }) {
+    const lost = {}, lose = (k) => { lost[k] = (lost[k] || 0) + 1; };
+    const got = readTable(sheet.rows, how, lose, now, (r, c) => ({ link: (sheet.links[sheet.numbers[r]] || {})[c], note: (sheet.notes[sheet.numbers[r]] || {})[c] }));
+    return { tasks: got.tasks.map(tidyTask).filter((t) => t.title), lost, dayFirst: got.dayFirst, blank: got.tasks.filter((t) => !clean(t.title)).length };
+  }
+
+  const api = { write: { calendar, sheet, todoist, list: checklist }, decode, unzip, read: readAny, table: asTable, guess, readSheet, repeats, COLUMNS };
   if (typeof window !== "undefined") { window.TaskCenter = window.TaskCenter || {}; window.TaskCenter.formats = api; }
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })();

@@ -4,6 +4,15 @@ Every release of Task Center, newest first, in words a person using it would
 use. Written only by `node tools/release.js x.y.z`, from the notes in
 `changes/`.
 
+## [0.33.0] - 2026-12-26
+
+### Added
+- Import an Excel file (.xlsx) as it is: pick the sheets, the board for each one, or a new board, and check what every column is before you see the tasks. It opens on your device, without a server.
+- A task can say how long it needs, such as 1-2h. It shows with a small clock, and is a column of its own when you export a spreadsheet.
+
+### Changed
+- Importing a spreadsheet shows its columns first, so you can correct what each one is.
+
 ## [0.32.0] - 2026-12-26
 
 ### Added
