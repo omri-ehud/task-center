@@ -14,12 +14,18 @@
 // which the app doesn't: `npm i --prefix <a folder outside the repo>
 // playwright jsqr pngjs`, then NODE_PATH=<that folder>/node_modules.
 // PICTURES=<folder> saves a picture after each step.
+//
+// BROWSER=webkit uses the engine iPhones have. BROWSER=android uses Chrome on
+// the Android phone or emulator that adb sees, after wiping that Chrome's
+// data, so never point it at a phone in use. The other devices in the story
+// stay in Chromium here.
 const assert = require("assert");
+const { execFileSync } = require("child_process");
 const fs = require("fs");
 const http = require("http");
 const os = require("os");
 const path = require("path");
-const { chromium } = require("playwright");
+const { chromium, webkit, _android } = require("playwright");
 const jsQR = require("jsqr");
 const { PNG } = require("pngjs");
 const { hub } = require("./fixtures/fake-github.js");
@@ -28,6 +34,95 @@ const ROOT = path.join(__dirname, "..");
 const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml", ".png": "image/png", ".woff2": "font/woff2", ".json": "application/json", ".webmanifest": "application/json" };
 // As long as a real one: a short stand-in once hid a setup link too long for its QR code.
 const TOKEN = "github_" + "pat_" + "A1b2C3d4E5".repeat(8) + "xy";
+const PHONE = { width: 390, height: 844 };
+const BROWSER = process.env.BROWSER || "chromium";
+const adb = (...args) => execFileSync("adb", args, { encoding: "utf8" });
+// Lets the Android phone open a server on this computer as its own.
+const reach = (server) => adb("reverse", "tcp:" + server.address().port, "tcp:" + server.address().port);
+// A Chrome with nothing kept from before. It would ask to send notifications,
+// and a question in front of the page stops the page.
+const cleanChrome = () => {
+  adb("shell", "pm", "clear", "com.android.chrome");
+  adb("shell", "pm", "grant", "com.android.chrome", "android.permission.POST_NOTIFICATIONS");
+  onScreenKeyboard(false);
+};
+// Even with a real keyboard, the phone's keyboard app shows a bar that shifts
+// the page, and taps then land beside what they're aimed at. So it's on only
+// for the step about it.
+const onScreenKeyboard = (on) => {
+  const app = (/mCurMethodId=(\S+)/.exec(adb("shell", "dumpsys", "input_method")) || [])[1];
+  if (app && app !== "null") onScreenKeyboard.app = app;
+  adb("shell", "settings", "put", "secure", "show_ime_with_hard_keyboard", on ? "1" : "0");
+  adb("shell", "ime", on ? "enable" : "disable", onScreenKeyboard.app);
+  if (on) adb("shell", "ime", "set", onScreenKeyboard.app);
+};
+const keyboardShown = () => /mInputShown=true/.test(adb("shell", "dumpsys", "input_method"));
+// A finger on the phone. Playwright's own tap misreads where things are once
+// Chrome moves the page under its toolbar, so this one taps where the thing is
+// on the screen, and fails if anything else got the touch.
+async function finger(thing) {
+  const page = thing.page(), end = Date.now() + 15000;
+  let missed = "";
+  await thing.waitFor({ state: "visible" });
+  for (;;) {
+    const at = await thing.evaluate(async (el) => {
+      const view = window.visualViewport;
+      const place = () => { const b = el.getBoundingClientRect(); return { x: b.x + b.width / 2, y: b.y + b.height / 2 }; };
+      const inside = (p) => p.y > view.offsetTop && p.y < view.offsetTop + view.height && p.x > view.offsetLeft && p.x < view.offsetLeft + view.width;
+      const mine = (x) => !!x && (el.contains(x) || (x.closest("label") || {}).control === el);
+      const under = (p) => document.elementFromPoint(p.x, p.y);
+      const clear = (p) => inside(p) && mine(under(p));
+      const where = () => { const p = place(); return [p.x, p.y, view.offsetTop, view.height, window.scrollY].map(Math.round).join(); };
+      const settle = async (ms) => { const was = where(); await new Promise((done) => setTimeout(done, ms)); return was === where(); };
+      if (!clear(place())) {
+        // Off the screen, or under the tabs that stay at the top.
+        el.scrollIntoView({ block: "center", inline: "center", behavior: "instant" });
+        await settle(300);
+      }
+      // While a field has the focus, a bar at the bottom of the phone shifts the page and taps go astray.
+      // Tapping something else leaves the field anyway, so it's left a moment sooner.
+      const field = document.activeElement;
+      if (view.offsetTop && field !== el && field.matches("input, textarea, select")) {
+        field.blur();
+        await settle(300);
+      }
+      // Chrome's toolbar moves the page for a moment after a scroll.
+      const still = await settle(view.offsetTop ? 300 : 50);
+      const p = place(), top = under(p);
+      if (el.disabled || !still || !clear(p)) return { wait: el.disabled ? "it's off" : !still ? "it's moving" : !inside(p) ? "it's off the screen" : "covered by " + (top ? top.outerHTML.slice(0, 90) : "nothing") };
+      window.touched = null;
+      window.addEventListener("pointerdown", (e) => { window.touched = mine(e.target) ? "it" : { x: e.clientX, y: e.clientY, top: view.offsetTop, control: !!e.target.closest("a, button, input, select, textarea, label, summary"), what: e.target.outerHTML.slice(0, 90) }; }, { capture: true, once: true });
+      return { x: p.x - view.offsetLeft, y: p.y - view.offsetTop, screen: [view.offsetTop, view.height, view.scale, window.innerHeight, window.scrollY] };
+    });
+    if (!at.wait) {
+      await page.touchscreen.tap(at.x, at.y);
+      // Gone with its page: the tap opened another one.
+      const got = await page.waitForFunction(() => window.touched !== null, null, { timeout: 10000 }).then(() => page.evaluate(() => window.touched)).catch((e) => (/Timeout/.test(e.message) ? "nothing" : "it"));
+      if (got === "it" || got === undefined) return;
+      missed = "a tap on " + thing + " at " + JSON.stringify(at) + " touched " + JSON.stringify(got);
+      console.log("    " + missed);
+      // The page moved under the finger. Nothing was pressed, so it taps again, as a person would.
+      if (got === "nothing" || got.control || Date.now() > end) throw new Error(missed);
+    }
+    if (Date.now() > end) throw new Error("couldn't tap " + thing + ": " + at.wait + " " + missed);
+    await page.waitForTimeout(100);
+  }
+}
+const useFinger = (page) => {
+  page.click = (what) => finger(page.locator(what).first());
+  const things = Object.getPrototypeOf(page.locator("body")), click = things.click;
+  things.click = function (...args) { return this.page() === page ? finger(this) : click.apply(this, args); };
+};
+// What the phone's screen shows when a step fails: a system window can cover the page.
+const inFront = () => {
+  if (BROWSER !== "android") return "";
+  try {
+    const focus = (/mCurrentFocus=.*/.exec(adb("shell", "dumpsys", "window")) || [""])[0];
+    adb("shell", "uiautomator", "dump", "/sdcard/screen.xml");
+    const words = [...adb("shell", "cat", "/sdcard/screen.xml").matchAll(/ text="([^"]+)"/g)].map((m) => m[1]).slice(0, 12);
+    return "\n    On the screen: " + focus + " " + words.join(" | ");
+  } catch (e) { return "\n    The phone didn't say what it showed: " + e.message.split("\n")[0]; }
+};
 const NOW = new Date("2026-12-29T07:10:00Z");
 const SAMPLE = fs.readFileSync(path.join(__dirname, "fixtures", "sample-tasks.js"), "utf8");
 
@@ -38,7 +133,7 @@ function watchControls() {
     if (el.closest("#update")) return null;
     for (const k of ["ea", "s", "sf", "k", "restore", "q", "wk", "wl", "setup", "bd"]) if (el.dataset[k]) return k + "=" + el.dataset[k];
     for (const k of ["ask", "do", "cancel"]) if (el.dataset[k]) return k + "=" + el.dataset[k].split(":")[0];
-    for (const k of ["ed", "p", "id", "pe", "score", "tab", "unskip", "rmprep", "undo", "before", "found", "feature", "subs", "sub", "day", "ic", "tpl", "tpled", "tplnew", "tplmode", "board", "tg", "tgnew", "tgadd", "hintgo", "th", "hintrm"]) if (el.dataset[k] !== undefined) return k;
+    for (const k of ["ed", "p", "id", "pe", "score", "tab", "unskip", "rmprep", "undo", "before", "found", "feature", "subs", "sub", "day", "ic", "tpl", "tpled", "tplnew", "tplmode", "board", "tg", "tgnew", "tgadd", "hintgo", "th", "hintrm", "askt", "askq"]) if (el.dataset[k] !== undefined) return k;
     if (el.id) return "#" + el.id;
     if (el.closest(".edf") && el.type === "submit") return "save task";
     if (el.closest("#boardBox") && el.type === "submit") return "save board";
@@ -68,13 +163,18 @@ function filmOf(pictures) {
   return Buffer.concat(out);
 }
 
-async function tour(browser, base, { name, viewport, lang, scheme, touch }) {
+async function tour(browser, base, { name, viewport, lang, scheme, touch, android }) {
   const github = hub(), CLOCK = Date.now(), seen = new Set(), used = new Set(), problems = [];
   let step = "", fresh;
   github.now = () => new Date(NOW.getTime() + Date.now() - CLOCK); // the pages' day
 
+  // The phone holds one browser, for the tour's own page. Every other device is a window here.
+  let onPhone = !!android;
   async function device(size, seed, on = browser, more = true) {
-    const context = await on.newContext({ viewport: size, colorScheme: scheme, hasTouch: touch, timezoneId: "Asia/Jerusalem", locale: "en-GB", reducedMotion: "reduce", serviceWorkers: "block" });
+    const real = onPhone;
+    onPhone = false;
+    const options = { viewport: size || (real ? null : PHONE), colorScheme: scheme, hasTouch: touch, timezoneId: "Asia/Jerusalem", locale: "en-GB", reducedMotion: "reduce", serviceWorkers: "block" };
+    const context = real ? await android.launchBrowser(options) : await on.newContext(options);
     const headers = { "access-control-allow-origin": "*", "access-control-allow-headers": "*", "access-control-allow-methods": "*" };
     await context.route("https://api.github.com/**", async (route) => {
       const q = route.request();
@@ -85,11 +185,15 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch }) {
       } catch (e) { await route.abort(); }
     });
     const page = await context.newPage();
-    page.setDefaultTimeout(5000);
+    page.setDefaultTimeout(real ? 20000 : 5000);
+    if (real) useFinger(page);
+    else if (touch) page.click = page.tap;
     await page.clock.install({ time: NOW });
     page.on("pageerror", (e) => problems.push(step + ": " + e.message));
     // The browser logs each refused or failed request; those are steps here.
-    page.on("console", (m) => { if (["error", "warning"].includes(m.type()) && !/Failed to load resource/.test(m.text())) problems.push(step + ": " + m.text()); });
+    // Playwright adds a stylesheet for a picture, which WebKit logs as refused by the page's policy. Chromium catches the app's own.
+    const tooling = (text) => BROWSER === "webkit" && /Refused to apply a stylesheet/.test(text);
+    page.on("console", (m) => { if (["error", "warning"].includes(m.type()) && !/Failed to load resource/.test(m.text()) && !tooling(m.text())) problems.push(step + ": " + m.text()); });
     await page.exposeFunction("usedControl", (c) => { used.add(c); });
     await page.addInitScript(watchControls);
     // Whether a browser keeps the data is its own choice, so a stand-in says no until it's asked.
@@ -122,7 +226,12 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch }) {
   const page = await device(viewport, SAMPLE);
   const data = (p = page) => p.evaluate(() => JSON.parse(localStorage.getItem("task-center.data") || "{}"));
   const until = async (what, ok) => {
-    for (let n = 0; n < 60; n++) { if (await ok()) return; await page.waitForTimeout(100); }
+    for (let n = 0; n < (android ? 200 : 60); n++) {
+      // A step may reload the page while it's being asked.
+      const yes = await Promise.resolve().then(ok).catch((e) => { if (!/context was destroyed|navigation/.test(e.message)) throw e; });
+      if (yes) return;
+      await page.waitForTimeout(100);
+    }
     throw new Error("never happened: " + what);
   };
   const text = (sel, p = page) => p.locator(sel).first().textContent();
@@ -168,6 +277,15 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch }) {
     await note(page);
     await page.click("#newsMore");
     await until("older versions", async () => (await page.locator("#newsList section").count()) === 10);
+    // No build to try: the switch goes back off, and the list says so. builds() below opens real ones.
+    await at("settings/about");
+    await page.click("#unrel");
+    await until("why the switch stays off", async () => !!(await text("#unrelMsg")).trim() && !(await page.isChecked("#unrel")) && (await page.isEnabled("#unrel")));
+    await note(page);
+    await at("settings/tests");
+    await page.click("#testAgain");
+    await until("an empty list that says so", async () => !!(await text("#testMsg")).trim() && (await page.locator("#testList li").count()) === 0);
+    await note(page);
     await at("");
     assert.ok(await page.isHidden("#news"), "the card stayed after its news was read");
     await page.reload();
@@ -180,6 +298,33 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch }) {
     await page.click("#newsClose");
     await until("the card gone", () => page.isHidden("#news"));
     assert.notStrictEqual(await seen(), "0.13.0");
+  });
+  if (android) it("keeps the field being typed in above the on-screen keyboard", async () => {
+    const seen = (sel) => page.evaluate((q) => {
+      const box = document.querySelector(q).getBoundingClientRect(), v = window.visualViewport;
+      return box.top >= v.offsetTop && box.bottom <= v.offsetTop + v.height + 1;
+    }, sel);
+    const room = () => page.evaluate(() => window.visualViewport.height < screen.height * 0.7);
+    try {
+      onScreenKeyboard(true);
+      await page.click("#addTask");
+      // The keyboard app was just switched on and may miss the first call: the field is tapped again.
+      let looks = 0;
+      await until("the keyboard and the page making room", async () => {
+        if (await room()) return keyboardShown();
+        if (++looks % 40 === 0) await page.click("#ed-title");
+      });
+      if (process.env.PICTURES) await android.screenshot({ path: path.join(process.env.PICTURES, name + "-keyboard.png") });
+      assert.ok(await seen("#ed-title"), "the title is behind the keyboard");
+      // The form is longer than what's left above the keyboard: its end is a scroll away.
+      await page.evaluate(() => document.querySelector(".edf [type=submit]").scrollIntoView({ block: "end", behavior: "instant" }));
+      await until("Add task above the keyboard", () => seen(".edf [type=submit]"));
+    } finally {
+      if (keyboardShown()) adb("shell", "input", "keyevent", "BACK");
+      onScreenKeyboard(false);
+    }
+    await until("the keyboard gone", async () => !(await room()));
+    await page.click("[data-ea=cancel]");
   });
   it("welcomes a new person once, and ticks off the first steps", async () => {
     const start = async (p) => p.evaluate(() => JSON.parse(localStorage.getItem("task-center.start") || "null"));
@@ -347,6 +492,108 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch }) {
       await page.click("[data-ea=cancel]");
       await until("the form gone", async () => !(await page.locator(".edf").count()));
     }
+  });
+  it("asks Claude from the top, a task and Today, and keeps question templates", async () => {
+    const SWITCHES = ["asktop", "asktask", "askbar", "addlink"], open = () => page.locator("#askBox[open]").count();
+    const kept = async () => Object.values(((await data()).meta.prefs || {}).asks || {});
+    const sent = async () => new URL(await page.getAttribute("#askGo", "href"));
+    await tab("today");
+    assert.ok((await page.isHidden("#askTop")) && (await page.isHidden("#askWrap")) && !(await page.locator("[data-askt]").count()), "off until switched on");
+    await at("#settings/features");
+    for (const k of SWITCHES) await page.click(`[data-feature=${k}]`);
+    await at("");
+    await page.click("#askTop");
+    assert.ok(await page.isDisabled("#askSave"), "nothing to save yet");
+    // Typing opens the list, and it says so when nothing fits.
+    await page.fill("#askQ", "zebra");
+    assert.ok((await page.isVisible("#askList .hint")) && !(await page.locator("[data-askpick]").count()));
+    assert.ok(await page.isEnabled("#askSave"));
+    await page.press("#askQ", "Escape");
+    assert.ok((await page.isHidden("#askList")) && (await open()), "Escape closes the list first");
+    await page.fill("#askQ", "");
+    await page.click("#askMore");
+    const all = await page.locator("[data-askpick]").count();
+    assert.strictEqual(all, 4);
+    const day = await text("[data-askpick=day]");
+    await page.click("[data-askpick=day]");
+    assert.strictEqual(await page.inputValue("#askQ"), day);
+    assert.ok((await page.inputValue("#askM")) && (await page.isDisabled("#askSave")), "an unchanged template");
+    // The link holds exactly what's shown.
+    const url = await sent();
+    assert.strictEqual(url.origin + url.pathname, "https://claude.ai/new");
+    assert.strictEqual(url.searchParams.get("q"), (await Promise.all(["#askQ", "#askM", "#askT"].map((x) => page.inputValue(x)))).join("\n\n"));
+    assert.ok((await page.inputValue("#askT")).includes("Lab report 1") && (await page.inputValue("#askT")).includes("#add?title="));
+    await page.fill("#askT", "Only this & that");
+    assert.ok((await sent()).searchParams.get("q").endsWith("\n\nOnly this & that"));
+    // A changed message updates that template; Undo, then a new question makes a new one.
+    await page.fill("#askM", "Leave an hour for lunch");
+    await page.click("#askSave");
+    await until("updated", async () => (await kept()).length === 1 && (await kept())[0].m === "Leave an hour for lunch");
+    await until("grey again", () => page.isDisabled("#askSave"));
+    await page.click("#askUndo");
+    await until("undone", async () => !(await kept()).length);
+    await page.fill("#askQ", "מה עם <b>מחר</b>?");
+    await page.click("#askSave");
+    await until("a new template", async () => (await kept()).some((a) => a.q === "מה עם <b>מחר</b>?" && a.m === "Leave an hour for lunch"));
+    // Picking one over a message written here can be undone.
+    await page.fill("#askM", "mine");
+    await page.fill("#askQ", day.slice(0, 4));
+    await page.press("#askQ", "ArrowDown");
+    await page.press("#askQ", "Enter");
+    assert.notStrictEqual(await page.inputValue("#askM"), "mine");
+    await page.click("#askUndo");
+    assert.strictEqual(await page.inputValue("#askM"), "mine");
+    await page.fill("#askQ", "מה עם <b>מחר</b>?");
+    await page.click("#askGone");
+    await until("removed", async () => !(await kept()).length);
+    await page.click("#askCopy");
+    await until("copied or told why not", () => text("#askMsg"));
+    await page.click("#askClose");
+    assert.ok(!(await open()));
+    // From one task, with only that task, and its own templates.
+    await page.click("[data-askt=o1]");
+    const one = await page.inputValue("#askT");
+    assert.ok(one.includes("electricity") && !one.includes("Lab report 1"));
+    await page.click("#askMore");
+    assert.strictEqual(await page.locator("[data-askpick]").count(), 3);
+    await page.click("[data-askpick=split]");
+    await page.click("#askClose");
+    // From Today's bar: typed, and a ready one.
+    await page.fill("#askText", "Is it a busy week?");
+    await page.click("#askBar [type=submit]");
+    assert.strictEqual(await page.inputValue("#askQ"), "Is it a busy week?");
+    await page.click("#askClose");
+    await page.click("[data-askq] >> nth=0");
+    assert.ok((await page.inputValue("#askM")) && (await page.isDisabled("#askSave")));
+    await page.click("#askClose");
+  });
+  it("fills the add form from a link, never adds by itself, and does nothing when that's off", async () => {
+    const link = (q) => at("#add?" + q), n = async () => Object.keys((await data()).items).length, before = await n();
+    await link("title=" + encodeURIComponent("Dentist <img src=x>") + "&date=2027-01-05&time=10:30&category=Health&board=other&tag=Errand&priority=2&note=" + encodeURIComponent("Bring the form") + "&link=https%3A%2F%2Fexample.com");
+    await until("the form", () => page.isVisible(".edf .says"));
+    for (const [k, v] of Object.entries({ title: "Dentist <img src=x>", date: "2027-01-05", time: "10:30", course: "Health", place: "other", note: "Bring the form", url: "https://example.com" })) assert.strictEqual(await page.inputValue("#ed-" + k), v, k);
+    assert.strictEqual(await page.getAttribute(".epr [data-p='2']", "aria-pressed"), "true");
+    assert.ok(!(await page.evaluate(() => location.hash)) && (await n()) === before, "only filled in");
+    // Another link doesn't replace a form that's open.
+    await link("title=Other");
+    await page.waitForTimeout(100);
+    assert.strictEqual(await page.inputValue("#ed-title"), "Dentist <img src=x>");
+    await save();
+    await until("added", async () => (await n()) === before + 1);
+    await until("the form gone", async () => !(await page.locator(".edf").count()));
+    await link("title=X&date=2027-02-31");
+    await until("says what it left out", async () => (await text(".says")).length > 60);
+    assert.strictEqual(await page.inputValue("#ed-date"), "");
+    await page.click("[data-ea=cancel]");
+    await until("the form gone", async () => !(await page.locator(".edf").count()));
+    await at("#settings/features");
+    for (const k of ["asktop", "asktask", "askbar", "addlink"]) await page.click(`[data-feature=${k}]`);
+    await at("");
+    await link("title=Dentist");
+    await until("says links are off", () => page.isVisible("#linkOff"));
+    assert.strictEqual(await page.locator(".edf").count(), 0);
+    await page.click("#linkClose");
+    assert.ok(await page.isHidden("#linkOff"));
   });
   it("repeats a task: a tick moves it on, and undo brings it back", async () => {
     await page.click("[data-ed=o1]");
@@ -835,7 +1082,7 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch }) {
     }, [n, of]));
     await p.waitForTimeout(80);
     const at = await p.evaluate(() => { const box = document.querySelector(".gbox").getBoundingClientRect(), ring = document.querySelector(".gring").getBoundingClientRect(); return { box: [box.left, box.top, innerWidth - box.right, innerHeight - box.bottom], ring: [ring.top, innerHeight - ring.bottom], over: ring.height < innerHeight / 2 && box.top < ring.bottom && box.bottom > ring.top }; });
-    assert.ok(at.box.every((x) => x >= -1) && at.ring[1] < viewport.height && at.ring[0] < viewport.height && !at.over, `step ${n}: ${JSON.stringify(at)}`);
+    assert.ok(at.box.every((x) => x >= -1) && at.ring[1] < (viewport || PHONE).height && at.ring[0] < (viewport || PHONE).height && !at.over, `step ${n}: ${JSON.stringify(at)}`);
   };
   it("shows one page for all boards, opens a board from its tile, and renames and hides from Settings", async () => {
     await page.click(".addb");
@@ -1286,7 +1533,7 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch }) {
     await at("#settings/features");
     for (const k of ["idleon", "courses", "tracker"]) await flip(k);
     for (const k of ["exams", "lectures", "repeat", "subbar", "subtasks"]) { await flip(k); await flip(k); }
-    await until("all back on", async () => Object.entries((await data()).meta.prefs.features).every(([k, on]) => on || ["tplbar", "tpltype", "tagtype", "boardpage"].includes(k)));
+    await until("all back on", async () => Object.entries((await data()).meta.prefs.features).every(([k, on]) => on || ["tplbar", "tpltype", "tagtype", "boardpage", "asktop", "asktask", "askbar", "addlink"].includes(k)));
     assert.deepStrictEqual((await data()).items, before);
   });
   it("says why it can't connect: no token, a refused one, no network, a wrong or public repo", async () => {
@@ -1328,11 +1575,12 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch }) {
     const code = jsQR(new Uint8ClampedArray(png.data), png.width, png.height);
     assert.ok(code, "no QR code could be read off the screen");
     assert.strictEqual(code.data, await page.inputValue("#shareLink"));
-    await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+    // Only Chromium lets a test read the clipboard.
+    if (BROWSER === "chromium") await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
     await page.click("#shareCopy");
     await until("copied", () => text("#shareMsg"));
-    assert.strictEqual(await page.evaluate(() => navigator.clipboard.readText()), code.data);
-    phone = await device({ width: 390, height: 844 }, "");
+    if (BROWSER === "chromium") assert.strictEqual(await page.evaluate(() => navigator.clipboard.readText()), code.data);
+    phone = await device(PHONE, "");
     await phone.goto(code.data);
     await until("the link read", async () => (await phone.inputValue("#ghToken")) === TOKEN);
     assert.ok(!(await phone.evaluate(() => location.href)).includes("github_"), "the token is still in the address");
@@ -1597,7 +1845,7 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch }) {
     await page.click("#repPost");
     await page.click("#repWith");
     await until("told to paste it", () => text("#repMsg"));
-    assert.match(await page.evaluate(() => navigator.clipboard.readText()), /^<!-- task-center-log -->\n```\nActivity, newest first[\s\S]*opened the app[\s\S]*```$/);
+    if (BROWSER === "chromium") assert.match(await page.evaluate(() => navigator.clipboard.readText()), /^<!-- task-center-log -->\n```\nActivity, newest first[\s\S]*opened the app[\s\S]*```$/);
     assert.ok(!/opened the app/.test(new URL(await page.evaluate(() => window.opened)).searchParams.get("body")), "the log is in the issue's own text");
     await page.click("#repPost");
     await page.click("#repWithout");
@@ -1647,7 +1895,7 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch }) {
       console.log("  ok - " + name + ": " + what);
     } catch (e) {
       failed++;
-      console.log("  FAIL - " + name + ": " + what + "\n    " + String(e.message).split("\n").slice(0, 4).join("\n    "));
+      console.log("  FAIL - " + name + ": " + what + "\n    " + String(e.message).split("\n").slice(0, BROWSER === "android" ? 16 : 4).join("\n    ") + inFront());
     }
     if (process.env.PICTURES) await page.screenshot({ path: path.join(process.env.PICTURES, name + "-" + String(n + 1).padStart(2, "0") + ".png") });
   }
@@ -1661,7 +1909,7 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch }) {
 // A release lands while the app is in use. The server says to keep files for
 // ten minutes, as GitHub Pages does, and turns the service worker on, which
 // the app does only over https.
-async function newRelease(browser) {
+async function newRelease(browser, android) {
   let version = "1.0.0", hold = null, release = null;
   const server = http.createServer(async (q, r) => {
     if (hold && q.url.startsWith("/sw.js")) await hold;
@@ -1676,14 +1924,34 @@ async function newRelease(browser) {
   });
   await new Promise((done) => server.listen(0, "127.0.0.1", done));
   let bad = 0;
-  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, reducedMotion: "reduce" });
+  if (android) reach(server);
+  const context = android ? await android.launchBrowser({ reducedMotion: "reduce", hasTouch: true }) : await browser.newContext({ viewport: PHONE, reducedMotion: "reduce" });
   const page = await context.newPage();
+  if (android) useFinger(page);
   page.setDefaultTimeout(10000);
+  // Which version the page runs, and how far the next one got.
+  const state = () => page.evaluate(async () => {
+    const reg = await navigator.serviceWorker.getRegistration(), of = (w) => (w ? w.state : "none");
+    return "Runs " + document.getElementById("version").textContent + ", bar " + (document.getElementById("update").hidden ? "hidden" : "shown") + ", " + location.hash
+      + ", installing " + of(reg.installing) + ", waiting " + of(reg.waiting) + ", active " + of(reg.active) + ", stored " + (await caches.keys()).join(" ");
+  }).catch((e) => e.message.split("\n")[0]);
   const check = async (what, run) => {
     try { await run(); console.log("  ok - release: " + what); }
-    catch (e) { bad++; console.log("  FAIL - release: " + what + "\n    " + String(e.message).split("\n").slice(0, 4).join("\n    ")); }
+    catch (e) { bad++; console.log("  FAIL - release: " + what + "\n    " + String(e.message).split("\n").slice(0, BROWSER === "android" ? 16 : 4).join("\n    ") + "\n    " + await state() + inFront()); }
   };
   const shown = (v) => page.waitForFunction((x) => { const el = document.getElementById("version"); return el && el.textContent.includes(x); }, v);
+  // By itself, except on the slow virtual phone: Chrome can put the new version
+  // off there, and then the bar has to bring it.
+  const arrives = async (v) => {
+    if (!android) return shown(v);
+    for (const end = Date.now() + 60000; ;) {
+      const now = await page.evaluate(() => ({ v: document.getElementById("version").textContent, bar: !document.getElementById("update").hidden })).catch(() => ({ v: "" }));
+      if (now.v.includes(v)) return;
+      if (Date.now() > end) throw new Error("still " + now.v);
+      if (now.bar) await page.click("#updateBtn").catch(() => { /* it was loading already */ });
+      await page.waitForTimeout(500);
+    }
+  };
   // The app's own clock, moved on so its timers fire.
   const later = (minutes) => page.clock.fastForward(minutes * 60000);
   const url = "http://127.0.0.1:" + server.address().port + "/";
@@ -1709,7 +1977,8 @@ async function newRelease(browser) {
     assert.ok(await page.isHidden("#update"));
     assert.ok((await page.textContent("#newsName")).includes("1.1.0") && (await page.isVisible("#news")), "nothing says it was updated");
   });
-  await check("a reload from the cache says it's loading, on a slow computer too", async () => {
+  // Only Chromium can be slowed down.
+  if (BROWSER !== "webkit") await check("a reload from the cache says it's loading, on a slow computer too", async () => {
     await page.addInitScript(() => requestAnimationFrame(function look() {
       const note = document.getElementById("loading");
       if (note && !note.hidden) sessionStorage.setItem("noted", "1");
@@ -1733,13 +2002,15 @@ async function newRelease(browser) {
     await page.evaluate(() => { const now = Date.now() + 2 * 60000; Date.now = () => now; window.dispatchEvent(new Event("focus")); });
     await page.click("#updateClose");
     assert.ok(await page.isHidden("#update"));
-    await page.reload();
-    await shown("1.2.0");
+    await shown("1.1.0");
+    // Until it's asked for, whatever the page still loads is the old version's.
+    const app = await page.evaluate(async () => (await fetch("src/app.js?v=1.1.0", { cache: "reload" })).text());
+    assert.ok(app.includes('"1.1.0"'), "the old page got the new version's files");
   });
   await check("opening the app after a release brings it by itself when nothing was touched", async () => {
     version = "1.3.0";
     await page.reload();
-    await shown("1.3.0");
+    await arrives("1.3.0");
     assert.ok(await page.isHidden("#update"));
   });
   await check("a page in use isn't loaded again by itself", async () => {
@@ -1757,7 +2028,7 @@ async function newRelease(browser) {
   });
   await check("the add form opened from the icon's shortcut stays open", async () => {
     await page.reload();
-    await shown("1.4.0");
+    await arrives("1.4.0");
     version = "1.5.0";
     hold = new Promise((go) => { release = go; });
     await page.goto("about:blank");
@@ -2066,16 +2337,34 @@ async function builds(browser) {
   });
   await new Promise((done) => server.listen(0, "127.0.0.1", done));
   const base = "http://127.0.0.1:" + server.address().port + "/";
-  const browser = await chromium.launch();
+  const browser = await (BROWSER === "webkit" ? webkit : chromium).launch();
   // `node test/browser.js phone release` runs only those.
   const only = process.argv.slice(2), wanted = (name) => !only.length || only.includes(name);
-  const bad = await Promise.all([
-    wanted("computer") && tour(browser, base, { name: "computer", viewport: { width: 1280, height: 860 }, lang: "", scheme: "dark" }),
-    wanted("phone") && tour(browser, base, { name: "phone", viewport: { width: 390, height: 844 }, lang: "he", scheme: "light", touch: true }),
-    wanted("release") && newRelease(browser),
-    wanted("reload") && reload(browser, base),
-    wanted("builds") && builds(browser),
-  ]);
+  let bad;
+  if (BROWSER === "android") {
+    // One phone, so one after the other.
+    const [android] = await _android.devices();
+    reach(server);
+    bad = [];
+    for (const how of [{ name: "phone", lang: "he", scheme: "light" }, { name: "phone-english", lang: "", scheme: "dark" }]) {
+      if (!wanted(how.name)) continue;
+      cleanChrome();
+      bad.push(await tour(browser, base, { ...how, viewport: null, touch: true, android }));
+    }
+    cleanChrome();
+    if (wanted("release")) bad.push(await newRelease(browser, android));
+    await android.close();
+  } else {
+    bad = await Promise.all([
+      wanted("computer") && tour(browser, base, { name: "computer", viewport: { width: 1280, height: 860 }, lang: "", scheme: "dark" }),
+      wanted("phone") && tour(browser, base, { name: "phone", viewport: PHONE, lang: "he", scheme: "light", touch: true }),
+      wanted("release") && newRelease(browser),
+      // It films the page the way only Chromium can.
+      BROWSER !== "webkit" && wanted("reload") && reload(browser, base),
+      // Its stand-in for GitHub's files answers a service worker, which only Chromium lets a test do.
+      BROWSER !== "webkit" && wanted("builds") && builds(browser),
+    ]);
+  }
   await browser.close();
   server.close();
   if (bad.some(Boolean)) process.exitCode = 1;

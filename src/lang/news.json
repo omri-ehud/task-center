@@ -1,4 +1,19 @@
 {
+ "Ask Claude, off until you switch it on in Settings: a button at the top, one on each task, or a bar on Today. You see and can change the text, then Claude opens with it filled in.": {
+  "en": "Ask Claude: opens Claude with your tasks and a question you can change first. Switch it on in Settings.",
+  "he": "שאלות ל־Claude: פותחות את Claude עם המשימות ועם שאלה שאפשר לשנות קודם. מדליקים בהגדרות."
+ },
+ "Templates for your questions to Claude: a list opens as you type, and Save keeps the question and its message.": {
+  "he": "תבניות לשאלות ל־Claude: רשימה נפתחת תוך כדי הקלדה, ו״שמירה״ שומרת את השאלה ואת ההודעה שלה."
+ },
+ "Links that fill in a new task, off until you switch them on. You check the task and press Add task yourself.": {
+  "en": "Links that fill in a task: you check it and press Add task yourself. Switch them on in Settings.",
+  "he": "קישורים שממלאים משימה: בודקים אותה ולוחצים על ״הוספת משימה״ לבד. מדליקים בהגדרות."
+ },
+ "Right after an update, the app could load a mix of the old and new versions. Now the new one waits for Reload, or loads by itself when the app was just opened.": {
+  "en": "Cleaner updates: a new version waits for Reload, so it never mixes with the old one.",
+  "he": "עדכונים נקיים יותר: גרסה חדשה מחכה לטעינה מחדש, כך שהיא אף פעם לא מתערבבת בישנה."
+ },
  "\"Add another device\" shows its QR code. The setup link was too long for one, so it is shorter now.": {
   "he": "״הוספת מכשיר נוסף״ מציג את קוד ה־QR. הקישור היה ארוך מדי, ועכשיו הוא קצר יותר."
  },
@@ -106,10 +121,6 @@
  "Reporting and Debugging: the report also says what the app did in the last three days, such as syncing or going offline. It never holds a task's name, and a checkbox leaves it out.": {
   "en": "A fuller report: it also says what the app did in the last three days, never a task's name.",
   "he": "דיווח מלא יותר: הוא כולל גם מה האפליקציה עשתה בשלושת הימים האחרונים, ואף פעם לא שם של משימה."
- },
- "Right after an update, the app could load a mix of the old and new versions. Now the new one waits for Reload, or for the app to be closed.": {
-  "en": "Cleaner updates: a new version waits for Reload, so it never mixes with the old one.",
-  "he": "עדכונים נקיים יותר: גרסה חדשה מחכה לטעינה מחדש, כך שהיא אף פעם לא מתערבבת בישנה."
  },
  "Scan the code, in Settings: connect a phone by pointing its camera at the code on your computer. The camera's picture never leaves the phone.": {
   "en": "Scan the code: connect a phone by pointing its camera at the code on your computer.",
