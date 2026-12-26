@@ -1456,6 +1456,12 @@ a.act {
 #hisFilters[hidden] {
   display: none;
 }
+#hisFilt .ic {
+  transition: rotate 0.2s;
+}
+#hisFilt[aria-expanded="true"] .ic {
+  rotate: 180deg;
+}
 #hisList .xsh {
   align-items: center;
   margin-top: 26px;

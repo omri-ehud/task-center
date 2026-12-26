@@ -266,12 +266,16 @@
       <div class="wrap">
         <p id="hisOff" data-t>Earlier versions come from your private repo. Connect sync in Settings, and every change from then on shows here.</p>
         <div id="hisOn" hidden>
+          <div class="stack">
+            <label><span data-t>Search the changes</span><input type="search" id="hisFind" dir="auto" autocomplete="off" /></label>
+          </div>
           <div class="eq">
-            <button class="act" type="button" id="hisFilt" aria-expanded="false" aria-controls="hisFilters" data-t>Filter</button
+            <button class="act" type="button" id="hisFilt" aria-expanded="false" aria-controls="hisFilters">
+              <span id="hisFiltText" data-t>Advanced Filter</span>
+              <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg></button
             ><button class="act" type="button" id="hisClear" hidden data-t>Clear filters</button>
           </div>
           <div id="hisFilters" class="stack" hidden>
-            <label class="ew"><span data-t>Search the changes</span><input type="search" id="hisFind" dir="auto" autocomplete="off" /></label>
             <label><span data-t>Board</span><select id="hisBoard"></select></label>
             <label><span data-t>Type</span><select id="hisType"></select></label>
             <label><span data-t>Course</span><select id="hisCourse"></select></label>

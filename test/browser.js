@@ -794,9 +794,12 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch }) {
   it("finds a change by text, board, type, course and day", async () => {
     const rows = page.locator("#hisList .li"), every = await rows.count();
     const fewer = (what) => until(what, async () => (await rows.count()) > 0 && (await rows.count()) < every);
-    await page.click("#hisFilt");
+    ok(await page.isVisible("#hisFind"), "the search bar is always there");
+    ok(!(await page.isVisible("#hisBoard")), "the other filters wait behind Advanced Filter");
+    if (process.env.PICTURES) await page.screenshot({ path: path.join(process.env.PICTURES, name + "-history-closed.png") });
     await page.fill("#hisFind", "לבוחן");
     await fewer("found by its text");
+    await page.click("#hisFilt");
     await page.selectOption("#hisBoard", "other");
     await page.selectOption("#hisCourse", "Physics");
     await page.selectOption("#hisType", "task");

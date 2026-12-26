@@ -125,9 +125,10 @@
         $(id).replaceChildren(new Option(all, ""), ...list.map(([k, n]) => new Option(n, k)));
         $(id).value = m.has(was) ? was : "";
       }
-      const n = narrowed() + ($("hisDay").value ? 1 : 0);
-      $("hisFilt").textContent = n ? t("Filter ({n})", { n }) : t("Filter");
-      $("hisClear").hidden = !n;
+      // The count is of what the closed panel would hide; the search bar shows itself.
+      const { text, ...rest } = wanted(), n = [...Object.values(rest), $("hisDay").value].filter(Boolean).length;
+      $("hisFiltText").textContent = n ? t("Advanced Filter ({n})", { n }) : t("Advanced Filter");
+      $("hisClear").hidden = !n && !text;
     }
 
     // ---- The list ----
@@ -285,7 +286,6 @@
       const on = $("hisFilters").hidden;
       $("hisFilters").hidden = !on;
       $("hisFilt").setAttribute("aria-expanded", on);
-      if (on) $("hisFind").focus();
     });
     const filtered = () => { if (drawChanges() < ENOUGH && more && narrowed() && !busy) look(); };
     let typing = 0;
