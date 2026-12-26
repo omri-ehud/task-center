@@ -201,8 +201,9 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
       // Stands in for the device's share menu, which this browser may not have.
       navigator.canShare = () => true;
       navigator.share = async ({ files: [f] }) => { window.shared = { name: f.name, text: await f.text() }; };
-      navigator.storage.persisted = async () => !!localStorage.getItem("kept");
-      navigator.storage.persist = async () => { localStorage.setItem("kept", 1 + Number(localStorage.getItem("kept"))); return true; };
+      // On the prototype: WebKit can drop navigator.storage and make it anew, without what was set on it.
+      StorageManager.prototype.persisted = async () => !!localStorage.getItem("kept");
+      StorageManager.prototype.persist = async () => { localStorage.setItem("kept", 1 + Number(localStorage.getItem("kept"))); return true; };
     });
     await page.addInitScript(([code, l, rest]) => {
       if (localStorage.getItem("seeded")) return;
