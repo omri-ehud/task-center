@@ -14,7 +14,7 @@
 // The words in an event's description are how the Claude skills find it, so
 // they never make a second one. They're agreed with the skills: don't reword.
 (function () {
-  const RULE = { daily: "FREQ=DAILY", weekly: "FREQ=WEEKLY", "2weeks": "FREQ=WEEKLY;INTERVAL=2", monthly: "FREQ=MONTHLY", yearly: "FREQ=YEARLY" };
+  const { RULE, ruleOf } = typeof module !== "undefined" && module.exports ? require("./repeat.js") : window.TaskCenter.repeat;
   const SITTING = { א: "a", ב: "b", ג: "c", מ: "m" };
 
   function tagOf(id, raw, moed) {
@@ -30,18 +30,13 @@
     const at = new Date(Date.UTC(y, m - 1, d + (days || 0), h, mi + (minutes || 0))).toISOString().replace(/[-:]/g, "");
     return due.length > 10 ? at.slice(0, 15) : at.slice(0, 8);
   }
-  function ruleOf(repeat, due) {
-    const day = +due.slice(8, 10);
-    // The 31st is the last day of a shorter month, as it is in the app.
-    return "RRULE:" + RULE[repeat] + (repeat === "monthly" && day > 28 ? ";BYMONTHDAY=" + [28, 29, 30, 31].filter((d) => d <= day).join(",") + ";BYSETPOS=-1" : "");
-  }
   // Google Calendar with the event filled in. `starts`: it begins at `due` and takes an hour, as an appointment
   // does. Anything else with a time is due by then, so it's half an hour that ends there and leaves the time free.
   function newEvent({ title, due, starts, note, url, repeat, tag, zone }) {
     const dates = due.length <= 10 ? [googleTime(due), googleTime(due, 0, 1)] : starts ? [googleTime(due), googleTime(due, 60)] : [googleTime(due, -30), googleTime(due)];
     const q = new URLSearchParams({ action: "TEMPLATE", text: title, dates: dates.join("/"), details: [(note || "").slice(0, 500), url, signOf(tag)].filter(Boolean).join("\n\n"), crm: starts ? "BUSY" : "AVAILABLE" });
     if (zone && due.length > 10) q.set("ctz", zone);
-    if (RULE[repeat]) q.set("recur", ruleOf(repeat, due));
+    if (RULE[repeat]) q.set("recur", "RRULE:" + ruleOf({ due, repeat }));
     return "https://calendar.google.com/calendar/render?" + q;
   }
 

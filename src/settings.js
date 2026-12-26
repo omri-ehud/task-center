@@ -201,41 +201,9 @@
     twice("ghOff", t("Press again to disconnect"), () => sync.disconnect());
 
     // ---- Boards ----
-    const savePrefs = (change) => store.doc("meta/prefs").set({ ...((store.all().meta || {}).prefs || {}), ...change });
     const drawBoards = () => { $("boardList").innerHTML = tasks.boardRows(); };
     store.collection("items").onSnapshot(drawBoards);
     store.doc("meta/prefs").onSnapshot(drawBoards);
-
-    // ---- Features ----
-    function drawFeatures() {
-      const box = $("featurePrefs"), at = box.contains(document.activeElement) ? document.activeElement.dataset.feature : "";
-      box.replaceChildren(...tasks.features().map((f) => {
-        const row = document.createElement("label"), on = document.createElement("input"), name = document.createElement("b");
-        row.className = "swl";
-        on.className = "sw";
-        on.type = "checkbox";
-        on.checked = f.on;
-        on.disabled = f.locked;
-        on.dataset.feature = f.key;
-        on.addEventListener("change", () => {
-          const now = ((store.all().meta || {}).prefs || {}).features || {};
-          savePrefs({ features: { ...now, [f.key]: on.checked } });
-        });
-        name.textContent = f.name;
-        const words = document.createElement("span");
-        words.append(name);
-        if (f.note) {
-          const note = document.createElement("small");
-          note.textContent = f.note;
-          words.append(note);
-        }
-        row.append(words, on);
-        return row;
-      }));
-      if (at) box.querySelector(`[data-feature="${at}"]`).focus();
-    }
-    for (const id of ["prefs", "run"]) store.doc("meta/" + id).onSnapshot(drawFeatures);
-    store.collection("items").onSnapshot(drawFeatures);
 
     // ---- Looks ----
     $("setLang").replaceChildren(new Option(t("Same as this device"), ""), ...i18n.list().map((l) => new Option(l.name, l.code)));
