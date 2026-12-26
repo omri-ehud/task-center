@@ -1,11 +1,45 @@
 // A stand-in for GitHub that keeps commits in memory and refuses a stale one
-// as GitHub does: one repo, me/data. h.fetch answers like fetch(); set
+// as GitHub does: one repo, me/data, and the gists of a town. h.fetch answers like fetch(); set
 // h.online or h.refuse to see the app without a network or with a bad token.
 const crypto = require("crypto");
 
 const shaOf = (s) => crypto.createHash("sha1").update("blob " + Buffer.byteLength(s) + "\0" + s).digest("hex");
 
-function hub({ isPrivate = true, start = { "README.md": "hi" } } = {}) {
+// GitHub's people and gists, which hubs that share one `town` see alike: anyone
+// can read a gist whose id they have, and only its owner changes it. In
+// town.refuse are the people whose token may not touch gists.
+function town(names) {
+  const t = { gists: {}, refuse: new Set(), writes: 0 };
+  let n = 0;
+  const reply = (status, body, etag) => ({ ok: status < 300, status, headers: { get: (k) => (/etag/i.test(k) ? etag || null : null) }, json: async () => body, text: async () => JSON.stringify(body) });
+  const show = (g) => ({ id: g.id, public: g.public, owner: { login: g.owner }, files: g.files });
+  const user = (login) => ({ login, name: names[login] });
+  t.answer = (url, method, body, me) => {
+    const p = url.replace("https://api.github.com", "").split("?")[0], b = body && JSON.parse(body);
+    let m;
+    if (p === "/user") return reply(200, user(me));
+    if ((m = /^\/users\/([\w-]+)(\/gists)?$/.exec(p))) {
+      const login = Object.keys(names).find((x) => x.toLowerCase() === m[1].toLowerCase());
+      if (!login) return reply(404, {});
+      return m[2] ? reply(200, Object.values(t.gists).filter((g) => g.public && g.owner === login).map(show)) : reply(200, user(login));
+    }
+    if (!(m = /^\/gists(?:\/(\w+))?$/.exec(p))) return null;
+    if (method !== "GET" && t.refuse.has(me)) return reply(403, { message: "Resource not accessible by personal access token" });
+    const put = (g) => { for (const [f, x] of Object.entries(b.files)) g.files[f] = { content: x.content, truncated: false }; g.v = ++n; t.writes++; return show(g); };
+    if (method === "POST") {
+      const id = "gist" + ++n;
+      return reply(201, put((t.gists[id] = { id, owner: me, public: b.public, files: {} })));
+    }
+    const g = t.gists[m[1]];
+    if (!g || (method !== "GET" && g.owner !== me)) return reply(404, {});
+    if (method === "DELETE") { delete t.gists[g.id]; return reply(204, null); }
+    return method === "PATCH" ? reply(200, put(g)) : reply(200, show(g), "v" + g.v);
+  };
+  return t;
+}
+
+function hub({ isPrivate = true, start = { "README.md": "hi" }, me = "me", town: at = town({ me: "Me" }) } = {}) {
+  const gists = (url, method, body) => at.answer(url, method, body, me);
   const h = { blobs: {}, trees: {}, commits: {}, head: null, online: true, writes: 0, refuse: false, isPrivate, before: null, staleHead: null, now: () => new Date() };
   let n = 0;
   const id = (p) => p + (++n);
@@ -23,9 +57,10 @@ function hub({ isPrivate = true, start = { "README.md": "hi" } } = {}) {
   const reply = (status, body) => ({ ok: status < 300, status, headers: { get: () => null }, json: async () => body, text: async () => JSON.stringify(body) });
   h.fetch = async (url, { method, body }) => {
     if (!h.online) throw new Error("no network");
+    const g = gists(url, method, body);
+    if (g && !h.refuse) return g;
     const p = url.replace("https://api.github.com", ""), b = body && JSON.parse(body), rest = p.replace("/repos/me/data", "");
     if (h.refuse) return reply(401, { message: "Bad credentials" });
-    if (p === "/user") return reply(200, { login: "me" });
     if (p === "/repos/me/data") return reply(200, { private: h.isPrivate, default_branch: "main" });
     if (!p.startsWith("/repos/me/data/")) return reply(404, {});
     if (method === "GET") {
@@ -56,4 +91,4 @@ function hub({ isPrivate = true, start = { "README.md": "hi" } } = {}) {
   return h;
 }
 
-module.exports = { hub };
+module.exports = { hub, town };

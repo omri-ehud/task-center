@@ -32,9 +32,10 @@
   }
   // Google Calendar with the event filled in. `starts`: it begins at `due` and takes an hour, as an appointment
   // does. Anything else with a time is due by then, so it's half an hour that ends there and leaves the time free.
+  // No tag: the skills don't know the task (a group board's), so they have nothing to find.
   function newEvent({ title, due, starts, note, url, repeat, tag, zone }) {
     const dates = due.length <= 10 ? [googleTime(due), googleTime(due, 0, 1)] : starts ? [googleTime(due), googleTime(due, 60)] : [googleTime(due, -30), googleTime(due)];
-    const q = new URLSearchParams({ action: "TEMPLATE", text: title, dates: dates.join("/"), details: [(note || "").slice(0, 500), url, signOf(tag)].filter(Boolean).join("\n\n"), crm: starts ? "BUSY" : "AVAILABLE" });
+    const q = new URLSearchParams({ action: "TEMPLATE", text: title, dates: dates.join("/"), details: [(note || "").slice(0, 500), url, tag && signOf(tag)].filter(Boolean).join("\n\n"), crm: starts ? "BUSY" : "AVAILABLE" });
     if (zone && due.length > 10) q.set("ctz", zone);
     if (RULE[repeat]) q.set("recur", "RRULE:" + ruleOf({ due, repeat }));
     return "https://calendar.google.com/calendar/render?" + q;

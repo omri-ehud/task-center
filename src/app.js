@@ -2,7 +2,7 @@
 // the head; keel's files (src/keel/) load before this,
 // then the app's own: merge.js, store.js, sync.js, tasks.js, settings.js, welcome.js.
 (function () {
-  const APP_VERSION = "0.28.0";
+  const APP_VERSION = "0.30.0";
   const K = window.Keel, TC = window.TaskCenter;
   const { $ } = TC.dom;
 
@@ -19,10 +19,10 @@
   //
   // Opening the app right after a release starts the old files and gets the
   // new ones a moment later. If nothing was touched by then, the page loads
-  // again by itself. A link that connects sync or opens the add form has
+  // again by itself. A link that connects sync, opens the add form or shares a board has
   // been used up by then, so those pages get the bar.
   const CHECK_EVERY = 300000, CHECK_AGAIN = 60000, JUST_OPENED = 15000, TAKES_OVER = 2000;
-  const opened = Date.now(), plainStart = !/^#(add|connect)/.test(location.hash);
+  const opened = Date.now(), plainStart = !/^#(add|connect|join)/.test(location.hash);
   let touched = false;
   for (const type of ["pointerdown", "keydown", "input", "wheel"]) {
     window.addEventListener(type, () => { touched = true; }, { capture: true, once: true, passive: true });
@@ -139,7 +139,9 @@
     keepData(store);
     const sync = TC.createSync({ store });
     TC.startMenus({ motion, place: K.place });
-    const tasks = TC.startTasks({ i18n, motion, moves: TC.createMoves({ motion }), store, expect: sync.expect });
+    const groups = TC.createGroups({ store, sync });
+    const tasks = TC.startTasks({ i18n, motion, moves: TC.createMoves({ motion }), groups, expect: sync.expect });
+    TC.startSharing({ i18n, motion, groups, sync, tasks });
     const settings = TC.startSettings({ i18n, motion, store, sync, theme, tasks, version: APP_VERSION });
     TC.startTransfer({ i18n, store, sync, tasks });
     TC.startHistory({ i18n, store, sync, tasks });

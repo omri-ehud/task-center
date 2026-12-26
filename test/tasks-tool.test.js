@@ -197,6 +197,17 @@ test("through git: a commit another device beat is made again on top, and a newe
   await assert.rejects(main(["read", "--repo", b]), (e) => e.kind === "tooold");
 });
 
+test("the keys to group boards are never shown, and stay when a run is written", async () => {
+  const groups = { login: "dana", pair: ["public", "SECRET"], boards: { bflat: { keys: ["SECRET"] } } };
+  const h = start({ items: { a: { title: "A" } }, meta: { groups, prefs: { x: 1 }, run: { at: "2026-12-28" } } });
+  assert.deepStrictEqual(await run(h, "get", "meta"), { prefs: { x: 1 }, run: { at: "2026-12-28" } });
+  assert.strictEqual(await run(h, "get", "meta/groups"), null);
+  assert.ok(!JSON.stringify(await run(h, "read")).includes("SECRET"));
+  await apply(h, [{ op: "merge", path: "meta/run", data: { at: "2026-12-29" } }]);
+  assert.deepStrictEqual(h.tasks("meta"), { groups, prefs: { x: 1 }, run: { at: "2026-12-29" } });
+  await assert.rejects(apply(h, [{ op: "delete", path: "meta/groups" }]), says(/only meta\/run/));
+});
+
 test("the format is the one the app syncs with", () => {
   const of = (f) => /FORMAT = (\d+)/.exec(fs.readFileSync(path.join(__dirname, "..", f), "utf8"))[1];
   assert.strictEqual(of("tools/tasks.js"), of("src/sync.js"));

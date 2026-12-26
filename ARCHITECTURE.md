@@ -16,6 +16,10 @@ src/dom.js           the helpers the pages share
 src/merge.js         three-way merge of two devices' tasks
 src/store.js         the tasks on this device (localStorage)
 src/sync.js          this device and the private repo kept the same
+src/locks.js         locks and opens a group board's files, and the pair of keys each person has
+src/together.js      merges everyone's copies of a group board, field by field
+src/groups.js        group boards: their gists, who's on them, and the tasks and settings the rest of the app reads
+src/sharing.js       the window that shares, invites and joins, and the people card above a group board
 src/repeat.js        a repeating task's next date
 src/week.js          the Week view: seven days, a list of every day, or a month
 src/quickadd.js      finds the day and time in a typed line, English or Hebrew
@@ -61,6 +65,7 @@ src/keel/place.js    keeps a menu clear of the edges, and lets a mouse move side
 src/keel/sw-preview.js  the service worker's half of a test build (from keel)
 test/run-all.js      runs every test/*.test.js (browser.js runs on its own: it needs Playwright)
 test/sync.test.js    two devices on one repo, against a stand-in for GitHub
+test/groups.test.js  people sharing boards: joining, changing, leaving, offline, against a stand-in for GitHub
 test/skills.test.js  what answering a skill's suggestion writes
 test/tasks-tool.test.js  tools/tasks.js beside the app's own sync, on one repo
 test/browser.js      uses the whole app in a browser, in both languages, and names any control no step used (BROWSER=webkit or android runs it there)
@@ -184,6 +189,44 @@ on the calendar. `calSeries` says the event repeats by itself, so moving
 the task on doesn't set `calPending`, which otherwise says that the task
 changed and its event didn't. Lectures, recitations, exam prep and Idleon
 tasks have no Calendar part. A removed task keeps `calAsked` in `skipped`.
+On a group board it's only the button, with no mark: the task is everyone's
+and the calendar is one person's, so nothing about it is stored.
+
+## Group boards
+
+A board shared with other people. It isn't in anyone's private repo: it's in
+secret gists, locked on the device before they're sent. In the code it's
+always a "group board", because boards that share names (`share`, above) are
+another thing.
+
+- **What the app reads.** tasks.js and boards.js use `groups.db`, not the
+  store. It has the same calls and adds the group boards' tasks, ticks and
+  settings to the person's own. A write goes by the task's `tab`, so moving a
+  task on or off a group board is an ordinary edit. The store itself never
+  holds a group board's task, and neither does a full copy.
+- **Where it is.** Each person has one secret gist per board, with a file for
+  each of their devices, so no two devices ever write the same file. Everyone
+  reads everyone's and merges. A round runs after each sync and 2 s after an
+  edit on a group board.
+- **How it merges.** Every field is `[value, time]`, and the later one wins
+  (together.js). A removed task leaves a `gone` mark for a while, and a change
+  made after it brings the task back. What arrives is checked against `KINDS`
+  there, so a new field on a group board's task needs its line in it.
+- **The keys.** Each person has a pair (ECDH P-256). The public half is in a
+  public gist, `task-center-hello.json`, beside a `box` of messages, each
+  locked for one GitHub account: an invitation, with the board's key, or word
+  of being taken off. The private half and the boards' keys are in
+  `meta/groups` in the person's private repo, so their other devices have
+  them. Files are locked with AES-GCM.
+- **An invitation link** is `#join=<GitHub name>`: who to look for, and no
+  secret. The app of whoever shares has to be open once after the other person
+  turns sharing on, because only then is there a public half to lock the key for.
+- **People.** The one who shared a board adds and removes people. When someone
+  leaves or is removed, the board gets a new key. `who` on a task holds the
+  GitHub names it's for.
+- Exams, Moodle's tasks and prep tasks stay on boards of one's own, because
+  the skills write them to the private repo. The skills don't see a group board
+  at all, and tools/tasks.js never shows its keys.
 
 ## Themes
 
@@ -363,6 +406,24 @@ adds a line here.
   Android shows its own install screen every time and only installs over
   the app if the APK is signed with the same key, so what this trusts is
   the GitHub account that publishes releases and the signing key.
+
+- **Group boards need a wider token.** Gists: Read and write covers all of a
+  person's gists, not only the app's. Whatever can read this address's
+  localStorage (the first line here) can then read and change those too.
+- **A secret gist is unlisted, not private.** Anyone with its address can open
+  it, so everything in it is locked. GitHub still sees who reads whose, when,
+  and how big it is. The hello gist is public: it shows that someone uses Task
+  Center sharing, with a key and locked messages.
+- **Someone taken off a group board keeps what they saw.** They can open the
+  versions from their time on it, which GitHub keeps in each gist's history.
+  What's written later has a new key.
+- **Everyone on a group board can change all of it.** There's no view-only, and
+  a person on it with their own code could write anything in its tasks. Fields
+  the app doesn't know are dropped, and links are checked as any task's are.
+- **A person is who GitHub says.** Keys are taken from the gist of the account
+  that was typed, so a wrong name or an account that was broken into gets in.
+- **On a group board the later change wins by the clock**, and a gist's file
+  stops at about 1 MB: the board then says it's too big and stops syncing.
 
 ## Traps
 

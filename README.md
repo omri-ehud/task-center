@@ -52,6 +52,14 @@ In the app, Settings → Sync has the steps: make a private
 repo, make a token that can reach only that repo, paste it in. Another
 device joins by scanning a QR code there.
 
+## Share a board
+
+Open a board you added, press Board, then Share with someone. The first time,
+the app asks for one more permission on the same token (Gists: Read and
+write). After that, a board takes a press from you and a press from them.
+They need a GitHub account and sync, as you do. Everyone keeps their own
+token and repo, and sees only the boards they're on.
+
 ## Install it on a phone
 
 - iPhone: open it in Safari, Share → Add to Home Screen.
@@ -63,5 +71,6 @@ device joins by scanning a QR code there.
 - Exam pages: sittings, past exams with scores, prep tasks, lectures to go over
 - Add, edit, remove and undo; priorities, search, filters and sorting
 - English and Hebrew, light and dark
+- Group boards, shared with other people: who a task is for, who did what
 - Works offline and syncs later; two devices' changes are merged
 - Save a copy of your tasks and open it again
