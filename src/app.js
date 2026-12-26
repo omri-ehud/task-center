@@ -30,25 +30,41 @@
 
   // The web copy works offline through sw.js. A bundled app (phone,
   // desktop) has its files on the device and no service worker. A new
-  // release's worker takes over while this page still runs the old files,
+  // release is stored and waits (sw.js) while this page runs the old one,
   // so the update bar offers a reload. The first worker of all replaces
   // nothing, so it says nothing. An app left open for days isn't loaded
   // again by itself: coming back to it looks for a release, once an hour.
   const CHECK_EVERY = 3600000;
   function watchVersion() {
     const sw = navigator.serviceWorker;
-    let had = !!sw.controller, checked = Date.now();
+    let checked = Date.now(), reloading = false;
+    const offer = (reload) => {
+      $("updateText").textContent = t("A new version is ready.");
+      $("updateBtn").textContent = t("Reload");
+      $("updateBtn").onclick = reload;
+      $("updateClose").onclick = () => { $("update").hidden = true; };
+      $("update").hidden = false;
+    };
+    let had = !!sw.controller;
     sw.addEventListener("controllerchange", () => {
-      if (had) {
-        $("updateText").textContent = t("A new version is ready.");
-        $("updateBtn").textContent = t("Reload");
-        $("updateBtn").onclick = () => location.reload();
-        $("updateClose").onclick = () => { $("update").hidden = true; };
-        $("update").hidden = false;
-      }
+      if (reloading) location.reload();
+      // Another tab asked for the new version: this one still runs the old.
+      else if (had) offer(() => location.reload());
       had = true;
     });
     sw.register("sw.js").then((reg) => {
+      const ready = () => {
+        if (!reg.waiting || !reg.active) return;
+        offer(() => {
+          if (!reg.waiting) return location.reload();
+          reloading = true;
+          reg.waiting.postMessage("take over");
+        });
+      };
+      const follow = (worker) => { if (worker) worker.addEventListener("statechange", ready); };
+      reg.addEventListener("updatefound", () => follow(reg.installing));
+      follow(reg.installing);
+      ready();
       document.addEventListener("visibilitychange", () => {
         if (document.visibilityState !== "visible" || Date.now() - checked < CHECK_EVERY) return;
         checked = Date.now();

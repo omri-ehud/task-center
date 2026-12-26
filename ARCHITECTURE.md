@@ -97,11 +97,12 @@ A Moodle task's are in its `mine`. Moving a repeating task on clears them.
 
 ## A new release on the web
 
-sw.js serves the files it stored, so opening the app after a release still
-runs the old one while the new files are fetched. When the new service
-worker takes over, `watchVersion` in app.js shows the update bar with
-Reload. It follows `CACHE` in sw.js, which only a release changes, so a
-merge without a version bump isn't announced.
+sw.js serves only the files its own version was installed with. A new
+release is stored beside it and waits, so a page never mixes two releases.
+`watchVersion` in app.js then shows the update bar: Reload tells the waiting
+version to take over and loads the page again. Closing the app does the same
+without the bar. A version follows `CACHE` in sw.js, which only a release
+changes, so a merge without a version bump reaches new visitors only.
 
 ## Trade-offs
 

@@ -92,7 +92,8 @@ choose from, and nothing is built until one is picked.
   `?v=` in `index.html` and `CACHE` in `sw.js`, and folds `changes/` into
   CHANGELOG.md. New feature: minor; fix: patch.
 - The web copy is GitHub Pages from `main` (`pages.yml`, after the
-  tests): every merge updates it.
+  tests): every merge updates it for new visitors, and a merge with a new
+  version for everyone (ARCHITECTURE.md, "A new release on the web").
 - A merge with a new version publishes the release `app-v<version>`:
   the APK (`android.yml`), then the Windows app (`desktop.yml`) beside
   it. iOS (`ios.yml`) and Linux build only when run by hand.

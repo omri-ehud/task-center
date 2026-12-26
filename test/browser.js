@@ -840,15 +840,16 @@ async function release(browser, android) {
   let bad = 0;
   if (android) reach(server);
   const context = android ? await android.launchBrowser({ reducedMotion: "reduce" }) : await browser.newContext({ viewport: PHONE, reducedMotion: "reduce" });
-  const page = await context.newPage();
+  const address = "http://127.0.0.1:" + server.address().port + "/";
+  let page = await context.newPage();
   page.setDefaultTimeout(10000);
   const check = async (what, run) => {
     try { await run(); console.log("  ok - release: " + what); }
-    catch (e) { bad++; console.log("  DEBUG passed? " + JSON.stringify(await page.evaluate(async () => ({ shown: document.getElementById("version").textContent, bar: document.getElementById("update").hidden, ctl: !!navigator.serviceWorker.controller, state: navigator.serviceWorker.controller && navigator.serviceWorker.controller.state, caches: await caches.keys(), page: (await (await caches.match("./index.html")).text()).match(/v=[0-9.]+/)[0], scripts: document.querySelector("script[src*=app]").src, nav: performance.getEntriesByType("navigation").map((n) => [n.type, n.workerStart, n.transferSize]), from: performance.getEntriesByType("resource").filter((r) => /app.js/.test(r.name)).map((r) => [r.name, r.workerStart, r.transferSize]) })).catch((x) => x.message))); console.log("  FAIL - release: " + what + "\n    " + String(e.message).split("\n").slice(0, 4).join("\n    ")); }
+    catch (e) { bad++; console.log("  FAIL - release: " + what + "\n    " + String(e.message).split("\n").slice(0, 4).join("\n    ")); }
   };
   const shown = (v) => page.waitForFunction((x) => document.getElementById("version").textContent.includes(x), v);
   await check("the first visit says nothing about a new version", async () => {
-    await page.goto("http://127.0.0.1:" + server.address().port + "/");
+    await page.goto(address);
     await page.waitForFunction(() => navigator.serviceWorker.controller);
     await shown("1.0.0");
     assert.ok(await page.isHidden("#update"));
@@ -856,6 +857,10 @@ async function release(browser, android) {
   });
   await check("opening the app after a release offers it, and Reload brings it", async () => {
     version = "1.1.0";
+    await page.reload();
+    await page.waitForSelector("#update:not([hidden])");
+    await shown("1.0.0");
+    // Loaded again without Reload, it's still the whole old version.
     await page.reload();
     await page.waitForSelector("#update:not([hidden])");
     await shown("1.0.0");
@@ -876,8 +881,23 @@ async function release(browser, android) {
     });
     await page.click("#updateClose");
     assert.ok(await page.isHidden("#update"));
-    await page.reload();
-    await shown("1.2.0");
+    await shown("1.1.0");
+  });
+  await check("closing the app is enough to get the new version", async () => {
+    // Another page of the browser stays, as closing the last one ends it.
+    const other = await context.newPage();
+    await page.close();
+    page = other;
+    page.setDefaultTimeout(10000);
+    // The old version's worker ends a moment after its last page.
+    let now = "";
+    for (let n = 0; n < 30 && !now.includes("1.2.0"); n++) {
+      await page.goto("about:blank");
+      await page.waitForTimeout(200);
+      await page.goto(address);
+      now = await page.textContent("#version");
+    }
+    assert.ok(now.includes("1.2.0"), "still " + now);
   });
   await context.close();
   server.close();
