@@ -45,6 +45,7 @@ src/keel/motion.js   springs and moves, made in app.js (from keel)
 src/keel/sw-preview.js  the service worker's half of a test build (from keel)
 test/run-all.js      runs every test/*.test.js (browser.js runs on its own: it needs Playwright)
 test/sync.test.js    two devices on one repo, against a stand-in for GitHub
+test/tasks-tool.test.js  tools/tasks.js beside the app's own sync, on one repo
 test/browser.js      uses the whole app in a browser, in both languages, and names any control no step used
 test/private.test.js no email, Moodle address or token in this public repo
 test/fixtures/       made-up tasks, and the stand-in for GitHub
@@ -55,6 +56,7 @@ test/contrast.test.js  every theme's colour pairs pass WCAG AA (keel's check)
 test/keel.test.js    keel's files weren't edited here (from keel)
 server.js            the local server: this computer only (from keel)
 tools/               release.js, keel-sync.js, keel-checks.js, android-version.js (from keel)
+tools/tasks.js       reads and changes the tasks from a command line, for the Claude skills
 tools/build-www.js   copies sw.js's ASSETS into www/ (phones) or www-desktop/ (desktop), with app-build.json
 tools/android-manifest.js  what the app adds to Capacitor's AndroidManifest.xml
 tools/ios-project.js the iOS project's Info.plist keys and version
@@ -138,6 +140,17 @@ tasks.js. What the person did with them is in `meta/prefs.hints`: `off`, `look`
 (`bulb`, or the note), `closed` (they don't pop up again) and `removed` (not in
 the list either), so it follows them between devices. How many days each has
 shown is only this device's (`task-center.hints` in localStorage).
+
+## The Claude skills
+
+The skills that keep this list (Moodle deadlines, mail, "add task") use
+`tools/tasks.js` from a clone of this repo, on a clone of the data repo, and never write the data repo's
+files themselves. It reads the tasks as the app shows them and writes a list
+of changes as one commit, merged with merge.js. It differs from a device in
+one thing: when the person changed the same field meanwhile, theirs wins.
+It reads `eff`, `isDone`, `movesOn` and `moveOn`'s rules over again, because
+tasks.js draws the page as it goes, so a change to one of those is made in
+both. It never writes `meta/prefs`.
 
 ## Earlier versions
 
