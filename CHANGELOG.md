@@ -4,6 +4,12 @@ Every release of Task Center, newest first, in words a person using it would
 use. Written only by `node tools/release.js x.y.z`, from the notes in
 `changes/`.
 
+## [0.35.0] - 2026-12-26
+
+### Added
+- Adding a board has an Import Board button, which opens Import for a new board. The name, icon and settings you chose go along.
+- Importing from any app can put the tasks on a new board, not only from a spreadsheet.
+
 ## [0.34.0] - 2026-12-26
 
 ### Changed

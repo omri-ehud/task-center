@@ -308,6 +308,11 @@ title) is counted and said. A sheet whose rows are all in another one starts
 off. A sheet can go to a new board, made in the same `store.replace`, kept in
 `lastimport` as `["board", key]`, and removed by Undo while nothing else is on it.
 
+Any import can go to a new board. "Import Board" in the window that adds one
+opens Import with what was typed there (`board` in transfer.js: `name`, and
+`look` for the icon and switches). It's kept in memory only, until the tasks
+are added or the page is left.
+
 xlsx.js reads the XML with patterns, not the browser's parser, so the same
 code runs in Node's tests. An .xlsx that unpacks to more than 80 MB is refused.
 A date is what the cell shows: an hour its format hides is left out.

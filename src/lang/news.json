@@ -358,5 +358,13 @@
  "Importing a spreadsheet shows its columns first, so you can correct what each one is.": {
   "en": "Importing a spreadsheet: you can now correct what each column is.",
   "he": "בייבוא גיליון אפשר עכשיו לתקן מה יש בכל עמודה."
+ },
+ "Adding a board has an Import Board button, which opens Import for a new board. The name, icon and settings you chose go along.": {
+  "en": "Import Board: when you add a board, you can bring it in from another app or a file.",
+  "he": "ייבוא לוח: כשמוסיפים לוח, אפשר להביא אותו מאפליקציה אחרת או מקובץ."
+ },
+ "Importing from any app can put the tasks on a new board, not only from a spreadsheet.": {
+  "en": "Importing from any app: the tasks can go to a new board.",
+  "he": "בייבוא מכל אפליקציה, אפשר להכניס את המשימות ללוח חדש."
  }
 }
