@@ -26,12 +26,14 @@ src/tags.js          tag and category names per board, sharing them, and picking
 src/boards.js        which boards there are, their settings window, list and tiles
 src/moves.js         how the list moves when it changes: rows glide, arrive and leave
 src/menu.js          the app's own menu for every <select>, which stays as it is underneath
-src/tasks.js         the lists, exam pages, tracker, and the add and edit form
+src/skills.js        what the Claude skills found: their part of Settings, the line on Today, and answering them
+src/tasks.js         the lists, exam pages, and the add and edit form
 src/hints.js         the hints: when each shows and where, their look, and the list in Settings
 src/guide.js         what a hint's Proceed starts: dims all but the next thing to press
 src/formats.js       reads and writes other apps' files (Todoist, TickTick, Google Tasks, Trello, .ics, CSV, lists, .zip); knows nothing of the page
 src/transfer.js      Export and Import in Settings: the tiles, each app's steps, the check before adding, undo, full copies, printing
-src/settings.js      what the parts of Settings do: sync setup a page at a time, boards, features, looks
+src/settings.js      what the parts of Settings do: sync setup a page at a time, boards, looks
+src/features.js      the Features part of Settings: ready sets, a search, and the switches in groups
 src/setmenu.js       getting around Settings: its menu, its search and which part is open
 src/history.js       the Earlier versions page: what each sync changed, and putting it back
 src/activity.js      what the app did in the last three days, for that report; never a task's words
@@ -58,6 +60,7 @@ src/keel/place.js    keeps a menu clear of the edges, and lets a mouse move side
 src/keel/sw-preview.js  the service worker's half of a test build (from keel)
 test/run-all.js      runs every test/*.test.js (browser.js runs on its own: it needs Playwright)
 test/sync.test.js    two devices on one repo, against a stand-in for GitHub
+test/skills.test.js  what answering a skill's suggestion writes
 test/tasks-tool.test.js  tools/tasks.js beside the app's own sync, on one repo
 test/browser.js      uses the whole app in a browser, in both languages, and names any control no step used (BROWSER=webkit or android runs it there)
 test/private.test.js no email, Moodle address or token in this public repo
@@ -97,6 +100,10 @@ screen is drawn from its snapshots, so the app works the same with no
 connection and no sync. The first change made here asks the browser to
 keep that storage (`keepData` in app.js). The browser may say no, so sync
 or a saved copy is still the safe one.
+
+`exams` held exam dates typed in Settings, and nothing in the app writes or
+shows it now. It stays in the store so dates typed in an older version reach
+the skills, which move them onto the exam's card.
 
 With sync on, each collection is `tasks/<collection>.json` in the person's
 own private repo, and `task-center.json` there holds the format number.
@@ -180,6 +187,17 @@ It reads `eff`, `isDone`, `movesOn` and `moveOn`'s rules over again, because
 tasks.js draws the page as it goes, so a change to one of those is made in
 both. It never writes `meta/prefs`.
 
+What they find while nobody is there to answer waits in `awaiting`; what was
+turned down or removed is in `skipped`, and deadlines that went by are in
+`past`. skills.js shows the three in Settings (`#settings/claude`), with a
+line on Today while something waits. Add makes a suggestion an item under
+the same id, and Don't offer again puts it in `skipped`. Only a plain new
+task can be answered there (`canAnswer`): a changed date, an exam date or a
+calendar change goes through a chat, because turning one down would hide its
+task from every later check. A calendar event is never made from the app.
+Offer again deletes the `skipped` doc, no more. The whole part is the switch
+`tracker`, on by itself only for someone who uses the skills.
+
 ## Earlier versions
 
 Each sync that changed something is a commit in the data repo. history.js
@@ -189,8 +207,8 @@ fetched once, by its sha. Undo this takes one change out of the tasks as
 they are now: the fields it touched go back, later edits stay (`back`).
 Going back to before a day puts every task and tick as it was then. Both
 write through tasks.js's `putBack`, are commits themselves, and so can be
-undone here too. Other collections (what was skipped, settings, exam dates
-typed on the tracker) aren't listed.
+undone here too. Other collections (what was skipped, settings) aren't
+listed.
 
 ## Export and Import
 

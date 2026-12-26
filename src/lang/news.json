@@ -1,4 +1,18 @@
 {
+ "Settings, Claude skills: answer what the skills found, with Add or Don't offer again. Today shows a line while something waits.": {
+  "en": "Claude skills in Settings: add or turn down what the skills found for you.",
+  "he": "הסקילים של Claude בהגדרות: מוסיפים או דוחים את מה שהם מצאו בשבילך."
+ },
+ "A task that's on your calendar has a link to its event in its edit form.": {
+  "he": "למשימה שנמצאת ביומן יש קישור לאירוע שלה, בטופס העריכה."
+ },
+ "Claude skills in Settings takes the place of the Tracker data page. It keeps what won't be offered again and past deadlines; the rest was already on the boards. Untick all is gone.": {
+  "en": "The Tracker data page is gone: what only it had is in Settings now.",
+  "he": "הדף נתוני מעקב ירד: מה שהיה רק בו נמצא עכשיו בהגדרות."
+ },
+ "A feature that needs another one sits under it, and shows while that one is on. Idleon and Tracker data are listed once you have tasks for them.": {
+  "he": "תכונה שצריכה תכונה אחרת מופיעה מתחתיה, ורק כשהאחרת דולקת. Idleon ונתוני מעקב מופיעים ברשימה כשיש משימות שלהם."
+ },
  "Export your tasks as a calendar, a spreadsheet, a Todoist file, a checklist or a page to print, in Settings.": {
   "en": "Export your tasks as a calendar, a spreadsheet, a Todoist file, a checklist or a page to print.",
   "he": "ייצוא המשימות ליומן, לגיליון אלקטרוני, ל-Todoist, לרשימת סימון או לדף להדפסה."
@@ -28,6 +42,14 @@
  },
  "Buttons sink a little when pressed.": {
   "he": "הכפתורים שוקעים קצת בלחיצה."
+ },
+ "The \"Exam dates\" card in Settings. Add an exam with \"Add exam\" at the bottom of a courses board instead. Dates already typed there are kept for the next run of the skills.": {
+  "en": "Exam dates card removed: add exams with \"Add exam\" at the bottom of a courses board.",
+  "he": "הכרטיס ״תאריכי מבחנים״ הוסר: מוסיפים מבחן עם ״הוספת מבחן״ בתחתית לוח קורסים."
+ },
+ "The Features page in Settings. Three ready sets on top (Simple, Studies and Everything), a search, and every switch in a group with a line on what it does. Picking a set keeps your own choice, and \"My own\" brings it back.": {
+  "en": "Features page: ready sets, a search, and every switch in a group with a line on what it does.",
+  "he": "דף התכונות: ערכות מוכנות, חיפוש, וכל תכונה בקבוצה עם שורה שמסבירה מה היא עושה."
  },
  "With a mouse, scroll or drag the board bar and the templates row sideways.": {
   "en": "Side-scrolling rows: scroll or drag the boards and templates with a mouse.",

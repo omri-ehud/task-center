@@ -876,6 +876,10 @@ a.excard {
 .eend {
   margin-inline-start: auto;
 }
+.edcal {
+  justify-self: start;
+  margin-bottom: 14px;
+}
 .edf .eq .act {
   min-height: 44px;
 }
@@ -977,12 +981,6 @@ a.excard {
   scroll-margin-top: 120px;
 }
 
-#tracker {
-  padding: 0 0 60px;
-}
-#tracker[hidden] {
-  display: none;
-}
 .thead {
   background: var(--head);
   color: var(--on-head);
@@ -1004,12 +1002,6 @@ a.excard {
   text-decoration: none;
   font-weight: 600;
   margin-bottom: 6px;
-}
-.grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 460px), 1fr));
-  gap: 18px;
-  margin-top: 22px;
 }
 .card {
   background: var(--card);
@@ -1073,46 +1065,6 @@ a.excard {
   opacity: 0.5;
   cursor: default;
 }
-.kv {
-  display: grid;
-  grid-template-columns: max-content minmax(0, 1fr);
-  gap: 6px 16px;
-  font-size: 15px;
-}
-.kv dt {
-  color: var(--mut);
-}
-.kv dd {
-  margin: 0;
-}
-form.exam {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
-  gap: 10px;
-  margin-top: 10px;
-}
-form.exam label {
-  display: grid;
-  gap: 4px;
-  font-size: 13px;
-  color: var(--mut);
-}
-form.exam input,
-form.exam select {
-  font: inherit;
-  font-size: 16px;
-  min-height: 44px;
-  padding: 6px 10px;
-  border-radius: 8px;
-  border: 1px solid var(--field);
-  background: var(--bg);
-  color: var(--ink);
-}
-.msg {
-  font-size: 14px;
-  min-height: 1.4em;
-  margin: 8px 0 0;
-}
 .confirm {
   display: flex;
   flex-wrap: wrap;
@@ -1120,29 +1072,10 @@ form.exam select {
   align-items: center;
   font-size: 14px;
 }
-.tchips {
-  margin: 4px 0 6px;
-}
-.tchips + .tchips {
-  margin-top: 0;
-}
-.grp {
-  margin: 16px 0 2px;
-  font:
-    700 15px "Inter Tight",
-    sans-serif;
-  display: flex;
-  gap: 8px;
-  align-items: baseline;
-}
-.grp small {
-  font:
-    500 13px Inter,
-    sans-serif;
-  color: var(--mut);
-}
-.grp.over {
-  color: var(--late);
+.msg {
+  font-size: 14px;
+  min-height: 1.4em;
+  margin: 8px 0 0;
 }
 .pill {
   font-size: 12px;
@@ -1708,11 +1641,12 @@ button.tbtn {
 #tools[hidden] {
   display: none !important;
 }
+[dir="rtl"] .li .t,
 [dir="rtl"] .row .t {
   text-align: right;
 }
 
-/* Settings, and what the tracker and exam pages needed without style attributes */
+/* Settings, and what the exam pages needed without style attributes */
 #settings {
   padding: 0 0 60px;
 }
@@ -1983,12 +1917,6 @@ a.act {
 }
 .msg.bad {
   color: var(--late);
-}
-#untickBox {
-  margin-top: 14px;
-}
-#exForm .act {
-  align-self: end;
 }
 #exPen {
   float: none;
@@ -2983,10 +2911,6 @@ input.sw:checked::after {
     align-items: center;
     justify-content: center;
   }
-  /* The board's button takes the tracker's place, which is still on Today. */
-  #boardSet:not([hidden]) + #openTracker {
-    display: none;
-  }
   #boardBox,
   #askBox {
     width: 100%;
@@ -3503,6 +3427,20 @@ input.sw:checked::after {
 .linkoff {
   padding: 2px 14px 14px;
 }
+.skline {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 16px;
+  padding: 10px 14px;
+}
+#skNever .li {
+  overflow-wrap: anywhere;
+}
+#skPastBox summary {
+  font-size: 18px;
+}
 .says {
   margin: 0 0 14px;
   padding: 10px 12px;
@@ -3536,6 +3474,73 @@ html.held {
 .setp .swl + .swl {
   border-top: 1px solid var(--line);
 }
+#featSets {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(88px, 1fr));
+  gap: 8px;
+  margin-top: 12px;
+}
+@media (max-width: 480px) {
+  #featSets:has([data-set="own"]:not([hidden])) {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+#featSets button {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  min-height: 50px;
+  padding: 5px 6px;
+  border: 1px solid var(--field);
+  border-radius: 10px;
+  background: var(--bg);
+  color: var(--ink);
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+}
+#featSets button[hidden] {
+  display: none;
+}
+#featSets small {
+  font-size: 12.5px;
+  color: var(--mut);
+}
+#featSets [aria-pressed="true"] {
+  border-color: var(--g);
+  background: var(--g);
+  color: var(--on-g);
+}
+#featSets [aria-pressed="true"] small {
+  color: inherit;
+}
+.fhead {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 20px;
+}
+section:first-child > .fhead {
+  margin-top: 4px;
+}
+.fhead h3 {
+  margin: 0;
+  font-size: 17px;
+}
+.fhead small {
+  color: var(--mut);
+  font-size: 13px;
+}
+.swl .pill {
+  display: inline-block;
+  margin-inline-end: 6px;
+  font-style: normal;
+}
+.setp .fpart {
+  margin-inline-start: 16px;
+}
+#featFind,
 #setFind {
   width: 100%;
   min-height: 46px;
