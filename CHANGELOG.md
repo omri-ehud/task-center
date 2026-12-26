@@ -4,6 +4,11 @@ Every release of Task Center, newest first, in words a person using it would
 use. Written only by `node tools/release.js x.y.z`, from the notes in
 `changes/`.
 
+## [0.9.0] - 2026-12-26
+
+### Added
+- While the app reloads, a small "New data loading…" shows on the side of the screen.
+
 ## [0.8.0] - 2026-12-26
 
 ### Added

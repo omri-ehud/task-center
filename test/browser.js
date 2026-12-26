@@ -194,6 +194,12 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch }) {
     await until("no tick", async () => !(await data()).ticks.o1);
     assert.strictEqual(await kept(), "1");
   });
+  it("takes the loading note away again when a reload was stopped", async () => {
+    await page.evaluate(() => dispatchEvent(new Event("beforeunload")));
+    assert.ok(await page.isVisible("#loading"));
+    await page.clock.runFor(16000);
+    assert.ok(await page.isHidden("#loading"));
+  });
   it("adds a task with every field, after saying what's wrong with it", async () => {
     await page.click("#addTask");
     await note(page);
@@ -909,6 +915,23 @@ async function release(browser) {
     await shown("1.1.0");
     assert.ok(await page.isHidden("#update"));
   });
+  await check("a reload from the cache says it's loading, on a slow computer too", async () => {
+    await page.addInitScript(() => requestAnimationFrame(function look() {
+      const note = document.getElementById("loading");
+      if (note && !note.hidden) sessionStorage.setItem("noted", "1");
+      requestAnimationFrame(look);
+    }));
+    await page.reload();
+    const cdp = await context.newCDPSession(page);
+    await cdp.send("Emulation.setCPUThrottlingRate", { rate: 6 });
+    for (let n = 0; n < 4; n++) {
+      await page.evaluate(() => sessionStorage.removeItem("noted"));
+      await page.reload();
+      await shown("1.1.0");
+      assert.ok(await page.evaluate(() => sessionStorage.getItem("noted")), "reload " + n + " said nothing");
+    }
+    await cdp.send("Emulation.setCPUThrottlingRate", { rate: 1 });
+  });
   await check("an app left open finds it on coming back, and Not now closes the bar", async () => {
     version = "1.2.0";
     await page.evaluate(() => {
@@ -942,6 +965,10 @@ async function reload(browser, base) {
     const context = await browser.newContext({ viewport: { width: 1280, height: 860 }, colorScheme: c.scheme, locale: "en-GB", serviceWorkers: "block" });
     try {
       let slow = false, held = 0;
+      await context.route(base, async (route) => {
+        if (slow) await new Promise((done) => setTimeout(done, 200));
+        await route.continue();
+      });
       await context.route("**/*.js?*", async (route) => {
         const ms = slow && c.wait[new URL(route.request().url()).pathname.split("/").pop()];
         if (ms) { held++; await new Promise((done) => setTimeout(done, ms)); }
@@ -962,6 +989,8 @@ async function reload(browser, base) {
         window.painted = [];
         requestAnimationFrame(function look() {
           const { theme } = document.documentElement.dataset;
+          const note = document.getElementById("loading");
+          if (note && !note.hidden) return sessionStorage.setItem("noted", note.textContent);
           window.painted.push(JSON.stringify([theme, document.dir, text("headline"), text("tabs"), document.querySelectorAll("#list .row").length]));
           requestAnimationFrame(look);
         });
@@ -988,6 +1017,9 @@ async function reload(browser, base) {
       const after = film.filter((f) => f.at > start);
       assert.ok(held && after.length, "nothing was held back or filmed");
       assert.deepStrictEqual(await shown(), [full], "a frame showed an unfinished page");
+      const note = await page.evaluate(() => sessionStorage.getItem("noted"));
+      assert.ok(note && /[֐-׿]/.test(note) === (c.lang === "he"), "the old page didn't say it's loading: " + note);
+      assert.ok(await page.isHidden("#loading"), "the new page still says it's loading");
       after.forEach((f, n) => {
         if (process.env.PICTURES) fs.writeFileSync(path.join(process.env.PICTURES, `reload-${c.scheme}${c.theme || ""}${c.lang || ""}-${n}.png`), Buffer.from(f.png, "base64"));
         const now = PNG.sync.read(Buffer.from(f.png, "base64"));
