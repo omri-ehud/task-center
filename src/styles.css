@@ -924,6 +924,59 @@ form.exam select {
     700 22px "Inter Tight",
     sans-serif;
 }
+.subbar {
+  height: 6px;
+  max-width: 320px;
+  margin-top: 8px;
+  border-radius: 3px;
+  background: var(--line);
+  overflow: hidden;
+}
+.subbar i {
+  display: block;
+  height: 100%;
+  background: var(--ok);
+}
+.subn {
+  text-align: start;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--brand);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+}
+.subn[aria-expanded="true"] .ic {
+  transform: scaleY(-1);
+}
+.subs label {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  min-height: 44px;
+}
+.row .subs input {
+  flex: none;
+  margin: 0;
+}
+.subs input:checked + span {
+  text-decoration: line-through;
+  color: var(--mut);
+}
+.esub .rmx {
+  min-height: 44px;
+}
+.esub {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 44px;
+  gap: 6px;
+  margin-bottom: 6px;
+}
 .xbar {
   height: 6px;
   border-radius: 3px;
@@ -1159,12 +1212,16 @@ button.tbtn {
 }
 [data-tab="today"] #types,
 [data-tab="today"] #courses,
+[data-tab="week"] #types,
 [data-tab="find"] #types,
+[data-tab="week"] #courses,
 [data-tab="find"] #courses,
-[data-tab="today"] .srt label {
+[data-tab="today"] .srt label,
+[data-tab="week"] .srt label {
   display: none;
 }
-[data-tab="today"] #sortDef {
+[data-tab="today"] #sortDef,
+[data-tab="week"] #sortDef {
   display: none;
 }
 #filt {
@@ -1212,6 +1269,7 @@ button.tbtn {
     min-height: 44px;
   }
   [data-tab="today"] #filt,
+  [data-tab="week"] #filt,
   [data-tab="find"] #filt {
     display: none;
   }
@@ -1315,6 +1373,7 @@ button.tbtn {
     background: none;
     color: var(--mut);
     font-size: 12px;
+    white-space: nowrap;
     min-height: 54px;
   }
   .tab .ti {
@@ -1704,5 +1763,230 @@ body:not([data-tab="today"]) .start {
 @media (min-width: 701px) {
   .wbody {
     flex: none;
+  }
+}
+
+/* The Week tab */
+.wnav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 16px;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 16px;
+}
+.wstep {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.wstep b {
+  min-width: 130px;
+  text-align: center;
+}
+.wstep .act {
+  min-height: 44px;
+  min-width: 44px;
+}
+.wstep .arr {
+  font-size: 20px;
+  line-height: 1;
+}
+.seg {
+  display: inline-flex;
+  border: 1px solid var(--field);
+  border-radius: 10px;
+  overflow: hidden;
+}
+.seg button {
+  min-height: 44px;
+  padding: 0 16px;
+  border: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 600;
+}
+.seg button:focus-visible {
+  outline-offset: -3px;
+}
+.wd {
+  margin-top: 22px;
+}
+.wd.now h2 {
+  color: var(--brand);
+}
+.row.coming .t {
+  color: var(--mut);
+}
+.cico {
+  text-align: center;
+  color: var(--mut);
+}
+.strip,
+.mon {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 4px;
+  margin-top: 14px;
+}
+.sd,
+.mc {
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: 4px;
+  padding: 8px 2px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--card);
+  color: var(--ink);
+  font-size: 12px;
+}
+.sd b {
+  font:
+    700 18px "Inter Tight",
+    sans-serif;
+}
+.sd.now b,
+.mc.now b {
+  color: var(--brand);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.sd small {
+  min-height: 18px;
+}
+.load {
+  display: flex;
+  align-items: end;
+  width: 10px;
+  height: 36px;
+  border-radius: 5px;
+  background: var(--line);
+  overflow: hidden;
+}
+.load i {
+  width: 100%;
+  background: var(--ok);
+}
+.mh {
+  font-size: 12px;
+  color: var(--mut);
+  text-align: center;
+}
+.mc {
+  min-height: 48px;
+  font-size: 14px;
+}
+.mc.out {
+  background: none;
+  color: var(--mut);
+}
+.dots {
+  display: flex;
+  gap: 3px;
+}
+.dots i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--ok);
+}
+.mt {
+  display: none;
+}
+.seg button[aria-pressed="true"],
+.sd[aria-pressed="true"],
+.mc[aria-pressed="true"] {
+  background: var(--g);
+  border-color: var(--g);
+  color: var(--on-g);
+}
+.sd[aria-pressed="true"] b,
+.mc[aria-pressed="true"] b {
+  color: var(--on-g);
+}
+[aria-pressed="true"] .load {
+  background: #ffffff33;
+}
+[aria-pressed="true"] .load i,
+[aria-pressed="true"] .dots i {
+  background: var(--lime);
+}
+@media (min-width: 701px) {
+  .wl {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: 10px;
+  }
+  .wl h2 {
+    display: grid;
+    gap: 2px;
+    font-size: 16px;
+  }
+  .wl .row,
+  .wl .excw {
+    position: relative;
+    grid-template-columns: 24px minmax(0, 1fr);
+    gap: 2px 6px;
+    align-items: start;
+    font-size: 14px;
+  }
+  .wl .excw,
+  .wl a.excard {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .wl .eico,
+  .wl .src,
+  .wl .row .m {
+    display: none;
+  }
+  .wl .row input {
+    width: 20px;
+    height: 20px;
+    margin: 1px 0;
+  }
+  .wl .due {
+    grid-column: 2;
+    text-align: start;
+    white-space: normal;
+    font-size: 12px;
+  }
+  .wl .excard .due {
+    grid-column: 1;
+  }
+  .wl .due b {
+    font-size: 13px;
+  }
+  .wl .pen {
+    grid-column: 2;
+    justify-self: end;
+    width: 32px;
+    height: 32px;
+    font-size: 16px;
+  }
+  .wl .excw .pen {
+    grid-column: 1;
+  }
+  .mc {
+    min-height: 92px;
+    justify-items: start;
+    padding: 6px 8px;
+  }
+  .dots {
+    display: none;
+  }
+  .mt {
+    display: grid;
+    gap: 2px;
+    width: 100%;
+    font-size: 12px;
+    text-align: start;
+  }
+  .mt span {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
   }
 }
