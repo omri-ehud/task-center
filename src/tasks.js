@@ -35,6 +35,7 @@
         '<circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.600 5.600L7 7M17 17l1.400 1.400M18.400 5.600L17 7M7 17l-1.400 1.400"/>',
       fold: '<path d="M7 10l5 5 5-5"/>',
       again: '<path d="M4 12a8 8 0 0113.500-5.800L20 8.500M20 4v4.500h-4.500M20 12a8 8 0 01-13.500 5.800L4 15.500M4 20v-4.500h4.500"/>',
+      clock: '<circle cx="12" cy="12" r="8.500"/><path d="M12 7.500V12l3 2"/>',
       week: '<path d="M4 6h16v14H4zM4 10h16M8 3v5M16 3v5M8 14h.01M12 14h.01M16 14h.01M8 17h.01M12 17h.01"/>',
       edit: '<path d="M5 19l1-4L16 5l3 3L9 18z"/>',
       other: '<path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"/>',
@@ -516,7 +517,7 @@
       return `<div class="row${isDone(i) ? " done" : ""}${no ? " notopen" : ""}${gl ? " lateg" : ""}" data-open="${esc(i.id)}">
 <input type="checkbox" data-id="${esc(i.id)}" ${isDone(i) ? "checked" : ""} ${i.moodleDone ? `disabled title="${esc(i18n.t("Submitted on Moodle"))}"` : no ? `disabled title="${esc(i.waitingFor ? opensTxt(i) : i18n.t("{when}: can't be done yet", { when: opensTxt(i) }))}"` : ""} aria-label="${esc(i18n.t("Done: {t}", { t: i.title }))}">
 <div><div class="t" dir="auto">${prTag(i)}${EMO[i.type] || ""} ${nameBtn(i)}${isStudy(i) ? `<span class="kind">${STUDY[i.type]}</span>` : ""}${i.flag && !isDone(i) ? `<span class="flag">${esc(i.flag)}</span>` : ""}${no ? `<span class="soon">${esc(opensTxt(i))}</span>` : ""}${calTag(i)}</div>
-<div class="m">${[i.course ? `<span dir="auto">${esc(i.course)}</span>` : "", isPrep(i) ? `<a href="#exam/${esc(i.examId || "")}">${i18n.t("exam prep")}</a>` : "", i.url ? `<a target="_blank" rel="noopener" href="${esc(safeUrl(i.url))}">${isMoodleUrl(i.url) ? i18n.t("Open in Moodle") : i18n.t("Open link")}</a>` : "", i.moodleDone ? i18n.t("submitted") : "", movesOn(i) ? esc(REPEATS[i.repeat]) + (i.lastDone ? ", " + i18n.t("last done {d}", { d: fmt(parse(i.lastDone)) }) : "") : ""].filter(Boolean).join(" · ")}${(() => {
+<div class="m">${[i.course ? `<span dir="auto">${esc(i.course)}</span>` : "", isPrep(i) ? `<a href="#exam/${esc(i.examId || "")}">${i18n.t("exam prep")}</a>` : "", i.url ? `<a target="_blank" rel="noopener" href="${esc(safeUrl(i.url))}">${isMoodleUrl(i.url) ? i18n.t("Open in Moodle") : i18n.t("Open link")}</a>` : "", i.moodleDone ? i18n.t("submitted") : "", movesOn(i) ? esc(REPEATS[i.repeat]) + (i.lastDone ? ", " + i18n.t("last done {d}", { d: fmt(parse(i.lastDone)) }) : "") : "", i.takes ? `<span class="takes" title="${esc(i18n.t("Time needed"))}">${icon("clock")}<bdi>${esc(i.takes)}</bdi></span>` : ""].filter(Boolean).join(" · ")}${(() => {
         if (isGroup(tabOf(i))) return forTag(i);
         const s = usesSkills() && SRC[srcOf(i)];
         return s ? `<span class="src ${s[1]}">${s[0]}</span>` : "";
@@ -1168,6 +1169,7 @@ ${infRows.length || usesSkills() ? `<div class="xinfo">${infRows.length ? `<dl>$
         wait: s(i.waitingFor),
         url: s(i.url),
         note: s(i.note),
+        takes: s(i.takes),
         cal: asksClaude(i) ? "1" : "",
         format: s(inf.format),
         material: s(inf.material),
@@ -1206,7 +1208,7 @@ ${where ? edF("place", i18n.t("Show in"), edS("place", v.place, where), k === "e
 ${
   k === "exam"
     ? `<div class="ef ew"><span class="elb">${i18n.t("Sittings")}</span><div id="ed-sits"></div><div class="eerr" id="ee-sits" aria-live="polite"></div><div><button type="button" class="act" data-ea="addsit">+ ${i18n.t("Add sitting")}</button></div></div>${edF("format", i18n.t("Exam format"), edI("format", v.format), 1)}${edF("material", i18n.t("Allowed material"), edI("material", v.material), 1)}${edF("coverage", i18n.t("What it covers"), edI("coverage", v.coverage), 1)}`
-    : k === "template" ? "" : `${edF("date", k === "moodle" && !STUDY[v.type] ? i18n.t("Your target date") : i18n.t("Date"), edI("date", v.date, "date"))}${edF("time", i18n.t("Time (optional)"), edI("time", v.time, "time"))}<div class="ew eq"><button type="button" class="act" data-q="1">${i18n.t("Tomorrow")}</button><button type="button" class="act" data-q="7">${i18n.t("+1 week")}</button><button type="button" class="act" data-q="x">${i18n.t("No date")}</button></div>${k === "own" && (isOn("repeat") || v.repeat) ? edF("repeat", i18n.t("Repeats"), edS("repeat", v.repeat, { "": i18n.t("Never"), ...REPEATS }), 1) : ""}`
+    : k === "template" ? "" : `${edF("date", k === "moodle" && !STUDY[v.type] ? i18n.t("Your target date") : i18n.t("Date"), edI("date", v.date, "date"))}${edF("time", i18n.t("Time (optional)"), edI("time", v.time, "time"))}<div class="ew eq"><button type="button" class="act" data-q="1">${i18n.t("Tomorrow")}</button><button type="button" class="act" data-q="7">${i18n.t("+1 week")}</button><button type="button" class="act" data-q="x">${i18n.t("No date")}</button></div>${edF("takes", i18n.t("Time needed"), edI("takes", v.takes, "", 'maxlength="40" autocomplete="off" placeholder="1-2h"'), 1)}${k === "own" && (isOn("repeat") || v.repeat) ? edF("repeat", i18n.t("Repeats"), edS("repeat", v.repeat, { "": i18n.t("Never"), ...REPEATS }), 1) : ""}`
 }
 ${k === "moodle" && !STUDY[v.type] ? edF("opens", i18n.t("Opens"), edI("opens", v.opens, "datetime-local"), 1) : ""}${k === "weekly" || v.wait ? edF("wait", i18n.t("Waiting for (locks the checkbox)"), edI("wait", v.wait), 1) : ""}
 <div id="ed-calbox" class="ef ew" hidden></div>
@@ -1836,7 +1838,7 @@ ${k === "weekly" ? edF("scope", i18n.t("Apply changes to"), edS("scope", "week",
       if (has("wait")) p.waitingFor = v.wait || undefined;
       if (has("cal")) p.calAsked = v.cal ? { by: "claude", at: new Date().toISOString(), due: "" } : undefined; // markCal puts the date
       const f = {};
-      for (const k of ["title", "course", "url", "note", "opens"]) if (has(k)) f[k] = v[k] || undefined;
+      for (const k of ["title", "course", "url", "note", "opens", "takes"]) if (has(k)) f[k] = v[k] || undefined;
       if (has("tags")) {
         // One of them is the type, which picks the icon: the one it was, or else the first the app knows.
         const its = v.tags.split("\n").filter(Boolean),
@@ -2046,7 +2048,7 @@ ${k === "weekly" ? edF("scope", i18n.t("Apply changes to"), edS("scope", "week",
         name = v.title;
       if (ed.isNew) {
         const raw = { source: "page", ...(kind === "exam" ? { type: "exam" } : {}) };
-        const all = ["title", "tags", "course", "url", "note", "place", "who", "cat", "prio", "cal", ...(kind === "exam" ? ["format", "material", "coverage"] : ["date", "repeat"])];
+        const all = ["title", "tags", "course", "url", "note", "place", "who", "cat", "prio", "cal", ...(kind === "exam" ? ["format", "material", "coverage"] : ["date", "repeat", "takes"])];
         const doc = patched(raw, buildPatch(raw, kind, v, new Set(all), rows));
         if (subs.length) doc.subtasks = subsSaved({}, subs);
         if (doc.calAsked) doc.calAsked.due = doc.due || "";
@@ -2490,6 +2492,7 @@ ${k === "weekly" ? edF("scope", i18n.t("Apply changes to"), edS("scope", "week",
       return items.flatMap((i) => {
         const subs = subsOf(i).map((s) => ({ title: s.title, done: subDone(i, s) })),
           x = { id: i.id, title: i.title || i.id, due: i.due || "", repeat: i.due && repeat.EVERY.includes(i.repeat) ? i.repeat : "", prio: +i.prio || 0, category: i.course || "", board: boards.get(tabOf(i)).name, boardKey: tabOf(i), tags: tagsOf(i).map(tagN), note: i.note || "", url: safeUrl(i.url) === "#" ? "" : i.url, done: isDone(i) };
+        if (i.takes) x.takes = i.takes;
         if (subs.length) x.subs = subs;
         if (!isExam(i)) return x;
         const ss = sits(i),
@@ -2498,7 +2501,7 @@ ${k === "weekly" ? edF("scope", i18n.t("Apply changes to"), edS("scope", "week",
       });
     }
     // The other way: { items, ticks } to add, on the board each names, or else on `to`.
-    function fromFiles(list, to) {
+    function fromFiles(list, to, first = 0) {
       const out = { items: {}, ticks: {} },
         at = Date.now().toString(36),
         low = (s) => s.toLowerCase(),
@@ -2508,9 +2511,9 @@ ${k === "weekly" ? edF("scope", i18n.t("Apply changes to"), edS("scope", "week",
           its = (x.tags || []).map((g) => known.find((k) => low(TLAB[k]) === low(g) || k === low(g)) || g),
           type = its.find((g) => known.includes(g)) || "task",
           rest = [...new Set(its)].filter((g) => g !== type),
-          id = "f-" + at + "-" + n;
+          id = "f-" + at + "-" + (first + n);
         const doc = { source: "page", status: "active", added: iso(new Date()), type, title: x.title, tab: own ? own.key : to };
-        for (const [k, v] of [["due", x.due], ["repeat", x.repeat], ["prio", x.prio], ["course", x.category], ["note", x.note], ["url", x.url]]) if (v) doc[k] = v;
+        for (const [k, v] of [["due", x.due], ["repeat", x.repeat], ["prio", x.prio], ["course", x.category], ["note", x.note], ["url", x.url], ["takes", x.takes]]) if (v) doc[k] = v;
         if (rest.length) doc.tags = rest;
         if (x.subs) doc.subtasks = Object.fromEntries(x.subs.map((s, k) => ["s" + k, { title: s.title, n: k, ...(s.done ? { done: new Date().toISOString() } : {}) }]));
         out.items[id] = doc;
@@ -2551,6 +2554,6 @@ ${k === "weekly" ? edF("scope", i18n.t("Apply changes to"), edS("scope", "week",
       };
     }
     // Today, Week and the boards, for the history page: `view` marks the first two, which hold no tasks of their own.
-    return { toast, usesSkills, shareBoard, boardName: (k) => boards.get(k).name, tabs: () => [...boards.views(), ...boards.list()], boardRows: boards.rows, features, boxes: BOXES, onCount, about, putBack, forFiles, fromFiles, repeats: REPEATS, home: boards.home, facts, skills, show: showTab, onDraw: (f) => { afterDraw = f; }, locale: LOC };
+    return { toast, usesSkills, shareBoard, boardName: (k) => boards.get(k).name, tabs: () => [...boards.views(), ...boards.list()], boardRows: boards.rows, features, boxes: BOXES, onCount, about, putBack, forFiles, fromFiles, repeats: REPEATS, home: boards.home, addBoards: boards.withNew, facts, skills, show: showTab, onDraw: (f) => { afterDraw = f; }, locale: LOC };
   }
 })();

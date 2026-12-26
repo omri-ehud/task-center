@@ -78,6 +78,12 @@
       return e;
     }
 
+    // The settings with new boards in them, for an import that writes everything at once.
+    function withNew(prefs, news) {
+      const n = Math.max(0, ...[...all.values()].map((x) => x.n)) + 1;
+      return { ...prefs, tabs: { ...(prefs || {}).tabs, ...Object.fromEntries(news.map((b, k) => [b.key, { made: true, name: b.name, icon: "star", n: n + k }])) } };
+    }
+
     // ---- The window ----
     const box = $("boardBox"), win = createDialog(box, motion), { shut } = win;
     let at = null; // the open board's key, "" for a new one
@@ -231,7 +237,7 @@ ${to.length ? `<div class="ef"><label for="bd-to">${i18n.t("Move them to")}</lab
     const page = (count) =>
       `<div class="btiles">${usable().map((b) => tile(b, count(b.key))).join("")}<button type="button" class="btile new" data-board=""><span class="bico">${icon("plus")}</span><b>${i18n.t("Add board")}</b></button></div>`;
 
-    return { raw: () => set, read: setBoards, get, list: usable, views, isOpen, stored, keyOf, home, rows, page, toGroup };
+    return { raw: () => set, read: setBoards, get, list: usable, views, isOpen, stored, keyOf, home, rows, page, toGroup, withNew };
   }
 
   createBoards.ICONS = ICONS;

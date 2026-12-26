@@ -130,10 +130,10 @@
   const safeCell = (v) => cell(RISKY.test(v) ? "'" + v : v);
   const csv = (rows, how) => rows.map((r) => r.map(how).join(",")).join("\r\n") + "\r\n";
   const BOM = "\uFEFF"; // without it Excel shows Hebrew as gibberish
-  const COLUMNS = ["title", "date", "time", "repeat", "priority", "category", "board", "tags", "subtasks", "note", "link", "done"];
+  const COLUMNS = ["title", "date", "time", "repeat", "priority", "category", "board", "tags", "subtasks", "note", "estimate", "link", "done"];
   const sheet = (tasks, heads) => BOM + csv([COLUMNS.map((c) => (heads && heads[c]) || c), ...tasks.map((t) => {
     const [date, time] = (t.due || "").split("T");
-    return [t.title, date, time, t.repeat, t.prio || "", t.category, t.board, (t.tags || []).join(", "), (t.subs || []).map((s) => (s.done ? "[x] " : "[ ] ") + s.title).join("\n"), t.note, t.url, t.done ? "x" : ""];
+    return [t.title, date, time, t.repeat, t.prio || "", t.category, t.board, (t.tags || []).join(", "), (t.subs || []).map((s) => (s.done ? "[x] " : "[ ] ") + s.title).join("\n"), t.note, t.takes, t.url, t.done ? "x" : ""];
   })], safeCell);
 
   function table(text) {
@@ -200,12 +200,14 @@
   const prioOf = (s) => LEVEL[s.toLowerCase()] || +(/[1-5]/.exec(s) || [0])[0];
   // Which row has the headings, and what each column is: a name from NAMES, "extra" (kept in the note) or "" (nothing in it).
   // `sure` is false when no heading was known, and the column with the longest run of different words is taken for the title.
-  function guess(rows) {
+  // `at` is the headings' row when the person chose it.
+  function guess(rows, at) {
     const known = (r) => r.map((h) => FIELD[plainName(h)] || ""), score = (r) => (known(r).includes("title") ? new Set(known(r).filter(Boolean)).size : 0);
     let head = 0;
     rows.slice(0, 20).forEach((r, n) => { if (score(r) > score(rows[head])) head = n; });
+    if (at != null) head = at;
     const sure = score(rows[head]) > 0;
-    if (!sure) head = Math.max(0, rows.slice(0, 20).findIndex((r) => r.filter((x) => x.trim()).length > 1));
+    if (!sure && at == null) head = Math.max(0, rows.slice(0, 20).findIndex((r) => r.filter((x) => x.trim()).length > 1));
     const body = rows.slice(head + 1), used = new Set(), map = [];
     for (let c = 0; c < Math.max(...rows.map((r) => r.length)); c++) {
       const field = known(rows[head])[c] || "", some = body.some((r) => (r[c] || "").trim());
@@ -235,7 +237,7 @@
       const beside = heads.map((k, c) => ({ ...more(how.head + 1 + n, c), c })), links = beside.map((x) => x.link).filter(Boolean);
       const extras = heads.map((k, c) => (k === "extra" && unquoted(r[c]) ? (named(c) ? named(c) + ": " : "") + unquoted(r[c]) : "")), url = v("link") || links.shift();
       return {
-        title: v("title"), due: day ? day + (time ? "T" + time : "") : "", repeat, prio: prioOf(v("priority")), category: v("category"), board: v("board"), est: v("estimate"),
+        title: v("title"), due: day ? day + (time ? "T" + time : "") : "", repeat, prio: prioOf(v("priority")), category: v("category"), board: v("board"), takes: v("estimate"),
         tags: v("tags").split(/[,;\n]/), subs: stepsOf(v("subtasks")), note: [v("note"), unread, ...extras, ...beside.map((x) => x.note), ...links].filter(Boolean).join("\n"), url, done: DONE.test(v("done")),
       };
     });
@@ -405,7 +407,7 @@
     }
     return new Uint8Array(await new Blob(parts).arrayBuffer());
   }
-  async function unzip(bytes, wanted = (name) => WORTH.test(name), most = MOST) {
+  async function unzip(bytes, { also = () => false, most = MOST } = {}) {
     const v = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength), out = [];
     let end = bytes.length - 22, room = most;
     while (end >= 0 && v.getUint32(end, true) !== 0x06054b50) end--;
@@ -416,7 +418,7 @@
         const how = v.getUint16(at + 10, true), size = v.getUint32(at + 20, true), named = v.getUint16(at + 28, true), from = v.getUint32(at + 42, true);
         const name = new TextDecoder().decode(bytes.subarray(at + 46, at + 46 + named));
         at += 46 + named + v.getUint16(at + 30, true) + v.getUint16(at + 32, true);
-        if (!wanted(name) || (how !== 0 && how !== 8)) continue;
+        if (!(WORTH.test(name) || also(name)) || (how !== 0 && how !== 8)) continue;
         const start = from + 30 + v.getUint16(from + 26, true) + v.getUint16(from + 28, true), body = bytes.subarray(start, start + size);
         const got = how ? await inflate(body, room) : body;
         room -= got.length;
@@ -434,7 +436,7 @@
     give("due", t.due);
     give("repeat", t.due && t.repeat);
     give("prio", t.prio >= 1 && t.prio <= 5 ? t.prio : 0);
-    give("est", clean(t.est).slice(0, 40));
+    give("takes", clean(t.takes).slice(0, 40));
     give("category", clean(t.category));
     give("board", clean(t.board));
     give("tags", [...new Set((t.tags || []).map(clean).filter(Boolean))]);
@@ -469,6 +471,13 @@
     return { from, tasks, lost, dayFirst };
   }
 
+  // A file's rows when it's a table with columns to choose from. Todoist's and TickTick's own files are known, and a list isn't one.
+  function asTable(text) {
+    if (/^\s*([{]|\[\s*[{[]|BEGIN:VCALENDAR)/i.test(text)) return null;
+    const rows = table(text.replace(/^\ufeff/, "")), heads = rows.slice(0, 12).map((r) => r.map(plainName)), wide = rows.filter((r) => r.filter((x) => x.trim()).length > 1).length;
+    if (rows.length < 2 || heads.some((h) => (h.includes("type") && h.includes("content")) || (h.includes("list name") && h.includes("title")))) return null;
+    return guess(rows).sure && wide > 1 ? rows : null;
+  }
   // One sheet's tasks, with its columns as `how` says.
   function readSheet(sheet, how, { now }) {
     const lost = {}, lose = (k) => { lost[k] = (lost[k] || 0) + 1; };
@@ -476,7 +485,7 @@
     return { tasks: got.tasks.map(tidyTask).filter((t) => t.title), lost, dayFirst: got.dayFirst, blank: got.tasks.filter((t) => !clean(t.title)).length };
   }
 
-  const api = { write: { calendar, sheet, todoist, list: checklist }, decode, unzip, read: readAny, table, guess, readSheet, repeats, COLUMNS };
+  const api = { write: { calendar, sheet, todoist, list: checklist }, decode, unzip, read: readAny, table: asTable, guess, readSheet, repeats, COLUMNS };
   if (typeof window !== "undefined") { window.TaskCenter = window.TaskCenter || {}; window.TaskCenter.formats = api; }
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })();
