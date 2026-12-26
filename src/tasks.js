@@ -11,7 +11,7 @@
 
   function startTasks({ i18n, motion, store: db, expect }) {
     const { $, say } = window.TaskCenter.dom;
-    const { repeat, createWeek, quickAdd, createTemplates, createBoards, createTags } = window.TaskCenter;
+    const { repeat, createWeek, quickAdd, createTemplates, createBoards, createTags, createAsk, addLink } = window.TaskCenter;
     const LOC = i18n.lang === "he" ? "he-IL" : "en-GB";
     let UPDATED = "";
     const IC = {
@@ -39,6 +39,7 @@
       other: '<path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"/>',
       ...createTemplates.ICONS,
       ...createBoards.ICONS,
+      ...createAsk.ICONS,
     };
     const icon = (k) => (IC[k] ? `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${IC[k]}</svg>` : "");
     const EMO = Object.fromEntries(Object.keys(IC).map((k) => [k, icon(k)]));
@@ -74,8 +75,12 @@
       subbar: i18n.t("Progress bar on subtasks"),
       boardpage: i18n.t("One page for all boards"),
       tracker: i18n.t("Tracker data"),
+      asktop: i18n.t("Ask Claude button at the top"),
+      asktask: i18n.t("Ask Claude on each task"),
+      askbar: i18n.t("Ask Claude bar on Today"),
+      addlink: i18n.t("Links that fill in a new task"),
     };
-    const OFF = ["tplbar", "tpltype", "tagtype", "boardpage"]; // off until they're switched on
+    const OFF = ["tplbar", "tpltype", "tagtype", "boardpage", "asktop", "asktask", "askbar", "addlink"]; // off until they're switched on
     const PARTS = { exams: "courses", lectures: "courses", subbar: "subtasks" }; // off whenever this one is
     let switches = {},
       skillRan = false; // meta/run is there: a Claude skill keeps this list
@@ -417,6 +422,7 @@
     const calTag = (i) => (i.calPending ? `<span class="soon calp">${i18n.t("Calendar not updated yet")}</span>` : "");
     const pen = (i, t) =>
       `<button type="button" class="pen" data-ed="${esc(i.id)}" aria-expanded="false" aria-label="${esc(i18n.t("Edit {t}", { t: t || i.title }))}">${icon("edit")}</button>`;
+    const rowPens = (i) => (isOn("asktask") ? `<span class="pens"><button type="button" class="pen" data-askt="${esc(i.id)}" aria-label="${esc(i18n.t("Ask Claude about {t}", { t: i.title }))}">${icon("ask")}</button>${pen(i)}</span>` : pen(i));
     const slot = (i) => `<div data-slot="${esc(i.id)}"></div>`;
     const myDue = (i) => {
       const o = i._raw;
@@ -453,7 +459,7 @@
         const s = usesSkills() && SRC[srcOf(i)];
         return s ? `<span class="src ${s[1]}">${s[0]}</span>` : "";
       })()}</div>${tagRow(i)}${offDue(i)}${i.note ? `<div class="note" dir="auto">${esc(i.note)}</div>` : ""}${subsHtml(i)}</div>
-<div class="due">${isDaily(i) ? `<b>${i18n.t("every day")}</b>${isDone(i) ? i18n.t("back at") : i18n.t("resets at")} ${nextReset(i).toLocaleTimeString(LOC, { hour: "2-digit", minute: "2-digit" })}` : d ? (isStudy(i) ? `<b>${fmt(d)}</b>${myDue(i) ? i18n.t("your date") : i.est ? i18n.t("estimated date") : i18n.t("class date")}` : `<b>${left(d)}</b>${myDue(i) ? i18n.t("your target:") + " " : isWeekly(i) ? (isDone(i) ? i18n.t("every week, back") + " " : i18n.t("every week, until") + " ") : tabOf(i) === "idleon" ? i18n.t("until") + " " : ""}${fmt(d)} ${time(i, d)}`) : `<b>${i18n.t("no date")}</b>`}</div>${pen(i)}</div>${slot(i)}`;
+<div class="due">${isDaily(i) ? `<b>${i18n.t("every day")}</b>${isDone(i) ? i18n.t("back at") : i18n.t("resets at")} ${nextReset(i).toLocaleTimeString(LOC, { hour: "2-digit", minute: "2-digit" })}` : d ? (isStudy(i) ? `<b>${fmt(d)}</b>${myDue(i) ? i18n.t("your date") : i.est ? i18n.t("estimated date") : i18n.t("class date")}` : `<b>${left(d)}</b>${myDue(i) ? i18n.t("your target:") + " " : isWeekly(i) ? (isDone(i) ? i18n.t("every week, back") + " " : i18n.t("every week, until") + " ") : tabOf(i) === "idleon" ? i18n.t("until") + " " : ""}${fmt(d)} ${time(i, d)}`) : `<b>${i18n.t("no date")}</b>`}</div>${rowPens(i)}</div>${slot(i)}`;
     }
     const stat = ([n, l, h]) => `<div class="stat${h ? " hot" : ""}"><b>${n}</b><span>${l}</span></div>`;
     const SECTIONS = [
@@ -587,6 +593,8 @@
       if (loaded && !canShow(tab)) tab = "today";
       const board = !find && boards.list().find((b) => b.key === tab);
       $("openTracker").hidden = !isOn("tracker");
+      $("askTop").hidden = !isOn("asktop");
+      $("askWrap").hidden = !isOn("askbar") || !!find || tab !== "today";
       $("boardSet").hidden = !board;
       $("boardSet").dataset.board = tab;
       document.body.dataset.tab = find ? "find" : tab;
@@ -964,6 +972,11 @@
         history.replaceState(null, "", location.pathname + location.search);
         setTimeout(() => $("addTask").click());
       }
+      const link = addLink.readAdd(location.hash);
+      if (link) {
+        history.replaceState(null, "", location.pathname + location.search);
+        setTimeout(() => fromLink(link));
+      }
       const h = location.hash;
       const t = h === "#tracker" && isOn("tracker"),
         page = h === "#hints" ? "#settings" : ["#settings", "#history", "#report"].find((p) => p === h); // #hints is a part of Settings
@@ -972,7 +985,7 @@
       $("tracker").hidden = !t;
       $("exampage").hidden = !curExam;
       for (const id of ["settings", "history", "report"]) $(id).hidden = page !== "#" + id;
-      for (const id of ["hdr", "tabs", "bar", "tools", "startBox", "quick", "list", "foot"]) $(id).hidden = t || !!page || !!curExam;
+      for (const id of ["hdr", "tabs", "bar", "tools", "startBox", "quick", "askWrap", "list", "foot"]) $(id).hidden = t || !!page || !!curExam;
       if (t || page || curExam) window.scrollTo(0, 0);
       if (t) renderTracker();
       if (curExam) renderExam();
@@ -1532,6 +1545,65 @@ ${k === "weekly" ? edF("scope", i18n.t("Apply changes to"), edS("scope", "week",
       if ($e("subs")) $e("subs").innerHTML = subs.map(({ title }) => subForm({ title })).join("");
       typedTitle();
       edHints();
+    }
+    // The add form with what a link brought (addlink.js). The person checks it and adds it, or doesn't.
+    function fromLink({ values: v, bad }) {
+      $("linkOff").hidden = isOn("addlink");
+      if (!isOn("addlink")) return;
+      if (edDirty()) return toast(i18n.t("Save or cancel the open form first, then open the link again."));
+      if (ed) closeEd();
+      const board = v.board && boards.list().find((b) => [b.key, b.name.toLowerCase()].includes(v.board.toLowerCase())),
+        place = board ? board.key : boards.home();
+      blankEd("task", place);
+      fillEd({ title: v.title || "", place, date: v.date || "", time: v.time || "", course: v.category || "", note: v.note || "", url: v.link || "", prio: v.priority || "" }, []);
+      if (v.tag) setTags([tags.matchName(v.tag, tags.offered(edBoardKey(), "tags"), "tags")]);
+      if (v.board && !board) bad.push("board");
+      const NAMES = { title: i18n.t("Title"), date: i18n.t("Date"), time: i18n.t("Time"), category: i18n.t("Category"), note: i18n.t("Note"), link: i18n.t("Link"), board: i18n.t("Board"), tag: i18n.t("Tag"), priority: i18n.t("Priority") },
+        twin = v.title && items.find((i) => !isDone(i) && plainT(i.title) === plainT(v.title) && (i.due || "").slice(0, 10) === (v.date || ""));
+      const says = document.createElement("p");
+      says.className = "says";
+      says.tabIndex = -1;
+      says.textContent = [i18n.t("Filled in from a link. Check it, then press Add task."), twin && i18n.t("You already have this task."), bad.length && i18n.t("The link had something the app can't use: {l}.", { l: bad.map((k) => NAMES[k]).join(", ") })].filter(Boolean).join(" ");
+      if ($e("tpls")) $e("tpls").remove(); // the link has filled it in
+      ed.node.prepend(says);
+      pens();
+      if (isSheet(ed.node)) motion.rise(ed.node);
+      else ed.node.scrollIntoView({ block: "center" });
+      says.focus({ preventScroll: true }); // not the title, whose keyboard would cover the form
+    }
+    const plainT = (s) => String(s || "").trim().toLowerCase();
+    $("linkClose").addEventListener("click", () => { $("linkOff").hidden = true; });
+    $("linkSet").addEventListener("click", () => { $("linkOff").hidden = true; });
+
+    // What Ask Claude sends about one task, or about what's on screen: a line each, the nearest first.
+    const MOST = 40;
+    function askAbout(id) {
+      clock();
+      const when = (i) => (!i.due ? i18n.t("No date") : (parse(i.due) < now && !isStudy(i) ? i18n.t("Overdue") + ", " : "") + shortDue(i.due));
+      const ask = isOn("addlink") && !window.Keel.platform.bundled ? ["", i18n.t("If you suggest a new task, write it as a link I can press:"), location.origin + location.pathname + "#add?title=TITLE&date=YYYY-MM-DD&time=HH:MM"] : [];
+      const i = id && items.find((x) => x.id === id);
+      if (i)
+        return [
+          [i18n.t("Task"), i.title],
+          [i18n.t("Category"), i.course],
+          [i18n.t("Date"), when(i)],
+          [i18n.t("Tags"), tagsOf(i).map(tagN).join(", ")],
+          [i18n.t("Note"), i.note],
+          [i18n.t("Subtasks"), subsOf(i).map((s) => s.title + (s.done ? " ✓" : "")).join(", ")],
+        ].filter(([, v]) => v).map(([k, v]) => k + ": " + v).concat(ask).join("\n");
+      const board = boards.list().find((b) => b.key === tab),
+        soon = parse(inDays(8)),
+        far = parse(inDays(60)),
+        open = items.filter((x) => (board ? tabOf(x) === board.key : onHome(x)) && !isDone(x) && !isExam(x) && !isDaily(x)),
+        its = open.filter((x) => (board ? !isPrep(x) || x.due : x.due && parse(x.due) < soon && !isStudy(x))).sort((a, b) => (a.due || "9").localeCompare(b.due || "9")),
+        exams = items.filter((x) => isExam(x) && (board ? tabOf(x) === board.key : onHome(x))).map((x) => [x, nextSit(x)]).filter(([, s]) => s && parse(s.date) < far);
+      return [
+        i18n.t("Today is {d}. My tasks:", { d: fmt(now) }),
+        ...its.slice(0, MOST).map((x) => `${when(x)}: ${x.title}${x.course ? ` (${x.course})` : ""}`),
+        ...(its.length > MOST ? [i18n.t("and {n} more", { n: its.length - MOST })] : []),
+        ...exams.map(([x, s]) => `${i18n.t("Exam")}, ${shortDue(String(s.date))}: ${exName(x)}`),
+        ...ask,
+      ].join("\n");
     }
     const tplVals = (t) => {
       const { date, time, repeat: every, ...v } = vals(eff(t.task), "own"); // a template has no date, so the form's stays
@@ -2298,6 +2370,7 @@ ${k === "weekly" ? edF("scope", i18n.t("Apply changes to"), edS("scope", "week",
     $("sortB").addEventListener("change", (e) => setSort(sA, e.target.value));
     $("sortDef").addEventListener("click", () => setSort("date", "prio"));
     sortUI();
+    createAsk({ i18n, motion, esc, icon, db, about: askAbout });
     route();
     // What the store holds, and again on every change, from here or from another device.
     db.collection("items").onSnapshot((snap) => {

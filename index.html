@@ -21,7 +21,7 @@
   <body>
     <header id="hdr">
       <div class="wrap">
-        <button type="button" class="tbtn" id="boardSet" hidden data-t>Board</button><a class="tbtn" href="#tracker" id="openTracker" data-t>Tracker data</a><a class="tbtn" href="#settings" data-t>Settings</a>
+        <button type="button" class="tbtn" id="boardSet" hidden data-t>Board</button><button type="button" class="tbtn" id="askTop" hidden data-t>Ask Claude</button><a class="tbtn" href="#tracker" id="openTracker" data-t>Tracker data</a><a class="tbtn" href="#settings" data-t>Settings</a>
         <h1 id="headline">Task Center</h1>
         <p id="sub"></p>
         <div class="stats" id="stats"></div>
@@ -70,8 +70,22 @@
       <p class="hint" id="quickWhen" aria-live="polite"></p>
       <div class="chips" id="quickTpls"></div>
     </div>
+    <div class="wrap" id="askWrap" hidden>
+      <form id="askBar">
+        <input type="text" id="askText" dir="auto" autocomplete="off" placeholder="Ask Claude about your tasks" aria-label="Ask Claude about your tasks" data-t-attr="placeholder,aria-label" />
+        <button class="act go" type="submit" data-t>Ask</button>
+      </form>
+      <div class="chips" id="askChips"></div>
+    </div>
+    <div class="wrap" id="linkOff" role="status" hidden>
+      <div class="linkoff">
+        <p data-t>A link tried to fill in a new task. Links that add tasks are off, so nothing was filled in.</p>
+        <div class="eq"><a class="act go" href="#settings" id="linkSet" data-t>Open Settings</a><button type="button" class="act" id="linkClose" data-t>Close</button></div>
+      </div>
+    </div>
     <main class="wrap" id="list"></main>
     <dialog id="boardBox"></dialog>
+    <dialog id="askBox"></dialog>
     <div id="tracker" hidden>
       <div class="thead">
         <div class="wrap">
@@ -309,6 +323,7 @@
             <li data-t>Your tasks are kept on this device. The app has no ads and no tracking.</li>
             <li data-t>With sync on, they're also in your own private GitHub repo. Tasks you remove stay in its history.</li>
             <li data-t>Your token is kept on this device and sent only to GitHub. The code for adding another device holds it too, so don't share that code.</li>
+            <li data-t>Ask Claude is off until you switch it on. It opens Claude with the text you see, and nothing goes before you press Open Claude.</li>
             <li data-t>GitHub hosts this app, so it sees visits, as any website's host does.</li>
             <li data-t>Other pages on omri-ehud.github.io could read what's stored here. They all belong to the person who runs this app.</li>
           </ul>
@@ -478,6 +493,8 @@
     <script src="src/repeat.js?v=0.15.0"></script>
     <script src="src/week.js?v=0.15.0"></script>
     <script src="src/quickadd.js?v=0.15.0"></script>
+    <script src="src/addlink.js?v=0.15.0"></script>
+    <script src="src/askclaude.js?v=0.15.0"></script>
     <script src="src/templates.js?v=0.15.0"></script>
     <script src="src/tags.js?v=0.15.0"></script>
     <script src="src/boards.js?v=0.15.0"></script>
