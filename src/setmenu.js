@@ -87,14 +87,32 @@
 
     // ---- What's open ----
     // null: Settings is closed. "": its menu, which the window shows with the first part.
-    function partAt() {
-      const h = location.hash.slice(1);
+    function partAt(hash = location.hash) {
+      const h = hash.slice(1);
       if (OWN.includes(h)) return h;
       const [page, id = ""] = h.split("/");
       return page !== "settings" ? null : (ORDER.includes(id) || INSIDE[id]) && !OWN.includes(id) ? id : "";
     }
     const depth = (id) => (INSIDE[id] ? 2 : id ? 1 : 0);
-    let was = null, wasWide = wide.matches, opener = null, menuAt = 0;
+    const above = (id) => INSIDE[id] || (id ? "" : null);
+    const spot = {}; // how far down each page was, for coming back to it
+    let was = null, wasWide = wide.matches, opener = null;
+
+    // In the window, the menu's parts replace each other, so the browser's Back closes it. A page inside a part
+    // is a step, and is marked as one: its arrow and the browser's Back are then the same step.
+    function stepTo(hash) {
+      const from = partAt(), to = partAt(hash);
+      if (from !== null) spot[from] = wide.matches ? pane.scrollTop : scrollY;
+      if (to !== null && wide.matches && !INSIDE[to]) return location.replace(hash);
+      if (hash === location.hash) return;
+      location.hash = hash;
+      if (from !== null && above(to) === from) history.replaceState({ inSettings: true }, "");
+    }
+    // Opened from elsewhere, as the news card does, a page has no step to undo: the one above it takes its place.
+    function goUp(hash) {
+      if (history.state && history.state.inSettings) history.back();
+      else location.replace(hash);
+    }
 
     function openPart() {
       const at = partAt(), over = wide.matches, id = over && at === "" ? ORDER[0] : at;
@@ -121,19 +139,23 @@
       setCover(root, true, !over);
       if (first || from !== at) clear();
       drawStates();
+      const back = !first && above(from) === at, top = back ? spot[at] || 0 : 0;
+      const row = back && (at ? part(at).querySelector(`a[href="${link(from)}"]`) : menu.querySelector(`[data-to="${from}"]`));
       if (over) {
-        pane.scrollTop = 0;
+        pane.scrollTop = top;
         if (first) {
           win.focus({ preventScroll: true });
           motion.dim(root, true);
           motion.dialogIn(win);
+        } else if (at && (INSIDE[from] === at || INSIDE[at] === from)) {
+          motion.pageIn(part(id), true, back ? -1 : 1);
+          (row || part(id).querySelector("h2")).focus({ preventScroll: true });
         }
       } else {
-        window.scrollTo(0, at ? 0 : first ? 0 : menuAt);
+        window.scrollTo(0, top);
         const page = at ? part(at) : $("setNav");
         if (!first && from !== at) motion.pageIn(page, true, depth(at) > depth(from) ? 1 : -1);
-        if (at) page.querySelector("h2").focus({ preventScroll: true });
-        else if (!first) (menu.querySelector(`[data-to="${from}"]`) || $("setName")).focus({ preventScroll: true });
+        if (at || !first) (row || (at ? page.querySelector("h2") : $("setName"))).focus({ preventScroll: true });
       }
       if (over && at === "hints" && location.hash === "#hints") part(at).querySelector("h2").focus({ preventScroll: true });
     }
@@ -161,14 +183,12 @@
     window.addEventListener("hashchange", openPart);
     wide.addEventListener("change", openPart);
 
-    // In the window, going between parts isn't a step for the browser's Back, which closes it.
     root.addEventListener("click", (e) => {
       const a = e.target.closest("a[href^='#']");
-      if (!a) return;
-      menuAt = scrollY;
-      if (!wide.matches || a.hash === "") return;
+      if (!a || a.hash === "" || e.ctrlKey || e.metaKey || e.shiftKey) return;
       e.preventDefault();
-      location.replace(a.hash);
+      if (a.matches(".back")) goUp(a.hash);
+      else stepTo(a.hash);
     });
     let down = null;
     root.addEventListener("pointerdown", (e) => { down = e.target; });
@@ -230,8 +250,7 @@
       };
       if (location.hash === to) { clear(); return mark(); }
       window.addEventListener("hashchange", mark, { once: true }); // after openPart()'s own
-      if (wide.matches) location.replace(to);
-      else location.hash = to;
+      stepTo(to);
     }
     find.addEventListener("input", search);
     find.addEventListener("keydown", (e) => {
