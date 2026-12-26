@@ -1,0 +1,542 @@
+// Uses the app the way a person does, in a real browser: `node test/browser.js`.
+// It goes through every page twice, in English on a computer and in Hebrew on
+// a phone, against a stand-in for GitHub, and connects a second device by
+// reading the setup QR code off the screen, and a third by pointing a
+// make-believe camera at it.
+//
+// Every button, field and menu that shows up has to be used by some step:
+// the run fails with the names of the ones that weren't. So a new control
+// needs a step here before the test passes, and one that does nothing gets
+// noticed. The checks read what the app saved or drew, never its wording,
+// so they hold in both languages.
+//
+// It isn't part of run-all.js because it needs Playwright, jsqr and pngjs,
+// which the app doesn't: `npm i --prefix <a folder outside the repo>
+// playwright jsqr pngjs`, then NODE_PATH=<that folder>/node_modules.
+// PICTURES=<folder> saves a picture after each step.
+const assert = require("assert");
+const fs = require("fs");
+const http = require("http");
+const os = require("os");
+const path = require("path");
+const { chromium } = require("playwright");
+const jsQR = require("jsqr");
+const { PNG } = require("pngjs");
+const { hub } = require("./fixtures/fake-github.js");
+
+const ROOT = path.join(__dirname, "..");
+const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml", ".png": "image/png", ".woff2": "font/woff2", ".json": "application/json", ".webmanifest": "application/json" };
+// As long as a real one: a short stand-in once hid a setup link too long for its QR code.
+const TOKEN = "github_" + "pat_" + "A1b2C3d4E5".repeat(8) + "xy";
+const NOW = new Date("2026-12-29T07:10:00Z");
+const SAMPLE = fs.readFileSync(path.join(__dirname, "fixtures", "sample-tasks.js"), "utf8");
+
+// What a step can use, named the same for every row it's repeated in.
+// Links out of the app and the update bar (apps only) aren't used here.
+function watchControls() {
+  const name = (el) => {
+    if (el.closest("#update")) return null;
+    for (const k of ["ea", "s", "k", "restore", "q"]) if (el.dataset[k]) return k + "=" + el.dataset[k];
+    for (const k of ["ask", "do", "cancel"]) if (el.dataset[k]) return k + "=" + el.dataset[k].split(":")[0];
+    for (const k of ["ed", "p", "id", "pe", "score", "tab", "unskip", "rmprep"]) if (el.dataset[k] !== undefined) return k;
+    if (el.id) return "#" + el.id;
+    if (el.closest(".tabpref")) return "tabpref " + el.type;
+    if (el.closest(".edf") && el.type === "submit") return "save task";
+    if (el.closest("form")) return "submit " + el.closest("form").id;
+    return el.outerHTML.slice(0, 80);
+  };
+  for (const on of ["click", "input", "change"])
+    addEventListener(on, (e) => {
+      const el = e.target.closest && e.target.closest("button, input, select, textarea");
+      if (el && name(el) && (on !== "click" || el.tagName === "BUTTON")) window.usedControl(name(el));
+    }, true);
+  window.shownControls = () =>
+    [...document.querySelectorAll("button, input, select, textarea")]
+      .filter((el) => !el.disabled && !el.readOnly && el.checkVisibility())
+      .map(name).filter(Boolean);
+}
+
+// A film for Chromium's make-believe camera: each picture for two seconds, on
+// a grey wall, in the uncompressed y4m it takes.
+function filmOf(pictures) {
+  const SIZE = 480, FPS = 5, out = [Buffer.from(`YUV4MPEG2 W${SIZE} H${SIZE} F${FPS}:1 Ip A1:1 C420jpeg\n`)];
+  for (const { width, height, data } of pictures) {
+    const light = Buffer.alloc(SIZE * SIZE, 150), left = (SIZE - width) >> 1, top = (SIZE - height) >> 1;
+    for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) light[(y + top) * SIZE + x + left] = data[(y * width + x) * 4];
+    for (let n = 0; n < FPS * 2; n++) out.push(Buffer.from("FRAME\n"), light, Buffer.alloc((SIZE * SIZE) / 2, 128));
+  }
+  return Buffer.concat(out);
+}
+
+async function tour(browser, base, { name, viewport, lang, scheme, touch }) {
+  const github = hub(), seen = new Set(), used = new Set(), problems = [];
+  let step = "";
+
+  async function device(size, seed, on = browser) {
+    const context = await on.newContext({ viewport: size, colorScheme: scheme, hasTouch: touch, timezoneId: "Asia/Jerusalem", locale: "en-GB", reducedMotion: "reduce", serviceWorkers: "block" });
+    const headers = { "access-control-allow-origin": "*", "access-control-allow-headers": "*", "access-control-allow-methods": "*" };
+    await context.route("https://api.github.com/**", async (route) => {
+      const q = route.request();
+      if (q.method() === "OPTIONS") return route.fulfill({ status: 204, headers });
+      try {
+        const r = await github.fetch(q.url(), { method: q.method(), body: q.postData() });
+        await route.fulfill({ status: r.status, headers, contentType: "application/json", body: await r.text() });
+      } catch (e) { await route.abort(); }
+    });
+    const page = await context.newPage();
+    page.setDefaultTimeout(5000);
+    await page.clock.install({ time: NOW });
+    page.on("pageerror", (e) => problems.push(step + ": " + e.message));
+    // The browser logs each refused or failed request; those are steps here.
+    page.on("console", (m) => { if (["error", "warning"].includes(m.type()) && !/Failed to load resource/.test(m.text())) problems.push(step + ": " + m.text()); });
+    await page.exposeFunction("usedControl", (c) => { used.add(c); });
+    await page.addInitScript(watchControls);
+    await page.addInitScript(([code, l]) => {
+      if (localStorage.getItem("seeded")) return;
+      localStorage.setItem("seeded", "1");
+      if (l) localStorage.setItem("task-center.lang", l);
+      if (!code) return;
+      (0, Function)(code)();
+      const s = window.TaskSample;
+      // What the sample doesn't have: a weekly task, calendar events, and the tracker's other lists.
+      s.items.w1 = { course: "Physics", type: "assignment", title: "Weekly podcast", due: "2026-12-31T20:00", weeklyFor: "podcast", source: "moodle" };
+      s.items.a3.eventId = "abc";
+      s.items["exam-la"].sittings[1].eventId = "def";
+      s.awaiting.q1 = { type: "quiz", title: "Offered quiz", course: "Physics" };
+      s.skipped.s1 = { type: "quiz", title: "Skipped quiz", course: "Physics" };
+      s.past.z1 = { type: "quiz", title: "Old quiz", course: "Physics", status: "missed" };
+      localStorage.setItem("task-center.data", JSON.stringify(s));
+    }, [seed, lang]);
+    return page;
+  }
+  const page = await device(viewport, SAMPLE);
+  const data = (p = page) => p.evaluate(() => JSON.parse(localStorage.getItem("task-center.data") || "{}"));
+  const until = async (what, ok) => {
+    for (let n = 0; n < 60; n++) { if (await ok()) return; await page.waitForTimeout(100); }
+    throw new Error("never happened: " + what);
+  };
+  const text = (sel, p = page) => p.locator(sel).first().textContent();
+  const at = async (hash, p = page) => { await p.evaluate((h) => { location.hash = h; }, hash); await p.waitForTimeout(50); };
+  const tab = (k) => page.click(`.tab[data-tab=${k}]`);
+  const note = async (p) => {
+    for (const c of await p.evaluate(() => window.shownControls())) seen.add(c);
+  };
+  const item = async (id) => (await data()).items[id];
+  const itemNamed = async (title) => Object.entries((await data()).items).find(([, i]) => i.title === title);
+  const save = () => page.click(".edf [type=submit]");
+  const undo = () => page.click("#undoBtn");
+  const mode = async (p = page) => p.evaluate(() => document.getElementById("syncNow").className);
+
+  const steps = [];
+  const it = (what, run) => steps.push([what, run]);
+
+  it("opens in its language, with today's tasks", async () => {
+    assert.strictEqual(await page.evaluate(() => document.documentElement.dir), lang === "he" ? "rtl" : "ltr");
+    await until("rows", async () => (await page.locator("#list .row").count()) > 3);
+  });
+  it("ticks a task, keeps it after a reload, and unticks it", async () => {
+    await page.click("input[data-id=o1]");
+    await until("the tick", async () => (await data()).ticks.o1);
+    await page.reload();
+    await page.click("#list details summary");
+    assert.ok(await page.isChecked("input[data-id=o1]"));
+    await page.click("input[data-id=o1]");
+    await until("no tick", async () => !(await data()).ticks.o1);
+  });
+  it("adds a task with every field, after saying what's wrong with it", async () => {
+    await page.click("#addTask");
+    await note(page);
+    await save();
+    assert.ok(await text("#ee-title"));
+    await page.fill("#ed-title", "Renew the card");
+    await page.selectOption("#ed-type", "errand");
+    await page.selectOption("#ed-place", "idleon");
+    await page.selectOption("#ed-cat", "event");
+    await note(page);
+    await page.selectOption("#ed-place", "other");
+    await page.fill("#ed-course", "Home");
+    await page.fill("#ed-time", "10:30");
+    await save();
+    assert.ok(await text("#ee-time"));
+    await page.click("[data-q='7']");
+    assert.strictEqual(await page.inputValue("#ed-date"), "2027-01-05");
+    await page.click("[data-q=x]");
+    assert.strictEqual(await page.inputValue("#ed-date"), "");
+    await page.click("[data-q='1']");
+    await page.fill("#ed-date", "2026-12-29");
+    await page.fill("#ed-time", "20:15");
+    await page.click(".epr [data-p='1']");
+    await page.fill("#ed-url", "http://nope.example");
+    await save();
+    assert.ok(await text("#ee-url"));
+    await page.fill("#ed-url", "https://example.com/card");
+    await page.fill("#ed-note", "Bring a photo");
+    await save();
+    await until("the task", () => itemNamed("Renew the card"));
+    const [, i] = await itemNamed("Renew the card");
+    assert.deepStrictEqual([i.type, i.tab, i.course, i.due, i.prio, i.url, i.note, i.cat], ["errand", "other", "Home", "2026-12-29T20:15", 1, "https://example.com/card", "Bring a photo", undefined]);
+  });
+  it("undoes, cancels, edits and removes it", async () => {
+    await undo();
+    await until("undone", async () => !(await itemNamed("Renew the card")));
+    await page.click("#addTask");
+    await page.click("[data-ea=cancel]");
+    await until("the form gone", async () => !(await page.locator(".edf").count()));
+    await page.click("[data-ed=o1]");
+    await page.fill("#ed-title", "Pay the bill");
+    await save();
+    await until("the edit", async () => (await item("o1")).title === "Pay the bill");
+    await undo();
+    await until("the edit undone", async () => (await item("o1")).title !== "Pay the bill");
+    await page.click("[data-ed=o1]");
+    await page.click("[data-ea=remove]");
+    await until("removed", async () => !(await item("o1")) && (await data()).skipped.o1);
+    await undo();
+    await until("back", async () => (await item("o1")) && !(await data()).skipped.o1);
+  });
+  it("keeps Moodle's own fields under an edit, and restores each", async () => {
+    await tab("university");
+    await page.click("[data-ed=a4]");
+    await page.fill("#ed-title", "My set 6");
+    await page.selectOption("#ed-type", "quiz");
+    await page.selectOption("#ed-place", "misc");
+    await page.fill("#ed-course", "Algebra");
+    await page.fill("#ed-opens", "2026-12-30T08:00");
+    await page.fill("#ed-url", "https://example.com/x");
+    await page.fill("#ed-note", "n");
+    await note(page);
+    for (const k of ["title", "type", "place", "course", "opens", "url", "note", "date"]) await page.click(`[data-restore=${k}]`);
+    assert.strictEqual(await page.locator("[data-restore]").count(), 0);
+    await page.fill("#ed-title", "My set 6");
+    await save();
+    await until("the edit", async () => ((await item("a4")).mine || {}).title === "My set 6");
+    const i = await item("a4");
+    assert.strictEqual(i.title, "Problem set 6");
+    assert.ok(!("due" in i.mine));
+  });
+  it("marks a task whose calendar event is now out of date", async () => {
+    await page.click("[data-ed=a3]");
+    await page.fill("#ed-title", "Lab report one");
+    await save();
+    await until("the mark", async () => (await item("a3")).calPending);
+  });
+  it("edits a weekly task for this week, then for every week", async () => {
+    await page.click("[data-ed=w1]");
+    await page.fill("#ed-wait", "The new episode");
+    await page.fill("#ed-title", "Podcast, part 1");
+    await save();
+    await until("this week", async () => ((await item("w1")).mineWeek || {}).title === "Podcast, part 1");
+    assert.strictEqual((await item("w1")).waitingFor, "The new episode");
+    assert.ok(await page.isDisabled("input[data-id=w1]"));
+    await page.click("[data-ed=w1]");
+    await page.fill("#ed-title", "Podcast");
+    await page.selectOption("#ed-scope", "all");
+    await save();
+    await until("every week", async () => ((await item("w1")).mine || {}).title === "Podcast");
+  });
+  it("searches, filters and sorts", async () => {
+    await page.fill("#find", "lab");
+    assert.ok((await page.locator("#list .row").count()) >= 1);
+    await page.fill("#find", "nothing like this");
+    assert.strictEqual(await page.locator("#list .row").count(), 0);
+    await page.fill("#find", "");
+    if (await page.isVisible("#filt")) await page.click("#filt");
+    const all = await page.locator("#list .row").count();
+    await page.click("#types .chip[data-v=quiz]");
+    assert.ok((await page.locator("#list .row").count()) < all);
+    await page.click("#types .chip[data-v=all]");
+    await page.click("#courses .chip[data-v=Physics]");
+    assert.ok((await page.locator("#list .row").count()) < all);
+    await page.click("#courses .chip[data-v=all]");
+    await page.selectOption("#sortA", "course");
+    await page.selectOption("#sortB", "type");
+    await note(page);
+    await page.reload();
+    if (await page.isVisible("#filt")) await page.click("#filt");
+    assert.strictEqual(await page.inputValue("#sortA"), "course");
+    await page.click("#sortDef");
+    assert.strictEqual(await page.inputValue("#sortA"), "date");
+  });
+  it("shows the Idleon tab in its sections, and a daily tick", async () => {
+    await tab("idleon");
+    assert.ok((await page.locator("#list .gcat").count()) >= 3);
+    await page.click("input[data-id=i1]");
+    await until("the tick", async () => (await data()).ticks.i1);
+    await tab("other");
+    await tab("today");
+  });
+  it("edits an exam's name, details and sittings", async () => {
+    await tab("university");
+    await page.click(".excard[href='#exam/exam-la']");
+    await page.click("#exPen");
+    await page.fill("#ed-title", "Linear Algebra 1");
+    await page.fill("#ed-format", "Two hours");
+    await page.fill("#ed-material", "Nothing");
+    await page.fill("#ed-coverage", "Weeks 1 to 9");
+    for (const k of ["format", "material", "coverage"]) await page.click(`[data-restore=${k}]`);
+    assert.strictEqual(await page.inputValue("#ed-material"), "One formula sheet");
+    await page.fill("#ed-format", "Two hours");
+    await page.click("[data-ea=addsit]");
+    await save();
+    assert.ok(await text("#ee-sits"));
+    const last = page.locator(".esit").last();
+    await last.locator("[data-s=moed]").selectOption("ג");
+    await last.locator("[data-s=date]").fill("2027-04-01");
+    await last.locator("[data-s=time]").fill("09:00");
+    await last.locator("[data-s=room]").fill("Hall 1");
+    await page.locator(".esit").nth(1).locator("[data-ea=rmsit]").click();
+    await note(page);
+    await save();
+    await until("the exam", async () => ((await item("exam-la")).mine || {}).title === "Linear Algebra 1");
+    const x = await item("exam-la");
+    assert.deepStrictEqual(x.sittings.map((s) => s.moed), ["א", "ג"]);
+    assert.deepStrictEqual([x.sittings[1].date, x.sittings[1].room], ["2027-04-01T09:00", "Hall 1"]);
+    assert.deepStrictEqual(x.removedEvents, ["def"]);
+    assert.strictEqual(await text("#exTitle"), "Linear Algebra 1");
+  });
+  it("ticks and scores past exams", async () => {
+    await page.click("input[data-pe=pe-1]");
+    await page.locator("input[data-score=pe-1]").fill("90");
+    await page.locator("input[data-score=pe-1]").blur();
+    await until("the score", async () => String(((await data()).ticks["pe-1"] || {}).score) === "90");
+    assert.match(await text("#exMet"), /86/); // of 90, 88 and 81
+  });
+  it("adds, keeps and removes a prep task", async () => {
+    await page.fill("#prepTitle", "Solve one more");
+    await page.fill("#prepDate", "2027-01-10");
+    await page.click("#prepForm button");
+    await until("the prep task", () => itemNamed("Solve one more"));
+    const [id] = await itemNamed("Solve one more");
+    await page.click(`[data-ask='rmp:${id}']`);
+    await note(page);
+    await page.click(`[data-cancel='rmp:${id}']`);
+    await page.click(`[data-ask='rmp:${id}']`);
+    await page.click(`[data-rmprep='${id}']`);
+    await until("removed", async () => !(await item(id)));
+    await page.click("#exampage .back");
+    await until("the main page", () => page.isVisible("#list"));
+  });
+  it("uses the tracker: exam dates, removing, un-skipping and unticking", async () => {
+    await at("#tracker");
+    await page.selectOption("#exCourse", { index: 1 });
+    await page.selectOption("#exWhich", { index: 1 });
+    await page.fill("#exDate", "2027-02-20");
+    await page.fill("#exTime", "09:30");
+    await page.click("#exForm button");
+    await until("the exam date", async () => Object.values((await data()).exams).some((e) => e.start === "2027-02-20T09:30"));
+    await page.click("[data-ask^='ex:']");
+    await note(page);
+    await page.click("[data-cancel^='ex:']");
+    await page.click("[data-ask^='ex:']");
+    await page.click("[data-do^='ex:']");
+    await until("no exam date", async () => !Object.keys((await data()).exams).length);
+    await page.click("[data-unskip=s1]");
+    await until("un-skipped", async () => !(await data()).skipped.s1);
+    await page.click("[data-ask='rm:a5']");
+    await page.click("[data-cancel='rm:a5']");
+    await page.click("[data-ask='rm:a5']");
+    await note(page);
+    await page.click("[data-do='rm:a5']");
+    await until("removed", async () => !(await item("a5")));
+    await page.click("[data-ask=untick-all]");
+    await page.click("[data-cancel=untick-all]");
+    await page.click("[data-ask=untick-all]");
+    await note(page);
+    await page.click("[data-do=untick-all]");
+    await until("no ticks", async () => !Object.keys((await data()).ticks).length);
+  });
+  it("renames and hides tabs, and changes the theme", async () => {
+    await at("#settings");
+    const row = page.locator(".tabpref").nth(2);
+    await row.locator("input[type=text]").fill("Home");
+    await row.locator("input[type=text]").blur();
+    await page.locator(".tabpref").nth(1).locator("input[type=checkbox]").uncheck();
+    await until("the tabs", async () => (await page.locator("#tabs .tab").count()) === 3 && /Home/.test(await page.locator("#tabs").textContent()));
+    await page.selectOption("#setTheme", scheme === "dark" ? "light" : "dark");
+    assert.strictEqual(await page.evaluate(() => document.documentElement.dataset.theme), scheme === "dark" ? "light" : "dark");
+    await page.selectOption("#setTheme", "");
+  });
+  it("says why it can't connect: no token, a refused one, no network, a wrong or public repo", async () => {
+    const tryIt = async (what, token, repo) => {
+      await page.fill("#ghToken", token);
+      await page.fill("#ghRepo", repo);
+      const was = await text("#ghMsg");
+      await page.click("#ghGo");
+      await until(what, async () => !(await page.isDisabled("#ghGo")) && (await text("#ghMsg")) && (await text("#ghMsg")) !== was);
+      assert.ok(await page.isVisible("#syncOff"), what);
+    };
+    await tryIt("no token", "", "data");
+    github.refuse = true;
+    await tryIt("refused", TOKEN, "data");
+    github.refuse = false;
+    github.online = false;
+    await tryIt("no network", TOKEN, "data");
+    github.online = true;
+    await tryIt("wrong repo", TOKEN, "other");
+    github.isPrivate = false;
+    await tryIt("public repo", TOKEN, "data");
+    github.isPrivate = true;
+  });
+  it("connects and sends every task", async () => {
+    await page.fill("#ghToken", TOKEN);
+    await page.fill("#ghRepo", "me/data");
+    await page.click("#ghGo");
+    await until("synced", async () => / ok/.test(await mode()));
+    assert.strictEqual(await page.inputValue("#ghToken"), "");
+    assert.deepStrictEqual(github.tasks("items"), (await data()).items);
+  });
+  let phone, third, camera;
+  it("connects a second device from the QR code on the screen", async () => {
+    await page.click("#ghShare");
+    const png = PNG.sync.read(await page.locator("#shareQr").screenshot());
+    const code = jsQR(new Uint8ClampedArray(png.data), png.width, png.height);
+    assert.ok(code, "no QR code could be read off the screen");
+    assert.strictEqual(code.data, await page.inputValue("#shareLink"));
+    await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+    await page.click("#shareCopy");
+    await until("copied", () => text("#shareMsg"));
+    assert.strictEqual(await page.evaluate(() => navigator.clipboard.readText()), code.data);
+    phone = await device({ width: 390, height: 844 }, "");
+    await phone.goto(code.data);
+    await until("the link read", async () => (await phone.inputValue("#ghToken")) === TOKEN);
+    assert.ok(!(await phone.evaluate(() => location.href)).includes("github_"), "the token is still in the address");
+    assert.ok(await phone.isVisible("#syncOff"), "it connected without being asked");
+    await phone.click("#ghGo");
+    await until("synced", async () => / ok/.test(await mode(phone)));
+    assert.deepStrictEqual((await data(phone)).items, (await data()).items);
+  });
+  it("connects a third device with Scan the code, past a refusal and a wrong code", async () => {
+    await page.evaluate(() => { document.getElementById("shareQr").innerHTML = window.Keel.qr.svg("https://example.com/", { size: 220 }); });
+    const shots = [await page.locator("#shareQr").screenshot()];
+    await page.click("#ghShare");
+    await page.click("#ghShare");
+    shots.push(await page.locator("#shareQr").screenshot());
+    const film = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "task-center-")), "camera.y4m");
+    fs.writeFileSync(film, filmOf(shots.map((x) => PNG.sync.read(x))));
+    // The full browser: the headless-only build has no camera support.
+    camera = await chromium.launch({ channel: "chromium", args: ["--use-fake-device-for-media-stream", "--use-file-for-fake-video-capture=" + film] });
+    third = await device({ width: 390, height: 844 }, "", camera);
+    await third.goto(base + "#settings");
+    await third.click("#scanGo");
+    await until("told the camera is refused", () => third.locator("#scanMsg.bad").count());
+    assert.ok(await third.isVisible("#scanGo"));
+    await third.context().grantPermissions(["camera"]);
+    await third.click("#scanGo");
+    await until("the camera's picture", () => third.evaluate(() => document.getElementById("scanVideo").videoWidth > 0));
+    await note(third);
+    await third.click("#scanStop");
+    assert.ok(await third.evaluate(() => !document.getElementById("scanVideo").srcObject), "the camera is still on");
+    await third.click("#scanGo");
+    await until("told it's the wrong code", () => third.locator("#scanMsg.bad").count());
+    await until("the right code", async () => (await third.inputValue("#ghToken")) === TOKEN);
+    assert.ok(await third.evaluate(() => !document.getElementById("scanVideo").srcObject), "the camera is still on");
+    assert.ok(await third.isVisible("#syncOff"), "it connected without being asked");
+    if (process.env.PICTURES) await third.screenshot({ path: path.join(process.env.PICTURES, name + "-scanned.png") });
+    await third.click("#ghGo");
+    await until("synced", async () => / ok/.test(await mode(third)));
+    assert.deepStrictEqual((await data(third)).items, (await data()).items);
+  });
+  it("brings a tick from one device to the other", async () => {
+    await at("", phone);
+    await phone.click("input[data-id=o1]");
+    await until("the tick on GitHub", () => github.tasks("ticks").o1);
+    await page.click("#ghNow");
+    await until("the tick here", async () => (await data()).ticks.o1);
+  });
+  it("keeps a change made offline and sends it later", async () => {
+    github.online = false;
+    await at("");
+    await page.click("#addTask");
+    await page.fill("#ed-title", "Written offline");
+    await save();
+    await until("offline shown", async () => / warn/.test(await mode()));
+    github.online = true;
+    await at("#settings");
+    await page.click("#ghNow");
+    await until("sent", () => Object.values(github.tasks("items")).some((i) => i.title === "Written offline"));
+  });
+  it("asks before many missing tasks are removed everywhere", async () => {
+    const lose = () => page.evaluate(() => {
+      const d = JSON.parse(localStorage.getItem("task-center.data"));
+      d.items = Object.fromEntries(Object.entries(d.items).slice(0, 3));
+      localStorage.setItem("task-center.data", JSON.stringify(d));
+    });
+    const before = Object.keys(github.tasks("items")).length;
+    await lose();
+    await page.reload();
+    await until("asked", () => page.isVisible("#syncMissing"));
+    assert.strictEqual(Object.keys(github.tasks("items")).length, before);
+    await page.click("#missKeep");
+    await until("back", async () => Object.keys((await data()).items).length === before && / ok/.test(await mode()));
+    await lose();
+    await page.reload();
+    await until("asked again", () => page.isVisible("#syncMissing"));
+    await note(page);
+    await page.click("#missRemove");
+    await until("removed everywhere", () => Object.keys(github.tasks("items")).length === 3);
+  });
+  it("saves a copy and opens it again, and refuses another file", async () => {
+    const [file] = await Promise.all([page.waitForEvent("download"), page.click("#saveCopy")]);
+    const copy = JSON.parse(fs.readFileSync(await file.path(), "utf8"));
+    copy.tasks.items.old = { title: "From the copy", tab: "other", type: "task" };
+    const open = (body) => page.setInputFiles("#openCopy", { name: "copy.json", mimeType: "application/json", buffer: Buffer.from(body) });
+    await open("{}");
+    await until("refused", () => page.locator("#copyMsg.bad").count());
+    await open(JSON.stringify(copy));
+    await until("brought back", async () => (await item("old")) && !(await page.locator("#copyMsg.bad").count()));
+  });
+  it("disconnects on the second press, forgets the token and keeps the tasks", async () => {
+    await page.click("#ghOff");
+    assert.ok(await page.isVisible("#syncOn"));
+    await page.click("#ghOff");
+    await until("disconnected", () => page.isVisible("#syncOff"));
+    assert.ok(!(await page.evaluate(() => JSON.stringify(localStorage))).includes("github_"));
+    assert.ok(await item("old"));
+  });
+  it("changes language", async () => {
+    await page.selectOption("#setLang", lang === "he" ? "en" : "he");
+    await page.waitForFunction((d) => document.documentElement.dir === d && window.shownControls, lang === "he" ? "ltr" : "rtl");
+  });
+
+  let failed = 0;
+  await page.goto(base);
+  for (const [n, [what, run]] of steps.entries()) {
+    step = what;
+    try {
+      await run();
+      for (const p of [page, phone, third].filter(Boolean)) {
+        await note(p);
+        const over = await p.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+        if (over > 0) problems.push(what + ": the page is " + over + " px too wide");
+      }
+      console.log("  ok - " + name + ": " + what);
+    } catch (e) {
+      failed++;
+      console.log("  FAIL - " + name + ": " + what + "\n    " + String(e.message).split("\n").slice(0, 4).join("\n    "));
+    }
+    if (process.env.PICTURES) await page.screenshot({ path: path.join(process.env.PICTURES, name + "-" + String(n + 1).padStart(2, "0") + ".png") });
+  }
+  if (camera) await camera.close();
+  const unused = [...seen].filter((c) => !used.has(c)).sort();
+  if (unused.length) problems.push("shown but never used by a step: " + unused.join(", "));
+  for (const p of problems) console.log("  FAIL - " + name + ": " + p);
+  return failed + problems.length;
+}
+
+(async () => {
+  const server = http.createServer((q, r) => {
+    const f = path.join(ROOT, decodeURIComponent(q.url.split("?")[0]).replace(/\/$/, "/index.html"));
+    fs.readFile(f, (e, body) => { r.writeHead(e ? 404 : 200, { "content-type": TYPES[path.extname(f)] || "text/plain" }); r.end(body); });
+  });
+  await new Promise((done) => server.listen(0, "127.0.0.1", done));
+  const base = "http://127.0.0.1:" + server.address().port + "/";
+  const browser = await chromium.launch();
+  const bad = await Promise.all([
+    tour(browser, base, { name: "computer", viewport: { width: 1280, height: 860 }, lang: "", scheme: "dark" }),
+    tour(browser, base, { name: "phone", viewport: { width: 390, height: 844 }, lang: "he", scheme: "light", touch: true }),
+  ]);
+  await browser.close();
+  server.close();
+  if (bad.some(Boolean)) process.exitCode = 1;
+  console.log(process.exitCode ? "\nFAILED" : "\nAll steps passed.");
+})();

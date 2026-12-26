@@ -8,7 +8,7 @@
 
   function startSettings({ i18n, store, sync, theme, tasks, version }) {
     const { t } = i18n;
-    const { readLink, tidy } = window.TaskCenter;
+    const { readLink, scan, tidy } = window.TaskCenter;
     const { $, say } = window.TaskCenter.dom;
 
     // ---- Sync ----
@@ -63,6 +63,44 @@
       if (link) fill(link);
       else owner = "";
     });
+    // Scanning fills the form in, as a setup link does, and waits for Connect.
+    const NOCAM = {
+      refused: () => t("The camera is off for this app. Allow it in your browser's site settings, or use your phone's camera app."),
+      none: () => t("No camera can be used here. Use your phone's camera app, or paste the link below."),
+      busy: () => t("Another app is using the camera. Close it and try again."),
+      error: () => t("The camera didn't start. Use your phone's camera app, or paste the link below."),
+    };
+    let stopScan = null;
+    function endScan() {
+      if (stopScan) stopScan();
+      stopScan = null;
+      $("scanView").hidden = true;
+      $("scanGo").hidden = false;
+    }
+    $("scanGo").addEventListener("click", () => {
+      say("scanMsg", "");
+      $("scanGo").hidden = true;
+      $("scanView").hidden = false;
+      stopScan = scan({
+        video: $("scanVideo"),
+        onCode(text) {
+          const link = readLink(text);
+          if (!link) { say("scanMsg", t("That isn't a Task Center code. Scan the one under Add another device."), true); return false; }
+          say("scanMsg", "");
+          fill(link);
+          endScan();
+          $("ghGo").scrollIntoView({ block: "center" });
+          $("ghGo").focus({ preventScroll: true });
+          return true;
+        },
+        onFail(why) { endScan(); say("scanMsg", NOCAM[why](), true); },
+      });
+    });
+    $("scanStop").addEventListener("click", endScan);
+    window.addEventListener("hashchange", endScan);
+    document.addEventListener("visibilitychange", () => { if (document.hidden) endScan(); });
+    // The phone and desktop builds don't ask for the camera.
+    $("scanBox").hidden = window.Keel.platform.bundled;
     $("tokenPage").href = TOKEN_PAGE;
     $("repoPage").href = REPO_PAGE;
     $("ghForm").addEventListener("submit", async (e) => {

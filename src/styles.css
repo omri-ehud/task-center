@@ -1427,6 +1427,20 @@ button.tbtn {
   padding: 4px 12px 12px;
   margin: 10px 0;
 }
+.card h3 {
+  font-size: 15px;
+  margin: 16px 0 4px;
+}
+.scan {
+  display: block;
+  width: 100%;
+  max-width: 360px;
+  aspect-ratio: 1;
+  object-fit: cover;
+  background: #000000;
+  border-radius: 10px;
+  margin: 8px 0;
+}
 .qr {
   background: #ffffff;
   padding: 12px;

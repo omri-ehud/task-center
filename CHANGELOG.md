@@ -4,6 +4,11 @@ Every release of Task Center, newest first, in words a person using it would
 use. Written only by `node tools/release.js x.y.z`, from the notes in
 `changes/`.
 
+## [0.2.0] - 2026-12-26
+
+### Added
+- Scan the code, in Settings: connect a phone by pointing its camera at the code on your computer. The camera's picture never leaves the phone.
+
 ## [0.1.1] - 2026-12-26
 
 ### Added

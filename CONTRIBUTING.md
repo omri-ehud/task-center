@@ -56,6 +56,12 @@ animation has a reduced-motion answer. Moves go through keel's motion
 (`TaskCenter.motion`), which turns each into a short fade under reduced
 motion; a CSS transition uses its `--spring-*` variables.
 
+**Used, not only loaded.** `test/browser.js` uses the app in a browser the
+way a person does, in both languages, and fails on any button, field or
+menu that no step used. A new control gets its step in the same change,
+with values as long and awkward as real ones. What it can't reach (a real
+phone's camera, an installed app) is said plainly in the pull request.
+
 **RULES.md.** The rules that stop bugs and drift (motion, components,
 words, saving, state, timers, tests, nothing left behind) come from
 keel and hold for every change. `test/motion.test.js`,

@@ -17,6 +17,8 @@ src/store.js         the tasks on this device (localStorage)
 src/sync.js          this device and the private repo kept the same
 src/tasks.js         the lists, exam pages, tracker, and the add and edit form
 src/settings.js      sync setup, tabs, looks, backup
+src/scan.js          reads the setup QR code with the camera, on the device
+src/vendor/jsqr/     jsQR 1.4.0, the QR reader scan.js loads, with its licence
 src/vendor/fonts/    Inter, Inter Tight and Rubik (Hebrew), with their licences
 src/keel/github.js, syncguard.js, qr.js  the GitHub calls, the checks before a sync, the setup QR (from keel)
 src/styles.css       the tokens per theme, then the styles
@@ -28,10 +30,11 @@ src/keel/releases.js the update check and test builds (from keel)
 src/keel/update.js   the update bar: on Android, Update downloads the APK and opens the installer; on the desktop app Tauri's updater installs and restarts (once the release has signed files); elsewhere the browser has it (from keel)
 src/keel/motion.js   springs and moves, made in app.js (from keel)
 src/keel/sw-preview.js  the service worker's half of a test build (from keel)
-test/run-all.js      runs every test/*.test.js
+test/run-all.js      runs every test/*.test.js (browser.js runs on its own: it needs Playwright)
 test/sync.test.js    two devices on one repo, against a stand-in for GitHub
+test/browser.js      uses the whole app in a browser, in both languages, and names any control no step used
 test/private.test.js no email, Moodle address or token in this public repo
-test/fixtures/       made-up tasks
+test/fixtures/       made-up tasks, and the stand-in for GitHub
 test/app.test.js     index.html, sw.js's ASSETS and the version agree
 test/i18n.test.js    every language's table has the words the code uses (keel's check)
 test/csp.test.js     the policy and the code under it (keel's check)
@@ -83,6 +86,9 @@ adds a line here.
 - **A setup link holds the token.** It sits after the #, which browsers
   don't send, and leaves the address bar as soon as the app opens. The app
   names the repo and waits for Connect.
+- **Scanning uses the camera**, only after Scan the code is pressed, and it
+  goes off when a code is read, the page changes or the app is hidden.
+  Frames are read on the device and dropped.
 - **Removed tasks stay in the data repo's history.** So does every older
   version of a task.
 - **Two devices changing the same field**: the one that syncs last wins it.
