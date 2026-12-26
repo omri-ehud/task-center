@@ -7,6 +7,14 @@
   "en": "A board's settings list the boards it shares names with. Press one to change or remove it.",
   "he": "בהגדרות של לוח מופיעים הלוחות שחולקים איתו שמות. לחיצה על לוח משנה או מסירה אותו."
  },
+ "Credits, in Settings under About: the code, fonts and services the app is built with.": {
+  "en": "Credits: the code, fonts and services the app is built with, in Settings under About.",
+  "he": "קרדיטים: הקוד, הגופנים והשירותים שהאפליקציה בנויה מהם, בהגדרות תחת ״על האפליקציה״."
+ },
+ "In Settings, Your privacy is inside About now, and About comes before Help.": {
+  "en": "Settings list: Your privacy is inside About now, and About comes before Help.",
+  "he": "רשימת ההגדרות: ״הפרטיות שלך״ עברה לתוך ״על האפליקציה״, שמופיעה עכשיו לפני העזרה."
+ },
  "Settings, Claude skills: answer what the skills found, with Add or Don't offer again. Today shows a line while something waits.": {
   "en": "Claude skills in Settings: add or turn down what the skills found for you.",
   "he": "הסקילים של Claude בהגדרות: מוסיפים או דוחים את מה שהם מצאו בשבילך."
@@ -146,6 +154,9 @@
  "Earlier versions and Reporting and Debugging open inside Settings. Show Get started moved to Help.": {
   "en": "Fewer pages: Earlier versions and Reporting and Debugging open inside Settings, and Show Get started is in Help.",
   "he": "פחות דפים: ״גרסאות קודמות״ ו״דיווח וניפוי תקלות״ נפתחים בתוך ההגדרות, והצעדים הראשונים עברו לעזרה."
+ },
+ "Earlier versions moved into Sync, in Settings, under \"Recovery\". \"Sync between devices\" is now just \"Sync\".": {
+  "he": "הגרסאות הקודמות עברו לתוך הסנכרון שבהגדרות, תחת ״שחזור״. ״סנכרון בין מכשירים״ נקרא עכשיו ״סנכרון״."
  },
  "Earlier versions, in Settings: every change to your tasks, newest first, each with Undo. Search them, or open Advanced Filter for a board, type, course or day, or go back to before a whole day. It needs sync.": {
   "en": "Earlier versions: every change to your tasks, in Settings, each with Undo. It needs sync.",

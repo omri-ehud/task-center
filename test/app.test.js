@@ -37,4 +37,13 @@ test("every changelog note is filed under a known heading", () => {
   }
 });
 
+test("everything in src/vendor is in Credits", () => {
+  const credits = /data-part="credits"[\s\S]*?<\/section>/.exec(index)[0].toLowerCase();
+  for (const f of assets.filter((a) => a.startsWith("./src/vendor/"))) {
+    // jsqr/jsQR.js is "jsqr"; fonts/inter-tight-latin-wght-normal.woff2 is "inter-tight".
+    const name = path.basename(f).split(/-(?:latin|hebrew)|\.js/)[0].toLowerCase();
+    assert.ok(credits.includes("/" + name + '"'), f + " has no row in Credits");
+  }
+});
+
 console.log(passed + " passed");
