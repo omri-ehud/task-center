@@ -70,7 +70,7 @@ function filmOf(pictures) {
 
 async function tour(browser, base, { name, viewport, lang, scheme, touch }) {
   const github = hub(), seen = new Set(), used = new Set(), problems = [];
-  let step = "";
+  let step = "", fresh;
 
   async function device(size, seed, on = browser) {
     const context = await on.newContext({ viewport: size, colorScheme: scheme, hasTouch: touch, timezoneId: "Asia/Jerusalem", locale: "en-GB", reducedMotion: "reduce", serviceWorkers: "block" });
@@ -138,6 +138,47 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch }) {
   it("opens in its language, with today's tasks", async () => {
     assert.strictEqual(await page.evaluate(() => document.documentElement.dir), lang === "he" ? "rtl" : "ltr");
     await until("rows", async () => (await page.locator("#list .row").count()) > 3);
+  });
+  it("welcomes a new person once, and ticks off the first steps", async () => {
+    const start = async (p) => p.evaluate(() => JSON.parse(localStorage.getItem("task-center.start") || "null"));
+    assert.ok(!(await page.isVisible("#welcome")), "someone with tasks was welcomed");
+    fresh = await device(viewport, "");
+    await fresh.goto(base);
+    await until("the welcome page", () => fresh.isVisible("#welcome"));
+    await note(fresh);
+    if (process.env.PICTURES) await fresh.screenshot({ path: path.join(process.env.PICTURES, name + "-welcome.png") });
+    const dir = () => fresh.evaluate(() => document.documentElement.dir);
+    for (const want of lang === "he" ? ["ltr", "rtl"] : ["rtl", "ltr"]) {
+      await fresh.click("#wLang");
+      await until("the other language", async () => (await dir()) === want && (await fresh.isVisible("#wLang")));
+    }
+    await fresh.click("#wStart");
+    await until("the page gone", async () => !(await fresh.isVisible("#welcome")));
+    await note(fresh);
+    if (process.env.PICTURES) await fresh.screenshot({ path: path.join(process.env.PICTURES, name + "-started.png") });
+    await fresh.click("#start-add");
+    await fresh.fill("#ed-title", "First one");
+    await fresh.click(".edf [type=submit]");
+    await until("the first step ticked", async () => (await fresh.locator("#startSteps .done").count()) === 1);
+    await until("the form gone", async () => !(await fresh.locator(".edf").count()));
+    if (process.env.PICTURES) await fresh.screenshot({ path: path.join(process.env.PICTURES, name + "-first.png") });
+    await fresh.click("#start-sync");
+    await until("the sync setup", () => fresh.isVisible("#ghForm"));
+    await at("", fresh);
+    await fresh.click("#startHide");
+    await until("hidden", async () => !(await fresh.isVisible("#start")) && !(await start(fresh)).on);
+    await fresh.reload();
+    await until("the task", () => fresh.locator("#tabs .tab").first().isVisible());
+    assert.ok(!(await fresh.isVisible("#welcome")) && !(await fresh.isVisible("#start")));
+    await at("#settings", fresh);
+    await fresh.click("#startShow");
+    await until("shown again", () => fresh.isVisible("#start"));
+    const second = await device(viewport, "");
+    await second.goto(base);
+    await second.click("#wConnect");
+    await until("the connect screen", () => second.isVisible("#scanBox"));
+    await second.context().close();
+    await fresh.context().close();
   });
   it("ticks a task, keeps it after a reload, and unticks it", async () => {
     const kept = () => page.evaluate(() => localStorage.getItem("kept"));

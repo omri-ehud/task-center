@@ -795,7 +795,7 @@
       $("tracker").hidden = !t;
       $("exampage").hidden = !curExam;
       $("settings").hidden = !set;
-      for (const id of ["hdr", "tabs", "bar", "tools", "list", "foot"]) $(id).hidden = t || set || !!curExam;
+      for (const id of ["hdr", "tabs", "bar", "tools", "startBox", "list", "foot"]) $(id).hidden = t || set || !!curExam;
       if (t || set || curExam) window.scrollTo(0, 0);
       if (t) renderTracker();
       if (curExam) renderExam();
