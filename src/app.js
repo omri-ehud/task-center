@@ -21,7 +21,7 @@
   // new ones a moment later. If nothing was touched by then, the page loads
   // again by itself. A link that connects sync or opens the add form has
   // been used up by then, so those pages get the bar.
-  const CHECK_EVERY = 300000, CHECK_AGAIN = 60000, JUST_OPENED = 15000, TAKES_OVER = 5000;
+  const CHECK_EVERY = 300000, CHECK_AGAIN = 60000, JUST_OPENED = 15000, TAKES_OVER = 2000;
   const opened = Date.now(), plainStart = !/^#(add|connect)/.test(location.hash);
   let touched = false;
   for (const type of ["pointerdown", "keydown", "input", "wheel"]) {
