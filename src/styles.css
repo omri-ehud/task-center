@@ -1442,11 +1442,51 @@ button.tbtn {
 }
 
 /* Settings, and what the tracker and exam pages needed without style attributes */
-#settings {
+#settings,
+.page {
   padding: 0 0 60px;
 }
-#settings[hidden] {
+.page .hint {
+  font-size: 13px;
+  color: var(--mut);
+}
+.page .eq {
+  margin-top: 12px;
+}
+a.act {
+  display: inline-flex;
+  align-items: center;
+  text-decoration: none;
+}
+#hisFilters {
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  max-width: 760px;
+}
+#hisFilt {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+}
+#hisFilt[aria-expanded="true"] .ic {
+  transform: rotate(90deg);
+}
+#hisFilters[hidden] {
   display: none;
+}
+#hisList .xsh {
+  align-items: center;
+  margin-top: 26px;
+}
+#hisList .li {
+  flex-wrap: nowrap;
+}
+#hisList .li .act {
+  flex: none;
+}
+#repText {
+  resize: vertical;
+  font-size: 15px;
 }
 #settings p {
   margin: 8px 0;
@@ -1468,6 +1508,7 @@ button.tbtn {
 }
 .stack input,
 .stack select,
+.stack textarea,
 .tabpref input[type="text"],
 #shareLink {
   font: inherit;
@@ -1577,7 +1618,8 @@ button.tbtn {
 .card .eq {
   margin-top: 10px;
 }
-.card .act {
+.card .act,
+.page .act {
   min-height: 44px;
 }
 .warnbox {

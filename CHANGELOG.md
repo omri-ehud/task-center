@@ -4,6 +4,12 @@ Every release of Task Center, newest first, in words a person using it would
 use. Written only by `node tools/release.js x.y.z`, from the notes in
 `changes/`.
 
+## [0.11.0] - 2026-12-26
+
+### Added
+- Earlier versions, in Settings: every change to your tasks, newest first, each with Undo. Search them, or open Advanced Filter for a board, type, course or day, or go back to before a whole day. It needs sync.
+- Reporting and Debugging, in Settings: see the errors the app noted on this device, then copy them or post them on GitHub. Nothing is sent by itself.
+
 ## [0.10.0] - 2026-12-26
 
 ### Added

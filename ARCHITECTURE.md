@@ -22,6 +22,8 @@ src/quickadd.js      finds the day and time in a typed line, English or Hebrew
 src/templates.js     task templates: their icons, tiles, chips and suggestions
 src/tasks.js         the lists, exam pages, tracker, and the add and edit form
 src/settings.js      sync setup a page at a time, tabs, looks, backup
+src/history.js       the Earlier versions page: what each sync changed, and putting it back
+src/report.js        the Reporting and Debugging page: this device's errors in a box to copy or post
 src/welcome.js       the welcome page and the Get started card, for a device with no tasks yet
 src/scan.js          reads the setup QR code with the camera, on the device
 src/vendor/jsqr/     jsQR 1.4.0, the QR reader scan.js loads, with its licence
@@ -103,6 +105,18 @@ Task templates are in `meta/prefs.templates` (`{ <id>: { icon, n, task } }`).
 the copy a date. Where templates show (`tpltiles`, `tplbar`, `tpltype`) are
 features; the last two are off until switched on (`OFF` in tasks.js).
 
+## Earlier versions
+
+Each sync that changed something is a commit in the data repo. history.js
+asks for the commits under `tasks/` a page at a time, reads `items` and
+`ticks` of each, and compares every one with the one before it. A file is
+fetched once, by its sha. Undo this takes one change out of the tasks as
+they are now: the fields it touched go back, later edits stay (`back`).
+Going back to before a day puts every task and tick as it was then. Both
+write through tasks.js's `putBack`, are commits themselves, and so can be
+undone here too. Other collections (what was skipped, settings, exam dates
+typed on the tracker) aren't listed.
+
 ## A new release on the web
 
 sw.js serves the files it stored, so opening the app after a release still
@@ -126,6 +140,11 @@ adds a line here.
 - **Scanning uses the camera**, only after Scan the code is pressed, and it
   goes off when a code is read, the page changes or the app is hidden.
   Frames are read on the device and dropped.
+- **A problem report is public once it's posted.** Post on GitHub opens a
+  new issue with the report in the address, so GitHub sees the text when the
+  page opens, before Create is pressed. errlog.js cuts out tokens and the
+  end of addresses; an error can still quote a word from a task, so the
+  whole report is shown first and can be edited.
 - **Removed tasks stay in the data repo's history.** So does every older
   version of a task.
 - **Two devices changing the same field**: the one that syncs last wins it.
