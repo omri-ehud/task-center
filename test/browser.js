@@ -785,17 +785,17 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch }) {
     assert.deepStrictEqual((await data()).items, before.items);
     assert.deepStrictEqual((await data()).skipped, before.skipped);
   });
-  it("suggests one page for five boards, opens a board from its tile, and renames and hides from Settings", async () => {
+  it("shows one page for all boards, opens a board from its tile, and renames and hides from Settings", async () => {
     await page.click(".addb");
     await page.fill("#bd-name", "Health");
     await page.click("#boardBox [type=submit]");
-    await until("the tip", () => page.isVisible("[data-bp=yes]"));
-    await page.click("[data-bp=no]");
-    await until("no tip", async () => !(await page.locator(".btip").count()));
-    await page.evaluate(() => { const d = JSON.parse(localStorage["task-center.data"]); delete d.meta.prefs.features.boardpage; localStorage["task-center.data"] = JSON.stringify(d); });
-    await page.reload();
-    await page.click("[data-bp=yes]");
-    await until("the tiles", async () => (await page.locator(".btile").count()) === 6);
+    await until("the board", async () => (await page.locator("#tabs .tab").count()) === 7);
+    await page.click(".addb");
+    await page.fill("#bd-name", "Garden");
+    await page.click("#boardBox [type=submit]");
+    await until("the hint", () => page.isVisible("#hintBar #hintGo"));
+    await page.click("#hintGo");
+    await until("the tiles", async () => (await page.locator(".btile").count()) === 7);
     assert.strictEqual(await page.locator("#tabs button").count(), 3);
     await page.click(".btile[data-tab=other]");
     await until("the board", () => page.isVisible("#boardSet"));
@@ -817,6 +817,105 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch }) {
     await page.selectOption("#setTheme", scheme === "dark" ? "light" : "dark");
     assert.strictEqual(await page.evaluate(() => document.documentElement.dataset.theme), scheme === "dark" ? "light" : "dark");
     await page.selectOption("#setTheme", "");
+  });
+  // Each hint in an app of its own, with the least that brings it up. `act` gets there and `done` is what its button did.
+  const T = (title, more) => ({ tab: "other", type: "task", source: "page", title, ...more });
+  const many = (n, f) => Object.fromEntries(Array.from({ length: n }, (_, k) => ["t" + k, f(k)]));
+  const hinted = async (items, prefs = {}, tabNow = "other") => {
+    const p = await device(viewport, `window.TaskSample = ${JSON.stringify({ items, ticks: {}, meta: { prefs }, awaiting: {}, skipped: {}, past: {}, exams: {} })}; localStorage.setItem("task-center-tab", ${JSON.stringify(tabNow)})`, browser, false);
+    await p.goto(base);
+    await until("the app", () => p.locator("#tabs .tab").first().isVisible());
+    return p;
+  };
+  const tip = (p, id) => until("the hint " + id, () => p.evaluate((x) => { const n = document.querySelector(".tip"); return !!n && n.dataset.hint === x && n.checkVisibility(); }, id));
+  const quiet = async (p, why) => { await p.waitForTimeout(150); assert.strictEqual(await p.locator(".tip").count(), 0, why); };
+  const addForm = async (p, title, date) => { await p.click("#addTask"); if (title) await p.fill("#ed-title", title); if (date) await p.fill("#ed-date", date); };
+  const one = { a: T("Read a book") };
+  const exam = { x1: { tab: "university", type: "exam", source: "page", title: "Biology", course: "Biology", sittings: [{ moed: "א", date: "2027-01-10" }] } };
+  const CASES = [
+    ["boards", { ...one }, { tabs: Object.fromEntries(["b1", "b2", "b3", "b4"].map((k, n) => [k, { made: true, name: "Board " + k, icon: "work", n: 4 + n }])) }, null, (p) => p.locator(".btile").count()],
+    ["exam", { ...one }, {}, async (p) => { await addForm(p, lang === "he" ? "המבחן בפיזיקה" : "Physics midterm"); }, (p) => p.locator(".esit").count(), "university"],
+    ["repeat", { a: T("Water the plants", { due: "2026-12-29" }) }, {}, (p) => addForm(p, "water the plants ", "2027-01-05"), async (p) => (await p.inputValue("#ed-repeat")) === "weekly"],
+    ["templates", { a: T("Buy milk"), b: T("buy milk") }, {}, (p) => addForm(p, "Buy milk"), async (p) => (await p.locator("#ed-icon").count()) && (await p.inputValue("#ed-title")) === "Buy milk"],
+    ["subtasks", { ...one }, {}, async (p) => { await addForm(p, "Move flat"); await p.fill("#ed-note", "- Boxes\n\n2. להזמין הובלה\nKeys"); }, async (p) => JSON.stringify(await p.locator(".esub input").evaluateAll((a) => a.map((i) => i.value))) === JSON.stringify(["Boxes", "להזמין הובלה", "Keys"])],
+    ["date", many(3, (k) => T("Dated " + k, { due: "2027-01-0" + (k + 1) })), {}, (p) => addForm(p), null],
+    ["prep", exam, {}, (p) => at("#exam/x1", p), null],
+    ["backup", many(10, (k) => T("Task " + k)), {}, null, (p) => p.isVisible("#settings")],
+    ["week", many(4, (k) => T("Busy " + k, { due: "2026-12-31" })), {}, null, (p) => p.locator(".strip").count()],
+    ["sort", many(16, (k) => T("Task " + k)), {}, async (p) => { await p.evaluate(() => localStorage.setItem("task-center.hints", JSON.stringify({ known: { backup: 1 } }))); await p.reload(); }, (p) => p.evaluate(() => document.activeElement.id === "sortA" && document.activeElement.checkVisibility())],
+    ["quiet", { a: T("Old one", { added: "2026-10-01", due: "2026-10-02" }), b: { tab: "university", type: "task", source: "page", title: "Now" } }, {}, async (p) => { await p.click("input[data-id=a]"); await p.click(".tab[data-tab=university]"); await p.click(".tab[data-tab=other]"); }, (p) => p.isVisible("#boardBox")],
+  ];
+  it("shows each hint where it's about, and its button does what it says", async () => {
+    await Promise.all(CASES.map(async ([id, items, prefs, act, done, tabNow]) => {
+      const p = await hinted(items, prefs, tabNow);
+      if (act) { await quiet(p, id + " came too early"); await act(p); }
+      await tip(p, id);
+      await note(p);
+      if (process.env.PICTURES) await p.screenshot({ path: path.join(process.env.PICTURES, `${name}-hint-${id}.png`) });
+      if (done) await p.click("#hintGo");
+      else await p.click("#hintClose");
+      await until(id + " ended", async () => ((await data(p)).meta.prefs.hints || {}).closed[id] === "2026-12-29");
+      if (done) await until("what " + id + " offers", () => done(p));
+      await until(id + " gone", async () => !(await p.locator(`.tip[data-hint=${id}]`).count()));
+      await p.context().close();
+    }));
+  });
+  it("explains hints from the question mark, keeps what was typed, and turns them into bulbs, off and back", async () => {
+    const p = await hinted({ ...one }), hints = async () => (await data(p)).meta.prefs.hints || {};
+    const typed = async () => { await tip(p, "subtasks"); };
+    await addForm(p, "Move flat");
+    await p.fill("#ed-note", "Boxes\nVan\nKeys");
+    await typed();
+    await p.click("#hintHelp");
+    await until("the card", () => p.evaluate(() => { const r = document.getElementById("hintName").getBoundingClientRect(); return r.top >= 0 && r.top < innerHeight; }));
+    await note(p);
+    assert.ok(await p.isChecked("#hintsOn"));
+    await p.selectOption("#hintLook", "bulb");
+    await until("the look", async () => (await hints()).look === "bulb");
+    await at("", p);
+    assert.strictEqual(await p.inputValue("#ed-title"), "Move flat");
+    await typed();
+    assert.strictEqual(await p.locator("#hintClose").count(), 0, "a bulb says nothing until it's pressed");
+    await p.click("#hintBulb");
+    await note(p);
+    await p.keyboard.press("Escape");
+    assert.strictEqual(await p.locator("#hintClose").count(), 0);
+    assert.ok(await p.locator(".edf").count(), "Escape closed the form too");
+    await p.click("#hintBulb");
+    await p.click("#ed-title");
+    assert.strictEqual(await p.locator("#hintClose").count(), 0, "a press beside it closes the bubble");
+    await p.click("#hintBulb");
+    await p.click("#hintClose");
+    await until("ended", async () => (await hints()).closed.subtasks);
+    await p.fill("#ed-note", "Boxes\nVan\nKeys\nLamp");
+    await quiet(p, "a closed hint came back");
+    await at("#hints", p);
+    await p.click("#hintsBack");
+    await until("cleared", async () => !Object.keys((await hints()).closed).length);
+    await p.click("#hintsOn");
+    await until("off", async () => (await hints()).off);
+    assert.ok(await p.isDisabled("#hintLook"));
+    await at("", p);
+    await quiet(p, "a hint showed with hints off");
+    await at("#hints", p);
+    await p.click("#hintsOn");
+    await until("on", async () => !(await hints()).off);
+    await at("", p);
+    await typed();
+    await p.context().close();
+  });
+  it("shows one new hint a day, and stops one that's ignored for three days", async () => {
+    const p = await hinted(many(16, (k) => T("Task " + k, k < 4 ? { due: "2027-01-2" + k } : {})));
+    const visit = async (day) => { await p.clock.setSystemTime(new Date(day + "T07:10:00Z")); await p.reload(); await until("the app", () => p.locator("#tabs .tab").first().isVisible()); };
+    await tip(p, "backup");
+    await p.click("#hintClose");
+    await until("gone", async () => !(await p.locator(".tip").count()));
+    await visit("2026-12-29");
+    await quiet(p, "a second new one the same day");
+    for (const d of ["2026-12-30", "2026-12-31", "2027-01-01"]) { await visit(d); await tip(p, "sort"); }
+    await visit("2027-01-02");
+    await quiet(p, "it showed on a fourth day");
+    await p.context().close();
   });
   it("keeps the skills' parts away from someone without them", async () => {
     assert.ok(await page.evaluate(() => !document.getElementById("openTracker").hidden));

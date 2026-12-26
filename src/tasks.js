@@ -175,6 +175,7 @@
       d.setDate(d.getDate() - 7);
       return d;
     };
+    let afterDraw = () => {}; // hints.js looks again after each drawing
     let ed = null,
       stale = false,
       loaded = false, // the tasks are in, so a board with none is really empty
@@ -526,11 +527,6 @@
         open = its.filter((i) => !isExam(i) && !isStudy(i));
       return { open: open.length, over: open.filter((i) => i.due && !isDaily(i) && parse(i.due) < now).length, exams: its.filter((i) => isExam(i) && nextSit(i)).length };
     }
-    // Suggested once there are many boards, until the person says yes or no.
-    const tipHtml = () =>
-      loaded && switches.boardpage == null && boards.many()
-        ? `<section class="btip"><div><b>${i18n.t("You have {n} boards", { n: boards.list().filter((b) => !b.hidden).length })}</b><p>${i18n.t("They can share one page of tiles, so the bar stays short. You can change it later in Settings.")}</p></div><div class="eq"><button type="button" class="act go" data-bp="yes">${i18n.t("Use one page")}</button><button type="button" class="act" data-bp="no">${i18n.t("No thanks")}</button></div></section>`
-        : "";
     function showTab(k) {
       tab = k;
       try {
@@ -588,7 +584,6 @@
       const exams = board && sA === "date" ? vis.filter(isExam) : [],
         withExams = exams.length > 0 || (!!board && sA === "date" && hasExams(tab));
       $("list").innerHTML =
-        (find ? "" : tipHtml()) +
         (board && isOn("boardpage") ? `<button type="button" class="act toboards" data-tab="boards"><span aria-hidden="true" class="arr">←</span> ${i18n.t("Boards")}</button>` : "") +
         ((find
           ? secH("", i18n.t("Search results"), vis.length, vis.map((i) => (isExam(i) ? exCard(i) : row(i))).join(""))
@@ -666,10 +661,8 @@
         barAt = at;
         $("tabs").querySelector("[aria-selected=true]")?.scrollIntoView({ block: "nearest", inline: "nearest" });
       }
-      if (ed) {
-        place();
-        pens();
-      }
+      if (ed) place();
+      pens();
     }
     function chips() {
       const ti = items.filter(inTabF);
@@ -705,16 +698,8 @@
       }
     }
     document.addEventListener("click", async (e) => {
-      const t = e.target.closest("button[data-tab]"),
-        yes = e.target.closest("[data-bp]");
+      const t = e.target.closest("button[data-tab]");
       if (t) showTab(t.dataset.tab);
-      if (!yes) return;
-      const on = yes.dataset.bp === "yes",
-        ref = db.doc("meta/prefs"),
-        s = await ref.get(),
-        was = s.exists ? s.data() : {};
-      await ref.set({ ...was, features: { ...was.features, boardpage: on } });
-      if (on) showTab("boards");
     });
     document.addEventListener("click", (e) => {
       const b = e.target.closest(".chip");
@@ -936,7 +921,7 @@
       }
       const h = location.hash;
       const t = h === "#tracker" && isOn("tracker"),
-        page = ["#settings", "#history", "#report"].find((p) => p === h);
+        page = h === "#hints" ? "#settings" : ["#settings", "#history", "#report"].find((p) => p === h); // #hints is a part of Settings
       const m = h.match(/^#exam\/(.+)$/);
       curExam = m ? decodeURIComponent(m[1]) : null;
       $("tracker").hidden = !t;
@@ -947,10 +932,8 @@
       if (t) renderTracker();
       if (curExam) renderExam();
       if (!t && !page && !curExam) render();
-      if (ed) {
-        place();
-        pens();
-      }
+      if (ed) place();
+      pens();
     }
     function exMet(lbl, val, done, tot) {
       return `<div class="xm"><span>${esc(lbl)}</span><b><bdi${tot != null ? ' dir="ltr"' : ""}>${esc(val)}</bdi></b>${tot != null ? `<div class="xbar"><i data-w="${tot ? Math.round((done / tot) * 100) : 0}"></i></div>` : ""}</div>`;
@@ -1643,6 +1626,7 @@ ${k === "weekly" ? edF("scope", i18n.t("Apply changes to"), edS("scope", "week",
         const on = !!ed && ed.id === b.dataset.ed;
         b.setAttribute("aria-expanded", on);
       }
+      afterDraw();
     }
     const setPrio = (p) => ed.node.querySelectorAll(".epr button").forEach((b) => b.setAttribute("aria-pressed", b.dataset.p === p));
     // Merge a patch into a copy of the stored doc: undefined removes a field.
@@ -2260,7 +2244,28 @@ ${k === "weekly" ? edF("scope", i18n.t("Apply changes to"), edS("scope", "week",
       }
       calm(paint)();
     });
+    // What hints.js decides by.
+    function facts() {
+      const board = !find && boards.list().find((b) => b.key === tab),
+        its = board ? stored.filter((i) => tabOf(i) === tab) : [],
+        x = curExam && items.find((i) => i.id === curExam && isExam(i)),
+        next = x && nextSit(x),
+        ahead = [1, 2, 3, 4, 5, 6].map((n) => parse(inDays(n))).map((day) => ({ day, n: onDay(iso(day)).n }));
+      // The last day anything happened on a board: a task added or due, or the board made (its key holds when).
+      const days = [...its.flatMap((i) => [i.added, i.due]).filter(Boolean).map((d) => +parse(d)), /^b/.test(tab) ? parseInt(tab.slice(1), 36) : 0];
+      return {
+        tab: find ? "find" : tab,
+        board: board && { open: its.filter((i) => !isDone(i) && !isExam(i) && !isStudy(i)).length, last: Math.max(...days) },
+        boards: boards.list().filter((b) => !b.hidden).length,
+        pageSet: switches.boardpage != null,
+        sorted: sA !== "date" || sB !== "prio",
+        busiest: ahead.reduce((a, b) => (b.n > a.n ? b : a)),
+        stored,
+        exam: x && { id: x.id, prep: prepOf(x).length, next: next && sDay(next) },
+        form: ed && (ed.kind === "own" || ed.kind === "moodle") ? { isNew: ed.isNew && ed.kind === "own", title: $e("title").value.trim(), date: $e("date").value } : ed && {},
+      };
+    }
     // Today, Week and the boards, for the history page: `view` marks the first two, which hold no tasks of their own.
-    return { toast, tabs: () => [...boards.views(), ...boards.list()], boardRows: boards.rows, features, about, putBack, locale: LOC };
+    return { toast, tabs: () => [...boards.views(), ...boards.list()], boardRows: boards.rows, features, about, putBack, facts, show: showTab, onDraw: (f) => { afterDraw = f; }, locale: LOC };
   }
 })();

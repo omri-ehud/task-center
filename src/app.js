@@ -101,6 +101,7 @@
     TC.startHistory({ i18n, store, sync, tasks });
     TC.startReport({ i18n, store, sync, version: APP_VERSION });
     TC.startWelcome({ i18n, motion, store, sync, settings });
+    TC.startHints({ i18n, motion, store, sync, tasks });
     sync.now();
   });
 })();

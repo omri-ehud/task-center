@@ -14,7 +14,6 @@
     boards: '<path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/>',
     tune: '<path d="M4 8h9M17 8h3M4 16h3M11 16h9"/><circle cx="15" cy="8" r="2"/><circle cx="9" cy="16" r="2"/>',
   };
-  const MANY = 5; // with this many, a page of boards is suggested
 
   // tasksIn(key) is every stored task of a board; move(tasks, key) and
   // remove(tasks) change them and give back what undoes it; open(key) shows a
@@ -189,7 +188,7 @@ ${to.length ? `<div class="ef"><label for="bd-to">${i18n.t("Move them to")}</lab
     const page = (count) =>
       `<div class="btiles">${usable().map((b) => tile(b, count(b.key))).join("")}<button type="button" class="btile new" data-board=""><span class="bico">${icon("plus")}</span><b>${i18n.t("Add board")}</b></button></div>`;
 
-    return { read: setBoards, get, list: usable, views, isOpen, stored, keyOf, home, rows, page, many: () => usable().filter((b) => !b.hidden).length >= MANY };
+    return { read: setBoards, get, list: usable, views, isOpen, stored, keyOf, home, rows, page };
   }
 
   createBoards.ICONS = ICONS;

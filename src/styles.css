@@ -1336,7 +1336,7 @@ button.tbtn {
     border-top: 1px solid var(--line);
   }
   body {
-    padding-bottom: calc(72px + env(safe-area-inset-bottom, 0px));
+    padding-bottom: calc(72px + var(--tip-lift, 0px) + env(safe-area-inset-bottom, 0px));
   }
   header {
     padding: 20px 0 16px;
@@ -1428,7 +1428,7 @@ button.tbtn {
     position: fixed;
     z-index: 7;
     inset-inline-end: 16px;
-    bottom: calc(86px + env(safe-area-inset-bottom, 0px));
+    bottom: calc(86px + var(--tip-lift, 0px) + env(safe-area-inset-bottom, 0px));
     min-height: 52px;
     border-radius: 26px;
     padding: 0 20px;
@@ -2502,29 +2502,8 @@ input.sw:checked::after {
   border: 1px dashed var(--field);
   background: none;
 }
-.btip {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 12px 20px;
-  align-items: center;
-  justify-content: space-between;
-  margin-top: 16px;
-  padding: 14px 16px;
-  border-radius: 14px;
-  background: var(--card);
-  border: 1px solid var(--line);
-}
-.btip p {
-  margin: 2px 0 0;
-  color: var(--mut);
-  font-size: 14px;
-  max-width: 60ch;
-}
-.btip .act,
 .toboards {
   min-height: 44px;
-}
-.toboards {
   margin-top: 14px;
 }
 @media (max-width: 700px) {
@@ -2568,5 +2547,173 @@ input.sw:checked::after {
     border: 0;
     border-radius: 18px 18px 0 0;
     padding-bottom: calc(22px + env(safe-area-inset-bottom, 0px));
+  }
+}
+
+/* Hints: a note after the part it's about, or a bulb on that part's edge that opens the same words in a bubble */
+.tipn {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  align-items: start;
+  margin: 8px 0;
+  padding-inline-start: 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--card);
+  color: var(--ink);
+  font-size: 14px;
+  line-height: 1.4;
+}
+.edf .tipn {
+  background: var(--bg);
+}
+.tipt {
+  padding: 12px 10px;
+}
+.tip p {
+  display: inline;
+  margin: 0;
+}
+.tipn > .ic {
+  width: 20px;
+  height: 20px;
+  margin-top: 11px;
+  color: var(--ok);
+}
+.tipgo {
+  margin: -12px 0;
+  padding: 12px 0;
+  border: 0;
+  background: none;
+  color: var(--brand);
+  font-size: 14px;
+  line-height: 1.4;
+  font-weight: 700;
+  text-align: start;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.tipx {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--mut);
+}
+.tipx + .tipx {
+  margin-inline-start: -8px;
+}
+.tipx .ic {
+  width: 20px;
+  height: 20px;
+}
+#hintBar {
+  max-width: 1040px;
+  margin: 0 auto;
+  padding: 0 20px;
+}
+#tools > .tip {
+  flex: 1 0 100%;
+}
+.tipb {
+  position: relative;
+  height: 0;
+}
+.tipb .tipn {
+  position: absolute;
+  z-index: 6;
+  top: 6px;
+  inset-inline-end: 0;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  width: min(330px, 100%);
+  border-color: transparent;
+  border-radius: 14px;
+  background: var(--g);
+  color: var(--on-g);
+  box-shadow: 0 8px 24px #001e194d;
+}
+.tipb .tipn::after {
+  content: "";
+  position: absolute;
+  top: -6px;
+  inset-inline-end: 16px;
+  width: 14px;
+  height: 14px;
+  background: var(--g);
+  transform: rotate(45deg);
+}
+.tipb :is(.tipgo, .tipx) {
+  color: var(--lime);
+}
+.bulb {
+  position: absolute;
+  z-index: 5;
+  bottom: 0;
+  inset-inline-end: 0;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+.bulb span {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--lime);
+  color: #00463c;
+  box-shadow: 0 2px 6px #001e194d;
+}
+.bulb .ic {
+  width: 17px;
+  height: 17px;
+}
+/* Clear of the exam switch, and of the last board. */
+#ed-exl + .tipb .bulb {
+  inset-inline-end: 56px;
+  bottom: 10px;
+}
+#ed-exl + .tipb .tipn::after {
+  inset-inline-end: 71px;
+}
+#hintBar .bulb {
+  bottom: -30px;
+}
+#hintBar .tipb .tipn {
+  top: 24px;
+}
+@media (max-width: 700px) {
+  /* On the edge of the bar at the bottom, over the list. */
+  #hintBar {
+    position: fixed;
+    z-index: 9;
+    inset-inline: 0;
+    bottom: calc(69px + env(safe-area-inset-bottom, 0px));
+    padding: 0 8px;
+  }
+  #hintBar .bulb {
+    inset-inline-end: calc(50% - 22px);
+    bottom: -22px;
+  }
+  #hintBar .tipb .tipn {
+    top: auto;
+    bottom: 24px;
+    inset-inline: 0;
+    margin: 0 auto;
+  }
+  #hintBar .tipb .tipn::after {
+    top: auto;
+    bottom: -6px;
+    inset-inline-end: calc(50% - 7px);
+  }
+  body:has(.update:not([hidden])) #hintBar {
+    display: none;
   }
 }

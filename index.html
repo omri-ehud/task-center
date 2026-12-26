@@ -29,6 +29,7 @@
     </header>
 
     <nav class="tabs" role="tablist" aria-label="Boards" data-t-attr="aria-label" id="tabs"></nav>
+    <div id="hintBar"></div>
     <div class="bar" id="bar">
       <div class="wrap">
         <div class="chips" id="types"></div>
@@ -265,6 +266,22 @@
           <p class="hint" data-t>Switch off what you don't use. Its tasks are hidden, not deleted, and come back when you switch it on.</p>
           <div id="featurePrefs"></div>
         </div>
+        <div class="card" id="hintCard">
+          <h2 id="hintName" tabindex="-1" data-t>Hints</h2>
+          <p data-t>A hint is a small tip that shows up when it can help, right beside the part of the app it's about. With many boards, for example, one suggests a shorter bar.</p>
+          <p data-t>Only one shows at a time. Close it, or do what it says, and it won't come back on any of your devices.</p>
+          <label class="swl"><b data-t>Show hints</b><input type="checkbox" class="sw" id="hintsOn" /></label>
+          <div class="stack">
+            <label
+              ><span data-t>How a hint looks</span
+              ><select id="hintLook">
+                <option value="" data-t>A note you can read right away</option>
+                <option value="bulb" data-t>A small bulb you tap to read</option>
+              </select></label
+            >
+          </div>
+          <div class="eq"><button class="act" type="button" id="hintsBack" data-t>Show closed hints again</button></div>
+        </div>
         <div class="card">
           <h2 data-t>Look and language</h2>
           <div class="stack">
@@ -451,6 +468,7 @@
     <script src="src/scan.js?v=0.12.0"></script>
     <script src="src/settings.js?v=0.12.0"></script>
     <script src="src/welcome.js?v=0.12.0"></script>
+    <script src="src/hints.js?v=0.12.0"></script>
     <script src="src/history.js?v=0.12.0"></script>
     <script src="src/report.js?v=0.12.0"></script>
   </body>
