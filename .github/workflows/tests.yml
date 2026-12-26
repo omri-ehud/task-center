@@ -81,12 +81,18 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
           SDK="$ANDROID_HOME" BIN="$ANDROID_HOME/cmdline-tools/latest/bin"
+          export PATH="$SDK/platform-tools:$PATH" ANDROID_AVD_HOME="$RUNNER_TEMP/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
           echo "$SDK/platform-tools" >> "$GITHUB_PATH"
           (yes || true) | "$BIN/sdkmanager" --install emulator platform-tools "$IMAGE" > /dev/null
           echo no | "$BIN/avdmanager" create avd --name phone --package "$IMAGE" --device pixel_6
           nohup "$SDK/emulator/emulator" -avd phone -no-window -gpu swiftshader_indirect -no-snapshot -no-audio -no-boot-anim -memory 4096 -cores 4 > "$RUNNER_TEMP/emulator.log" 2>&1 &
-          timeout 400 "$SDK/platform-tools/adb" wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done'
-          "$SDK/platform-tools/adb" shell dumpsys package com.android.chrome | grep -m1 versionName
+          for n in $(seq 150); do
+            [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] && break
+            if [ "$n" = 150 ] || ! kill -0 $!; then tail -40 "$RUNNER_TEMP/emulator.log"; exit 1; fi
+            sleep 2
+          done
+          adb shell dumpsys package com.android.chrome | grep -m1 versionName
       - run: node test/browser.js
         env:
           BROWSER: android

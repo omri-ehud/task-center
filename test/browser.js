@@ -78,7 +78,15 @@ function filmOf(pictures) {
 
 async function tour(browser, base, { name, viewport, lang, scheme, touch, android }) {
   const github = hub(), seen = new Set(), used = new Set(), problems = [];
-  let step = "";
+  let step = "", snapping = false;
+  // Playwright adds a stylesheet for a picture, which WebKit logs as refused by the page's policy.
+  const snap = async (what, options) => {
+    snapping = true;
+    const png = await what.screenshot(options);
+    if (BROWSER === "webkit") await page.waitForTimeout(50);
+    snapping = false;
+    return png;
+  };
 
   async function device(size, seed, on = browser) {
     const options = { viewport: size, colorScheme: scheme, hasTouch: touch, timezoneId: "Asia/Jerusalem", locale: "en-GB", reducedMotion: "reduce", serviceWorkers: "block" };
@@ -98,7 +106,7 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
     await page.clock.install({ time: NOW });
     page.on("pageerror", (e) => problems.push(step + ": " + e.message));
     // The browser logs each refused or failed request; those are steps here.
-    page.on("console", (m) => { if (["error", "warning"].includes(m.type()) && !/Failed to load resource/.test(m.text())) problems.push(step + ": " + m.text()); });
+    page.on("console", (m) => { if (["error", "warning"].includes(m.type()) && !/Failed to load resource/.test(m.text()) && !(snapping && /Refused to apply a stylesheet/.test(m.text()))) problems.push(step + ": " + m.text()); });
     await page.exposeFunction("usedControl", (c) => { used.add(c); });
     await page.addInitScript(watchControls);
     await page.addInitScript(([code, l]) => {
@@ -468,7 +476,7 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
   let phone, third, camera;
   it("connects a second device from the QR code on the screen", async () => {
     await page.click("#ghShare");
-    const png = PNG.sync.read(await page.locator("#shareQr").screenshot());
+    const png = PNG.sync.read(await snap(page.locator("#shareQr")));
     const code = jsQR(new Uint8ClampedArray(png.data), png.width, png.height);
     assert.ok(code, "no QR code could be read off the screen");
     assert.strictEqual(code.data, await page.inputValue("#shareLink"));
@@ -488,10 +496,10 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
   });
   it("connects a third device with Scan the code, past a refusal and a wrong code", async () => {
     await page.evaluate(() => { document.getElementById("shareQr").innerHTML = window.Keel.qr.svg("https://example.com/", { size: 220 }); });
-    const shots = [await page.locator("#shareQr").screenshot()];
+    const shots = [await snap(page.locator("#shareQr"))];
     await page.click("#ghShare");
     await page.click("#ghShare");
-    shots.push(await page.locator("#shareQr").screenshot());
+    shots.push(await snap(page.locator("#shareQr")));
     const film = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "task-center-")), "camera.y4m");
     fs.writeFileSync(film, filmOf(shots.map((x) => PNG.sync.read(x))));
     // The full browser: the headless-only build has no camera support.
@@ -512,7 +520,7 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
     await until("the right code", async () => (await third.inputValue("#ghToken")) === TOKEN);
     assert.ok(await third.evaluate(() => !document.getElementById("scanVideo").srcObject), "the camera is still on");
     assert.ok(await third.isVisible("#syncOff"), "it connected without being asked");
-    if (process.env.PICTURES) await third.screenshot({ path: path.join(process.env.PICTURES, name + "-scanned.png") });
+    if (process.env.PICTURES) await snap(third, { path: path.join(process.env.PICTURES, name + "-scanned.png") });
     await third.click("#ghGo");
     await until("synced", async () => / ok/.test(await mode(third)));
     assert.deepStrictEqual((await data(third)).items, (await data()).items);
@@ -595,7 +603,7 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
       failed++;
       console.log("  FAIL - " + name + ": " + what + "\n    " + String(e.message).split("\n").slice(0, 4).join("\n    "));
     }
-    if (process.env.PICTURES) await page.screenshot({ path: path.join(process.env.PICTURES, name + "-" + String(n + 1).padStart(2, "0") + ".png") });
+    if (process.env.PICTURES) await snap(page, { path: path.join(process.env.PICTURES, name + "-" + String(n + 1).padStart(2, "0") + ".png") });
   }
   if (camera) await camera.close();
   const unused = [...seen].filter((c) => !used.has(c)).sort();
