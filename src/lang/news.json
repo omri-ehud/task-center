@@ -1,4 +1,11 @@
 {
+ "Today and Week have the filter row too: sorting orders the tasks inside each section or day, and Week can hide the ones you can't do yet.": {
+  "en": "Sort tasks on Today and Week, and hide the ones you can't do yet on Week.",
+  "he": "אפשר למיין משימות גם בהיום ובשבוע, ובשבוע גם להסתיר את מה שעוד אי אפשר לעשות."
+ },
+ "Add task on Today starts with today's date.": {
+  "he": "הוספת משימה מתוך היום מתחילה עם התאריך של היום."
+ },
  "The checkbox that hides grayed out tasks hides only the ones that can't be done yet: not open, or waiting for something. Completed tasks stay, and it's now called \"Hide tasks you can't do yet\".": {
   "en": "Hiding grayed out tasks now leaves completed ones in the list.",
   "he": "הסתרת המשימות האפורות משאירה עכשיו ברשימה את המשימות שהושלמו."

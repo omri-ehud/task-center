@@ -6,7 +6,7 @@
   const KEY = "task-center-week", LAYOUTS = ["days", "list", "month"];
 
   // onDay(date) is { rows, n, titles }: the day's tasks as HTML, how many are
-  // still to do, and their names. redraw() draws the page again.
+  // still to do, and their names; hidden is how many the filter leaves out. redraw() draws the page again.
   function createWeek({ i18n, locale, esc, iso, onDay, redraw }) {
     let layout = "days", from = null, picked = ""; // from: a day in the week or month shown; null is now
     try { const l = localStorage.getItem(KEY); if (LAYOUTS.includes(l)) layout = l; } catch (e) { /* private window: the default */ }
@@ -29,7 +29,7 @@
 
     function daySection(d) {
       const day = onDay(iso(d)), now = iso(d) === today();
-      return `<section class="wd${now ? " now" : ""}"><h2>${now ? i18n.t("Today") : esc(words(d, { weekday: "long" }))}<small>${esc(words(d, { day: "numeric", month: "short" }))}${day.rows ? "" : ", " + i18n.t("free")}</small></h2>${day.rows}</section>`;
+      return `<section class="wd${now ? " now" : ""}"><h2>${now ? i18n.t("Today") : esc(words(d, { weekday: "long" }))}<small>${esc(words(d, { day: "numeric", month: "short" }))}${day.rows ? "" : ", " + (day.hidden ? i18n.tn(day.hidden, "{n} hidden", "{n} hidden") : i18n.t("free"))}</small></h2>${day.rows}</section>`;
     }
     function dayButton(d, body, cls) {
       const s = iso(d), { n } = onDay(s);
