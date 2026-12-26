@@ -2,7 +2,7 @@
 // the head; keel's files (src/keel/) load before this,
 // then the app's own: merge.js, store.js, sync.js, tasks.js, settings.js, welcome.js.
 (function () {
-  const APP_VERSION = "0.12.0";
+  const APP_VERSION = "0.12.1";
   const K = window.Keel, TC = window.TaskCenter;
   const { $ } = TC.dom;
 
@@ -13,32 +13,44 @@
   // desktop) has its files on the device and no service worker. A new
   // release is stored and waits (sw.js) while this page runs the old one,
   // so the update bar offers a reload. The first worker of all replaces
-  // nothing, so it says nothing. An app left open for days isn't loaded
-  // again by itself: coming back to it looks for a release, once an hour.
-  const CHECK_EVERY = 3600000;
+  // nothing, so it says nothing. The browser itself looks for a release only
+  // when the page loads, so an open app asks every few minutes while it's on
+  // screen, and on coming back to it.
+  //
+  // Opening the app right after a release starts the old files and gets the
+  // new ones a moment later. If nothing was touched by then, the page loads
+  // again by itself. A link that connects sync or opens the add form has
+  // been used up by then, so those pages get the bar.
+  const CHECK_EVERY = 300000, CHECK_AGAIN = 60000, JUST_OPENED = 15000;
+  const opened = Date.now(), plainStart = !/^#(add|connect)/.test(location.hash);
+  let touched = false;
+  for (const type of ["pointerdown", "keydown", "input", "wheel"]) {
+    window.addEventListener(type, () => { touched = true; }, { capture: true, once: true, passive: true });
+  }
   function watchVersion() {
     const sw = navigator.serviceWorker;
-    let checked = Date.now(), reloading = false;
-    const offer = (reload) => {
+    let had = !!sw.controller, checked = Date.now(), asked = false;
+    const bring = (load) => {
+      if (plainStart && !touched && Date.now() - opened < JUST_OPENED) { load(); return; }
       $("updateText").textContent = t("A new version is ready.");
       $("updateBtn").textContent = t("Reload");
-      $("updateBtn").onclick = reload;
+      $("updateBtn").onclick = load;
       $("updateClose").onclick = () => { $("update").hidden = true; };
       $("update").hidden = false;
     };
-    let had = !!sw.controller;
+    const reload = () => location.reload();
     sw.addEventListener("controllerchange", () => {
-      if (reloading) location.reload();
-      // Another tab asked for the new version: this one still runs the old.
-      else if (had) offer(() => location.reload());
+      if (asked) reload();
+      // Another tab brought the new version: this one still runs the old.
+      else if (had) bring(reload);
       had = true;
     });
     sw.register("sw.js").then((reg) => {
       const ready = () => {
         if (!reg.waiting || !reg.active) return;
-        offer(() => {
-          if (!reg.waiting) return location.reload();
-          reloading = true;
+        bring(() => {
+          if (!reg.waiting) { reload(); return; }
+          asked = true;
           reg.waiting.postMessage("take over");
         });
       };
@@ -46,11 +58,14 @@
       reg.addEventListener("updatefound", () => follow(reg.installing));
       follow(reg.installing);
       ready();
-      document.addEventListener("visibilitychange", () => {
-        if (document.visibilityState !== "visible" || Date.now() - checked < CHECK_EVERY) return;
+      const seek = (since) => {
+        if (document.visibilityState !== "visible" || Date.now() - checked < since) return;
         checked = Date.now();
         reg.update().catch(() => { /* offline: the next time */ });
-      });
+      };
+      document.addEventListener("visibilitychange", () => seek(CHECK_AGAIN));
+      window.addEventListener("focus", () => seek(CHECK_AGAIN));
+      setInterval(() => seek(CHECK_EVERY), CHECK_AGAIN);
     }).catch((e) => K.errlog.note("sw", String(e)));
   }
   if ("serviceWorker" in navigator && location.protocol === "https:" && !K.platform.bundled) wordsReady.then(watchVersion);
