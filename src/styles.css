@@ -3207,6 +3207,7 @@ html.held {
 }
 .over .setx {
   position: absolute;
+  z-index: 2;
   inset-block-start: 12px;
   inset-inline-end: 12px;
   display: grid;
