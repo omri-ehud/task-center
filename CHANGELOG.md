@@ -4,6 +4,12 @@ Every release of Task Center, newest first, in words a person using it would
 use. Written only by `node tools/release.js x.y.z`, from the notes in
 `changes/`.
 
+## [0.8.0] - 2026-12-26
+
+### Added
+- Task templates: save the tasks you add often, each with an icon, and add them again from tiles in the add form. The plus makes a new one, and the pencil edits them. In Settings, under Features, you can also show them on a quick add bar on Today and as suggestions while you type.
+- Quick add: type "Dentist Tuesday 10:30", in English or Hebrew, and the day and time are read for you.
+
 ## [0.7.1] - 2026-12-26
 
 ### Fixed

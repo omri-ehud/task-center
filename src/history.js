@@ -70,9 +70,9 @@
     const { about, locale } = tasks;
     const info = (r) => about(r.id, r.kind === "removed" ? r.before : r.after || r.before);
     const nameOf = (r) => (r.past ? info(r).title + ", " + r.past : info(r).title);
-    const dayOf = (at) => new Date(at).toLocaleDateString("en-CA");
+    const dayKey = (at) => new Date(at).toLocaleDateString("en-CA");
     const dayName = (at) => {
-      const n = Math.round((new Date(dayOf(Date.now()) + "T12:00") - new Date(dayOf(at) + "T12:00")) / 864e5);
+      const n = Math.round((new Date(dayKey(Date.now()) + "T12:00") - new Date(dayKey(at) + "T12:00")) / 864e5);
       return n === 0 ? t("Today") : n === 1 ? t("Yesterday") : new Date(at).toLocaleDateString(locale, { weekday: "long", day: "numeric", month: "long" });
     };
     const due = (d) => (d ? new Date(d.slice(0, 10) + "T12:00").toLocaleDateString(locale, { day: "numeric", month: "short" }) + (d.includes("T") ? " " + d.slice(11, 16) : "") : t("no date"));
@@ -155,8 +155,8 @@
       }
       let day = "";
       for (const g of groups.values()) {
-        if (dayOf(g[0].at) !== day) {
-          day = dayOf(g[0].at);
+        if (dayKey(g[0].at) !== day) {
+          day = dayKey(g[0].at);
           const h = el("div", "xsh"), at = day;
           h.append(el("h2", "", dayName(g[0].at)));
           if (!narrowed()) {
