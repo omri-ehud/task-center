@@ -13,14 +13,26 @@
   // desktop) has its files on the device and no service worker. A new
   // release's worker takes over while this page still runs the old files,
   // so the update bar offers a reload. The first worker of all replaces
-  // nothing, so it says nothing. An app left open for days isn't loaded
-  // again by itself: coming back to it looks for a release, once an hour.
-  const CHECK_EVERY = 3600000;
+  // nothing, so it says nothing. The browser itself looks for a release only
+  // when the page loads, so an open app asks every few minutes while it's on
+  // screen, and on coming back to it.
+  //
+  // Opening the app right after a release starts the old files and gets the
+  // new ones a moment later. If nothing was touched by then, the page loads
+  // again by itself. A link that connects sync or opens the add form has
+  // been used up by then, so those pages get the bar.
+  const CHECK_EVERY = 300000, CHECK_AGAIN = 60000, JUST_OPENED = 15000;
+  const opened = Date.now(), plainStart = !/^#(add|connect)/.test(location.hash);
+  let touched = false;
+  for (const type of ["pointerdown", "keydown", "input", "wheel"]) {
+    window.addEventListener(type, () => { touched = true; }, { capture: true, once: true, passive: true });
+  }
   function watchVersion() {
     const sw = navigator.serviceWorker;
     let had = !!sw.controller, checked = Date.now();
     sw.addEventListener("controllerchange", () => {
       if (had) {
+        if (plainStart && !touched && Date.now() - opened < JUST_OPENED) { location.reload(); return; }
         $("updateText").textContent = t("A new version is ready.");
         $("updateBtn").textContent = t("Reload");
         $("updateBtn").onclick = () => location.reload();
@@ -30,11 +42,14 @@
       had = true;
     });
     sw.register("sw.js").then((reg) => {
-      document.addEventListener("visibilitychange", () => {
-        if (document.visibilityState !== "visible" || Date.now() - checked < CHECK_EVERY) return;
+      const seek = (since) => {
+        if (document.visibilityState !== "visible" || Date.now() - checked < since) return;
         checked = Date.now();
         reg.update().catch(() => { /* offline: the next time */ });
-      });
+      };
+      document.addEventListener("visibilitychange", () => seek(CHECK_AGAIN));
+      window.addEventListener("focus", () => seek(CHECK_AGAIN));
+      setInterval(() => seek(CHECK_EVERY), CHECK_AGAIN);
     }).catch((e) => K.errlog.note("sw", String(e)));
   }
   if ("serviceWorker" in navigator && location.protocol === "https:" && !K.platform.bundled) wordsReady.then(watchVersion);
