@@ -3016,33 +3016,63 @@ input.sw:checked::after {
     display: none;
   }
 }
+/* Things you can improve: a table, whose Where column a phone has no room for */
 .hints {
-  margin: 0;
-  padding: 0;
-  list-style: none;
+  width: 100%;
+  margin: 8px 0 14px;
+  border: 1px solid var(--line);
+  border-spacing: 0;
+  border-radius: 12px;
+  overflow: hidden;
+  background: var(--bg);
+  font-size: 14px;
+  line-height: 1.4;
 }
-.hints li {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  column-gap: 4px;
-  padding: 12px 0;
-  border-bottom: 1px solid var(--line);
+.hints[hidden] {
+  display: none;
 }
-#settings .hints p {
-  grid-column: 1;
-  margin: 2px 0 0;
+.hints :is(th, td) {
+  padding: 10px 12px;
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+.hints thead th {
+  background: var(--card);
+  color: var(--mut);
+  font-size: 13px;
+  font-weight: 600;
+}
+.hints tbody :is(th, td) {
+  border-top: 1px solid var(--line);
+  font-weight: 400;
+}
+.hints b {
+  display: block;
+  font-size: 15px;
+}
+.hints small {
+  display: block;
   color: var(--mut);
   font-size: 14px;
 }
-.hints .tipx {
-  grid-area: 1 / 2 / 3;
-  margin-block: -10px 0;
-  margin-inline: 0 -12px;
+.hints .wh {
+  width: 20%;
+}
+.hints .bt {
+  width: 1%;
+  padding-inline: 4px;
+  white-space: nowrap;
 }
 .hints .act {
-  grid-column: 1 / -1;
-  justify-self: end;
-  margin-top: 8px;
+  min-height: 44px;
+}
+@media (max-width: 700px) {
+  .hints .wh {
+    display: none;
+  }
+  .hints .bt {
+    padding-inline: 2px;
+  }
 }
 /* The guide: over everything, dark but for the part to press */
 .guide {

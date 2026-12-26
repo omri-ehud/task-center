@@ -259,7 +259,12 @@
                 </div>
                 <h3 data-t>Things you can improve</h3>
                 <p class="hint" data-t>Hints that fit how you use the app right now. Proceed shows you the way, one step at a time.</p>
-                <ul class="hints" id="hintList"></ul>
+                <table class="hints" id="hintTable" hidden>
+                  <thead>
+                    <tr><th scope="col" data-t>Suggestion</th><th scope="col" class="wh" data-t>Where</th><th scope="col"><span class="vh" data-t>Proceed</span></th><th scope="col"><span class="vh" data-t>Remove</span></th></tr>
+                  </thead>
+                  <tbody id="hintList"></tbody>
+                </table>
                 <p id="hintNone" data-t>Nothing to improve right now.</p>
                 <div class="eq"><button class="act" type="button" id="hintsBack" data-t>Reset the list</button></div>
               </div>
