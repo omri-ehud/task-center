@@ -4,6 +4,11 @@ Every release of Task Center, newest first, in words a person using it would
 use. Written only by `node tools/release.js x.y.z`, from the notes in
 `changes/`.
 
+## [0.34.0] - 2026-12-26
+
+### Changed
+- In the Settings window, a page inside a part, such as the Changelog, Credits or Your privacy, has an arrow at the top that goes back to where you opened it. The browser's Back does the same.
+
 ## [0.33.2] - 2026-12-26
 
 ### Fixed
