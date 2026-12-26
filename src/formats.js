@@ -11,6 +11,7 @@
 //   write.todoist(tasks)                   .csv for Todoist's own import
 //   write.list(tasks, { md })              a checklist, Markdown or plain
 //   decode(bytes)                          a file's text, whichever way it was saved
+//   unzip(bytes)                           a promise of [{ name, bytes }], what's in a .zip (Google and Notion export those)
 //   read(text, { now })                    { from, tasks, lost, dayFirst }, or throws Error("unknown" | "empty")
 //
 // A file is someone else's words: a link that isn't https goes to the note,
@@ -368,6 +369,38 @@
     if (as) return new TextDecoder(as).decode(bytes);
     try { return new TextDecoder("utf-8", { fatal: true }).decode(bytes); } catch (e) { return new TextDecoder("windows-1255").decode(bytes); }
   }
+  // Only what could be tasks is taken out of a .zip, and it stops at MOST, so a small file can't unpack into a huge one.
+  const MOST = 2e7, WORTH = /\.(csv|ics|json|md|txt)$/i;
+  async function inflate(bytes, room) {
+    const parts = [], from = new Blob([bytes]).stream().pipeThrough(new DecompressionStream("deflate-raw")).getReader();
+    let size = 0;
+    for (let r = await from.read(); !r.done; r = await from.read()) {
+      size += r.value.length;
+      if (size > room) { from.cancel(); throw new Error("big"); }
+      parts.push(r.value);
+    }
+    return new Uint8Array(await new Blob(parts).arrayBuffer());
+  }
+  async function unzip(bytes) {
+    const v = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength), out = [];
+    let end = bytes.length - 22, room = MOST;
+    while (end >= 0 && v.getUint32(end, true) !== 0x06054b50) end--;
+    if (end < 0) throw new Error("unknown");
+    try {
+      for (let n = v.getUint16(end + 10, true), at = v.getUint32(end + 16, true); n > 0; n--) {
+        const how = v.getUint16(at + 10, true), size = v.getUint32(at + 20, true), named = v.getUint16(at + 28, true), from = v.getUint32(at + 42, true);
+        const name = new TextDecoder().decode(bytes.subarray(at + 46, at + 46 + named));
+        at += 46 + named + v.getUint16(at + 30, true) + v.getUint16(at + 32, true);
+        if (!WORTH.test(name) || (how !== 0 && how !== 8)) continue;
+        const start = from + 30 + v.getUint16(from + 26, true) + v.getUint16(from + 28, true), body = bytes.subarray(start, start + size);
+        const got = how ? await inflate(body, room) : body;
+        room -= got.length;
+        if (room < 0) throw new Error("big");
+        out.push({ name, bytes: got });
+      }
+    } catch (e) { throw e.message === "big" ? e : new Error("unknown"); }
+    return out;
+  }
   const clean = (s) => str(s).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, "").trim();
   function tidyTask(t) {
     const out = { title: clean(t.title).replace(/\s+/g, " ") }, url = clean(t.url), https = /^https:\/\/\S+$/.test(url);
@@ -410,7 +443,7 @@
     return { from, tasks, lost, dayFirst };
   }
 
-  const api = { write: { calendar, sheet, todoist, list: checklist }, decode, read: readAny, COLUMNS };
+  const api = { write: { calendar, sheet, todoist, list: checklist }, decode, unzip, read: readAny, COLUMNS };
   if (typeof window !== "undefined") { window.TaskCenter = window.TaskCenter || {}; window.TaskCenter.formats = api; }
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })();

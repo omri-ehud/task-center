@@ -2,7 +2,8 @@
 // file here is made up.
 process.env.TZ = "Asia/Jerusalem";
 const assert = require("assert");
-const { write, read, decode } = require("../src/formats.js");
+const zlib = require("zlib");
+const { write, read, decode, unzip } = require("../src/formats.js");
 
 let passed = 0;
 function test(name, fn) {
@@ -129,4 +130,33 @@ test("what isn't a list of tasks is refused", () => {
   assert.throws(() => from("{\"__proto__\":{\"cards\":[],\"lists\":[]}}"), /unknown|empty/);
 });
 
-console.log(passed + " passed");
+// A .zip of { name: text }, packed or stored as it is.
+function zip(files, pack = true) {
+  const parts = [], index = [];
+  let at = 0;
+  for (const [name, text] of Object.entries(files)) {
+    const raw = Buffer.from(text), body = pack ? zlib.deflateRawSync(raw) : raw, n = Buffer.from(name), head = Buffer.alloc(30), dir = Buffer.alloc(46);
+    head.writeUInt32LE(0x04034b50, 0); head.writeUInt16LE(pack ? 8 : 0, 8); head.writeUInt16LE(n.length, 26);
+    dir.writeUInt32LE(0x02014b50, 0); dir.writeUInt16LE(pack ? 8 : 0, 10); dir.writeUInt32LE(body.length, 20); dir.writeUInt16LE(n.length, 28); dir.writeUInt32LE(at, 42);
+    parts.push(head, n, body);
+    index.push(dir, n);
+    at += 30 + n.length + body.length;
+  }
+  const end = Buffer.alloc(22);
+  end.writeUInt32LE(0x06054b50, 0); end.writeUInt16LE(Object.keys(files).length, 10); end.writeUInt32LE(at, 16);
+  return new Uint8Array(Buffer.concat([...parts, ...index, end]));
+}
+(async () => {
+  try {
+    for (const pack of [true, false]) {
+      const got = await unzip(zip({ "Takeout/משימות/Tasks.json": "שלום", "photo.jpg": "no" }, pack));
+      assert.deepStrictEqual(got.map((f) => [f.name, decode(f.bytes)]), [["Takeout/משימות/Tasks.json", "שלום"]]);
+    }
+    await assert.rejects(unzip(zip({ "a.txt": "x".repeat(3e7) })), /big/);
+    await assert.rejects(unzip(new Uint8Array(100)), /unknown/);
+    await assert.rejects(unzip(zip({ "a.txt": "hello" }).slice(20)), /unknown/);
+    passed++;
+    console.log("  ok - a .zip gives its files, and one that's broken or unpacks too big is refused");
+  } catch (e) { process.exitCode = 1; console.log("  FAIL - a .zip\n    " + e.message); }
+  console.log(passed + " passed");
+})();
