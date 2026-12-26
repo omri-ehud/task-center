@@ -1898,7 +1898,8 @@ async function newRelease(browser, android) {
   const context = android ? await android.launchBrowser({ reducedMotion: "reduce", hasTouch: true }) : await browser.newContext({ viewport: PHONE, reducedMotion: "reduce" });
   const page = await context.newPage();
   if (android) useFinger(page);
-  page.setDefaultTimeout(10000);
+  // A new version takes the virtual phone about ten seconds to fetch and store.
+  page.setDefaultTimeout(android ? 45000 : 10000);
   // Which version the page runs, and how far the next one got.
   const state = () => page.evaluate(async () => {
     const reg = await navigator.serviceWorker.getRegistration(), of = (w) => (w ? w.state : "none");
