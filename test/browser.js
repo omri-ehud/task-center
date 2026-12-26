@@ -36,9 +36,9 @@ const SAMPLE = fs.readFileSync(path.join(__dirname, "fixtures", "sample-tasks.js
 function watchControls() {
   const name = (el) => {
     if (el.closest("#update")) return null;
-    for (const k of ["ea", "s", "sf", "k", "restore", "q", "wk", "wl", "bd", "bp"]) if (el.dataset[k]) return k + "=" + el.dataset[k];
+    for (const k of ["ea", "s", "sf", "k", "restore", "q", "wk", "wl", "setup", "bd", "bp"]) if (el.dataset[k]) return k + "=" + el.dataset[k];
     for (const k of ["ask", "do", "cancel"]) if (el.dataset[k]) return k + "=" + el.dataset[k].split(":")[0];
-    for (const k of ["ed", "p", "id", "pe", "score", "tab", "unskip", "rmprep", "feature", "subs", "sub", "day", "ic", "tpl", "tpled", "tplnew", "tplmode", "board"]) if (el.dataset[k] !== undefined) return k;
+    for (const k of ["ed", "p", "id", "pe", "score", "tab", "unskip", "rmprep", "undo", "before", "feature", "subs", "sub", "day", "ic", "tpl", "tpled", "tplnew", "tplmode", "board"]) if (el.dataset[k] !== undefined) return k;
     if (el.id) return "#" + el.id;
     if (el.closest(".edf") && el.type === "submit") return "save task";
     if (el.closest("#boardBox") && el.type === "submit") return "save board";
@@ -69,8 +69,9 @@ function filmOf(pictures) {
 }
 
 async function tour(browser, base, { name, viewport, lang, scheme, touch }) {
-  const github = hub(), seen = new Set(), used = new Set(), problems = [];
+  const github = hub(), CLOCK = Date.now(), seen = new Set(), used = new Set(), problems = [];
   let step = "", fresh;
+  github.now = () => new Date(NOW.getTime() + Date.now() - CLOCK); // the pages' day
 
   async function device(size, seed, on = browser, more = true) {
     const context = await on.newContext({ viewport: size, colorScheme: scheme, hasTouch: touch, timezoneId: "Asia/Jerusalem", locale: "en-GB", reducedMotion: "reduce", serviceWorkers: "block" });
@@ -163,8 +164,52 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch }) {
     await until("the first step ticked", async () => (await fresh.locator("#startSteps .done").count()) === 1);
     await until("the form gone", async () => !(await fresh.locator(".edf").count()));
     if (process.env.PICTURES) await fresh.screenshot({ path: path.join(process.env.PICTURES, name + "-first.png") });
+    await fresh.click("#start-no");
+    await until("the question gone", async () => !(await fresh.isVisible("#start-yes")) && (await start(fresh)).sync === "no");
+    await at("#settings", fresh);
+    await fresh.click("#startShow");
+    await fresh.click("#start-yes");
+    await until("the first question", () => fresh.isVisible("[data-page=ask]"));
+    const pic = async (n) => { if (process.env.PICTURES) await fresh.screenshot({ path: path.join(process.env.PICTURES, name + "-setup-" + n + ".png") }); };
+    const stepOn = (n) => until("setup page " + n, () => fresh.isVisible(`[data-page="${n}"]`));
+    await note(fresh);
+    await pic("ask");
+    await fresh.click("[data-page=ask] [data-setup=scan]");
+    await stepOn("scan");
+    await note(fresh);
+    await pic("scan");
+    await fresh.click("#setupBack");
+    await stepOn("ask");
+    await fresh.click("[data-page=ask] [data-setup='1']");
+    await stepOn(1);
+    await note(fresh);
+    await pic(1);
+    await fresh.click("[data-page='1'] [data-setup=ask]");
+    await stepOn("ask");
+    await fresh.click("[data-page=ask] [data-setup='1']");
+    await stepOn(1);
+    assert.match(await fresh.getAttribute("#repoPage", "href"), /visibility=private/);
+    await fresh.click("[data-page='1'] [data-setup='2']");
+    await stepOn(2);
+    await note(fresh);
+    await pic(2);
+    await fresh.click("[data-page='2'] [data-setup='1']");
+    await stepOn(1);
+    await fresh.click("[data-page='1'] [data-setup='2']");
+    await stepOn(2);
+    // A phone may drop the app while its person is on GitHub.
+    await fresh.reload();
+    await stepOn(2);
+    await fresh.click("[data-page='2'] [data-setup='3']");
+    await stepOn(3);
+    assert.strictEqual(await fresh.inputValue("#ghRepo"), "task-center-data");
+    await note(fresh);
+    await pic(3);
+    await fresh.click("#setupBack");
+    await stepOn(2);
+    await at("", fresh);
     await fresh.click("#start-sync");
-    await until("the sync setup", () => fresh.isVisible("#ghForm"));
+    await stepOn(2);
     await at("", fresh);
     await fresh.click("#startHide");
     await until("hidden", async () => !(await fresh.isVisible("#start")) && !(await start(fresh)).on);
@@ -827,6 +872,8 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch }) {
       await until(what, async () => !(await page.isDisabled("#ghGo")) && (await text("#ghMsg")) && (await text("#ghMsg")) !== was);
       assert.ok(await page.isVisible("#syncOff"), what);
     };
+    for (const n of [1, 2, 3]) await page.click(`[data-page]:not([hidden]) [data-setup="${n}"]`);
+    await until("the form", () => page.isVisible("#ghRepo"));
     await tryIt("no token", "", "data");
     github.refuse = true;
     await tryIt("refused", TOKEN, "data");
@@ -879,6 +926,7 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch }) {
     camera = await chromium.launch({ channel: "chromium", args: ["--use-fake-device-for-media-stream", "--use-file-for-fake-video-capture=" + film] });
     third = await device({ width: 390, height: 844 }, "", camera);
     await third.goto(base + "#settings");
+    await third.click("[data-page=ask] [data-setup=scan]");
     await third.click("#scanGo");
     await until("told the camera is refused", () => third.locator("#scanMsg.bad").count());
     assert.ok(await third.isVisible("#scanGo"));
@@ -947,12 +995,170 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch }) {
     await open(JSON.stringify(copy));
     await until("brought back", async () => (await item("old")) && !(await page.locator("#copyMsg.bad").count()));
   });
+  it("shows what each version changed, and undoes one change without the later ones", async () => {
+    const sent = async (what, ok) => { await page.evaluate(() => { location.hash = "#settings"; }); await page.click("#ghNow"); await until(what, ok); };
+    const add = async (title, course) => {
+      await at("");
+      await page.click("#addTask");
+      await page.fill("#ed-title", title);
+      await page.fill("#ed-course", course);
+      await page.selectOption("#ed-place", "other");
+      await save();
+      await until("the task", () => itemNamed(title));
+      await sent("sent", () => Object.values(github.tasks("items")).some((i) => i.title === title));
+      return (await itemNamed(title))[0];
+    };
+    const id = await add("ללמוד לבוחן", "Physics");
+    await at("");
+    await tab("other");
+    await page.click(`[data-ed='${id}']`);
+    await page.fill("#ed-date", "2027-01-09");
+    await save();
+    await sent("the date sent", () => github.tasks("items")[id].due === "2027-01-09");
+    await at("");
+    await page.click(`[data-ed='${id}']`);
+    await page.fill("#ed-note", "Chapter 4");
+    await save();
+    await sent("the note sent", () => github.tasks("items")[id].note === "Chapter 4");
+    await page.click("a[href='#history']");
+    const rows = page.locator("#hisList .li"), undoOf = (kind) => page.locator(`#hisList [data-undo=${kind}]`).first();
+    await until("the changes", async () => (await rows.count()) > 3);
+    assert.match(await rows.first().textContent(), /ללמוד לבוחן/);
+    await note(page);
+    if (process.env.PICTURES) await page.screenshot({ path: path.join(process.env.PICTURES, name + "-history.png") });
+    await undoOf("date").click();
+    await until("the date gone", async () => !(await item(id)).due);
+    assert.strictEqual((await item(id)).note, "Chapter 4");
+    await undo();
+    await until("the date back", async () => (await item(id)).due === "2027-01-09");
+    await undoOf("added").click();
+    await until("the task gone", async () => !(await item(id)) && (await data()).skipped[id]);
+    await undoOf("edited").click();
+    assert.ok(await text("#toastT"));
+    assert.ok(!(await item(id)), "undoing an edit brought a removed task back");
+    await at("#settings");
+    await page.click("a[href='#history']");
+    await until("the removal listed", () => page.locator("#hisList [data-undo=removed]").count());
+    await undoOf("removed").click();
+    await until("the task back", async () => (await item(id)) && !(await data()).skipped[id]);
+  });
+  it("finds a change by text, board, type, course and day", async () => {
+    const rows = page.locator("#hisList .li"), every = await rows.count();
+    const fewer = (what) => until(what, async () => (await rows.count()) > 0 && (await rows.count()) < every);
+    assert.ok(await page.isVisible("#hisFind"), "the search bar is always there");
+    assert.ok(!(await page.isVisible("#hisBoard")), "the other filters wait behind Advanced Filter");
+    if (process.env.PICTURES) await page.screenshot({ path: path.join(process.env.PICTURES, name + "-history-closed.png") });
+    await page.fill("#hisFind", "לבוחן");
+    await fewer("found by its text");
+    await page.click("#hisFilt");
+    await page.selectOption("#hisBoard", "other");
+    await page.selectOption("#hisCourse", "Physics");
+    await page.selectOption("#hisType", "task");
+    await fewer("found by all of them");
+    await note(page);
+    if (process.env.PICTURES) await page.screenshot({ path: path.join(process.env.PICTURES, name + "-history-filter.png") });
+    await page.selectOption("#hisBoard", "university");
+    await until("nothing there", async () => !(await rows.count()) && (await text("#hisMsg")));
+    await page.click("#hisClear");
+    await until("all again", async () => (await rows.count()) >= every);
+    await page.fill("#hisDay", "2026-12-28");
+    await until("nothing that day", async () => !(await rows.count()) && (await text("#hisMsg")));
+    await page.fill("#hisDay", "2026-12-29");
+    await until("that day's", async () => (await rows.count()) > 0);
+    await page.click("#hisClear");
+    await page.click("#hisFilt");
+  });
+  it("goes back to before a day on the second press, and says so when offline", async () => {
+    const was = (await data()).items;
+    // Every version so far is from one day, so there's nothing before it.
+    await page.locator("#hisList [data-before]").first().click();
+    await until("told there's none", () => page.isVisible("#toast"));
+    assert.deepStrictEqual((await data()).items, was);
+    // A day later there is, once everything from today is sent.
+    await at("#settings");
+    await page.click("#ghNow");
+    await until("sent", async () => JSON.stringify(Object.keys(github.tasks("items")).sort()) === JSON.stringify(Object.keys(was).sort()) && / ok/.test(await mode()));
+    const now = github.now;
+    github.now = () => new Date(now().getTime() + 864e5);
+    await at("");
+    await page.click("#addTask");
+    await page.fill("#ed-title", "Tomorrow's task");
+    await save();
+    await at("#settings");
+    await page.click("#ghNow");
+    await until("sent", () => Object.values(github.tasks("items")).some((i) => i.title === "Tomorrow's task"));
+    await page.click("a[href='#history']");
+    const go = page.locator("#hisList [data-before='2026-12-30']");
+    await go.click();
+    await until("asked again", async () => /1/.test(await go.textContent()) || /אחת/.test(await go.textContent()));
+    assert.ok(await itemNamed("Tomorrow's task"));
+    await go.click();
+    await until("back", async () => !(await itemNamed("Tomorrow's task")));
+    assert.deepStrictEqual((await data()).items, was);
+    github.now = now;
+  });
+  it("reads older versions a page at a time, and further back for a search", async () => {
+    const id = Object.keys(github.tasks("items"))[0], items = github.tasks("items");
+    for (let n = 0; n < 24; n++) github.push("tasks/items.json", JSON.stringify({ ...items, [id]: { ...items[id], note: "note " + n } }));
+    github.push("tasks/items.json", JSON.stringify(items));
+    await at("#settings");
+    await page.click("a[href='#history']");
+    const rows = page.locator("#hisList .li");
+    await until("the first page", () => page.isVisible("#hisMore"));
+    const first = await rows.count();
+    await note(page);
+    await page.click("#hisMore");
+    await until("more", async () => (await rows.count()) > first);
+    await at("#settings");
+    await at("#history");
+    await until("the first page again", () => page.isVisible("#hisMore"));
+    await page.click("#hisFilt");
+    await page.fill("#hisFind", "לבוחן");
+    await until("found further back", async () => (await rows.count()) > 1);
+    await page.click("#hisClear");
+    await page.click("#hisFilt");
+  });
+  it("says so when it can't reach the earlier versions", async () => {
+    github.online = false;
+    await at("#settings");
+    await at("#history");
+    await until("told it's offline", () => page.locator("#hisMsg.bad").count());
+    github.online = true;
+    await at("#settings");
+    await page.click("#ghNow");
+    await until("synced", async () => / ok/.test(await mode()));
+  });
+  it("writes a problem report that can be edited, copied and posted, with no token in it", async () => {
+    await page.evaluate((k) => window.Keel.errlog.note("test", "It broke with " + k), TOKEN);
+    await page.click("a[href='#report']");
+    const box = () => page.inputValue("#repText");
+    await until("the report", async () => /It broke with github_pat_…/.test(await box()));
+    assert.ok(!(await box()).includes(TOKEN));
+    assert.match(await box(), /Sync: synced/);
+    await page.locator("#repText").fill((await box()).replace("What happened: ", "What happened: הכפתור לא עובד"));
+    await at("#settings");
+    await at("#report");
+    assert.match(await box(), /הכפתור/, "what was typed is gone");
+    await page.click("#repCopy");
+    await until("copied", () => text("#repMsg"));
+    assert.strictEqual(await page.evaluate(() => navigator.clipboard.readText()), await box());
+    await page.evaluate(() => { window.open = (url) => { window.opened = url; }; });
+    await page.click("#repPost");
+    const url = new URL(await page.evaluate(() => window.opened));
+    assert.strictEqual(url.origin + url.pathname, "https://github.com/omri-ehud/task-center/issues/new");
+    assert.strictEqual(url.searchParams.get("title"), "הכפתור לא עובד");
+    assert.match(url.searchParams.get("body"), /```\nTask Center [\s\S]*It broke/);
+    await page.click("#repReset");
+    await until("written again", async () => !/הכפתור/.test(await box()));
+    await page.click("#report .back");
+    await until("Settings again", () => page.isVisible("#settings"));
+  });
   it("disconnects on the second press, forgets the token and keeps the tasks", async () => {
     await page.click("#ghOff");
     assert.ok(await page.isVisible("#syncOn"));
     await page.click("#ghOff");
     await until("disconnected", () => page.isVisible("#syncOff"));
-    assert.ok(!(await page.evaluate(() => JSON.stringify(localStorage))).includes("github_"));
+    assert.ok(!(await page.evaluate(() => JSON.stringify(localStorage))).includes(TOKEN));
     assert.ok(await item("old"));
   });
   it("changes language", async () => {
@@ -1127,9 +1333,12 @@ async function reload(browser, base) {
       const start = Date.now();
       await page.reload();
       await page.waitForSelector("#list .row");
+      // A busy computer can film the first frame a while after the tasks are there.
+      const filmed = () => film.filter((f) => f.at > start);
+      for (let n = 0; n < 100 && !filmed().length; n++) await page.waitForTimeout(100);
       await page.waitForTimeout(300);
       await cdp.send("Page.stopScreencast");
-      const after = film.filter((f) => f.at > start);
+      const after = filmed();
       assert.ok(held && after.length, "nothing was held back or filmed");
       assert.deepStrictEqual(await shown(), [full], "a frame showed an unfinished page");
       const note = await page.evaluate(() => sessionStorage.getItem("noted"));

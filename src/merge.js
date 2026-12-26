@@ -50,7 +50,7 @@
     return out;
   }
 
-  const api = { same, all };
+  const api = { same, all, plain };
   if (typeof window !== "undefined") { window.TaskCenter = window.TaskCenter || {}; window.TaskCenter.merge = api; }
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })();

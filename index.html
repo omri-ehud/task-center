@@ -10,13 +10,13 @@
     <link rel="manifest" href="manifest.json" />
     <link rel="icon" href="icon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="assets/icon-180.png" />
-    <script src="src/keel/errlog.js?v=0.9.0" data-key="task-center.log" data-keep="50" data-console></script>
-    <link rel="stylesheet" href="src/styles.css?v=0.9.0" />
-    <script src="src/keel/platform.js?v=0.9.0"></script>
-    <script src="src/keel/i18n.js?v=0.9.0"></script>
-    <script src="src/start.js?v=0.9.0"></script>
+    <script src="src/keel/errlog.js?v=0.11.0" data-key="task-center.log" data-keep="50" data-console></script>
+    <link rel="stylesheet" href="src/styles.css?v=0.11.0" />
+    <script src="src/keel/platform.js?v=0.11.0"></script>
+    <script src="src/keel/i18n.js?v=0.11.0"></script>
+    <script src="src/start.js?v=0.11.0"></script>
     <!-- Runs last, after the scripts at the end of the body. Nothing is painted until it has drawn the page. -->
-    <script src="src/app.js?v=0.9.0" defer blocking="render"></script>
+    <script src="src/app.js?v=0.11.0" defer blocking="render"></script>
   </head>
   <body>
     <header id="hdr">
@@ -157,36 +157,71 @@
           <p class="sync" id="syncNow" role="status"></p>
           <div id="syncOff">
             <p data-t>Your tasks sync through a private repo in your own GitHub account. Nobody else can read it, and it costs nothing.</p>
-            <div id="scanBox">
-              <h3 data-t>Already connected on another device?</h3>
-              <p class="hint" data-t>There, open Settings and press Add another device. Then scan the code it shows.</p>
-              <button class="act go" type="button" id="scanGo" data-t>Scan the code</button>
-              <div id="scanView" hidden>
-                <video id="scanVideo" class="scan" playsinline muted aria-label="Camera" data-t-attr="aria-label"></video>
-                <button class="act" type="button" id="scanStop" data-t>Stop the camera</button>
+            <div id="setup" class="setup">
+              <div data-page="ask">
+                <h3 tabindex="-1" data-t>Do you already use Task Center on another device?</h3>
+                <button class="choice" type="button" data-setup="scan"
+                  ><b data-t>Yes, connect this one to it</b><span data-t>Scan a code from the other device</span></button
+                ><button class="choice" type="button" data-setup="1"
+                  ><b data-t>No, this is my first</b><span data-t>Set up a private place in your own GitHub account, for free</span></button>
               </div>
-              <p class="msg" id="scanMsg" role="status"></p>
-              <p class="hint" data-t>Your phone's own camera app works too. If it opens the link in another browser, scan with the button here instead.</p>
+              <div class="bars" id="setupBars" role="img" hidden><i></i><i></i><i></i></div>
+              <div data-page="1" hidden>
+                <h3 tabindex="-1" data-t>1. Create a private place for your tasks</h3>
+                <p data-t>GitHub opens with everything filled in. Press Create repository, then come back here.</p>
+                <a class="act go" id="repoPage" target="_blank" rel="noopener" data-t>Open GitHub</a>
+                <p class="hint" data-t>No GitHub account yet? Make a free one there first, then press Open GitHub again.</p>
+                <div class="eq">
+                  <button class="act" type="button" data-setup="ask" data-t>Back</button
+                  ><button class="act" type="button" data-setup="2" data-t>I made it, next</button>
+                </div>
+              </div>
+              <div data-page="2" hidden>
+                <h3 tabindex="-1" data-t>2. Let Task Center use it</h3>
+                <p data-t>GitHub opens the page for a token, a key that opens only this place. Choose:</p>
+                <dl class="pick">
+                  <div><dt lang="en">Repository access</dt><dd lang="en">Only select repositories</dd></div>
+                  <div><dt lang="en">Select repositories</dt><dd lang="en">task-center-data</dd></div>
+                  <div><dt lang="en">Permissions</dt><dd data-t>Filled in for you</dd></div>
+                </dl>
+                <p data-t>Then press Generate token and copy it. GitHub shows it only once.</p>
+                <a class="act go" id="tokenPage" target="_blank" rel="noopener" data-t>Open GitHub</a>
+                <div class="eq">
+                  <button class="act" type="button" data-setup="1" data-t>Back</button
+                  ><button class="act" type="button" data-setup="3" data-t>I copied it, next</button>
+                </div>
+              </div>
+              <div data-page="3" hidden>
+                <h3 tabindex="-1" data-t>3. Paste the token</h3>
+                <p data-t>It's kept on this device and sent only to GitHub.</p>
+              </div>
+              <div data-page="scan" hidden>
+                <h3 tabindex="-1" data-t>Connect to your other device</h3>
+                <div id="scanBox">
+                  <p data-t>There, open Settings and press Add another device. Then scan the code it shows.</p>
+                  <button class="act go" type="button" id="scanGo" data-t>Scan the code</button>
+                  <div id="scanView" hidden>
+                    <video id="scanVideo" class="scan" playsinline muted aria-label="Camera" data-t-attr="aria-label"></video>
+                    <button class="act" type="button" id="scanStop" data-t>Stop the camera</button>
+                  </div>
+                  <p class="msg" id="scanMsg" role="status"></p>
+                  <p class="hint" data-t>Your phone's own camera app works too. If it opens the link in another browser, scan with the button here instead.</p>
+                </div>
+              </div>
+              <form id="ghForm" class="stack" hidden>
+                <label
+                  ><span id="ghTokenName"></span><input type="password" id="ghToken" autocomplete="off" spellcheck="false" dir="ltr"
+                /></label>
+                <label id="ghRepoBox"
+                  ><span data-t>Repo</span
+                  ><input type="text" id="ghRepo" value="task-center-data" autocomplete="off" autocapitalize="none" spellcheck="false" dir="ltr"
+                /></label>
+                <div class="eq">
+                  <button class="act" type="button" id="setupBack" data-t>Back</button
+                  ><button class="act go" type="submit" id="ghGo" data-t>Connect</button>
+                </div>
+              </form>
             </div>
-            <h3 data-t>First device?</h3>
-            <ol class="steps">
-              <li><a id="repoPage" target="_blank" rel="noopener" data-t>Create the private repo</a></li>
-              <li>
-                <a id="tokenPage" target="_blank" rel="noopener" data-t>Create a token</a>
-                <span data-t>Under Repository access, pick Only select repositories and choose that repo. Then press Generate token and copy it.</span>
-              </li>
-              <li data-t>Paste the token here and press Connect.</li>
-            </ol>
-            <form id="ghForm" class="stack">
-              <label
-                ><span data-t>Token, or a link from another device</span><input type="password" id="ghToken" autocomplete="off" spellcheck="false" dir="ltr"
-              /></label>
-              <label
-                ><span data-t>Repo</span
-                ><input type="text" id="ghRepo" value="task-center-data" autocomplete="off" autocapitalize="none" spellcheck="false" dir="ltr"
-              /></label>
-              <button class="act go" type="submit" id="ghGo" data-t>Connect</button>
-            </form>
             <p class="msg" id="ghMsg" role="status"></p>
           </div>
           <div id="syncOn" hidden>
@@ -248,6 +283,16 @@
           </div>
         </div>
         <div class="card">
+          <h2 data-t>Your privacy</h2>
+          <ul class="facts">
+            <li data-t>Your tasks are kept on this device. The app has no ads and no tracking.</li>
+            <li data-t>With sync on, they're also in your own private GitHub repo. Tasks you remove stay in its history.</li>
+            <li data-t>Your token is kept on this device and sent only to GitHub. The code for adding another device holds it too, so don't share that code.</li>
+            <li data-t>GitHub hosts this app, so it sees visits, as any website's host does.</li>
+            <li data-t>Other pages on omri-ehud.github.io could read what's stored here. They all belong to the person who runs this app.</li>
+          </ul>
+        </div>
+        <div class="card">
           <h2 data-t>Copy of your tasks</h2>
           <p class="hint" data-t>Opening a copy adds what's missing here. It never replaces a task you already have.</p>
           <div class="eq">
@@ -256,8 +301,74 @@
           </div>
           <p class="msg" id="copyMsg" role="status"></p>
           <div class="eq"><button class="act" type="button" id="startShow" data-t>Show Get started</button></div>
+        </div>
+        <div class="card">
+          <h2 data-t>Earlier versions</h2>
+          <p class="hint" data-t>See what changed in your tasks, and undo it.</p>
+          <div class="eq"><a class="act" href="#history" data-t>Open earlier versions</a></div>
+        </div>
+        <div class="card">
+          <h2 data-t>Help</h2>
+          <p class="hint" data-t>Something wrong? See what the app noted on this device, and send it if you want.</p>
+          <div class="eq"><a class="act" href="#report" data-t>Reporting and Debugging</a></div>
           <p class="hint" id="version"></p>
         </div>
+      </div>
+    </div>
+    <div id="history" class="page" hidden>
+      <div class="thead">
+        <div class="wrap">
+          <a class="back" href="#settings"><span aria-hidden="true" class="arr">←</span>&nbsp;<span data-t>Back to Settings</span></a>
+          <h1 data-t>Earlier versions</h1>
+          <p data-t>Every change to your tasks, newest first.</p>
+        </div>
+      </div>
+      <div class="wrap">
+        <p id="hisOff" data-t>Earlier versions come from your private repo. Connect sync in Settings, and every change from then on shows here.</p>
+        <div id="hisOn" hidden>
+          <div class="stack">
+            <label><span data-t>Search the changes</span><input type="search" id="hisFind" dir="auto" autocomplete="off" /></label>
+          </div>
+          <div class="eq">
+            <button class="act" type="button" id="hisFilt" aria-expanded="false" aria-controls="hisFilters">
+              <span id="hisFiltText" data-t>Advanced Filter</span>
+              <svg class="ic arr" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg></button
+            ><button class="act" type="button" id="hisClear" hidden data-t>Clear filters</button>
+          </div>
+          <div id="hisFilters" class="stack" hidden>
+            <label><span data-t>Board</span><select id="hisBoard"></select></label>
+            <label><span data-t>Type</span><select id="hisType"></select></label>
+            <label><span data-t>Course</span><select id="hisCourse"></select></label>
+            <label><span data-t>Day</span><input type="date" id="hisDay" /></label>
+          </div>
+          <div id="hisList"></div>
+          <p class="msg" id="hisMsg" role="status"></p>
+          <div class="eq"><button class="act" type="button" id="hisMore" hidden data-t>Show older</button></div>
+        </div>
+      </div>
+    </div>
+    <div id="report" class="page" hidden>
+      <div class="thead">
+        <div class="wrap">
+          <a class="back" href="#settings"><span aria-hidden="true" class="arr">←</span>&nbsp;<span data-t>Back to Settings</span></a>
+          <h1 data-t>Reporting and Debugging</h1>
+          <p data-t>The app notes its errors on this device only. Nothing is sent unless you send it.</p>
+        </div>
+      </div>
+      <div class="wrap">
+        <div class="stack">
+          <label
+            ><span data-t>The report. Add what happened, and take out anything private.</span
+            ><textarea id="repText" rows="16" dir="auto" spellcheck="false"></textarea></label
+          >
+        </div>
+        <div class="eq">
+          <button class="act" type="button" id="repCopy" data-t>Copy report</button
+          ><button class="act go" type="button" id="repPost" data-t>Post on GitHub</button
+          ><button class="act" type="button" id="repReset" data-t>Start over</button>
+        </div>
+        <p class="msg" id="repMsg" role="status"></p>
+        <p class="hint" data-t>GitHub opens with the report filled in, and you press Create there. Anyone can read what's posted.</p>
       </div>
     </div>
     <div id="exampage" hidden>
@@ -321,24 +432,26 @@
       <button class="update-btn" id="updateBtn" type="button"></button>
       <button class="update-close" id="updateClose" type="button" aria-label="Not now" title="Not now" data-t-attr="aria-label,title">×</button>
     </div>
-    <script src="src/keel/releases.js?v=0.9.0"></script>
-    <script src="src/keel/update.js?v=0.9.0"></script>
-    <script src="src/keel/motion.js?v=0.9.0"></script>
-    <script src="src/keel/github.js?v=0.9.0"></script>
-    <script src="src/keel/syncguard.js?v=0.9.0"></script>
-    <script src="src/keel/qr.js?v=0.9.0"></script>
-    <script src="src/dom.js?v=0.9.0"></script>
-    <script src="src/merge.js?v=0.9.0"></script>
-    <script src="src/store.js?v=0.9.0"></script>
-    <script src="src/sync.js?v=0.9.0"></script>
-    <script src="src/repeat.js?v=0.9.0"></script>
-    <script src="src/week.js?v=0.9.0"></script>
-    <script src="src/quickadd.js?v=0.9.0"></script>
-    <script src="src/templates.js?v=0.9.0"></script>
-    <script src="src/boards.js?v=0.9.0"></script>
-    <script src="src/tasks.js?v=0.9.0"></script>
-    <script src="src/scan.js?v=0.9.0"></script>
-    <script src="src/settings.js?v=0.9.0"></script>
-    <script src="src/welcome.js?v=0.9.0"></script>
+    <script src="src/keel/releases.js?v=0.11.0"></script>
+    <script src="src/keel/update.js?v=0.11.0"></script>
+    <script src="src/keel/motion.js?v=0.11.0"></script>
+    <script src="src/keel/github.js?v=0.11.0"></script>
+    <script src="src/keel/syncguard.js?v=0.11.0"></script>
+    <script src="src/keel/qr.js?v=0.11.0"></script>
+    <script src="src/dom.js?v=0.11.0"></script>
+    <script src="src/merge.js?v=0.11.0"></script>
+    <script src="src/store.js?v=0.11.0"></script>
+    <script src="src/sync.js?v=0.11.0"></script>
+    <script src="src/repeat.js?v=0.11.0"></script>
+    <script src="src/week.js?v=0.11.0"></script>
+    <script src="src/quickadd.js?v=0.11.0"></script>
+    <script src="src/templates.js?v=0.11.0"></script>
+    <script src="src/boards.js?v=0.11.0"></script>
+    <script src="src/tasks.js?v=0.11.0"></script>
+    <script src="src/scan.js?v=0.11.0"></script>
+    <script src="src/settings.js?v=0.11.0"></script>
+    <script src="src/welcome.js?v=0.11.0"></script>
+    <script src="src/history.js?v=0.11.0"></script>
+    <script src="src/report.js?v=0.11.0"></script>
   </body>
 </html>
