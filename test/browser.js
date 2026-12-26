@@ -38,7 +38,7 @@ function watchControls() {
     if (el.closest("#update")) return null;
     for (const k of ["ea", "s", "k", "restore", "q"]) if (el.dataset[k]) return k + "=" + el.dataset[k];
     for (const k of ["ask", "do", "cancel"]) if (el.dataset[k]) return k + "=" + el.dataset[k].split(":")[0];
-    for (const k of ["ed", "p", "id", "pe", "score", "tab", "unskip", "rmprep"]) if (el.dataset[k] !== undefined) return k;
+    for (const k of ["ed", "p", "id", "pe", "score", "tab", "unskip", "rmprep", "feature"]) if (el.dataset[k] !== undefined) return k;
     if (el.id) return "#" + el.id;
     if (el.closest(".tabpref")) return "tabpref " + el.type;
     if (el.closest(".edf") && el.type === "submit") return "save task";
@@ -235,6 +235,38 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch }) {
     await undo();
     await until("back", async () => (await item("o1")) && !(await data()).skipped.o1);
   });
+  it("opens the add form from the icon's shortcut, at launch and when already open", async () => {
+    const { url } = JSON.parse(fs.readFileSync(path.join(ROOT, "manifest.json"), "utf8")).shortcuts[0];
+    for (const go of [() => page.goto(new URL("icon.svg", base).href).then(() => page.goto(new URL(url, base).href)), () => at("#settings").then(() => at("#add"))]) {
+      await go();
+      await page.waitForSelector("#ed-title");
+      assert.strictEqual(await page.evaluate(() => location.hash), "");
+      assert.ok(await page.locator("#ed-courses option").count());
+      await page.click("[data-ea=cancel]");
+      await until("the form gone", async () => !(await page.locator(".edf").count()));
+    }
+  });
+  it("repeats a task: a tick moves it on, and undo brings it back", async () => {
+    await page.click("[data-ed=o1]");
+    await page.click("[data-q=x]");
+    await page.selectOption("#ed-repeat", "monthly");
+    await save();
+    assert.ok(await text("#ee-date"));
+    await page.fill("#ed-date", "2026-12-30");
+    await save();
+    await until("the repeat", async () => (await item("o1")).repeat === "monthly");
+    await page.click("input[data-id=o1]");
+    await until("the next date", async () => (await item("o1")).due === "2027-01-30");
+    assert.ok(!(await data()).ticks.o1);
+    assert.strictEqual((await item("o1")).lastDone, "2026-12-29");
+    await undo();
+    await until("undone", async () => (await item("o1")).due === "2026-12-30" && !(await item("o1")).lastDone);
+    await page.click("[data-ed=o1]");
+    await page.selectOption("#ed-repeat", "");
+    await page.fill("#ed-date", "2026-12-29");
+    await save();
+    await until("no repeat", async () => !(await item("o1")).repeat);
+  });
   it("keeps Moodle's own fields under an edit, and restores each", async () => {
     await tab("university");
     await page.click("[data-ed=a4]");
@@ -357,6 +389,45 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch }) {
     await page.click("#exampage .back");
     await until("the main page", () => page.isVisible("#list"));
   });
+  it("adds an exam by hand, from a task being typed, and edits it in place", async () => {
+    await page.click("#addTask");
+    await page.fill("#ed-title", "Chemistry");
+    await page.fill("#ed-date", "2027-02-01");
+    await page.selectOption("#ed-type", "exam");
+    assert.deepStrictEqual([await page.inputValue("#ed-title"), await page.inputValue(".esit [data-s=date]")], ["Chemistry", "2027-02-01"]);
+    await page.selectOption("#ed-type", "task");
+    assert.strictEqual(await page.inputValue("#ed-date"), "2027-02-01");
+    await page.click("[data-ea=cancel]");
+    await until("the form gone", async () => !(await page.locator(".edf").count()));
+    await page.click("#addExam");
+    await save();
+    assert.ok((await text("#ee-title")) && (await text("#ee-sits")));
+    await page.fill("#ed-title", "Chemistry");
+    await page.fill(".esit [data-s=date]", "2027-02-02");
+    await page.fill(".esit [data-s=time]", "09:00");
+    await page.fill("#ed-material", "A calculator");
+    await save();
+    await until("the exam", () => itemNamed("Chemistry"));
+    const [id, x] = await itemNamed("Chemistry");
+    assert.deepStrictEqual([x.type, x.tab, x.source, x.course, x.due, x.sittings[0].moed, x.info], ["exam", "university", "page", "Chemistry", "2027-02-02T09:00", "א", { material: "A calculator" }]);
+    await page.click(`.excard[href='#exam/${id}']`);
+    await until("its page", async () => (await text("#exTitle")) === "Chemistry");
+    await page.click("#exPen");
+    assert.strictEqual(await page.locator("#exampage [data-restore]").count(), 0);
+    await page.fill("#ed-title", "Chemistry 1");
+    await page.fill("#ed-material", "");
+    assert.strictEqual(await page.locator("#exampage [data-restore]").count(), 0);
+    await page.click(".esit [data-ea=rmsit]");
+    await save();
+    await until("the edit", async () => (await item(id)).title === "Chemistry 1");
+    const y = await item(id);
+    assert.deepStrictEqual([y.mine, y.info, y.due, y.sittings, y.course], [undefined, undefined, undefined, [], "Chemistry"]);
+    assert.strictEqual(await text("#exTitle"), "Chemistry 1");
+    await page.click("#exPen");
+    await page.click("[data-ea=remove]");
+    await until("removed", async () => !(await item(id)));
+    await until("the main page", () => page.isVisible("#list"));
+  });
   it("uses the tracker: exam dates, removing, un-skipping and unticking", async () => {
     await at("#tracker");
     await page.selectOption("#exCourse", { index: 1 });
@@ -396,6 +467,32 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch }) {
     await page.selectOption("#setTheme", scheme === "dark" ? "light" : "dark");
     assert.strictEqual(await page.evaluate(() => document.documentElement.dataset.theme), scheme === "dark" ? "light" : "dark");
     await page.selectOption("#setTheme", "");
+  });
+  it("switches features off and on, hiding their tasks and keeping them", async () => {
+    const flip = (k) => page.click(`[data-feature=${k}]`);
+    const before = (await data()).items;
+    await flip("idleon");
+    await until("no Idleon tab", async () => !(await page.locator(".tab[data-tab=idleon]").count()));
+    await flip("courses");
+    await until("exams locked", () => page.isDisabled("[data-feature=exams]"));
+    await flip("tracker");
+    await until("no tracker button", () => page.evaluate(() => document.getElementById("openTracker").hidden));
+    await at("");
+    assert.strictEqual(await page.locator("#list .row:has([data-id=i1]), #list .row:has([data-id=a1])").count(), 0);
+    await page.fill("#find", "problem set");
+    assert.strictEqual(await page.locator("#list .row").count(), 0);
+    await page.fill("#find", "");
+    await page.click("#addTask");
+    assert.deepStrictEqual(await page.locator("#ed-place option").evaluateAll((o) => o.map((x) => x.value)), ["other"]);
+    assert.strictEqual(await page.locator("#ed-type option[value=exam]").count(), 0);
+    await page.click("[data-ea=cancel]");
+    await at("#tracker");
+    assert.ok(!(await page.isVisible("#tracker")));
+    await at("#settings");
+    for (const k of ["idleon", "courses", "tracker"]) await flip(k);
+    for (const k of ["exams", "lectures", "repeat"]) { await flip(k); await flip(k); }
+    await until("all back on", async () => Object.values((await data()).meta.prefs.features).every(Boolean));
+    assert.deepStrictEqual((await data()).items, before);
   });
   it("says why it can't connect: no token, a refused one, no network, a wrong or public repo", async () => {
     const tryIt = async (what, token, repo) => {

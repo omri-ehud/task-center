@@ -534,6 +534,9 @@ footer {
   background: var(--card);
   color: var(--ink);
 }
+.exams > .eq {
+  margin-top: 12px;
+}
 .excw {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 44px;
@@ -1459,6 +1462,7 @@ button.tbtn {
 }
 .tabpref {
   display: grid;
+  min-height: 44px;
   grid-template-columns: 44px minmax(0, 1fr);
   align-items: center;
   padding: 4px 0;

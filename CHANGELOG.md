@@ -4,6 +4,21 @@ Every release of Task Center, newest first, in words a person using it would
 use. Written only by `node tools/release.js x.y.z`, from the notes in
 `changes/`.
 
+## [0.4.0] - 2026-12-26
+
+### Added
+- Add an exam yourself: press Add exam on the Courses tab, or pick Exam as the type of a new task. It gets its own page, with sittings and prep tasks.
+
+### Fixed
+- An exam with no dates says so, instead of saying that every sitting is over.
+
+## [0.3.0] - 2026-12-26
+
+### Added
+- Android and desktop: press and hold the app's icon (or right-click it) for an Add task shortcut.
+- Any task of yours can repeat: every day, week, 2 weeks, month or year. Ticking it moves it to the next date, and a missed one stays overdue.
+- Settings has switches to turn features off: courses, exams, lectures, Idleon and the tracker. Their tasks are hidden, not deleted.
+
 ## [0.2.0] - 2026-12-26
 
 ### Added

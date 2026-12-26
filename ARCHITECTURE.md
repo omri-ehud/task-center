@@ -15,6 +15,7 @@ src/dom.js           two helpers every page uses
 src/merge.js         three-way merge of two devices' tasks
 src/store.js         the tasks on this device (localStorage)
 src/sync.js          this device and the private repo kept the same
+src/repeat.js        a repeating task's next date
 src/tasks.js         the lists, exam pages, tracker, and the add and edit form
 src/settings.js      sync setup, tabs, looks, backup
 src/welcome.js       the welcome page and the Get started card, for a device with no tasks yet
@@ -74,6 +75,17 @@ sync.js reads what changed, merges it (merge.js) and writes one commit on
 exactly the head it read. If another device got there first, it starts
 over. It runs 2 s after an edit, when the app comes back into view, and
 once a minute while it's open.
+
+The person's own choices are in `meta/prefs`: `tabs` (names, which show)
+and `features` (`{ idleon: false }` is off). tasks.js keeps every stored
+task in `stored` and draws only `items`, the ones whose feature is on, so
+a switch hides tasks and never changes them.
+
+A repeating task has `repeat` (daily, weekly, 2weeks, monthly, yearly)
+and a `due`. Ticking it writes no tick: it moves `due` to the next date,
+sets `lastDone`, and keeps the day of the month in `repeatDay` when a
+short month cut it. Idleon's dailies and weeklies are the exception: they
+clear themselves by the clock, ticked or not.
 
 ## Trade-offs
 

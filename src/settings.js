@@ -154,12 +154,13 @@
     twice("ghOff", t("Press again to disconnect"), () => sync.disconnect());
 
     // ---- Tabs ----
+    const savePrefs = (change) => store.doc("meta/prefs").set({ ...((store.all().meta || {}).prefs || {}), ...change });
     async function saveTab(key, change) {
       const now = (store.all().meta || {}).prefs || {}, all = { ...(now.tabs || {}) };
       const next = { ...(all[key] || {}), ...change };
       if (!next.name) delete next.name;
       all[key] = next;
-      await store.doc("meta/prefs").set({ ...now, tabs: all });
+      await savePrefs({ tabs: all });
     }
     function drawTabs() {
       const box = $("tabPrefs");
@@ -187,6 +188,28 @@
     }
     store.collection("items").onSnapshot(drawTabs);
     store.doc("meta/prefs").onSnapshot(drawTabs);
+
+    // ---- Features ----
+    function drawFeatures() {
+      const box = $("featurePrefs"), at = box.contains(document.activeElement) ? document.activeElement.dataset.feature : "";
+      box.replaceChildren(...tasks.features().map((f) => {
+        const row = document.createElement("label"), on = document.createElement("input"), name = document.createElement("span");
+        row.className = "tabpref";
+        on.type = "checkbox";
+        on.checked = f.on;
+        on.disabled = f.locked;
+        on.dataset.feature = f.key;
+        on.addEventListener("change", () => {
+          const now = ((store.all().meta || {}).prefs || {}).features || {};
+          savePrefs({ features: { ...now, [f.key]: on.checked } });
+        });
+        name.textContent = f.name;
+        row.append(on, name);
+        return row;
+      }));
+      if (at) box.querySelector(`[data-feature="${at}"]`).focus();
+    }
+    store.doc("meta/prefs").onSnapshot(drawFeatures);
 
     // ---- Looks ----
     $("setLang").replaceChildren(new Option(t("Same as this device"), ""), ...i18n.list().map((l) => new Option(l.name, l.code)));
