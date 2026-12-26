@@ -7,16 +7,10 @@ use. Written only by `node tools/release.js x.y.z`, from the notes in
 ## [0.36.0] - 2026-12-26
 
 ### Added
-- A new app asks four questions, sets itself up from the answers and shows what you got. You can change all of it later in Settings.
-- A new app starts with a Welcome board, whose tasks show how to use what you picked. It replaces the Get started card.
-- "Set up again" in Settings, under Help, asks the same questions with your current choices marked. Nothing changes until you save.
+- Today and Week have the filter row too: sorting orders the tasks inside each section or day, and Week can hide the ones you can't do yet.
 
 ### Changed
-- Anything that would delete tasks without you pressing Remove on them warns you first: undoing an import, going back in Earlier versions, and removing a shared board that ended.
-
-### Fixed
-- Removing an exam, or turning it into a task, no longer hides the tasks you made to prepare for it.
-- The app no longer stops working when every board is removed.
+- Add task on Today starts with today's date.
 
 ## [0.35.0] - 2026-12-26
 

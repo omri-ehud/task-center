@@ -555,13 +555,19 @@
     }
     const laterRow = (i) =>
       `<div class="row coming"><span class="cico">${icon("again")}</span><div><div class="t" dir="auto">${EMO[i.type] || ""} ${esc(i.title)}</div><div class="m">${REPEATS[i.repeat]}</div></div></div>`;
+    let weekGray = new Set(); // the gray tasks of the days Week shows
     function onDay(day) {
       const ours = items.filter(onHome),
-        its = ours.filter((i) => !isExam(i) && !isStudy(i) && !isDaily(i) && (i.due || "").slice(0, 10) === day).sort(cmpS),
+        all = ours.filter((i) => !isExam(i) && !isStudy(i) && !isDaily(i) && (i.due || "").slice(0, 10) === day).sort(cmpS),
+        gray = all.filter(isGray),
+        hides = tab === "week" && noGray.includes(tab),
+        its = hides ? all.filter((i) => !gray.includes(i)) : all,
         open = its.filter((i) => !isDone(i)),
         later = ours.filter((i) => !!i.due && comesOn(i, day)),
         ex = ours.filter((i) => isExam(i) && sits(i).some((s) => String(s.date).slice(0, 10) === day));
+      for (const i of gray) weekGray.add(i);
       return {
+        hidden: hides ? gray.length : 0,
         rows: ex.map(exCard).join("") + open.map(row).join("") + later.map(laterRow).join("") + its.filter(isDone).map(row).join(""),
         n: ex.length + open.length + later.length,
         titles: [...ex.map(exName), ...[...open, ...later].map((i) => i.title)],
@@ -621,7 +627,7 @@
       const o = p((i) => parse(i.due) < now),
         d = p((i) => parse(i.due) >= now && parse(i.due) < endDay()),
         m = p((i) => parse(i.due) >= endDay()),
-        all = vis.filter(isDaily),
+        all = vis.filter(isDaily).sort(cmpS),
         dl = [...all.filter((i) => !isDone(i)), ...all.filter(isDone)];
       return (
         secH("over", i18n.t("Overdue"), o.length, R(o)) +
@@ -670,11 +676,13 @@
         courseWords = isCourses(tab);
         sortUI();
       }
-      const found = items.filter(passes),
-        gray = board ? found.filter(isGray) : [],
+      weekGray = new Set();
+      const days = tab === "week" && !find ? week.html() : "",
+        found = items.filter(passes),
+        gray = board ? found.filter(isGray) : [...weekGray],
         hides = !!board && noGray.includes(tab) && gray.length > 0,
         vis = hides ? found.filter((i) => !gray.includes(i)) : found;
-      $("grayRow").hidden = !board || !items.some((i) => inTabF(i) && isGray(i));
+      $("grayRow").hidden = board ? !items.some((i) => inTabF(i) && isGray(i)) : !days || !gray.length;
       $("hideGray").checked = noGray.includes(tab);
       $("grayN").textContent = gray.length;
       const open = vis.filter((i) => !isDone(i) && !isExam(i) && !(isPrep(i) && !i.due)).sort(cmpS);
@@ -717,7 +725,7 @@
         ((find
           ? secH("", i18n.t("Search results"), vis.length, vis.map((i) => (isExam(i) ? exCard(i) : row(i))).join(""))
           : tab === "week"
-            ? week.html()
+            ? days
           : tab === "boards"
             ? boards.page(boardCount)
           : tab === "today"
@@ -1561,7 +1569,7 @@ ${k === "weekly" ? edF("scope", i18n.t("Apply changes to"), edS("scope", "week",
           {
             type,
             ...placeP(at || to),
-            due: tab === "week" && !find && !week.columns() && week.chosen() >= iso(new Date()) ? week.chosen() : undefined,
+            due: find ? undefined : tab === "today" ? iso(new Date()) : tab === "week" && !week.columns() && week.chosen() >= iso(new Date()) ? week.chosen() : undefined,
           },
           kind,
         ),
@@ -1599,7 +1607,10 @@ ${k === "weekly" ? edF("scope", i18n.t("Apply changes to"), edS("scope", "week",
       drawTags();
       setPrio(v.prio);
       const to = ed.kind === "exam" ? (k) => ed.node.querySelector(`.esit [data-s=${k}]`) : $e;
-      for (const k of ["date", "time"]) to(k).value = d[k] || "";
+      // A date the form came with is for a task, not for an exam.
+      const own = d.date !== was.start.date;
+      to("date").value = ed.kind === "exam" ? (own && d.date) || "" : d.date || ed.start.date || "";
+      to("time").value = d.time || "";
     }
     function drawTpls() {
       if (!$("quick").hidden) $("quickTpls").innerHTML = templates.chips(tpls, tplEdit);
@@ -1681,6 +1692,8 @@ ${k === "weekly" ? edF("scope", i18n.t("Apply changes to"), edS("scope", "week",
       if (!ed.isNew || ed.kind !== "own") return;
       const typed = $e("title").value.trim(),
         q = quickAdd.parse(typed, new Date());
+      // The date the form came with gives way to one in the title, until the person sets it.
+      if (ed.start.date && $e("date").value === (ed.auto || ed.start.date)) $e("date").value = ed.auto = q.date || ed.start.date;
       ed.node.querySelector("#eh-title").innerHTML = q.date
         ? `<button type="button" class="act" data-ea="usedate">${i18n.t("Set the date: {d}", { d: esc(shortDue(q.date + (q.time ? "T" + q.time : ""))) })}</button>`
         : "";
@@ -2297,6 +2310,7 @@ ${k === "weekly" ? edF("scope", i18n.t("Apply changes to"), edS("scope", "week",
         for (const x of ed.node.querySelectorAll("[data-ic]")) x.setAttribute("aria-pressed", x === b);
       } else if (d.ea === "usedate") {
         const q = quickAdd.parse($e("title").value, new Date());
+        ed.auto = "set";
         fillEd({ ...edRead(), title: q.title, date: q.date, time: q.time || $e("time").value }, subRead());
         $e("title").focus();
       } else if (d.ea === "rmtpl") {

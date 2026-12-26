@@ -596,6 +596,7 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
     await note(page);
     await page.selectOption("#ed-place", "other");
     await page.fill("#ed-course", "Home");
+    await page.fill("#ed-date", ""); // it starts as today's, from Today
     await page.fill("#ed-time", "10:30");
     await save();
     assert.ok(await text("#ee-time"));
@@ -1196,6 +1197,49 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
     assert.deepStrictEqual([await shown(), await page.isChecked("#hideGray"), await has("a6", "a7")], [true, true, [0, 1]]);
     await page.uncheck("#hideGray");
     assert.deepStrictEqual(await has("a6"), [1]);
+  });
+  it("sorts Today and Week inside their sections, hides there too, and Add task starts from where you are", async () => {
+    const sel = (t) => page.click(`.tab[data-tab=${t}]`), openF = async () => { if ((await page.isVisible("#filt")) && (await page.getAttribute("#filt", "aria-expanded")) === "false") await page.click("#filt"); };
+    const heads = () => page.locator("#list h2").evaluateAll((all) => all.map((h) => h.firstChild.textContent)), rows = () => page.locator("#list .row").evaluateAll((all) => all.map((r) => r.dataset.open));
+    const starts = async () => { await page.click("#addTask"); const v = [await page.inputValue("#ed-place"), await page.inputValue("#ed-date")]; await page.click("#edX"); return v; };
+    await sel("today");
+    await openF();
+    const were = [await heads(), await rows()];
+    await page.selectOption("#sortA", "course");
+    assert.deepStrictEqual(await heads(), were[0]);
+    assert.deepStrictEqual((await rows()).sort(), were[1].slice().sort());
+    assert.notDeepStrictEqual(await rows(), were[1]);
+    // Today never lists a task that can't be done yet.
+    assert.deepStrictEqual([await page.isVisible("#grayRow"), await page.locator("#list .notopen").count()], [false, 0]);
+    await page.click("#sortDef");
+    assert.deepStrictEqual(await starts(), ["other", "2026-12-29"]);
+    // An exam isn't today just because the form was opened there, and a task is again after turning back.
+    await page.click("#addTask");
+    await page.fill("#ed-title", "Biology");
+    await page.selectOption("#ed-place", "university");
+    await page.click("#ed-exam");
+    assert.strictEqual(await page.inputValue(".esit [data-s=date]"), "");
+    await page.click("#ed-exam");
+    assert.strictEqual(await page.inputValue("#ed-date"), "2026-12-29");
+    // A date in the title wins over today's, and one the person sets wins over both.
+    const typing = async (t) => { await page.fill("#ed-title", t); return page.inputValue("#ed-date"); };
+    assert.deepStrictEqual([await typing("Biology 5/1"), await typing("Biology"), await page.fill("#ed-date", "2027-01-20"), await typing("Biology 5/1")], ["2027-01-05", "2026-12-29", undefined, "2027-01-20"]);
+    await page.click("[data-ea=cancel]");
+    await sel("idleon");
+    assert.deepStrictEqual(await starts(), ["idleon", ""]);
+    // The quiz that isn't open yet is due on Sunday the 10th, alone.
+    await sel("week");
+    await openF();
+    assert.ok(await page.isVisible("#sortA"));
+    await page.click("[data-wk='1']");
+    await page.click("[data-wk='1']");
+    await page.click("[data-day='2027-01-10']");
+    assert.deepStrictEqual([await rows(), await page.textContent("#grayN")], [["a6"], "1"]);
+    await page.check("#hideGray");
+    assert.deepStrictEqual(await rows(), []);
+    assert.ok(/1|אחת/.test((await page.textContent(".wd h2 small")).split(",").pop()));
+    await page.uncheck("#hideGray");
+    await page.click("[data-wk='0']");
   });
   it("shows the week in its three layouts, and moves through it", async () => {
     const day = (d) => page.click(`[data-day="${d}"]`), under = () => page.locator(".wd .row").count();
@@ -2143,6 +2187,11 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
   });
   it("brings a tick from one device to the other", async () => {
     await at("", phone);
+    // Today has the sorting too, folded away on a phone.
+    await phone.click("#filt");
+    assert.ok(await phone.isVisible("#sortA"));
+    await phone.click("#filt");
+    assert.strictEqual(await phone.isVisible("#sortA"), false);
     await phone.click("input[data-id=o1]");
     await until("the tick on GitHub", () => github.tasks("ticks").o1);
     await page.click("#ghNow");

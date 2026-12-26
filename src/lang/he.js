@@ -421,6 +421,7 @@ Keel.i18n.strings("he", {
   "Previous": "הקודם",
   "Next": "הבא",
   "free": "פנוי",
+  "{n} hidden": { one: "אחת מוסתרת", other: "{n} מוסתרות" },
   "{n} tasks": {"one":"משימה אחת","other":"{n} משימות"},
   "Repeating tasks": "משימות חוזרות",
   "Tick": "וי",
