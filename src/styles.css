@@ -142,6 +142,9 @@ header p {
   font-weight: 600;
   font-size: 14px;
 }
+.tbtn[hidden] {
+  display: none;
+}
 .tbtn:hover {
   background: #ffffff1a;
 }
