@@ -210,8 +210,9 @@
     function drawFeatures() {
       const box = $("featurePrefs"), at = box.contains(document.activeElement) ? document.activeElement.dataset.feature : "";
       box.replaceChildren(...tasks.features().map((f) => {
-        const row = document.createElement("label"), on = document.createElement("input"), name = document.createElement("span");
-        row.className = "pref";
+        const row = document.createElement("label"), on = document.createElement("input"), name = document.createElement("b");
+        row.className = "swl";
+        on.className = "sw";
         on.type = "checkbox";
         on.checked = f.on;
         on.disabled = f.locked;
@@ -221,7 +222,7 @@
           savePrefs({ features: { ...now, [f.key]: on.checked } });
         });
         name.textContent = f.name;
-        row.append(on, name);
+        row.append(name, on);
         return row;
       }));
       if (at) box.querySelector(`[data-feature="${at}"]`).focus();
@@ -233,8 +234,29 @@
     $("setLang").replaceChildren(new Option(t("Same as this device"), ""), ...i18n.list().map((l) => new Option(l.name, l.code)));
     $("setLang").value = i18n.choice;
     $("setLang").addEventListener("change", (e) => { if (i18n.set(e.target.value)) location.reload(); });
-    $("setTheme").value = theme.choice();
-    $("setTheme").addEventListener("change", (e) => theme.set(e.target.value));
+    const THEME_NAMES = {
+      light: t("Light"), paper: t("Paper"), ocean: t("Ocean"), blossom: t("Blossom"), lavender: t("Lavender"), lemon: t("Lemon"), contrast: t("High contrast"),
+      dark: t("Dark"), black: t("Black"), midnight: t("Midnight"), arcade: t("Arcade"), coffee: t("Coffee"),
+    };
+    for (const kind of ["light", "dark"])
+      $(kind + "Themes").innerHTML = theme.THEMES[kind].map((n) =>
+        `<button type="button" class="th" data-th="${n}"><span class="thp" aria-hidden="true"><span data-theme="${n}">${"<i></i>".repeat(6)}</span></span>${THEME_NAMES[n]}</button>`).join("");
+    function drawThemes() {
+      const auto = theme.auto();
+      $("themeAuto").checked = auto;
+      $("lightName").textContent = auto ? t("When this device is light") : t("Light themes");
+      $("darkName").textContent = auto ? t("When this device is dark") : t("Dark themes");
+      for (const b of $("themes").querySelectorAll("[data-th]")) {
+        const n = b.dataset.th;
+        b.setAttribute("aria-pressed", auto ? n === theme.picked("light") || n === theme.picked("dark") : n === theme.now());
+      }
+    }
+    $("themeAuto").addEventListener("change", (e) => { theme.follow(e.target.checked); drawThemes(); });
+    $("themes").addEventListener("click", (e) => {
+      const b = e.target.closest("[data-th]");
+      if (b) { theme.pick(b.dataset.th); drawThemes(); }
+    });
+    drawThemes();
 
     // ---- Backup ----
     $("saveCopy").addEventListener("click", () => {
@@ -271,7 +293,7 @@
     function openLink() {
       const link = readLink(location.hash);
       if (!link) return;
-      history.replaceState(null, "", location.pathname + location.search + "#settings");
+      history.replaceState(null, "", location.pathname + location.search + "#settings/sync");
       window.dispatchEvent(new HashChangeEvent("hashchange"));
       turnTo("scan", true);
       fill(link);

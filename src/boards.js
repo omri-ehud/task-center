@@ -102,6 +102,7 @@ ${to.length ? `<div class="ef"><label for="bd-to">${i18n.t("Move them to")}</lab
 <p class="eerr" id="bd-form" role="alert"></p>
 <div class="eq">${to.length ? `<button type="button" class="act go" data-bd="move">${i18n.t("Move and remove")}</button>` : ""}<button type="button" class="act warn" data-bd="drop">${i18n.tn(n, "Delete {n} task", "Delete {n} tasks")}</button><button type="button" class="act" data-bd="back">${i18n.t("Cancel")}</button></div></form>`;
     }
+    const onPhone = () => matchMedia("(max-width: 700px)").matches; // on a phone it's a sheet from the bottom edge
     function openBox(k) {
       const b = k ? get(k) : { key: "", icon: "star" };
       if (!b) return;
@@ -113,11 +114,24 @@ ${to.length ? `<div class="ef"><label for="bd-to">${i18n.t("Move them to")}</lab
       }
       if (!box.open) {
         box.showModal();
-        if (matchMedia("(max-width: 700px)").matches) motion.rise(box);
+        if (onPhone()) motion.rise(box);
+        else motion.dialogIn(box);
       }
       if (!k) $("bd-name").focus();
     }
-    const shut = () => box.close();
+    async function shut() {
+      if (box.inert) return; // already on its way out
+      box.inert = true;
+      box.classList.add("leaving");
+      await (onPhone() ? motion.sink(box) : motion.dialogOut(box));
+      box.inert = false;
+      box.classList.remove("leaving");
+      box.close();
+    }
+    box.addEventListener("cancel", (e) => {
+      e.preventDefault();
+      shut();
+    });
     const notSaved = () => { $("bd-form").textContent = i18n.t("That didn't save. Try again."); };
     const checked = (id, or) => ($(id) ? $(id).checked : or);
 

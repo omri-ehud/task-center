@@ -7,10 +7,10 @@
 (function () {
   const MANY = 3; // more than this coming or going at once, as when filtering, is only a short fade
 
-  function createMoves({ motion, feel }) {
+  function createMoves({ motion }) {
     let inside = false, last;
     const PARTS = ".row, .excw, .edf, h2, h3, summary, .empty, .toboards";
-    const seen = (r) => (r.width || r.height) && r.bottom > 0 && r.top < innerHeight;
+    const inSight = (r) => (r.width || r.height) && r.bottom > 0 && r.top < innerHeight;
     // Everything in the list that can move, by a name that outlives a redraw.
     function parts(root) {
       const all = new Map(), times = {};
@@ -24,30 +24,24 @@
       }
       return all;
     }
-    const move = (el, frames, kind, delay) => {
-      const a = el.animate(frames, { ...motion.timing(kind), delay, fill: "backwards" });
-      return a.finished.catch(() => { /* cancelled by the next draw */ });
-    };
+    const PLAIN = { duration: 140, easing: "linear" };
+    // A new row fades in as it grows a little, and one of many only fades.
     function arrive(el, many) {
       // On a phone the add form is still going down over the list.
-      const delay = document.querySelector("#edTop .edf") ? 260 : 0;
-      const fade = { duration: 140, easing: "linear", delay, fill: "backwards" };
-      if (many || feel.arrive === "fade") return el.animate([{ opacity: 0 }, { opacity: 1 }], fade);
-      el.animate([{ opacity: 0 }, { opacity: 1 }], fade);
-      return move(el, feel.arrive === "pop" ? [{ scale: 0.7 }, { scale: 1 }] : [{ scale: 0.94, translate: "0 -10px" }, { scale: 1, translate: "0 0" }], "sheet", delay);
+      const wait = { delay: document.querySelector("#edTop .edf") ? 260 : 0, fill: "backwards" };
+      el.animate([{ opacity: 0 }, { opacity: 1 }], { ...PLAIN, ...wait });
+      if (!many) el.animate([{ scale: 0.94, translate: "0 -10px" }, { scale: 1, translate: "0 0" }], { ...motion.timing("sheet"), ...wait });
     }
-    function leave({ el, r }) {
-      const box = el.querySelector("input[data-id]");
-      if (box && box.checked) el.classList.add("done");
-      el.classList.add("ghost");
-      if (feel.leave === "fly") return motion.ghostOut(el, r, "end");
-      const ghost = el.cloneNode(true);
+    // A copy of a row that went slides aside as it fades.
+    function slideAway({ el, r }) {
+      const ghost = el.cloneNode(true), box = ghost.querySelector("input[data-id]");
+      if (box && box.checked) ghost.classList.add("done");
+      ghost.classList.add("ghost");
       ghost.setAttribute("aria-hidden", "true");
       ghost.inert = true;
       for (const k of ["left", "top", "width", "height"]) ghost.style[k] = r[k] + "px";
       document.body.append(ghost);
-      const to = feel.leave === "slide" ? { opacity: 0, translate: motion.x(36) + "px 0" } : { opacity: 0 };
-      return ghost.animate([{ opacity: 1, translate: "0 0" }, to], { duration: feel.leave === "slide" ? 200 : 140, easing: "linear", fill: "forwards" }).finished.finally(() => ghost.remove());
+      ghost.animate([{ opacity: 1, translate: "0 0" }, { opacity: 0, translate: motion.x(36) + "px 0" }], { ...PLAIN, duration: 200, fill: "forwards" }).finished.finally(() => ghost.remove());
     }
 
     // Runs draw(), which changes what's in root, and shows the change as a
@@ -69,12 +63,12 @@
       const now = parts(root), stay = new Map(), come = [], go = [];
       for (const [k, { el, r }] of now) {
         if (was.has(k)) stay.set(el, was.get(k).r);
-        else if (seen(r)) come.push(el);
+        else if (inSight(r)) come.push(el);
       }
-      for (const [k, p] of was) if (!now.has(k) && seen(p.r) && p.el.matches(".row, .excw")) go.push(p);
+      for (const [k, p] of was) if (!now.has(k) && inSight(p.r) && p.el.matches(".row, .excw") && !p.el.closest(".wl")) go.push(p);
       motion.flip(stay);
       come.forEach((el) => arrive(el, come.length > MANY));
-      if (go.length <= MANY) go.forEach(leave);
+      if (go.length <= MANY) go.forEach(slideAway);
     }
     return { glide };
   }

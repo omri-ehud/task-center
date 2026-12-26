@@ -3,11 +3,11 @@
 // menu in place of the browser's. keel's place.js puts it by the select, clear
 // of the phone's bars, and it grows out of it.
 (function () {
-  function startMenus({ motion, place, feel }) {
+  function startMenus({ motion, place }) {
     let menu = null, from = null, top = 0; // top: where the select was when its menu opened
     const pick = (e) => (e.target instanceof HTMLSelectElement && !e.target.disabled && !e.target.multiple ? e.target : null);
 
-    function close(back) {
+    function shutMenu(back) {
       if (!menu) return;
       const box = menu, sel = from;
       menu = from = null;
@@ -20,12 +20,12 @@
     function choose(n) {
       const sel = from, changed = sel.selectedIndex !== n;
       if (changed) sel.selectedIndex = n;
-      close(true);
+      shutMenu(true);
       if (!changed) return;
       for (const type of ["input", "change"]) sel.dispatchEvent(new Event(type, { bubbles: true }));
     }
     function open(sel) {
-      close();
+      shutMenu();
       from = sel;
       menu = document.createElement("div");
       menu.className = "menu";
@@ -53,14 +53,13 @@
         menu.scrollTop = now.offsetTop - menu.clientHeight / 2;
         now.focus({ preventScroll: true });
       }
-      if (feel.menu === "drop") motion.dropIn(menu, at);
-      else motion.popFrom(menu, at);
+      motion.popFrom(menu, at);
     }
 
     let wasOpen = null; // pressing the select again only closes its menu
     document.addEventListener("pointerdown", (e) => {
       wasOpen = from;
-      if (menu && !menu.contains(e.target)) close();
+      if (menu && !menu.contains(e.target)) shutMenu();
     }, true);
     document.addEventListener("mousedown", (e) => { if (pick(e)) e.preventDefault(); });
     document.addEventListener("click", (e) => {
@@ -79,7 +78,7 @@
       const all = [...menu.children], at = all.indexOf(document.activeElement);
       const to = { ArrowDown: at + 1, ArrowUp: at - 1, Home: 0, End: all.length - 1 }[e.key];
       if (to != null) (all[Math.max(0, Math.min(all.length - 1, to))]).focus();
-      else if (e.key === "Escape" || e.key === "Tab") close(true);
+      else if (e.key === "Escape" || e.key === "Tab") shutMenu(true);
       else if (e.key.length === 1 && e.key !== " ") {
         typed = Date.now() - typedAt < 700 ? typed + e.key : e.key;
         typedAt = Date.now();
@@ -89,8 +88,8 @@
       e.preventDefault();
       e.stopPropagation();
     }, true);
-    window.addEventListener("resize", () => close());
-    document.addEventListener("scroll", (e) => { if (menu && !menu.contains(e.target) && Math.abs(from.getBoundingClientRect().top - top) > 4) close(); }, true);
+    window.addEventListener("resize", () => shutMenu());
+    document.addEventListener("scroll", (e) => { if (menu && !menu.contains(e.target) && Math.abs(from.getBoundingClientRect().top - top) > 4) shutMenu(); }, true);
   }
 
   window.TaskCenter = window.TaskCenter || {};

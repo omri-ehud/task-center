@@ -22,10 +22,13 @@ src/quickadd.js      finds the day and time in a typed line, English or Hebrew
 src/templates.js     task templates: their icons, tiles, chips and suggestions
 src/tags.js          tag and category names per board, sharing them, and picking tags
 src/boards.js        which boards there are, their settings window, list and tiles
+src/moves.js         how the list moves when it changes: rows glide, arrive and leave
+src/menu.js          the app's own menu for every <select>, which stays as it is underneath
 src/tasks.js         the lists, exam pages, tracker, and the add and edit form
 src/hints.js         the hints: when each shows and where, their look, and the list in Settings
 src/guide.js         what a hint's Proceed starts: dims all but the next thing to press
-src/settings.js      sync setup a page at a time, boards, features, looks, backup
+src/settings.js      what the parts of Settings do: sync setup a page at a time, boards, features, looks, backup
+src/setmenu.js       getting around Settings: its menu, its search and which part is open
 src/history.js       the Earlier versions page: what each sync changed, and putting it back
 src/activity.js      what the app did in the last three days, for that report; never a task's words
 src/report.js        the Reporting and Debugging page: this device's errors in a box to copy or post
@@ -34,7 +37,7 @@ src/scan.js          reads the setup QR code with the camera, on the device
 src/vendor/jsqr/     jsQR 1.4.0, the QR reader scan.js loads, with its licence
 src/vendor/fonts/    Inter, Inter Tight and Rubik (Hebrew), with their licences
 src/keel/github.js, syncguard.js, qr.js  the GitHub calls, the checks before a sync, the setup QR (from keel)
-src/styles.css       the tokens per theme, then the styles
+src/styles.css       the tokens per theme ([data-theme]), then the styles
 src/lang/he.js       the Hebrew words, keyed by the English in t() (loaded only in Hebrew)
 src/keel/errlog.js   the errors this device hit (from keel, loaded first)
 src/keel/platform.js where it runs: browser, phone or desktop (from keel)
@@ -42,6 +45,7 @@ src/keel/i18n.js     the reader's language: t(), rtl, dates and numbers (from ke
 src/keel/releases.js the update check and test builds (from keel)
 src/keel/update.js   the update bar: on Android, Update downloads the APK and opens the installer; on the desktop app Tauri's updater installs and restarts (once the release has signed files); elsewhere the browser has it (from keel)
 src/keel/motion.js   springs and moves, made in app.js (from keel)
+src/keel/place.js    keeps a menu clear of the edges, and lets a mouse move sideways rows (from keel)
 src/keel/sw-preview.js  the service worker's half of a test build (from keel)
 test/run-all.js      runs every test/*.test.js (browser.js runs on its own: it needs Playwright)
 test/sync.test.js    two devices on one repo, against a stand-in for GitHub
@@ -141,6 +145,20 @@ tasks.js. What the person did with them is in `meta/prefs.hints`: `off`, `look`
 the list either), so it follows them between devices. How many days each has
 shown is only this device's (`task-center.hints` in localStorage).
 
+## Themes
+
+The names are in `THEMES` in start.js, a light half and a dark half; the
+words are in settings.js and the colours in styles.css. This device keeps
+one of each half (`task-center.theme.light` and `.dark`) and follows the
+system between them. `task-center.theme` is set only when one theme is on
+for always. They don't sync.
+
+The page's head has its own tokens (`--head`, `--on-head`, `--soft`, and
+`--hot` for the overdue count), apart from filled controls (`--g`, `--on-g`)
+and highlights (`--lime`, `--on-lime`). Some themes have dark text on `--g`,
+so text on a colour always uses that colour's own `--on-` token. start.js
+also gives `theme-color` the head's colour, for an installed app's bar.
+
 ## The Claude skills
 
 The skills that keep this list (Moodle deadlines, mail, "add task") use
@@ -163,6 +181,21 @@ Going back to before a day puts every task and tick as it was then. Both
 write through tasks.js's `putBack`, are commits themselves, and so can be
 undone here too. Other collections (what was skipped, settings, exam dates
 typed on the tracker) aren't listed.
+
+## How the list moves
+
+`render()` in tasks.js runs `drawTasks()` inside moves.js's `glide`, which
+notes where every row is, lets the draw replace them, and starts each from
+where it was. The rows are in their final places at once, so a tick never
+waits for a move. Another board, day or search is a new list and doesn't
+move, nor does anything before the first touch. A draw whose HTML is the
+same as the last leaves the page alone: saving a tick draws again, which
+would cut the move short.
+
+A `<select>` keeps its value, label and events. menu.js only stops the
+browser's own list from opening and shows its menu instead, so code that
+reads or changes a select needs nothing new. The boards window is a
+`<dialog>`, above everything else, so a menu for a select in it goes inside.
 
 ## A new release on the web
 
@@ -215,6 +248,13 @@ adds a line here.
 
 Things that broke once and would again.
 
+- **Settings is one place with two shapes.** Its parts are the
+  `data-part` sections in index.html, and the address says which is open:
+  `#settings/<part>`, or `#hints`, `#history` and `#report`. Where there's
+  room (`wide` in dom.js) it's a window over the list, which stays drawn
+  but `inert`; elsewhere the menu and each part are pages of their own. To
+  send someone to a setting, set `location.hash`; a guide's step does it in
+  `open()`. A new part needs a section, and a row and icon in setmenu.js.
 - **The first paint is the finished page.** The scripts are at the end of
   the body, so the browser once painted a white page with no tasks before
   they ran. start.js sets the theme and language in the head, and app.js is

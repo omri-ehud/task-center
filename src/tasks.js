@@ -10,7 +10,7 @@
   window.TaskCenter.startTasks = startTasks;
 
   function startTasks({ i18n, motion, moves, store: db, expect }) {
-    const { $, say } = window.TaskCenter.dom;
+    const { $, say, wide } = window.TaskCenter.dom;
     const { repeat, createWeek, quickAdd, createTemplates, createBoards, createTags } = window.TaskCenter;
     const LOC = i18n.lang === "he" ? "he-IL" : "en-GB";
     let UPDATED = "";
@@ -583,10 +583,10 @@
     }
     // What the list is showing. A change within it moves; another board, day or search doesn't.
     const view = () => [find, tab, tab === "week" ? week.chosen() + week.columns() : ""].join("|");
-    const glide = (draw) => moves.glide($("list"), view, draw);
+    const asMove = (draw) => moves.glide($("list"), view, draw);
     let drawn = null; // the list's HTML as last drawn
-    const render = () => glide(drawList);
-    function drawList() {
+    const render = () => asMove(drawTasks);
+    function drawTasks() {
       clock();
       items.forEach(roll);
       if (loaded && !canShow(tab)) tab = "today";
@@ -821,7 +821,7 @@
       render();
     });
     $("filt").addEventListener("click", () => {
-      glide(() => $("filt").setAttribute("aria-expanded", document.body.classList.toggle("filters")));
+      asMove(() => $("filt").setAttribute("aria-expanded", document.body.classList.toggle("filters")));
     });
     const week = createWeek({ i18n, locale: LOC, esc, iso, onDay, redraw: render });
     chips();
@@ -973,14 +973,13 @@
       }
       const h = location.hash;
       const t = h === "#tracker" && isOn("tracker"),
-        page = h === "#hints" ? "#settings" : ["#settings", "#history", "#report"].find((p) => p === h); // #hints is a part of Settings
+        page = !wide.matches && /^#(settings|hints|history|report)(\/|$)/.test(h); // setmenu.js shows it. With room, it's a window over the list.
       const m = h.match(/^#exam\/(.+)$/);
       curExam = m ? decodeURIComponent(m[1]) : null;
       $("tracker").hidden = !t;
       $("exampage").hidden = !curExam;
-      for (const id of ["settings", "history", "report"]) $(id).hidden = page !== "#" + id;
-      for (const id of ["hdr", "tabs", "bar", "tools", "startBox", "quick", "list", "foot"]) $(id).hidden = t || !!page || !!curExam;
-      if (t || page || curExam) window.scrollTo(0, 0);
+      for (const id of ["hdr", "tabs", "bar", "tools", "startBox", "quick", "list", "foot"]) $(id).hidden = t || page || !!curExam;
+      if (t || curExam) window.scrollTo(0, 0);
       if (t) renderTracker();
       if (curExam) renderExam();
       if (!t && !page && !curExam) render();
@@ -1150,6 +1149,7 @@ ${infRows.length || usesSkills() ? `<div class="xinfo">${infRows.length ? `<dl>$
       renderExam();
     });
     window.addEventListener("hashchange", route);
+    wide.addEventListener("change", route);
     async function act(fn, el, ok) {
       try {
         await fn();
@@ -1646,7 +1646,7 @@ ${k === "weekly" ? edF("scope", i18n.t("Apply changes to"), edS("scope", "week",
       $("quickText").value = "";
       quickHint();
     });
-    const openEd = (id, type) => glide(() => showEd(id, type));
+    const openEd = (id, type) => asMove(() => showEd(id, type));
     function showEd(id, type) {
       const it = id ? items.find((i) => i.id === id) : null;
       if (id && !it) return;
@@ -1687,7 +1687,7 @@ ${k === "weekly" ? edF("scope", i18n.t("Apply changes to"), edS("scope", "week",
     }
     // On a phone the add form is a sheet from the bottom edge.
     const isSheet = (node) => getComputedStyle(node).position === "fixed";
-    const closeEd = () => glide(hideEd);
+    const closeEd = () => asMove(hideEd);
     function hideEd() {
       if (!ed) return;
       const id = ed.id,

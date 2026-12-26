@@ -58,9 +58,9 @@
         when: (f) => !f.pageSet && f.shown > BOARDS && { n: f.shown },
         title: () => t("Shorten the board bar"),
         text: (x) => t("You have {n} boards. One page of tiles keeps this bar short.", x),
-        start: () => visit("#settings"),
+        start: () => visit("#settings/features"),
         steps: () => [
-          { at: () => document.querySelector("[data-feature=boardpage]").closest("label"), done: () => tasks.facts().onePage, text: () => t("Tick “One page for all boards”. You can untick it here any time."), after: () => { visit(""); tasks.show("boards"); } },
+          { at: () => document.querySelector("[data-feature=boardpage]").closest("label"), done: () => tasks.facts().onePage, text: () => t("Switch on “One page for all boards”. You can switch it off here any time."), after: () => { visit(""); tasks.show("boards"); } },
           { at: () => $("tabs"), text: () => t("All your boards are under Boards now.") },
         ],
       },
@@ -85,9 +85,9 @@
         when: (f) => manyTags(f, [...document.querySelectorAll("#ed-tagbox [data-tg]")].map((b) => b.dataset.tg)) && { back: true },
         title: () => t("Find tags by typing"),
         text: () => t("That's a lot of tags. You can type to find one instead."),
-        start: () => visit("#settings"),
+        start: () => visit("#settings/features"),
         steps: (x) => [
-          { at: () => document.querySelector("[data-feature=tagtype]").closest("label"), done: () => tasks.facts().typesTags, text: () => t("Tick “Type to find tags”. You can untick it here any time."), after: () => { if (x.back) visit(""); } },
+          { at: () => document.querySelector("[data-feature=tagtype]").closest("label"), done: () => tasks.facts().typesTags, text: () => t("Switch on “Type to find tags”. You can switch it off here any time."), after: () => { if (x.back) visit(""); } },
           ...(x.back ? [{ at: () => $("ed-tagbox"), text: () => t("Type a few letters here, and pick the tag.") }] : []),
         ],
       },
@@ -165,10 +165,9 @@
         fits: (f) => f.tasks.length >= UNSYNCED,
         title: () => t("Back up your tasks"),
         text: () => t("These tasks are only on this device. Turn on sync or save a copy in Settings."),
-        start: () => visit("#settings"),
         steps: () => [
-          { at: () => $("setup"), text: () => t("Sync keeps a private copy in your own GitHub account. To set it up, press Stop and answer the question here.") },
-          { at: () => $("saveCopy"), text: () => t("Or save a copy to a file now and then, with this button.") },
+          { open: () => visit("#settings/sync"), at: () => $("setup"), text: () => t("Sync keeps a private copy in your own GitHub account. To set it up, press Stop and answer the question here.") },
+          { open: () => visit("#settings/copy"), at: () => $("saveCopy"), text: () => t("Or save a copy to a file now and then, with this button.") },
         ],
       },
       {
@@ -244,7 +243,7 @@
     let ready = false, mode = "device", now = null, about = null, view = "", drawn = "", open = false;
     // An empty line of a form's hints isn't drawn, so its field answers for it.
     const seen = (el) => !!el && (el.matches(".ehint:empty") ? el.parentElement : el).getClientRects().length > 0;
-    const covered = () => !$("welcome").hidden || seen($("start")) || !!document.querySelector("dialog[open]");
+    const covered = () => !$("welcome").hidden || !$("settings").matches("[hidden], .leaving") || seen($("start")) || !!document.querySelector("dialog[open]:not(.leaving)");
 
     function lookNow() {
       if (!ready) return;
@@ -341,7 +340,7 @@
     // What fits the way the app is used now, most useful first. Tasks change it, so it's drawn again with them.
     let listed = "";
     function drawList(f) {
-      if ($("settings").hidden) return;
+      if ($("hintName").closest("section").hidden) return;
       const gone = set().removed || {}, fit = HINTS.map((h) => ({ h, x: !gone[h.id] && !(own.known || {})[h.id] && h.fits(f) })).filter(({ x }) => x);
       const rows = fit.map(({ h, x }) => ({ h, x, title: h.title(x), text: h.text(x, true) }));
       $("hintsBack").disabled = ![gone, set().closed, own.seen, own.known].some((o) => o && Object.keys(o).length);
@@ -381,14 +380,7 @@
       lookNow();
       tasks.toast(t("The list is reset, and closed hints can show again"));
     });
-    // #hints is Settings, opened at its hints. route() in tasks.js has shown the page by the time this runs.
-    const toCard = () => {
-      if (location.hash !== "#hints") return;
-      drawSet();
-      $("hintCard").scrollIntoView({ block: "start" });
-      $("hintName").focus({ preventScroll: true });
-    };
-    window.addEventListener("hashchange", toCard);
+    window.addEventListener("hashchange", lookNow); // setmenu.js has opened the list, if that's where this goes
 
     tasks.onDraw(lookNow);
     sync.onState((s) => { mode = s.mode; });
@@ -397,7 +389,6 @@
       ready = true;
       drawSet();
       lookNow();
-      toCard();
     });
   }
 

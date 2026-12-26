@@ -4,6 +4,26 @@ Every release of Task Center, newest first, in words a person using it would
 use. Written only by `node tools/release.js x.y.z`, from the notes in
 `changes/`.
 
+## [0.17.0] - 2026-12-26
+
+### Added
+- Search settings: type a word, and press a result to go straight to that switch or button.
+- Each part of Settings shows how it's set, such as how many features are on or whether sync works, before you open it.
+
+### Changed
+- Settings is split into parts. On a computer it opens as a window over your tasks, with the parts on the side. On a phone it's a short list, and each part opens on its own screen.
+- Features are on and off switches.
+- Earlier versions and Reporting and Debugging open inside Settings. Show Get started moved to Help.
+
+## [0.16.0] - 2026-12-26
+
+### Added
+- Ten more themes: Paper, Ocean, Blossom, Lavender, Lemon and High contrast, and for the dark Black, Midnight, Arcade and Coffee. In Settings, pick one for when your device is light and one for when it's dark, or one for always.
+
+### Changed
+- In English, an exam's sittings are called Sitting A, B and C instead of the Hebrew letters.
+- The welcome page speaks of your own boards, not only courses and exams.
+
 ## [0.15.0] - 2026-12-26
 
 ### Added
