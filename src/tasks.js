@@ -67,8 +67,11 @@
       tracker: i18n.t("Tracker data"),
     };
     const PARTS = { exams: "courses", lectures: "courses" }; // off whenever this one is
-    let switches = {};
-    const isOn = (k) => switches[k] !== false && (!PARTS[k] || isOn(PARTS[k]));
+    let switches = {},
+      skillRan = false; // meta/run is there: a Claude skill keeps this list
+    // Without the skills, what only they fill in stays out of the way.
+    const usesSkills = () => skillRan || stored.some((i) => ["moodle", "email"].includes(i.source));
+    const isOn = (k) => (switches[k] == null ? k !== "tracker" || usesSkills() : switches[k]) && (!PARTS[k] || isOn(PARTS[k]));
     const features = () => Object.keys(FEATURES).map((k) => ({ key: k, name: FEATURES[k], on: isOn(k), locked: !!PARTS[k] && !isOn(PARTS[k]) }));
     const tabFeature = { university: "courses", idleon: "idleon" };
     const tabOn = (k) => !tabFeature[k] || isOn(tabFeature[k]);
@@ -91,6 +94,7 @@
         .filter((k) => (all ? tabOn(k) : !tabHidden(k)))
         .map((k) => ({ key: k, name: tabName(k), was: TABS[k], hidden: tabHidden(k) }));
     const tabOf = (i) => (i.tab === "other" || i.tab === "idleon" ? i.tab : "university");
+    const EXAMTAB = "university"; // where exams show, and where a new one goes
     const isMisc = (i) => tabOf(i) === "university" && i.category === "misc" && !STUDY[i.type]; // a lecture never shows under Misc
     const SRC = {
       page: [i18n.t("added by you"), "chat"],
@@ -206,7 +210,9 @@
       i.type !== "exam" && !!(i.moodleDone || (ticked[i.id] && (!isRep(i) || new Date(tickAt[i.id] || 0) >= repStart(i))));
     const isExam = (i) => i.type === "exam";
     const isPrep = (i) => i.type === "prep" && !!i.examId;
-    const exName = (i) => (i._raw && i._raw.mine && i._raw.mine.title) || i.courseFull || i.course;
+    // An exam added here is the person's own, so its fields are edited in place. Moodle's are named for their course.
+    const isOwnExam = (r) => r.type === "exam" && r.source === "page";
+    const exName = (i) => (i._raw && i._raw.mine && i._raw.mine.title) || (isOwnExam(i) && i.title) || i.courseFull || i.course;
     const rawC = (i) => (i._raw ? i._raw.course : i.course);
     let scores = {};
     const pastOf = (i) => (Array.isArray(i.pastExams) ? i.pastExams.filter((p) => p && p.id) : []);
@@ -242,12 +248,13 @@
         nx = nextSit(i),
         pg = exProg(i);
       const sum = ss.map((s) => `מועד ${s.moed} ${fmt(sDay(s))}`).join(" · ");
-      return `<a class="excard" href="#exam/${esc(i.id)}"><span class="eico" aria-hidden="true">${icon("exam")}</span><div><div class="t" dir="auto">${prTag(i)}${esc(exName(i))}${calTag(i)}</div><div class="m" dir="auto">${sum ? esc(sum) : i18n.t("No dates yet")}</div>${pg ? `<div class="prog">${esc(pg)}</div>` : ""}</div><div class="due">${nx ? `<b>${left(sDay(nx))} ›</b>${i18n.t("next:")} מועד ${esc(nx.moed)}` : `<b>${i18n.t("passed")} ›</b>${i18n.t("all sittings over")}`}</div></a>`;
+      return `<a class="excard" href="#exam/${esc(i.id)}"><span class="eico" aria-hidden="true">${icon("exam")}</span><div><div class="t" dir="auto">${prTag(i)}${esc(exName(i))}${calTag(i)}</div><div class="m" dir="auto">${sum ? esc(sum) : i18n.t("No dates yet")}</div>${pg ? `<div class="prog">${esc(pg)}</div>` : ""}</div><div class="due">${nx ? `<b>${left(sDay(nx))} ›</b>${i18n.t("next:")} מועד ${esc(nx.moed)}` : !ss.length ? "<b>›</b>" : `<b>${i18n.t("passed")} ›</b>${i18n.t("all sittings over")}`}</div></a>`;
     }
     function exSec(ex) {
-      if (!ex.length) return "";
+      const add = isOn("exams") && (fType === "all" || fType === "exam");
+      if (!ex.length && !add) return "";
       ex.sort(cmpS);
-      return `<section class="exams"><h2>${i18n.t("Exams")}<small>${i18n.t("open one for its prep page")}</small></h2>${ex.map(exCard).join("")}</section>`;
+      return `<section class="exams"><h2>${i18n.t("Exams")}<small>${ex.length ? i18n.t("open one for its prep page") : i18n.t("none yet")}</small></h2>${ex.map(exCard).join("")}${add ? `<div class="eq"><button type="button" class="act" id="addExam">+ ${i18n.t("Add exam")}</button></div>` : ""}</section>`;
     }
     const notOpen = (i) => !isStudy(i) && !isDone(i) && (!!i.waitingFor || !!(i.opens && parse(i.opens) > new Date()));
     const opensTxt = (i) => {
@@ -350,7 +357,7 @@
 <input type="checkbox" data-id="${esc(i.id)}" ${isDone(i) ? "checked" : ""} ${i.moodleDone ? `disabled title="${esc(i18n.t("Submitted on Moodle"))}"` : no ? `disabled title="${esc(i.waitingFor ? opensTxt(i) : i18n.t("{when}: can't be done yet", { when: opensTxt(i) }))}"` : ""} aria-label="${esc(i18n.t("Done: {t}", { t: i.title }))}">
 <div><div class="t" dir="auto">${prTag(i)}${EMO[i.type] || ""} ${esc(i.title)}${isStudy(i) ? `<span class="kind">${STUDY[i.type]}</span>` : ""}${i.flag && !isDone(i) ? `<span class="flag">${esc(i.flag)}</span>` : ""}${no ? `<span class="soon">${esc(opensTxt(i))}</span>` : ""}${calTag(i)}</div>
 <div class="m">${[i.course ? `<span dir="auto">${esc(i.course)}</span>` : "", isPrep(i) ? `<a href="#exam/${esc(i.examId || "")}">${i18n.t("exam prep")}</a>` : "", i.url ? `<a target="_blank" rel="noopener" href="${esc(safeUrl(i.url))}">${isMoodleUrl(i.url) ? i18n.t("Open in Moodle") : i18n.t("Open link")}</a>` : "", i.moodleDone ? i18n.t("submitted") : "", movesOn(i) ? esc(REPEATS[i.repeat]) + (i.lastDone ? ", " + i18n.t("last done {d}", { d: fmt(parse(i.lastDone)) }) : "") : ""].filter(Boolean).join(" · ")}${(() => {
-        const s = SRC[srcOf(i)];
+        const s = usesSkills() && SRC[srcOf(i)];
         return s ? `<span class="src ${s[1]}">${s[0]}</span>` : "";
       })()}</div>${offDue(i)}${i.note ? `<div class="note" dir="auto">${esc(i.note)}</div>` : ""}</div>
 <div class="due">${isDaily(i) ? `<b>${i18n.t("every day")}</b>${isDone(i) ? i18n.t("back at") : i18n.t("resets at")} ${nextReset(i).toLocaleTimeString(LOC, { hour: "2-digit", minute: "2-digit" })}` : d ? (isStudy(i) ? `<b>${fmt(d)}</b>${myDue(i) ? i18n.t("your date") : i.est ? i18n.t("estimated date") : i18n.t("class date")}` : `<b>${left(d)}</b>${myDue(i) ? i18n.t("your target:") + " " : isWeekly(i) ? (isDone(i) ? i18n.t("every week, back") + " " : i18n.t("every week, until") + " ") : tabOf(i) === "idleon" ? i18n.t("until") + " " : ""}${fmt(d)} ${time(i, d)}`) : `<b>${i18n.t("no date")}</b>`}</div>${pen(i)}</div>${slot(i)}`;
@@ -442,6 +449,7 @@
       clock();
       items.forEach(roll);
       if (loaded && tabHidden(tab)) tab = "today";
+      $("openTracker").hidden = !isOn("tracker");
       document.body.dataset.tab = find ? "find" : tab;
       const vis = items.filter(passes);
       const open = vis.filter((i) => !isDone(i) && !isExam(i) && !(isPrep(i) && !i.due)).sort(cmpS);
@@ -475,6 +483,8 @@
           )
           .join("");
       }
+      const withExams = tab === EXAMTAB && !find && sA === "date",
+        exams = withExams ? vis.filter(isExam) : [];
       $("list").innerHTML =
         ((find
           ? secH("", i18n.t("Search results"), vis.length, vis.map((i) => (isExam(i) ? exCard(i) : row(i))).join(""))
@@ -490,9 +500,9 @@
                   sec("later", i18n.t("Later")) +
                   sec("none", i18n.t("No date")) +
                   miscSec(ms) +
-                  studySec(st) +
-                  exSec(vis.filter(isExam))) ||
-          `<p class="empty">${tab === "other" ? i18n.t("No other tasks yet. Use “Add task” to add one.") : tab === "idleon" ? i18n.t("No open Idleon tasks. Use “Add task” to add one.") : tab === "today" ? i18n.t("Nothing due today or tomorrow.") : i18n.t("Nothing open here.")}</p>`) +
+                  studySec(st)) ||
+          (exams.length ? "" : `<p class="empty">${tab === "other" ? i18n.t("No other tasks yet. Use “Add task” to add one.") : tab === "idleon" ? i18n.t("No open Idleon tasks. Use “Add task” to add one.") : tab === "today" ? i18n.t("Nothing due today or tomorrow.") : i18n.t("Nothing open here.")}</p>`)) +
+        (withExams ? exSec(exams) : "") +
         (done.length
           ? `<details${wasOpen ? " open" : ""}><summary>${i18n.t("Done")} (${done.length})</summary>${done.map(row).join("")}</details>`
           : "");
@@ -789,7 +799,7 @@
       $("tracker").hidden = !t;
       $("exampage").hidden = !curExam;
       $("settings").hidden = !set;
-      for (const id of ["hdr", "tabs", "bar", "tools", "list", "foot"]) $(id).hidden = t || set || !!curExam;
+      for (const id of ["hdr", "tabs", "bar", "tools", "startBox", "list", "foot"]) $(id).hidden = t || set || !!curExam;
       if (t || set || curExam) window.scrollTo(0, 0);
       if (t) renderTracker();
       if (curExam) renderExam();
@@ -826,7 +836,9 @@
       $("exPen").hidden = false;
       $("exSub").textContent = nx
         ? i18n.t("Next sitting: {m}, {w}", { m: "מועד " + nx.moed, w: left(sDay(nx)) })
-        : i18n.t("All sittings are over");
+        : ss.length
+          ? i18n.t("All sittings are over")
+          : i18n.t("No dates yet");
       const pd = pe.filter((p) => ticked[p.id]).length,
         rd = pr.filter(isDone).length,
         sd = st.filter(isDone).length;
@@ -855,11 +867,11 @@
             const d = sDay(s),
               past = d < new Date(),
               tm = String(s.date).includes("T") ? String(s.date).slice(11, 16) : s.time || "";
-            return `<div class="sit${past ? " past" : ""}"><span class="moed${s === nx ? " next" : ""}" dir="auto">מועד ${esc(s.moed)}</span><span>${esc(d.toLocaleDateString(LOC, { weekday: "short", day: "numeric", month: "short", year: "numeric" }))} · ${tm ? esc(tm) : i18n.t("time not announced")}${s.room ? " · " + esc(s.room) : ""}${s.note ? " · " + esc(s.note) : ""}</span>${s.eventId ? `<a class="lk" target="_blank" rel="noopener" href="${esc(cl(s.eventId))}">${i18n.t("Calendar")}</a>` : `<span class="note">${i18n.t("not on calendar")}</span>`}</div>`;
+            return `<div class="sit${past ? " past" : ""}"><span class="moed${s === nx ? " next" : ""}" dir="auto">מועד ${esc(s.moed)}</span><span>${esc(d.toLocaleDateString(LOC, { weekday: "short", day: "numeric", month: "short", year: "numeric" }))} · ${tm ? esc(tm) : i18n.t("time not announced")}${s.room ? " · " + esc(s.room) : ""}${s.note ? " · " + esc(s.note) : ""}</span>${s.eventId ? `<a class="lk" target="_blank" rel="noopener" href="${esc(cl(s.eventId))}">${i18n.t("Calendar")}</a>` : usesSkills() ? `<span class="note">${i18n.t("not on calendar")}</span>` : ""}</div>`;
           })
           .join("") || `<p class="empty">${i18n.t("No dates yet.")}</p>`
       }
-<div class="xinfo">${infRows.length ? `<dl>${infRows.map((r) => `<dt>${esc(r[0])}</dt><dd dir="auto">${esc(r[1])}</dd>`).join("")}</dl>` : i18n.t("Exam format, allowed material and what it covers: not announced on Moodle yet. They appear here once a run finds them.")}</div></div>`;
+${infRows.length || usesSkills() ? `<div class="xinfo">${infRows.length ? `<dl>${infRows.map((r) => `<dt>${esc(r[0])}</dt><dd dir="auto">${esc(r[1])}</dd>`).join("")}</dl>` : i18n.t("Exam format, allowed material and what it covers: not announced on Moodle yet. They appear here once a run finds them.")}</div>` : ""}</div>`;
       const prS = pr.slice().sort((a, b) => isDone(a) - isDone(b) || cmpS(a, b));
       $("exPrep").innerHTML = prS.length
         ? prS
@@ -884,9 +896,9 @@
       const stOpen = stS.filter((i) => !isDone(i));
       const links = [{ title: i18n.t("Course page"), url: x.url }, ...(Array.isArray(x.links) ? x.links : [])].filter((l) => l && l.url);
       $("exRest").innerHTML =
-        `<div class="xsec"><div class="xsh"><h2>${i18n.t("Past exams")}</h2><small>${i18n.t("tick when solved, score is optional")}</small></div>${pe.length ? yKeys.map((k) => `<div class="yr">${esc(k)}</div>${byY[k].map(peRow).join("")}`).join("") : `<p class="empty">${i18n.t("No past exams on Moodle for this course yet. A run adds them when they appear.")}</p>`}</div>` +
-        `<div class="xsec"><div class="xsh"><h2>${i18n.t("Material to go over")}</h2><small>${st.length ? i18n.t("{a} of {b} gone over, ticks sync with the main list", { a: st.length - stOpen.length, b: st.length }) : i18n.t("from your lecture list")}</small></div>${stOpen.length ? stOpen.map(row).join("") : `<p class="empty">${st.length ? i18n.t("All lectures and recitations gone over.") : i18n.t("No lectures tracked for this course.")}</p>`}</div>` +
-        `<div class="xsec"><div class="xsh"><h2>${i18n.t("Links")}</h2></div><div class="elinks">${links.map((l) => `<a target="_blank" rel="noopener" href="${esc(safeUrl(l.url))}" dir="auto">${esc(l.title)}</a>`).join("")}</div>${x.note ? `<div class="xinfo" dir="auto">${esc(x.note)}</div>` : ""}</div>`;
+        (pe.length || usesSkills() ? `<div class="xsec"><div class="xsh"><h2>${i18n.t("Past exams")}</h2><small>${i18n.t("tick when solved, score is optional")}</small></div>${pe.length ? yKeys.map((k) => `<div class="yr">${esc(k)}</div>${byY[k].map(peRow).join("")}`).join("") : `<p class="empty">${i18n.t("No past exams on Moodle for this course yet. A run adds them when they appear.")}</p>`}</div>` : "") +
+        (st.length || usesSkills() ? `<div class="xsec"><div class="xsh"><h2>${i18n.t("Material to go over")}</h2><small>${st.length ? i18n.t("{a} of {b} gone over, ticks sync with the main list", { a: st.length - stOpen.length, b: st.length }) : i18n.t("from your lecture list")}</small></div>${stOpen.length ? stOpen.map(row).join("") : `<p class="empty">${st.length ? i18n.t("All lectures and recitations gone over.") : i18n.t("No lectures tracked for this course.")}</p>`}</div>` : "") +
+        (links.length || x.note ? `<div class="xsec"><div class="xsh"><h2>${i18n.t("Links")}</h2></div><div class="elinks">${links.map((l) => `<a target="_blank" rel="noopener" href="${esc(safeUrl(l.url))}" dir="auto">${esc(l.title)}</a>`).join("")}</div>${x.note ? `<div class="xinfo" dir="auto">${esc(x.note)}</div>` : ""}</div>` : "");
       if (ed) {
         place();
         pens();
@@ -1072,7 +1084,7 @@
         due = s(i.due),
         inf = i.info || {};
       return {
-        title: k === "exam" ? exName(i) : s(i.title),
+        title: s(k === "exam" ? exName(i) : i.title),
         prio: s(i.prio),
         type: s(i.type),
         place: placeOf(i),
@@ -1108,10 +1120,11 @@
       const types = Object.fromEntries(Object.entries(TLAB).filter(([t]) => t === v.type || typeOn(t)));
       const places = Object.fromEntries(Object.entries(PLACES).filter(([p]) => p === v.place || tabOn(p === "other" || p === "idleon" ? p : "university")));
       if (k !== "moodle" && !types[v.type] && v.type) types[v.type] = v.type;
+      if (isNew && typeOn("exam")) types.exam = i18n.t("Exam");
       const cs = [...new Set(items.map((i) => i.course).filter(Boolean))];
-      return `<div class="eg">${edF("title", k === "exam" ? i18n.t("Name") : i18n.t("Title"), edI("title", v.title), 1)}
+      return `<div class="eg">${edF("title", k === "exam" ? i18n.t("Name") : i18n.t("Title"), edI("title", v.title, "", k === "exam" ? 'list="ed-courses"' : ""), 1)}
 <div class="ef ew"><span class="elb" id="ed-pl">${i18n.t("Priority (1 is most important)")}</span><div class="epr" role="group" aria-labelledby="ed-pl">${["1", "2", "3", "4", "5", ""].map((p) => `<button type="button" data-p="${p}" aria-pressed="${p === v.prio}">${p || i18n.t("None")}</button>`).join("")}</div></div>
-${k === "exam" ? "" : edF("type", i18n.t("Type"), edS("type", v.type, types))}${k === "exam" ? "" : edF("place", i18n.t("Show in"), edS("place", v.place, places))}${k === "exam" ? "" : edF("cat", i18n.t("Idleon section"), edS("cat", v.cat, Object.fromEntries(catKeys().map((c) => [c, catN(c)]))), 1)}${edF("course", i18n.t("Course or area"), edI("course", v.course, "", 'list="ed-courses"') + `<datalist id="ed-courses">${cs.map((c) => `<option value="${esc(c)}">`).join("")}</datalist>`, 1)}
+${k === "exam" && !isNew ? "" : edF("type", i18n.t("Type"), edS("type", v.type, types), k === "exam")}${k === "exam" ? "" : edF("place", i18n.t("Show in"), edS("place", v.place, places))}${k === "exam" ? "" : edF("cat", i18n.t("Idleon section"), edS("cat", v.cat, Object.fromEntries(catKeys().map((c) => [c, catN(c)]))), 1)}${edF("course", i18n.t("Course or area"), edI("course", v.course, "", 'list="ed-courses"') + `<datalist id="ed-courses">${cs.map((c) => `<option value="${esc(c)}">`).join("")}</datalist>`, 1)}
 ${
   k === "exam"
     ? `<div class="ef ew"><span class="elb">${i18n.t("Sittings")}</span><div id="ed-sits"></div><div class="eerr" id="ee-sits" aria-live="polite"></div><div><button type="button" class="act" data-ea="addsit">+ ${i18n.t("Add sitting")}</button></div></div>${edF("format", i18n.t("Exam format"), edI("format", v.format), 1)}${edF("material", i18n.t("Allowed material"), edI("material", v.material), 1)}${edF("coverage", i18n.t("What it covers"), edI("coverage", v.coverage), 1)}`
@@ -1120,7 +1133,7 @@ ${
 ${k === "moodle" && !STUDY[v.type] ? edF("opens", i18n.t("Opens"), edI("opens", v.opens, "datetime-local"), 1) : ""}${k === "weekly" || v.wait ? edF("wait", i18n.t("Waiting for (locks the checkbox)"), edI("wait", v.wait), 1) : ""}
 ${edF("url", i18n.t("Link"), edI("url", v.url, "url", 'placeholder="https://"'), 1)}${edF("note", i18n.t("Note"), `<textarea id="ed-note" rows="3" dir="auto" aria-describedby="ee-note eh-note">${esc(v.note)}</textarea>`, 1)}
 ${k === "weekly" ? edF("scope", i18n.t("Apply changes to"), edS("scope", "week", { week: i18n.t("This week only"), all: i18n.t("Every week") }), 1) : ""}</div>
-<p class="eerr" id="ee-form" role="alert"></p><div class="eq"><button type="submit" class="act go">${isNew ? i18n.t("Add task") : i18n.t("Save")}</button><button type="button" class="act" data-ea="cancel">${i18n.t("Cancel")}</button>${isNew ? "" : `<button type="button" class="act warn eend" data-ea="remove">${i18n.t("Remove")}</button>`}</div>`;
+<p class="eerr" id="ee-form" role="alert"></p><div class="eq"><button type="submit" class="act go">${!isNew ? i18n.t("Save") : k === "exam" ? i18n.t("Add exam") : i18n.t("Add task")}</button><button type="button" class="act" data-ea="cancel">${i18n.t("Cancel")}</button>${isNew ? "" : `<button type="button" class="act warn eend" data-ea="remove">${i18n.t("Remove")}</button>`}</div>`;
     }
     const $e = (k) => ed && ed.node.querySelector("#ed-" + k);
     function edRead() {
@@ -1172,7 +1185,7 @@ ${k === "weekly" ? edF("scope", i18n.t("Apply changes to"), edS("scope", "week",
     }
     function edHints() {
       edCat();
-      if (!ed || ed.isNew || ed.kind === "weekly" || ed.kind === "own") return;
+      if (!ed || ed.isNew || ed.kind === "weekly" || ed.kind === "own" || isOwnExam(ed.item._raw)) return;
       const raw = ed.item._raw,
         o = vals({ ...raw, _raw: null }, ed.kind),
         v = edRead();
@@ -1210,7 +1223,48 @@ ${k === "weekly" ? edF("scope", i18n.t("Apply changes to"), edS("scope", "week",
         );
       }
     }
-    function openEd(id) {
+    // The empty form for a new task, or for a new exam once its type is Exam.
+    function blankEd(type) {
+      const exam = type === "exam",
+        kind = exam ? "exam" : "own",
+        start = vals(
+          {
+            type,
+            tab: exam ? EXAMTAB : tab === "today" ? "other" : tab,
+            category: !exam && tab === "university" ? "misc" : undefined,
+          },
+          kind,
+        ),
+        node = formEl(start, kind, true);
+      ed = { id: null, isNew: true, item: null, kind, start, node, sits: [] };
+      if (exam) {
+        node.querySelector("#ed-sits").innerHTML = sitForm({ moed: MOEDS[0] }, -1);
+        node.querySelector("#eh-course").textContent = i18n.t("Leave empty if it's the same as the name.");
+      }
+      place();
+      ed.sig = JSON.stringify([edRead(), exam ? sitRead() : 0]);
+      edHints();
+    }
+    function formEl(start, kind, isNew) {
+      const node = document.createElement("form");
+      node.className = "edf";
+      node.noValidate = true;
+      node.innerHTML = edHtml(start, kind, isNew);
+      return node;
+    }
+    // Switching a new task to an exam, or back, keeps what was typed. The date becomes the first sitting's.
+    function switchEd(type) {
+      const was = ed,
+        v = edRead(),
+        d = was.kind === "exam" ? sitRead()[0] || {} : v;
+      blankEd(type);
+      was.node.remove();
+      for (const k of ["title", "course", "url", "note"]) $e(k).value = v[k];
+      setPrio(v.prio);
+      const to = ed.kind === "exam" ? (k) => ed.node.querySelector(`.esit [data-s=${k}]`) : $e;
+      for (const k of ["date", "time"]) to(k).value = d[k] || "";
+    }
+    function openEd(id, type) {
       const it = id ? items.find((i) => i.id === id) : null;
       if (id && !it) return;
       if (ed) {
@@ -1225,28 +1279,17 @@ ${k === "weekly" ? edF("scope", i18n.t("Apply changes to"), edS("scope", "week",
         }
         closeEd();
       }
-      const kind = it ? kindOf(it._raw) : "own",
-        start = it
-          ? vals(it, kind)
-          : {
-              ...vals(
-                {
-                  type: tab === "idleon" ? "idleon" : "task",
-                  tab: tab === "today" ? "other" : tab,
-                  category: tab === "university" ? "misc" : undefined,
-                },
-                "own",
-              ),
-            };
-      const node = document.createElement("form");
-      node.className = "edf";
-      node.noValidate = true;
-      node.innerHTML = edHtml(start, kind, !it);
-      ed = { id: id || null, isNew: !it, item: it, kind, start, node, sits: kind === "exam" ? sits(it._raw) : [] };
-      if (kind === "exam") node.querySelector("#ed-sits").innerHTML = ed.sits.map(sitForm).join("");
-      place();
-      ed.sig = JSON.stringify([edRead(), kind === "exam" ? sitRead() : 0]);
-      edHints();
+      if (!it) blankEd(type || (tab === "idleon" ? "idleon" : "task"));
+      else {
+        const kind = kindOf(it._raw),
+          start = vals(it, kind);
+        ed = { id, isNew: false, item: it, kind, start, node: formEl(start, kind, false), sits: kind === "exam" ? sits(it._raw) : [] };
+        if (kind === "exam") $e("sits").innerHTML = ed.sits.map(sitForm).join("");
+        place();
+        ed.sig = JSON.stringify([edRead(), kind === "exam" ? sitRead() : 0]);
+        edHints();
+      }
+      const node = ed.node;
       pens();
       if (isSheet(node)) motion.rise(node);
       if (!it) $e("title").focus();
@@ -1306,6 +1349,7 @@ ${k === "weekly" ? edF("scope", i18n.t("Apply changes to"), edS("scope", "week",
           : { tab: "university", category: undefined };
     function buildPatch(raw, kind, v, ch, sitRows) {
       const p = {},
+        ownExam = isOwnExam(raw),
         day = v.place === "idleon" && v.cat === "daily",
         due = v.date && !day ? v.date + (v.time ? "T" + v.time : "") : undefined,
         has = (k) => ch.has(k);
@@ -1316,16 +1360,17 @@ ${k === "weekly" ? edF("scope", i18n.t("Apply changes to"), edS("scope", "week",
       if (has("place")) Object.assign(f, placeP(v.place));
       if (has("date") || has("time") || (day && has("cat"))) f.due = due;
       if (kind === "own" && (has("cat") || has("place"))) f.cat = v.place === "idleon" ? v.cat || "other" : undefined;
-      if (kind === "own") {
+      if (ownExam && has("course")) f.course = v.course || v.title;
+      if (kind === "own" || ownExam) {
         Object.assign(p, f);
         if (has("repeat")) p.repeat = v.repeat || undefined;
         if (has("repeat") || has("date")) p.repeatDay = undefined;
         if (has("course")) {
-          const m = items.find((i) => i._raw.course === v.course && i._raw.courseFull);
+          const m = items.find((i) => i._raw.course === p.course && i._raw.courseFull);
           p.courseFull = m ? m._raw.courseFull : undefined;
           p.courseId = (m && m._raw.courseId) || undefined;
         }
-        return p;
+        if (!ownExam) return p;
       }
       const over = (base, cmp) => {
         const m = { ...(base || {}) };
@@ -1369,16 +1414,17 @@ ${k === "weekly" ? edF("scope", i18n.t("Apply changes to"), edS("scope", "week",
         p.due = f.due;
         delete f.due;
       }
-      const m = over(raw.mine, true);
+      const m = ownExam ? raw : over(raw.mine, true);
       if (kind === "exam") {
         const inf = { ...(m.info || {}) },
-          ri = raw.info || {};
+          ri = ownExam ? {} : raw.info || {};
         for (const k of ["format", "material", "coverage"])
           if (has(k)) {
             if ((ri[k] || "") === v[k]) delete inf[k];
             else inf[k] = v[k] || null;
           }
-        if (Object.keys(inf).length) m.info = inf;
+        if (ownExam) p.info = full(inf);
+        else if (Object.keys(inf).length) m.info = inf;
         else delete m.info;
         if (sitRows) {
           const old = ed.sits,
@@ -1404,7 +1450,7 @@ ${k === "weekly" ? edF("scope", i18n.t("Apply changes to"), edS("scope", "week",
           if (gone.length) p.removedEvents = [...(raw.removedEvents || []), ...gone];
         }
       }
-      p.mine = full(m);
+      if (!ownExam) p.mine = full(m);
       return p;
     }
     async function writePatch(id, make) {
@@ -1480,7 +1526,7 @@ ${k === "weekly" ? edF("scope", i18n.t("Apply changes to"), edS("scope", "week",
       };
       const df = $e("date"),
         tf = $e("time");
-      if (!v.title) err("title", i18n.t("Enter a title."));
+      if (!v.title) err("title", kind === "exam" ? i18n.t("Enter a name.") : i18n.t("Enter a title."));
       if (df && df.validity.badInput) err("date", i18n.t("Enter a full date."));
       if (tf && (tf.validity.badInput || (v.time && !v.date)))
         err("time", v.date ? i18n.t("Enter a full time.") : i18n.t("Pick a date too."));
@@ -1498,9 +1544,11 @@ ${k === "weekly" ? edF("scope", i18n.t("Apply changes to"), edS("scope", "week",
         id = ed.id,
         name = v.title;
       if (ed.isNew) {
-        const nid = (v.place === "other" ? "o-" : v.place === "idleon" ? "i-" : "m-") + Date.now().toString(36);
-        const p = buildPatch({}, "own", v, new Set(["title", "type", "course", "url", "note", "place", "cat", "date", "prio", "repeat"]));
-        const doc = patched({ source: "page", status: "active", added: iso(new Date()) }, p);
+        const exam = kind === "exam",
+          raw = { source: "page", status: "active", added: iso(new Date()), ...(exam ? { type: "exam" } : {}) };
+        const nid = (exam ? "exam-" : v.place === "other" ? "o-" : v.place === "idleon" ? "i-" : "m-") + Date.now().toString(36);
+        const all = ["title", "type", "course", "url", "note", "place", "cat", "prio", ...(exam ? ["format", "material", "coverage"] : ["date", "repeat"])];
+        const doc = patched(raw, buildPatch(raw, kind, v, new Set(all), rows));
         me.busy = true;
         try {
           await db.doc("items/" + nid).set(doc);
@@ -1583,6 +1631,12 @@ ${k === "weekly" ? edF("scope", i18n.t("Apply changes to"), edS("scope", "week",
         openEd(null);
         return;
       }
+      if (b.id === "addExam") {
+        if (!ed || !ed.isNew) openEd(null, "exam");
+        else if (ed.kind !== "exam") switchEd("exam");
+        if (ed && ed.isNew) $e("title").focus();
+        return;
+      }
       if (b.id === "undoBtn") {
         const f = undoFn;
         if (!f) return;
@@ -1648,6 +1702,11 @@ ${k === "weekly" ? edF("scope", i18n.t("Apply changes to"), edS("scope", "week",
       if (e.target.dataset.s) edErr("sits", "");
       edHints();
     });
+    document.addEventListener("change", (e) => {
+      if (!ed || !ed.isNew || e.target !== $e("type") || (ed.kind === "exam") === (e.target.value === "exam")) return;
+      switchEd(e.target.value);
+      $e("type").focus();
+    });
     document.addEventListener("keydown", (e) => {
       if (e.key === "Escape" && ed && ed.node.contains(e.target) && !edDirty()) closeEd();
     });
@@ -1686,6 +1745,7 @@ ${k === "weekly" ? edF("scope", i18n.t("Apply changes to"), edS("scope", "week",
     });
     db.doc("meta/run").onSnapshot((sn) => {
       T.meta = sn.exists ? sn.data() : null;
+      skillRan = sn.exists;
       if (T.meta && /^\d\d:\d\d$/.test(T.meta.idleonReset || "")) resetUTC = T.meta.idleonReset;
       UPDATED = (T.meta && T.meta.lastRun) || "";
       foot();
@@ -1695,7 +1755,6 @@ ${k === "weekly" ? edF("scope", i18n.t("Apply changes to"), edS("scope", "week",
       prefs = (sn.exists && sn.data().tabs) || {};
       switches = (sn.exists && sn.data().features) || {};
       items = stored.filter(isShown);
-      $("openTracker").hidden = !isOn("tracker");
       $("cExams").hidden = !isOn("exams");
       calm(paint)();
     });

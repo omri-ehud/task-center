@@ -4,6 +4,34 @@ Every release of Task Center, newest first, in words a person using it would
 use. Written only by `node tools/release.js x.y.z`, from the notes in
 `changes/`.
 
+## [0.6.0] - 2026-12-26
+
+### Added
+- A welcome page the first time the app is opened with no tasks.
+- A Get started card on the Today tab: add a task, turn on sync, put the app on the home screen. Each step ticks itself off, and Settings can show the card again.
+
+### Changed
+- Without the Claude skills, the parts only they fill in stay hidden: Tracker data, the "added by you" labels, and the past exams and lectures of an exam that has none. Settings can still turn Tracker data on.
+
+### Fixed
+- Turning Tracker data off in Settings now hides its button too.
+
+## [0.5.0] - 2026-12-26
+
+### Added
+- The app tells you when a new version is ready, with a button to reload.
+
+### Changed
+- The app asks your browser to keep your tasks when space runs short. The browser can still say no, so sync or a saved copy is the safest.
+
+## [0.4.0] - 2026-12-26
+
+### Added
+- Add an exam yourself: press Add exam on the Courses tab, or pick Exam as the type of a new task. It gets its own page, with sittings and prep tasks.
+
+### Fixed
+- An exam with no dates says so, instead of saying that every sitting is over.
+
 ## [0.3.0] - 2026-12-26
 
 ### Added
