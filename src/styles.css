@@ -978,12 +978,6 @@ a.excard {
   opacity: 0.5;
 }
 
-#tracker {
-  padding: 0 0 60px;
-}
-#tracker[hidden] {
-  display: none;
-}
 .thead {
   background: var(--head);
   color: var(--on-head);
@@ -1005,12 +999,6 @@ a.excard {
   text-decoration: none;
   font-weight: 600;
   margin-bottom: 6px;
-}
-.grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 460px), 1fr));
-  gap: 18px;
-  margin-top: 22px;
 }
 .card {
   background: var(--card);
@@ -1074,23 +1062,6 @@ a.excard {
   opacity: 0.5;
   cursor: default;
 }
-.kv {
-  display: grid;
-  grid-template-columns: max-content minmax(0, 1fr);
-  gap: 6px 16px;
-  font-size: 15px;
-}
-.kv dt {
-  color: var(--mut);
-}
-.kv dd {
-  margin: 0;
-}
-.msg {
-  font-size: 14px;
-  min-height: 1.4em;
-  margin: 8px 0 0;
-}
 .confirm {
   display: flex;
   flex-wrap: wrap;
@@ -1098,29 +1069,10 @@ a.excard {
   align-items: center;
   font-size: 14px;
 }
-.tchips {
-  margin: 4px 0 6px;
-}
-.tchips + .tchips {
-  margin-top: 0;
-}
-.grp {
-  margin: 16px 0 2px;
-  font:
-    700 15px "Inter Tight",
-    sans-serif;
-  display: flex;
-  gap: 8px;
-  align-items: baseline;
-}
-.grp small {
-  font:
-    500 13px Inter,
-    sans-serif;
-  color: var(--mut);
-}
-.grp.over {
-  color: var(--late);
+.msg {
+  font-size: 14px;
+  min-height: 1.4em;
+  margin: 8px 0 0;
 }
 .pill {
   font-size: 12px;
@@ -1653,11 +1605,12 @@ button.tbtn {
 #tools[hidden] {
   display: none !important;
 }
+[dir="rtl"] .li .t,
 [dir="rtl"] .row .t {
   text-align: right;
 }
 
-/* Settings, and what the tracker and exam pages needed without style attributes */
+/* Settings, and what the exam pages needed without style attributes */
 #settings {
   padding: 0 0 60px;
 }
@@ -1929,9 +1882,6 @@ a.act {
 .msg.bad {
   color: var(--late);
 }
-#untickBox {
-  margin-top: 14px;
-}
 #exPen {
   float: none;
   margin: 14px 0 0;
@@ -2163,6 +2113,17 @@ body:not([data-tab="today"]) .news {
 .setrow .ic {
   flex: none;
   color: var(--mut);
+}
+.setrow > small {
+  flex: none;
+}
+.seth {
+  margin: 22px 0 8px;
+  font-size: 14px;
+  color: var(--mut);
+}
+.seth:first-child {
+  margin-top: 0;
 }
 .setrows .msg:empty {
   display: none;
@@ -2921,10 +2882,6 @@ input.sw:checked::after {
     align-items: center;
     justify-content: center;
   }
-  /* The board's button takes the tracker's place, which is still on Today. */
-  #boardSet:not([hidden]) + #openTracker {
-    display: none;
-  }
   #boardBox,
   #askBox {
     width: 100%;
@@ -3481,6 +3438,20 @@ input.sw:checked::after {
 .linkoff {
   padding: 2px 14px 14px;
 }
+.skline {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 16px;
+  padding: 10px 14px;
+}
+#skNever .li {
+  overflow-wrap: anywhere;
+}
+#skPastBox summary {
+  font-size: 18px;
+}
 .says {
   margin: 0 0 14px;
   padding: 10px 12px;
@@ -3509,6 +3480,9 @@ html.held {
 }
 #settings .setp > .wrap > .card > :first-child {
   margin-top: 0;
+}
+.setp .card + .card {
+  margin-top: 16px;
 }
 .setp .swl + .swl {
   border-top: 1px solid var(--line);

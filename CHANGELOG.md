@@ -4,11 +4,38 @@ Every release of Task Center, newest first, in words a person using it would
 use. Written only by `node tools/release.js x.y.z`, from the notes in
 `changes/`.
 
-## [0.25.0] - 2026-12-26
+## [0.28.0] - 2026-12-26
 
 ### Added
 - Press a task to edit it, in a window over the page. The pencil button is a switch in Settings, off at first
 - A board lists the boards it shares names with, and each can be changed or removed
+
+## [0.27.0] - 2026-12-26
+
+### Changed
+- Earlier versions moved into Sync, in Settings, under "Recovery". "Sync between devices" is now just "Sync".
+
+## [0.26.0] - 2026-12-26
+
+### Added
+- Credits, in Settings under About: the code, fonts and services the app is built with.
+
+### Changed
+- In Settings, Your privacy is inside About now, and About comes before Help.
+
+## [0.24.1] - 2026-12-26
+
+### Fixed
+- On a phone, a drop-down in the task form could close by itself right after it opened.
+
+## [0.24.0] - 2026-12-26
+
+### Added
+- Settings, Claude skills: answer what the skills found, with Add or Don't offer again. Today shows a line while something waits.
+- A task that's on your calendar has a link to its event in its edit form.
+
+### Changed
+- Claude skills in Settings takes the place of the Tracker data page. It keeps what won't be offered again and past deadlines; the rest was already on the boards. Untick all is gone.
 
 ## [0.23.0] - 2026-12-26
 

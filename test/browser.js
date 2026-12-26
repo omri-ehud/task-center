@@ -136,7 +136,7 @@ function watchControls() {
     if (el.closest("#update")) return null;
     for (const k of ["ea", "s", "sf", "k", "restore", "q", "wk", "wl", "setup", "bd", "way"]) if (el.dataset[k]) return k + "=" + el.dataset[k];
     for (const k of ["ask", "do", "cancel"]) if (el.dataset[k]) return k + "=" + el.dataset[k].split(":")[0];
-    for (const k of ["ed", "p", "id", "pe", "score", "tab", "unskip", "rmprep", "undo", "before", "found", "feature", "subs", "sub", "day", "ic", "tpl", "tpled", "tplnew", "tplmode", "board", "tg", "tgnew", "tgadd", "hintgo", "th", "hintrm", "xt", "xr", "askt", "askq", "set"]) if (el.dataset[k] !== undefined) return k;
+    for (const k of ["ed", "p", "id", "pe", "score", "tab", "sugyes", "sugno", "again", "rmprep", "undo", "before", "found", "feature", "subs", "sub", "day", "ic", "tpl", "tpled", "tplnew", "tplmode", "board", "tg", "tgnew", "tgadd", "hintgo", "th", "hintrm", "xt", "xr", "askt", "askq", "set"]) if (el.dataset[k] !== undefined) return k;
     if (el.id) return "#" + el.id;
     if (el.closest(".edf") && el.type === "submit") return "save task";
     if (el.closest("#boardBox") && el.type === "submit") return "save board";
@@ -204,8 +204,9 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
       // Stands in for the device's share menu, which this browser may not have.
       navigator.canShare = () => true;
       navigator.share = async ({ files: [f] }) => { window.shared = { name: f.name, text: await f.text() }; };
-      navigator.storage.persisted = async () => !!localStorage.getItem("kept");
-      navigator.storage.persist = async () => { localStorage.setItem("kept", 1 + Number(localStorage.getItem("kept"))); return true; };
+      // On the prototype: WebKit can drop navigator.storage and make it anew, without what was set on it.
+      StorageManager.prototype.persisted = async () => !!localStorage.getItem("kept");
+      StorageManager.prototype.persist = async () => { localStorage.setItem("kept", 1 + Number(localStorage.getItem("kept"))); return true; };
     });
     await page.addInitScript(([code, l, rest]) => {
       if (localStorage.getItem("seeded")) return;
@@ -215,11 +216,13 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
       (0, Function)(code)();
       const s = window.TaskSample;
       if (!rest) return localStorage.setItem("task-center.data", JSON.stringify(s));
-      // What the sample doesn't have: a weekly task, calendar events, and the tracker's other lists.
+      // What the sample doesn't have: a weekly task, calendar events, and what the Claude skills found.
       s.items.w1 = { course: "Physics", type: "assignment", title: "Weekly podcast", due: "2026-12-31T20:00", weeklyFor: "podcast", source: "moodle" };
       s.items.a3.eventId = "abc";
       s.items["exam-la"].sittings[1].eventId = "def";
-      s.awaiting.q1 = { type: "quiz", title: "Offered quiz", course: "Physics" };
+      s.awaiting.q1 = { type: "quiz", title: "Offered quiz", course: "Physics", module: "quiz" };
+      s.awaiting.q2 = { type: "assignment", title: "Lab report 2", course: "Physics", due: "2027-01-09T20:00", oldDue: "2027-01-07T20:00", label: "Physics Lab report 2: new date, Sat 9 Jan 20:00 (was Thu 7 Jan)" };
+      s.awaiting.q3 = { type: "assignment", title: "תרגיל רשות: ניתוח מקורות והשוואה ביניהם", course: "World History", due: "2027-01-20T23:59", url: "https://moodle.example.edu/" };
       s.skipped.s1 = { type: "quiz", title: "Skipped quiz", course: "Physics" };
       s.past.z1 = { type: "quiz", title: "Old quiz", course: "Physics", status: "missed" };
       localStorage.setItem("task-center.data", JSON.stringify(s));
@@ -299,6 +302,11 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
     await at("settings/about");
     await page.click("#unrel");
     await until("why the switch stays off", async () => !!(await text("#unrelMsg")).trim() && !(await page.isChecked("#unrel")) && (await page.isEnabled("#unrel")));
+    await note(page);
+    // Everything credited is a way out of the app, never away from it.
+    await page.click(".setp[data-part=about] a[href='#settings/credits']");
+    await until("the credits", () => page.isVisible(".setp[data-part=credits]"));
+    assert.ok(await page.locator(".setp[data-part=credits] .setrow").evaluateAll((rows) => rows.length > 5 && rows.every((r) => r.target === "_blank" && r.href.startsWith("https://"))));
     await note(page);
     await at("settings/tests");
     await page.click("#testAgain");
@@ -496,7 +504,7 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
     await until("the edit undone", async () => (await item("o1")).title !== "Pay the bill");
     // A press anywhere on the row opens it, over the page and with nothing under it in reach. What does something else doesn't.
     const open = () => page.locator(".edf").count(), row = page.locator("#list .row:has([data-id=o1])"), shut = () => until("the form gone", async () => !(await open()));
-    await row.locator(".due").click({ trial: true }); // brings it into view
+    await row.evaluate((el) => el.scrollIntoView({ block: "center", behavior: "instant" }));
     const before = (await row.boundingBox()).y;
     await row.locator(".due").click();
     assert.strictEqual(await page.inputValue("#ed-title"), (await item("o1")).title);
@@ -1151,22 +1159,53 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
     await until("removed", async () => !(await item(id)));
     await until("the main page", () => page.isVisible("#list"));
   });
-  it("uses the tracker: removing, un-skipping and unticking", async () => {
-    await at("#tracker");
-    await page.click("[data-unskip=s1]");
-    await until("un-skipped", async () => !(await data()).skipped.s1);
-    await page.click("[data-ask='rm:a5']");
-    await page.click("[data-cancel='rm:a5']");
-    await page.click("[data-ask='rm:a5']");
+  it("answers what the Claude skills found, from Today and in Settings", async () => {
+    await at("");
+    await tab("today");
+    await until("the line on Today", () => page.isVisible("#skLine"));
+    if (process.env.PICTURES) await page.screenshot({ path: path.join(process.env.PICTURES, name + "-skills-today.png") });
+    await page.click("#skLook");
+    await until("its part of Settings", () => page.isVisible("#skWait"));
+    if (process.env.PICTURES) await page.screenshot({ path: path.join(process.env.PICTURES, name + "-skills.png") });
     await note(page);
-    await page.click("[data-do='rm:a5']");
-    await until("removed", async () => !(await item("a5")));
-    await page.click("[data-ask=untick-all]");
-    await page.click("[data-cancel=untick-all]");
-    await page.click("[data-ask=untick-all]");
+    assert.strictEqual(await page.locator("#skWait [data-sugyes]").count(), 2, "a changed date is answered in a chat");
+    const offer = (await data()).awaiting.q1;
+    await page.click("[data-sugyes=q1]");
+    await until("the task", async () => (await item("q1")) && !(await data()).awaiting.q1);
+    assert.deepStrictEqual([(await item("q1")).source, (await item("q1")).status, (await item("q1")).tab], ["moodle", "active", "university"]);
+    await undo();
+    await until("offered again", async () => !(await item("q1")) && (await data()).awaiting.q1);
+    assert.deepStrictEqual((await data()).awaiting.q1, offer);
+    await page.click("[data-sugyes=q1]");
+    await until("the task again", () => item("q1"));
+    await page.click("[data-sugno=q3]");
+    await until("turned down", async () => ((await data()).skipped.q3 || {}).reason === "turned down in the app" && !(await data()).awaiting.q3);
+    await page.click("[data-again=s1]");
+    await until("not skipped", async () => !(await data()).skipped.s1);
+    await undo();
+    await until("skipped", async () => (await data()).skipped.s1);
+    await page.click("[data-again=s1]");
+    await until("not skipped again", async () => !(await data()).skipped.s1);
+    await page.click("#skPastName");
+    await until("the past ones", () => page.isVisible("#skPast .li"));
+    await at("");
+    await tab("university");
+    assert.ok(!(await page.isVisible("#skLine")), "only on Today");
+    await page.click("[data-ed=a3]");
+    assert.match(await page.getAttribute("#ed-calbox a.act", "href"), /^https:\/\/calendar\.google\.com\/calendar\/$/, "no calendar is known, so no guess at the event");
     await note(page);
-    await page.click("[data-do=untick-all]");
-    await until("no ticks", async () => !Object.keys((await data()).ticks).length);
+    await page.click("[data-ea=cancel]");
+    await until("the form gone", async () => !(await page.locator(".edf").count()));
+    // What the steps after this one start from.
+    await page.click("[data-ed=q1]");
+    await page.click("[data-ea=remove]");
+    await until("no quiz", async () => !(await item("q1")));
+    await page.click("[data-ed=a5]");
+    await page.click("[data-ea=remove]");
+    await until("removed", async () => ((await data()).skipped.a5 || {}).reason === "removed from page");
+    await page.evaluate(() => { const d = JSON.parse(localStorage["task-center.data"]); d.ticks = {}; localStorage["task-center.data"] = JSON.stringify(d); });
+    await page.reload();
+    await until("rows", () => page.locator("#list .row").count());
   });
   it("turns a task into an exam and back, for a Moodle task and one of the person's own", async () => {
     await at("");
@@ -1639,23 +1678,26 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
     assert.ok((await offers("other")).includes("For two") && !(await offers(health)).includes("For two"));
   });
   it("keeps the skills' parts away from someone without them", async () => {
-    assert.ok(await page.evaluate(() => !document.getElementById("openTracker").hidden));
+    await at("#settings");
+    assert.ok(await page.isVisible("#setMenu [data-to=claude]"));
+    await at("");
+    await until("Settings closed", async () => !(await page.isVisible("#settings")));
     const plain = await device(viewport, `window.TaskSample = { items: { x1: { tab: "university", type: "exam", source: "page", title: "Biology", course: "Biology", sittings: [{ moed: "א", date: "2027-02-03" }] }, t1: { tab: "other", type: "task", source: "page", title: "Buy paper", due: "2026-12-29" } }, ticks: {}, meta: {}, awaiting: {}, skipped: {}, past: {}, exams: {} };`, browser, false);
     await plain.goto(base);
     await until("the task", () => plain.locator("#list .row").count());
-    assert.ok(!(await plain.isVisible("#openTracker")) && !(await plain.locator("#list .src").count()));
+    assert.ok(!(await plain.isVisible("#skLine")) && !(await plain.locator("#list .src").count()));
     if (process.env.PICTURES) await plain.screenshot({ path: path.join(process.env.PICTURES, name + "-plain.png") });
     await at("#exam/x1", plain);
     await until("the exam", async () => (await text("#exTitle", plain)) === "Biology");
     assert.strictEqual(await plain.locator("#exRest .xsec").count(), 0);
     if (process.env.PICTURES) await plain.screenshot({ path: path.join(process.env.PICTURES, name + "-plain-exam.png") });
     await at("#settings/features", plain);
-    assert.ok(!(await plain.isChecked("[data-feature=tracker]")));
+    assert.ok(!(await plain.isChecked("[data-feature=tracker]")) && !(await plain.locator("#setMenu [data-to=claude]:not([hidden])").count()));
     assert.ok((await plain.isHidden("[data-feature=tracker]")) && (await plain.isHidden("[data-feature=idleon]")), "listed only for someone who uses them");
     await plain.fill("#featFind", await plain.locator("label:has([data-feature=tracker]) b").textContent());
     await plain.click("[data-feature=tracker]");
-    await at("", plain);
-    await until("the tracker button", () => plain.isVisible("#openTracker"));
+    await at("#settings", plain);
+    await until("Claude skills in Settings", () => plain.isVisible("#setMenu [data-to=claude]"));
     await plain.context().close();
   });
   it("goes around Settings: its parts, its search and its ways out", async () => {
@@ -1671,7 +1713,7 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
     assert.strictEqual(await open("look"), wide);
     // Every part opens from the menu, alone.
     const parts = await page.locator("#setMenu a").evaluateAll((all) => all.map((a) => a.dataset.to));
-    assert.strictEqual(parts.length, 10);
+    assert.deepStrictEqual([parts.length, ...parts.slice(-2)], [9, "about", "help"]);
     for (const id of parts) {
       await page.click(`#setMenu [data-to=${id}]`);
       await until(id, () => open(id));
@@ -1684,6 +1726,11 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
       await until("the menu", () => page.isVisible("#setMenu"));
       assert.strictEqual(await page.evaluate(() => document.activeElement.dataset.to), id, "Back lost the place");
     }
+    await at("#settings/about");
+    await page.click(".setp[data-part=about] .setrows:last-child .setrow");
+    await until("your privacy, from About's last row", () => open("privacy"));
+    if (!wide) await page.click("[data-part=privacy] .back");
+    if (!wide) await until("About again", () => open("about"));
     // The state beside a name follows the setting.
     await at("#settings/features");
     const before = await state("features");
@@ -1739,7 +1786,7 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
     await flip("courses");
     await until("exams locked", () => page.isDisabled("[data-feature=exams]"));
     await flip("tracker");
-    await until("no tracker button", () => page.evaluate(() => document.getElementById("openTracker").hidden));
+    await until("no Claude skills in Settings", () => page.evaluate(() => document.querySelector("#setMenu [data-to=claude]").hidden));
     await at("");
     assert.strictEqual(await page.locator("#list .row:has([data-id=i1]), #list .row:has([data-id=a1])").count(), 0);
     await page.fill("#find", "problem set");
@@ -1750,8 +1797,6 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
     assert.ok(places.includes("other") && !["university", "misc", "idleon"].some((k) => places.includes(k)), String(places));
     assert.strictEqual(await page.isVisible("#ed-exam"), false);
     await page.click("[data-ea=cancel]");
-    await at("#tracker");
-    assert.ok(!(await page.isVisible("#tracker")));
     await at("#settings/features");
     for (const k of ["idleon", "courses", "tracker"]) await flip(k);
     for (const k of ["exams", "lectures", "repeat", "subbar", "subtasks"]) { await flip(k); await flip(k); }
@@ -2023,7 +2068,7 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
     await page.fill("#ed-note", "Chapter 4");
     await save();
     await sent("the note sent", () => github.tasks("items")[id].note === "Chapter 4");
-    await at("#settings");
+    await at("#settings/sync");
     await page.click("a[href='#history']");
     const rows = page.locator("#hisList .li"), undoOf = (kind) => page.locator(`#hisList [data-undo=${kind}]`).first();
     await until("the changes", async () => (await rows.count()) > 3);
@@ -2040,7 +2085,7 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
     await undoOf("edited").click();
     assert.ok(await text("#toastT"));
     assert.ok(!(await item(id)), "undoing an edit brought a removed task back");
-    await at("#settings");
+    await at("#settings/sync");
     await page.click("a[href='#history']");
     await until("the removal listed", () => page.locator("#hisList [data-undo=removed]").count());
     await undoOf("removed").click();
@@ -2093,7 +2138,7 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
     await at("#settings/sync");
     await page.click("#ghNow");
     await until("sent", () => Object.values(github.tasks("items")).some((i) => i.title === "Tomorrow's task"));
-    await at("#settings");
+    await at("#settings/sync");
     await page.click("a[href='#history']");
     const go = page.locator("#hisList [data-before='2026-12-30']");
     await go.click();
@@ -2108,7 +2153,7 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
     const id = Object.keys(github.tasks("items"))[0], items = github.tasks("items");
     for (let n = 0; n < 24; n++) github.push("tasks/items.json", JSON.stringify({ ...items, [id]: { ...items[id], note: "note " + n } }));
     github.push("tasks/items.json", JSON.stringify(items));
-    await at("#settings");
+    await at("#settings/sync");
     await page.click("a[href='#history']");
     const rows = page.locator("#hisList .li");
     await until("the first page", () => page.isVisible("#hisMore"));
@@ -2759,20 +2804,26 @@ async function moving(browser, base, { name, viewport, lang, touch, android }) {
     assert.ok(await page.isVisible("#setLang"), "Escape closed Settings too");
     await page.evaluate(() => { location.hash = ""; });
 
-    if (!touch) {
-      step = "a menu goes with its select when the screen gets lower, as a phone's does with its keyboard";
+    if (!android) {
+      step = "a menu goes with its select when the screen's height changes, as when a phone's keyboard goes away";
       await page.waitForFunction(() => document.getElementById("settings").hidden);
       await press("#addTask");
       await menuOf("#ed-place");
-      await page.setViewportSize({ width: 1280, height: 780 });
-      await page.waitForFunction(() => {
-        const m = document.querySelector(".menu:not([inert])"), s = document.getElementById("ed-place").getBoundingClientRect(), r = m.getBoundingClientRect();
-        return innerHeight === 780 && !document.getAnimations().length && [r.top - s.bottom, s.top - r.bottom].some((x) => Math.abs(x - 4) < 1);
-      });
+      const full = page.viewportSize();
+      await page.setViewportSize({ ...full, height: full.height - 80 });
+      // By its select, or as low as fits when there's no room for it there.
+      await page.waitForFunction((high) => {
+        const m = document.querySelector(".menu:not([inert])"), s = document.getElementById("ed-place").getBoundingClientRect(), r = m && m.getBoundingClientRect();
+        return m && innerHeight === high && ([r.top - s.bottom, s.top - r.bottom].some((x) => Math.abs(x - 4) < 1) || Math.abs(high - 8 - r.bottom) < 1) && r.top >= 0 && r.bottom <= high;
+      }, full.height - 80);
       await page.keyboard.press("Escape");
       await gone();
+      await page.setViewportSize(full);
       await press(".edf [data-ea=cancel]");
       await page.waitForSelector(".edf", { state: "detached" });
+      await page.evaluate(() => window.scrollTo(0, 0));
+    }
+    if (!touch) {
       step = "the wheel and a drag move the board bar";
       await page.setViewportSize({ width: 800, height: 860 });
       await page.waitForFunction(() => document.getElementById("settings").hidden);

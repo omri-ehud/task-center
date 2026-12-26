@@ -9,7 +9,7 @@
 (function () {
   const OWN = ["hints", "history", "report"];
   // Pages inside a part, and which: Back goes there, and the menu marks it.
-  const INSIDE = { report: "help", tests: "about", news: "about" };
+  const INSIDE = { history: "sync", report: "help", tests: "about", news: "about", credits: "about", privacy: "about" };
   const LIT = 2000; // ms a found row stays marked
   const ICONS = {
     look: '<path d="M12 4a8 8 0 1 0 0 16c1.500 0 1.500-1.500 1-2.500s0-2 1.500-2H17a3 3 0 0 0 3-3C20 8 16.500 4 12 4zM8 12v.01M10 8.500v.01M14.500 8.500v.01"/>',
@@ -17,9 +17,8 @@
     features: '<rect x="3" y="7" width="18" height="10" rx="5"/><circle cx="16" cy="12" r="2.500"/>',
     hints: '<path d="M9 18h6M10 21h4M8 14a6 6 0 1 1 8 0l-1 2H9z"/>',
     sync: '<path d="M4 12a8 8 0 0 1 14-5l2 2M20 12a8 8 0 0 1-14 5l-2-2M20 4v5h-5M4 20v-5h5"/>',
-    history: '<circle cx="12" cy="12" r="8"/><path d="M12 7v5l3 2"/>',
+    claude: '<path d="M12 4l1.800 5.200L19 11l-5.200 1.800L12 18l-1.800-5.200L5 11l5.200-1.800z"/>',
     copy: '<path d="M12 4v11M8 11l4 4 4-4M5 20h14"/>',
-    privacy: '<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
     help: '<circle cx="12" cy="12" r="8"/><path d="M10 10a2 2 0 1 1 2 2.500v1M12 16.500v.01"/>',
     about: '<circle cx="12" cy="12" r="8"/><path d="M12 11v5M12 8v.01"/>',
   };
@@ -39,6 +38,7 @@
     const SYNC = { device: () => t("Off"), syncing: () => t("Syncing…"), synced: () => t("Synced"), offline: () => t("Offline") };
     const boards = () => tasks.tabs().filter((b) => b.key !== "today" && b.key !== "week").length;
     const hints = () => ((savedPrefs().hints || {}).off ? t("Off") : t("On"));
+    const waits = () => tasks.skills.waiting();
     const GROUPS = [
       {
         look: { note: () => t("Theme and language"), state: () => ($("themeAuto").checked ? t("Auto") : $("themes").querySelector("[aria-pressed=true]").textContent) },
@@ -48,13 +48,12 @@
       },
       {
         sync: { note: () => $("syncNow").textContent, state: () => (SYNC[mode] || (() => t("Needs you")))() },
-        history: { note: () => t("See changes and undo them") },
+        claude: { note: () => (waits() ? i18n.tn(waits(), "{n} suggestion for you", "{n} suggestions for you") : t("What they found for you")), state: () => (waits() ? t("{n} waiting", { n: waits() }) : ""), off: () => !tasks.skills.isOn() },
         copy: { note: () => t("Move tasks in or out") },
       },
       {
-        privacy: { note: () => t("Where your tasks are kept") },
-        help: { note: () => t("Report a problem") },
         about: { note: () => t("Version {v}", { v: version }), state: () => version },
+        help: { note: () => t("Report a problem") },
       },
     ];
     const ROWS = Object.assign({}, ...GROUPS), ORDER = Object.keys(ROWS);
@@ -80,6 +79,7 @@
     function drawStates() {
       for (const row of menu.querySelectorAll("a")) {
         const r = ROWS[row.dataset.to];
+        row.hidden = !!r.off && r.off();
         row.querySelector(".setnote").textContent = r.note();
         row.querySelector(".setstate").textContent = r.state ? r.state() : "";
       }
@@ -202,7 +202,7 @@
       found.hidden = !q;
       if (!q) return;
       const has = (s) => s.toLocaleLowerCase().includes(q);
-      const hits = ORDER.flatMap((id) => [
+      const hits = ORDER.filter((id) => !ROWS[id].off || !ROWS[id].off()).flatMap((id) => [
         ...(has(titleOf(id)) || has(ROWS[id].note()) ? [{ id, text: "" }] : []),
         ...rowsOf(id).filter((x) => has(x.text)),
       ]);
@@ -243,7 +243,8 @@
     const redraw = () => { if (!root.hidden) drawStates(); };
     sync.onState((s) => { mode = s.mode; redraw(); });
     store.doc("meta/prefs").onSnapshot(redraw);
-    store.collection("items").onSnapshot(redraw);
+    store.doc("meta/run").onSnapshot(redraw);
+    for (const c of ["items", "awaiting"]) store.collection(c).onSnapshot(redraw);
     for (const what of ["click", "change"]) $("themes").addEventListener(what, redraw);
     $("setX").addEventListener("click", () => { location.hash = ""; });
     openPart();
