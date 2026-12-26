@@ -2695,6 +2695,15 @@ input.sw:checked::after {
 #boardBox::backdrop,
 #askBox::backdrop {
   background: #001e1999;
+  transition: opacity var(--spring-control-ms) var(--spring-control-edge);
+}
+#boardBox.leaving::backdrop {
+  opacity: 0;
+}
+@media (prefers-reduced-motion: reduce) {
+  #boardBox::backdrop {
+    transition: none;
+  }
 }
 #hdr .wrap {
   display: flow-root;
@@ -3764,4 +3773,58 @@ section:first-child > .fhead {
   height: 14px;
   border-radius: 50%;
   background: var(--g);
+}
+
+/* A drop-down's menu (menu.js), and a row on its way out (moves.js) */
+.menu {
+  position: fixed;
+  z-index: 50;
+  box-sizing: border-box;
+  max-width: calc(100vw - 16px);
+  max-height: 420px;
+  padding: 6px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--card);
+  box-shadow: 0 12px 32px var(--shade);
+  overscroll-behavior: contain;
+}
+.menu button {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 14px;
+  border: 0;
+  border-radius: 9px;
+  background: none;
+  color: var(--ink);
+  font-size: 16px;
+  text-align: start;
+}
+.menu button:focus-visible,
+.menu button:hover {
+  outline: 0;
+  background: var(--line);
+}
+.menu [aria-selected="true"] {
+  background: var(--g);
+  color: var(--on-g);
+  font-weight: 600;
+}
+.menu [aria-selected="true"]:is(:focus-visible, :hover) {
+  background: var(--g);
+}
+select.opened {
+  border-color: var(--brand);
+}
+.ghost {
+  position: fixed;
+  z-index: 1;
+  background: var(--bg);
+  margin: 0;
+  pointer-events: none;
+}
+.side-dragging {
+  cursor: grabbing;
+  user-select: none;
 }

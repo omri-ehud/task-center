@@ -24,6 +24,8 @@ src/askclaude.js     Ask Claude: the window with the question, message and tasks
 src/templates.js     task templates: their icons, tiles, chips and suggestions
 src/tags.js          tag and category names per board, sharing them, and picking tags
 src/boards.js        which boards there are, their settings window, list and tiles
+src/moves.js         how the list moves when it changes: rows glide, arrive and leave
+src/menu.js          the app's own menu for every <select>, which stays as it is underneath
 src/tasks.js         the lists, exam pages, tracker, and the add and edit form
 src/hints.js         the hints: when each shows and where, their look, and the list in Settings
 src/guide.js         what a hint's Proceed starts: dims all but the next thing to press
@@ -46,6 +48,7 @@ src/keel/i18n.js     the reader's language: t(), rtl, dates and numbers (from ke
 src/keel/releases.js the update check and test builds (from keel)
 src/keel/update.js   the update bar: on Android, Update downloads the APK and opens the installer; on the desktop app Tauri's updater installs and restarts (once the release has signed files); elsewhere the browser has it (from keel)
 src/keel/motion.js   springs and moves, made in app.js (from keel)
+src/keel/place.js    keeps a menu clear of the edges, and lets a mouse move sideways rows (from keel)
 src/keel/sw-preview.js  the service worker's half of a test build (from keel)
 test/run-all.js      runs every test/*.test.js (browser.js runs on its own: it needs Playwright)
 test/sync.test.js    two devices on one repo, against a stand-in for GitHub
@@ -185,6 +188,21 @@ Going back to before a day puts every task and tick as it was then. Both
 write through tasks.js's `putBack`, are commits themselves, and so can be
 undone here too. Other collections (what was skipped, settings) aren't
 listed.
+
+## How the list moves
+
+`render()` in tasks.js runs `drawTasks()` inside moves.js's `glide`, which
+notes where every row is, lets the draw replace them, and starts each from
+where it was. The rows are in their final places at once, so a tick never
+waits for a move. Another board, day or search is a new list and doesn't
+move, nor does anything before the first touch. A draw whose HTML is the
+same as the last leaves the page alone: saving a tick draws again, which
+would cut the move short.
+
+A `<select>` keeps its value, label and events. menu.js only stops the
+browser's own list from opening and shows its menu instead, so code that
+reads or changes a select needs nothing new. The boards window is a
+`<dialog>`, above everything else, so a menu for a select in it goes inside.
 
 ## A new release on the web
 

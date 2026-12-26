@@ -4,10 +4,16 @@ Every release of Task Center, newest first, in words a person using it would
 use. Written only by `node tools/release.js x.y.z`, from the notes in
 `changes/`.
 
-## [0.18.2] - 2026-12-26
+## [0.19.0] - 2026-12-26
 
-### Removed
-- The "Exam dates" card in Settings. Add an exam with "Add exam" at the bottom of a courses board instead. Dates already typed there are kept for the next run of the skills.
+### Added
+- Tasks glide to their new place when you add, tick, sort or filter, new ones grow in, and ticked ones slide away. Ticking never waits for it.
+- Drop-downs open the app's own menu, which grows from its button and stays clear of the screen's edges and the phone's bars.
+- Buttons sink a little when pressed.
+- With a mouse, scroll or drag the board bar and the templates row sideways.
+
+### Fixed
+- The boards window closes with a move, as it opens, instead of vanishing.
 
 ## [0.18.1] - 2026-12-26
 
