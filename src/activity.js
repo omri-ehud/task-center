@@ -16,7 +16,7 @@
   const HEAD = "Activity, newest first (UTC):";
   const MARK = "<!-- task-center-log -->";
   const LINE = /^\d\d-\d\d \d\d:\d\d /;
-  const PAGES = ["settings", "history", "report", "tracker", "exam"];
+  const PAGES = ["settings", "history", "report", "exam"];
 
   // en-only: whoever fixes the app reads it, whatever language it runs in
   const ONE = { items: "a task", awaiting: "a waiting item", skipped: "a skipped item", past: "a past exam", exams: "an exam", meta: "the settings" };
