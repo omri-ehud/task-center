@@ -1,0 +1,114 @@
+// The app's drop-downs, on window.TaskCenter.startMenus. Every <select> stays
+// one, for its value, its label and screen readers; pressing it opens this
+// menu in place of the browser's. keel's place.js puts it by the select, clear
+// of the phone's bars, and it grows out of it.
+(function () {
+  function startMenus({ motion, place }) {
+    let menu = null, from = null, top = 0, since = 0, across = 0; // top: where the select was when its menu opened; since: when the screen last changed
+    const aSelect = (e) => (e.target instanceof HTMLSelectElement && !e.target.disabled && !e.target.multiple ? e.target : null);
+
+    function shutMenu(back) {
+      if (!menu) return;
+      const box = menu, sel = from;
+      menu = from = null;
+      box.inert = true;
+      sel.classList.remove("opened");
+      if (back) sel.focus({ preventScroll: true });
+      const at = sel.getBoundingClientRect();
+      motion.dropOut(box, at).then(() => box.remove());
+    }
+    function choose(n) {
+      const sel = from, changed = sel.selectedIndex !== n;
+      if (changed) sel.selectedIndex = n;
+      shutMenu(true);
+      if (!changed) return;
+      for (const type of ["input", "change"]) sel.dispatchEvent(new Event(type, { bubbles: true }));
+    }
+    function open(sel) {
+      shutMenu();
+      from = sel;
+      menu = document.createElement("div");
+      menu.className = "menu";
+      menu.setAttribute("role", "listbox");
+      menu.setAttribute("aria-label", sel.getAttribute("aria-label") || (sel.labels[0] ? sel.labels[0].firstElementChild || sel.labels[0] : sel).textContent.trim());
+      [...sel.options].forEach((o, n) => {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.setAttribute("role", "option");
+        b.setAttribute("aria-selected", n === sel.selectedIndex);
+        b.disabled = o.disabled;
+        b.dir = "auto";
+        b.textContent = o.textContent;
+        b.addEventListener("click", () => choose(n));
+        menu.append(b);
+      });
+      const at = sel.getBoundingClientRect();
+      top = at.top;
+      since = Date.now();
+      across = innerWidth;
+      menu.style.minWidth = at.width + "px";
+      (sel.closest("dialog") || document.body).append(menu);
+      place.menu(menu, at);
+      sel.classList.add("opened");
+      const now = menu.children[sel.selectedIndex];
+      if (now) {
+        menu.scrollTop = now.offsetTop - menu.clientHeight / 2;
+        now.focus({ preventScroll: true });
+      }
+      motion.popFrom(menu, at);
+      stayBy();
+    }
+
+    // The phone's keyboard goes away as a menu opens, and that moves the select for a moment: its menu goes with it.
+    function stayBy() {
+      if (!menu || Date.now() - since > 1000) return;
+      const at = from.getBoundingClientRect();
+      if (at.top !== top) place.menu(menu, at);
+      top = at.top;
+      requestAnimationFrame(stayBy);
+    }
+
+    let wasOpen = null; // pressing the select again only closes its menu
+    document.addEventListener("pointerdown", (e) => {
+      wasOpen = from;
+      if (menu && !menu.contains(e.target)) shutMenu();
+    }, true);
+    document.addEventListener("mousedown", (e) => { if (aSelect(e)) e.preventDefault(); });
+    document.addEventListener("click", (e) => {
+      const sel = aSelect(e);
+      if (sel && sel !== wasOpen) open(sel);
+    });
+    let typed = "", typedAt = 0;
+    document.addEventListener("keydown", (e) => {
+      if (!menu) {
+        const sel = aSelect(e);
+        if (!sel || !(e.key === "Enter" || e.key === " " || (e.altKey && e.key === "ArrowDown"))) return;
+        e.preventDefault();
+        open(sel);
+        return;
+      }
+      const all = [...menu.children], at = all.indexOf(document.activeElement);
+      const to = { ArrowDown: at + 1, ArrowUp: at - 1, Home: 0, End: all.length - 1 }[e.key];
+      if (to != null) (all[Math.max(0, Math.min(all.length - 1, to))]).focus();
+      else if (e.key === "Escape" || e.key === "Tab") shutMenu(true);
+      else if (e.key.length === 1 && e.key !== " ") {
+        typed = Date.now() - typedAt < 700 ? typed + e.key : e.key;
+        typedAt = Date.now();
+        const hit = all.find((b) => b.textContent.trim().toLowerCase().startsWith(typed.toLowerCase()));
+        if (hit) hit.focus();
+      } else return;
+      e.preventDefault();
+      e.stopPropagation();
+    }, true);
+    window.addEventListener("resize", () => {
+      if (innerWidth !== across) return shutMenu();
+      const on = Date.now() - since <= 1000;
+      since = Date.now();
+      if (!on) stayBy();
+    });
+    document.addEventListener("scroll", (e) => { if (menu && !menu.contains(e.target) && Date.now() - since > 1000 && Math.abs(from.getBoundingClientRect().top - top) > 4) shutMenu(); }, true);
+  }
+
+  window.TaskCenter = window.TaskCenter || {};
+  window.TaskCenter.startMenus = startMenus;
+})();

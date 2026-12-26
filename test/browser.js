@@ -2555,6 +2555,7 @@ async function moving(browser, base, { name, viewport, lang, touch, android }) {
   const base = "http://127.0.0.1:" + server.address().port + "/";
   const browser = await (BROWSER === "webkit" ? webkit : chromium).launch();
   // `node test/browser.js phone release` runs only those.
+  if (process.argv[2] === "menus-fixed") fs.copyFileSync(path.join(__dirname, "menu-fixed.js"), path.join(ROOT, "src", "menu.js"));
   const only = process.argv.slice(2), wanted = (name) => !only.length || only.includes(name);
   let bad;
   if (BROWSER === "android") {
@@ -2571,7 +2572,7 @@ async function moving(browser, base, { name, viewport, lang, touch, android }) {
     if (wanted("release")) bad.push(await newRelease(browser, android));
     cleanChrome();
     reach(server);
-    if (process.argv[2] === "menus") for (const kb of [false, true, true, false]) {
+    if (/^menus/.test(process.argv[2])) for (const kb of [false, true, true, false]) {
       const context = await android.launchBrowser({ hasTouch: true });
       onScreenKeyboard(kb);
       const page = await context.newPage();
@@ -2583,6 +2584,7 @@ async function moving(browser, base, { name, viewport, lang, touch, android }) {
         visualViewport.addEventListener("resize", () => say("vvresize")); visualViewport.addEventListener("scroll", () => say("vvscroll"));
         new MutationObserver((l) => l.forEach((m) => { for (const n of m.addedNodes) if (n.className === "menu") say("MENU+"); for (const n of m.removedNodes) if (n.className === "menu") say("MENU-"); })).observe(document, { childList: true, subtree: true });
       });
+      await page.addInitScript((code) => { (0, Function)(code)(); window.TaskSample.meta.prefs = { hints: { off: true } }; localStorage.setItem("task-center.data", JSON.stringify(window.TaskSample)); }, SAMPLE);
       await page.goto(base);
       await page.waitForSelector("#addTask");
       for (let n = 0; n < 5; n++) {
