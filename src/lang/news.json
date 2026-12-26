@@ -1,4 +1,52 @@
 {
+ "A feature that needs another one sits under it, and shows while that one is on. Idleon and Tracker data are listed once you have tasks for them.": {
+  "he": "תכונה שצריכה תכונה אחרת מופיעה מתחתיה, ורק כשהאחרת דולקת. Idleon ונתוני מעקב מופיעים ברשימה כשיש משימות שלהם."
+ },
+ "Tasks glide to their new place when you add, tick, sort or filter, new ones grow in, and ticked ones slide away. Ticking never waits for it.": {
+  "en": "Smooth motion: tasks glide to their new place, new ones grow in, and ticked ones slide away.",
+  "he": "תנועה חלקה: משימות מחליקות למקום החדש, חדשות נפתחות ומסומנות זזות הצידה."
+ },
+ "Drop-downs open the app's own menu, which grows from its button and stays clear of the screen's edges and the phone's bars.": {
+  "en": "New menus: they open from their button and stay clear of the screen's edges.",
+  "he": "תפריטים חדשים: נפתחים מתוך הכפתור שלהם ולא נחתכים בקצות המסך."
+ },
+ "Buttons sink a little when pressed.": {
+  "he": "הכפתורים שוקעים קצת בלחיצה."
+ },
+ "The \"Exam dates\" card in Settings. Add an exam with \"Add exam\" at the bottom of a courses board instead. Dates already typed there are kept for the next run of the skills.": {
+  "en": "Exam dates card removed: add exams with \"Add exam\" at the bottom of a courses board.",
+  "he": "הכרטיס ״תאריכי מבחנים״ הוסר: מוסיפים מבחן עם ״הוספת מבחן״ בתחתית לוח קורסים."
+ },
+ "The Features page in Settings. Three ready sets on top (Simple, Studies and Everything), a search, and every switch in a group with a line on what it does. Picking a set keeps your own choice, and \"My own\" brings it back.": {
+  "en": "Features page: ready sets, a search, and every switch in a group with a line on what it does.",
+  "he": "דף התכונות: ערכות מוכנות, חיפוש, וכל תכונה בקבוצה עם שורה שמסבירה מה היא עושה."
+ },
+ "With a mouse, scroll or drag the board bar and the templates row sideways.": {
+  "en": "Side-scrolling rows: scroll or drag the boards and templates with a mouse.",
+  "he": "שורות שנגללות לצדדים: אפשר לגלול או לגרור את הלוחות והתבניות בעזרת העכבר."
+ },
+ "The boards window closes with a move, as it opens, instead of vanishing.": {
+  "he": "חלון הלוחות נסגר בתנועה, כמו שהוא נפתח, במקום להיעלם."
+ },
+ "Things you can improve, in Settings under Hints, is a table now: the suggestion and why, where in the app it is, Proceed and remove.": {
+  "en": "Things you can improve: now a table with each suggestion, why, and where in the app it is.",
+  "he": "דברים שאפשר לשפר: עכשיו בטבלה עם כל הצעה, הסיבה לה והמקום שלה באפליקציה."
+ },
+ "Ask Claude, off until you switch it on in Settings: a button at the top, one on each task, or a bar on Today. You see and can change the text, then Claude opens with it filled in.": {
+  "en": "Ask Claude: opens Claude with your tasks and a question you can change first. Switch it on in Settings.",
+  "he": "שאלות ל־Claude: פותחות את Claude עם המשימות ועם שאלה שאפשר לשנות קודם. מדליקים בהגדרות."
+ },
+ "Templates for your questions to Claude: a list opens as you type, and Save keeps the question and its message.": {
+  "he": "תבניות לשאלות ל־Claude: רשימה נפתחת תוך כדי הקלדה, ו״שמירה״ שומרת את השאלה ואת ההודעה שלה."
+ },
+ "Links that fill in a new task, off until you switch them on. You check the task and press Add task yourself.": {
+  "en": "Links that fill in a task: you check it and press Add task yourself. Switch them on in Settings.",
+  "he": "קישורים שממלאים משימה: בודקים אותה ולוחצים על ״הוספת משימה״ לבד. מדליקים בהגדרות."
+ },
+ "Right after an update, the app could load a mix of the old and new versions. Now the new one waits for Reload, or loads by itself when the app was just opened.": {
+  "en": "Cleaner updates: a new version waits for Reload, so it never mixes with the old one.",
+  "he": "עדכונים נקיים יותר: גרסה חדשה מחכה לטעינה מחדש, כך שהיא אף פעם לא מתערבבת בישנה."
+ },
  "\"Add another device\" shows its QR code. The setup link was too long for one, so it is shorter now.": {
   "he": "״הוספת מכשיר נוסף״ מציג את קוד ה־QR. הקישור היה ארוך מדי, ועכשיו הוא קצר יותר."
  },
@@ -6,12 +54,13 @@
   "en": "Type to find tags: a switch in Settings, for boards with many tags.",
   "he": "חיפוש תגיות בהקלדה: מתג בהגדרות, ללוחות עם הרבה תגיות."
  },
- "A feature that needs another one sits under it, and shows while that one is on. Idleon and Tracker data are listed once you have tasks for them.": {
-  "he": "תכונה שצריכה תכונה אחרת מופיעה מתחתיה, ורק כשהאחרת דולקת. Idleon ונתוני מעקב מופיעים ברשימה כשיש משימות שלהם."
- },
  "A Get started card on the Today tab: add a task, turn on sync, put the app on the home screen. Each step ticks itself off, and Settings can show the card again.": {
   "en": "Get started: a card on Today with the first steps, which tick themselves off.",
   "he": "הצעדים הראשונים: כרטיס בלוח ״היום״, והצעדים מסומנים בו לבד."
+ },
+ "A Week tab: seven days with a bar for how full each is, every day's tasks listed, or a month. It opens on the seven days.": {
+  "en": "Week: seven days with a bar for how full each is, every day's tasks listed, or a month.",
+  "he": "שבוע: שבעה ימים עם פס שמראה כמה כל יום עמוס, רשימה של כל יום, או חודש שלם."
  },
  "A new version is found while the app stays open, not only after a reload. Opening the app after a release brings the new version by itself, unless you've already started using the page.": {
   "en": "New versions are found sooner: also while the app stays open, not only after a reload.",
@@ -20,10 +69,6 @@
  "A task can have several tags. Tap them in the form, or add a new one there.": {
   "en": "Several tags on a task: tap them in the form, or add a new one there.",
   "he": "כמה תגיות למשימה: בוחרים אותן בטופס, או מוסיפים שם תגית חדשה."
- },
- "A Week tab: seven days with a bar for how full each is, every day's tasks listed, or a month. It opens on the seven days.": {
-  "en": "Week: seven days with a bar for how full each is, every day's tasks listed, or a month.",
-  "he": "שבוע: שבעה ימים עם פס שמראה כמה כל יום עמוס, רשימה של כל יום, או חודש שלם."
  },
  "A welcome page the first time the app is opened with no tasks.": {
   "en": "A welcome page: for the first time the app is opened with no tasks.",
@@ -44,16 +89,9 @@
   "en": "Repeating tasks: every day, week, 2 weeks, month or year. Ticking one moves it to the next date.",
   "he": "משימות חוזרות: כל יום, שבוע, שבועיים, חודש או שנה. סימון מעביר את המשימה לתאריך הבא."
  },
- "Ask Claude, off until you switch it on in Settings: a button at the top, one on each task, or a bar on Today. You see and can change the text, then Claude opens with it filled in.": {
-  "en": "Ask Claude: opens Claude with your tasks and a question you can change first. Switch it on in Settings.",
-  "he": "שאלות ל־Claude: פותחות את Claude עם המשימות ועם שאלה שאפשר לשנות קודם. מדליקים בהגדרות."
- },
  "Boards: tabs are now boards. Add one from the plus on the bar or in Settings, with its own name and icon, and choose if it has exams, if it's in the bar and if its tasks show in Today and Week. Removing one moves its tasks to another board or deletes them, and you can undo it. With five or more you can switch to one page of tiles. Turn a task on a courses board into an exam, and back, with a switch in its form.": {
   "en": "Boards: add your own from the plus on the bar, with a name, an icon and its own settings.",
   "he": "לוחות: מוסיפים לוח משלך בכפתור הפלוס שבסרגל, עם שם, סמל והגדרות משלו."
- },
- "Buttons sink a little when pressed.": {
-  "he": "הכפתורים שוקעים קצת בלחיצה."
  },
  "Changelog, in Settings under About: every version and what it changed, in English and Hebrew. After an update, a card on Today says what's new.": {
   "en": "Changelog: every version and what it changed, in Settings under About. A card on Today says what's new.",
@@ -62,10 +100,6 @@
  "Download report saves the report as a text file, in place of Copy report. Start over is gone: empty the box and open the page again for a fresh report.": {
   "en": "Download report: it saves a text file, in place of Copy report.",
   "he": "הורדת דיווח: הוא נשמר כקובץ טקסט, במקום העתקה."
- },
- "Drop-downs open the app's own menu, which grows from its button and stays clear of the screen's edges and the phone's bars.": {
-  "en": "New menus: they open from their button and stay clear of the screen's edges.",
-  "he": "תפריטים חדשים: נפתחים מתוך הכפתור שלהם ולא נחתכים בקצות המסך."
  },
  "Each part of Settings shows how it's set, such as how many features are on or whether sync works, before you open it.": {
   "en": "Settings at a glance: each part shows how it's set, such as whether sync works, before you open it.",
@@ -98,10 +132,6 @@
   "en": "Sitting A, B and C: an exam's sittings have English names in English.",
   "he": "שמות המועדים באנגלית: באפליקציה באנגלית המועדים נקראים Sitting A, B ו־C."
  },
- "Links that fill in a new task, off until you switch them on. You check the task and press Add task yourself.": {
-  "en": "Links that fill in a task: you check it and press Add task yourself. Switch them on in Settings.",
-  "he": "קישורים שממלאים משימה: בודקים אותה ולוחצים על ״הוספת משימה״ לבד. מדליקים בהגדרות."
- },
  "Post on GitHub warns you before it publishes the activity log, and can post without it. The log goes in a comment that's deleted when the issue is closed, or after 30 days.": {
   "en": "A warning before you post: Post on GitHub asks before it publishes the activity log, which is deleted later.",
   "he": "אזהרה לפני פרסום: הפרסום ב־GitHub שואל לפני שהוא מפרסם את יומן הפעילות, שנמחק אחר כך."
@@ -124,10 +154,6 @@
  "Reporting and Debugging: the report also says what the app did in the last three days, such as syncing or going offline. It never holds a task's name, and a checkbox leaves it out.": {
   "en": "A fuller report: it also says what the app did in the last three days, never a task's name.",
   "he": "דיווח מלא יותר: הוא כולל גם מה האפליקציה עשתה בשלושת הימים האחרונים, ואף פעם לא שם של משימה."
- },
- "Right after an update, the app could load a mix of the old and new versions. Now the new one waits for Reload, or loads by itself when the app was just opened.": {
-  "en": "Cleaner updates: a new version waits for Reload, so it never mixes with the old one.",
-  "he": "עדכונים נקיים יותר: גרסה חדשה מחכה לטעינה מחדש, כך שהיא אף פעם לא מתערבבת בישנה."
  },
  "Scan the code, in Settings: connect a phone by pointing its camera at the code on your computer. The camera's picture never leaves the phone.": {
   "en": "Scan the code: connect a phone by pointing its camera at the code on your computer.",
@@ -175,13 +201,6 @@
   "en": "Task templates: save the tasks you add often, each with an icon, and add them again in one tap.",
   "he": "תבניות משימה: שומרים משימות שחוזרות הרבה, כל אחת עם סמל, ומוסיפים אותן שוב בלחיצה אחת."
  },
- "Tasks glide to their new place when you add, tick, sort or filter, new ones grow in, and ticked ones slide away. Ticking never waits for it.": {
-  "en": "Smooth motion: tasks glide to their new place, new ones grow in, and ticked ones slide away.",
-  "he": "תנועה חלקה: משימות מחליקות למקום החדש, חדשות נפתחות ומסומנות זזות הצידה."
- },
- "Templates for your questions to Claude: a list opens as you type, and Save keeps the question and its message.": {
-  "he": "תבניות לשאלות ל־Claude: רשימה נפתחת תוך כדי הקלדה, ו״שמירה״ שומרת את השאלה ואת ההודעה שלה."
- },
  "Ten more themes: Paper, Ocean, Blossom, Lavender, Lemon and High contrast, and for the dark Black, Midnight, Arcade and Coffee. In Settings, pick one for when your device is light and one for when it's dark, or one for always.": {
   "en": "Ten more themes: pick one for when your device is light and one for when it's dark, or one for always.",
   "he": "עוד עשר ערכות צבעים: אפשר לבחור אחת למצב בהיר ואחת למצב כהה, או אחת לתמיד."
@@ -190,9 +209,9 @@
   "en": "Test builds: try a change before it's released, on a copy of your tasks with sync off.",
   "he": "גרסאות בדיקה: מנסים שינוי עוד לפני שיצא, על עותק של המשימות ובלי סנכרון."
  },
- "The \"Exam dates\" card in Settings. Add an exam with \"Add exam\" at the bottom of a courses board instead. Dates already typed there are kept for the next run of the skills.": {
-  "en": "Exam dates card removed: add exams with \"Add exam\" at the bottom of a courses board.",
-  "he": "הכרטיס ״תאריכי מבחנים״ הוסר: מוסיפים מבחן עם ״הוספת מבחן״ בתחתית לוח קורסים."
+ "The Get started card asks if you want your tasks on your other devices before it shows how to set that up.": {
+  "en": "Get started: it asks if you want your tasks on other devices before it shows how.",
+  "he": "הצעדים הראשונים: קודם שואלים אם רוצים את המשימות במכשירים נוספים, ורק אז מראים איך."
  },
  "The app asks your browser to keep your tasks when space runs short. The browser can still say no, so sync or a saved copy is the safest.": {
   "en": "Safer storage: the app asks your browser to keep your tasks when space runs short.",
@@ -201,19 +220,8 @@
  "The app tells you when a new version is ready, with a button to reload.": {
   "he": "האפליקציה מודיעה כשגרסה חדשה מוכנה, עם כפתור לטעינה מחדש."
  },
- "The boards window closes with a move, as it opens, instead of vanishing.": {
-  "he": "חלון הלוחות נסגר בתנועה, כמו שהוא נפתח, במקום להיעלם."
- },
- "The Features page in Settings. Three ready sets on top (Simple, Studies and Everything), a search, and every switch in a group with a line on what it does. Picking a set keeps your own choice, and \"My own\" brings it back.": {
-  "en": "Features page: ready sets, a search, and every switch in a group with a line on what it does.",
-  "he": "דף התכונות: ערכות מוכנות, חיפוש, וכל תכונה בקבוצה עם שורה שמסבירה מה היא עושה."
- },
  "The first version: an empty app that works offline in the browser.": {
   "he": "הגרסה הראשונה: אפליקציה ריקה שעובדת בדפדפן גם בלי חיבור."
- },
- "The Get started card asks if you want your tasks on your other devices before it shows how to set that up.": {
-  "en": "Get started: it asks if you want your tasks on other devices before it shows how.",
-  "he": "הצעדים הראשונים: קודם שואלים אם רוצים את המשימות במכשירים נוספים, ורק אז מראים איך."
  },
  "The share icon next to Download report sends the report as a file through your device's share menu.": {
   "en": "Share a report: send it as a file through your device's share menu.",
@@ -226,10 +234,6 @@
  "The welcome page speaks of your own boards, not only courses and exams.": {
   "en": "The welcome page: it speaks of your own boards, not only courses and exams.",
   "he": "דף הפתיחה: הוא מדבר על הלוחות שלך, ולא רק על קורסים ומבחנים."
- },
- "Things you can improve, in Settings under Hints, is a table now: the suggestion and why, where in the app it is, Proceed and remove.": {
-  "en": "Things you can improve: now a table with each suggestion, why, and where in the app it is.",
-  "he": "דברים שאפשר לשפר: עכשיו בטבלה עם כל הצעה, הסיבה לה והמקום שלה באפליקציה."
  },
  "Things you can improve, in the same place: a list of the hints that fit how you use the app now. Remove any of them, or reset the list.": {
   "en": "Things you can improve: a list in Settings of the hints that fit how you use the app now.",
@@ -244,10 +248,6 @@
  },
  "While the app reloads, a small \"New data loading…\" shows on the side of the screen.": {
   "he": "בזמן טעינה מחדש מופיע בצד המסך ״נתונים חדשים נטענים…״."
- },
- "With a mouse, scroll or drag the board bar and the templates row sideways.": {
-  "en": "Side-scrolling rows: scroll or drag the boards and templates with a mouse.",
-  "he": "שורות שנגללות לצדדים: אפשר לגלול או לגרור את הלוחות והתבניות בעזרת העכבר."
  },
  "Without the Claude skills, the parts only they fill in stay hidden: Tracker data, the \"added by you\" labels, and the past exams and lectures of an exam that has none. Settings can still turn Tracker data on.": {
   "en": "Less clutter: parts that only the Claude skills fill in stay hidden without them.",

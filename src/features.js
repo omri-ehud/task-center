@@ -25,8 +25,8 @@
       own: { name: t("My own"), about: t("The features you chose yourself.") },
     };
     // Off with its parent, a feature still counts as wanted off or on by its own switch.
-    const fits = (id, list) => list.every((f) => f.set === SETS[id].wants(f));
-    const setNow = (list) => ["studies", "simple", "all"].find((id) => fits(id, list)) || "own";
+    const setFits = (id, list) => list.every((f) => f.set === SETS[id].wants(f));
+    const setNow = (list) => ["studies", "simple", "all"].find((id) => setFits(id, list)) || "own";
     function pickSet(id) {
       const { features = {}, featuresOwn } = prefsNow(), list = tasks.features().filter((f) => f.listed), was = setNow(list);
       if (id === was) return;
