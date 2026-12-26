@@ -1532,6 +1532,10 @@ button.tbtn {
   background: var(--bg);
   color: var(--ink);
 }
+.update-btn {
+  padding: 0 14px;
+  white-space: nowrap;
+}
 .update-close {
   border-color: transparent;
   background: none;
