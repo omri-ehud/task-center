@@ -6,7 +6,7 @@
 //   store.collection("items").onSnapshot(f)   f({ docs }), now and on every change
 //   store.all()                               { items: { a1: doc }, ticks: {...}, ... }
 //   store.replace(next)                       what a sync or a restore puts in
-//   store.onEdit(f)                           f() after a change made here
+//   store.onEdit(f)                           f({ c, was, now }) after a change made here
 (function () {
   const COLLECTIONS = ["items", "ticks", "meta", "awaiting", "skipped", "past", "exams"];
 
@@ -43,12 +43,12 @@
       data = next;
     }
     function edit(c, id, v) {
-      const docs = { ...(data[c] || {}) };
+      const docs = { ...(data[c] || {}) }, was = docs[id];
       if (v === undefined) delete docs[id];
       else docs[id] = structuredClone(v);
       keep({ ...data, [c]: docs });
       tell([c]);
-      for (const f of editors) f();
+      for (const f of editors) f({ c, was, now: docs[id] });
     }
     function watch(c, f) {
       subs.push({ c, f });

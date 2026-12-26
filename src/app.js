@@ -2,7 +2,7 @@
 // the head; keel's files (src/keel/) load before this,
 // then the app's own: merge.js, store.js, sync.js, tasks.js, settings.js, welcome.js.
 (function () {
-  const APP_VERSION = "0.14.0";
+  const APP_VERSION = "0.15.0";
   const K = window.Keel, TC = window.TaskCenter;
   const { $ } = TC.dom;
 
@@ -130,7 +130,8 @@
     const tasks = TC.startTasks({ i18n, motion, store, expect: sync.expect });
     const settings = TC.startSettings({ i18n, motion, store, sync, theme, tasks, version: APP_VERSION });
     TC.startHistory({ i18n, store, sync, tasks });
-    TC.startReport({ i18n, store, sync, version: APP_VERSION });
+    const activity = TC.createActivity({ store, sync, version: APP_VERSION });
+    TC.startReport({ i18n, store, sync, activity, version: APP_VERSION });
     TC.startWelcome({ i18n, motion, store, sync, settings });
     TC.startHints({ i18n, motion, store, sync, tasks });
     sync.now();

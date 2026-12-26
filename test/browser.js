@@ -152,18 +152,22 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
   const github = hub(), CLOCK = Date.now(), seen = new Set(), used = new Set(), problems = [];
   let step = "", snapping = false, fresh;
   github.now = () => new Date(NOW.getTime() + Date.now() - CLOCK); // the pages' day
+
+  // The phone holds one browser, for the tour's own page. Every other device is a window here.
+  let onPhone = !!android;
   // Playwright adds a stylesheet for a picture, which WebKit logs as refused by the page's policy.
-  const snap = async (what, options) => {
+  const quietly = async (picture) => {
     snapping = true;
-    const png = await what.screenshot(options);
+    const png = await picture();
     if (BROWSER === "webkit") await page.waitForTimeout(50);
     snapping = false;
     return png;
   };
-
   async function device(size, seed, on = browser, more = true) {
-    const options = { viewport: size, colorScheme: scheme, hasTouch: touch, timezoneId: "Asia/Jerusalem", locale: "en-GB", reducedMotion: "reduce", serviceWorkers: "block" };
-    const context = size ? await on.newContext(options) : await android.launchBrowser(options);
+    const real = onPhone;
+    onPhone = false;
+    const options = { viewport: size || (real ? null : PHONE), colorScheme: scheme, hasTouch: touch, timezoneId: "Asia/Jerusalem", locale: "en-GB", reducedMotion: "reduce", serviceWorkers: "block" };
+    const context = real ? await android.launchBrowser(options) : await on.newContext(options);
     const headers = { "access-control-allow-origin": "*", "access-control-allow-headers": "*", "access-control-allow-methods": "*" };
     await context.route("https://api.github.com/**", async (route) => {
       const q = route.request();
@@ -174,8 +178,10 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
       } catch (e) { await route.abort(); }
     });
     const page = await context.newPage();
-    page.setDefaultTimeout(size ? 5000 : 20000);
-    if (!size) useFinger(page);
+    page.setDefaultTimeout(real ? 20000 : 5000);
+    const picture = page.screenshot.bind(page);
+    page.screenshot = (options) => quietly(() => picture(options));
+    if (real) useFinger(page);
     else if (touch) page.click = page.tap;
     await page.clock.install({ time: NOW });
     page.on("pageerror", (e) => problems.push(step + ": " + e.message));
@@ -185,6 +191,9 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
     await page.addInitScript(watchControls);
     // Whether a browser keeps the data is its own choice, so a stand-in says no until it's asked.
     await page.addInitScript(() => {
+      // Stands in for the device's share menu, which this browser may not have.
+      navigator.canShare = () => true;
+      navigator.share = async ({ files: [f] }) => { window.shared = { name: f.name, text: await f.text() }; };
       navigator.storage.persisted = async () => !!localStorage.getItem("kept");
       navigator.storage.persist = async () => { localStorage.setItem("kept", 1 + Number(localStorage.getItem("kept"))); return true; };
     });
@@ -267,11 +276,11 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
   it("welcomes a new person once, and ticks off the first steps", async () => {
     const start = async (p) => p.evaluate(() => JSON.parse(localStorage.getItem("task-center.start") || "null"));
     assert.ok(!(await page.isVisible("#welcome")), "someone with tasks was welcomed");
-    fresh = await device(viewport || PHONE, "");
+    fresh = await device(viewport, "");
     await fresh.goto(base);
     await until("the welcome page", () => fresh.isVisible("#welcome"));
     await note(fresh);
-    if (process.env.PICTURES) await snap(fresh, { path: path.join(process.env.PICTURES, name + "-welcome.png") });
+    if (process.env.PICTURES) await fresh.screenshot({ path: path.join(process.env.PICTURES, name + "-welcome.png") });
     const dir = () => fresh.evaluate(() => document.documentElement.dir);
     for (const want of lang === "he" ? ["ltr", "rtl"] : ["rtl", "ltr"]) {
       await fresh.click("#wLang");
@@ -280,20 +289,20 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
     await fresh.click("#wStart");
     await until("the page gone", async () => !(await fresh.isVisible("#welcome")));
     await note(fresh);
-    if (process.env.PICTURES) await snap(fresh, { path: path.join(process.env.PICTURES, name + "-started.png") });
+    if (process.env.PICTURES) await fresh.screenshot({ path: path.join(process.env.PICTURES, name + "-started.png") });
     await fresh.click("#start-add");
     await fresh.fill("#ed-title", "First one");
     await fresh.click(".edf [type=submit]");
     await until("the first step ticked", async () => (await fresh.locator("#startSteps .done").count()) === 1);
     await until("the form gone", async () => !(await fresh.locator(".edf").count()));
-    if (process.env.PICTURES) await snap(fresh, { path: path.join(process.env.PICTURES, name + "-first.png") });
+    if (process.env.PICTURES) await fresh.screenshot({ path: path.join(process.env.PICTURES, name + "-first.png") });
     await fresh.click("#start-no");
     await until("the question gone", async () => !(await fresh.isVisible("#start-yes")) && (await start(fresh)).sync === "no");
     await at("#settings", fresh);
     await fresh.click("#startShow");
     await fresh.click("#start-yes");
     await until("the first question", () => fresh.isVisible("[data-page=ask]"));
-    const pic = async (n) => { if (process.env.PICTURES) await snap(fresh, { path: path.join(process.env.PICTURES, name + "-setup-" + n + ".png") }); };
+    const pic = async (n) => { if (process.env.PICTURES) await fresh.screenshot({ path: path.join(process.env.PICTURES, name + "-setup-" + n + ".png") }); };
     const stepOn = (n) => until("setup page " + n, () => fresh.isVisible(`[data-page="${n}"]`));
     await note(fresh);
     await pic("ask");
@@ -342,7 +351,7 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
     await at("#settings", fresh);
     await fresh.click("#startShow");
     await until("shown again", () => fresh.isVisible("#start"));
-    const second = await device(viewport || PHONE, "");
+    const second = await device(viewport, "");
     await second.goto(base);
     await second.click("#wConnect");
     await until("the connect screen", () => second.isVisible("#scanBox"));
@@ -1228,15 +1237,15 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
   });
   it("keeps the skills' parts away from someone without them", async () => {
     assert.ok(await page.evaluate(() => !document.getElementById("openTracker").hidden));
-    const plain = await device(viewport || PHONE, `window.TaskSample = { items: { x1: { tab: "university", type: "exam", source: "page", title: "Biology", course: "Biology", sittings: [{ moed: "א", date: "2027-02-03" }] }, t1: { tab: "other", type: "task", source: "page", title: "Buy paper", due: "2026-12-29" } }, ticks: {}, meta: {}, awaiting: {}, skipped: {}, past: {}, exams: {} };`, browser, false);
+    const plain = await device(viewport, `window.TaskSample = { items: { x1: { tab: "university", type: "exam", source: "page", title: "Biology", course: "Biology", sittings: [{ moed: "א", date: "2027-02-03" }] }, t1: { tab: "other", type: "task", source: "page", title: "Buy paper", due: "2026-12-29" } }, ticks: {}, meta: {}, awaiting: {}, skipped: {}, past: {}, exams: {} };`, browser, false);
     await plain.goto(base);
     await until("the task", () => plain.locator("#list .row").count());
     assert.ok(!(await plain.isVisible("#openTracker")) && !(await plain.locator("#list .src").count()));
-    if (process.env.PICTURES) await snap(plain, { path: path.join(process.env.PICTURES, name + "-plain.png") });
+    if (process.env.PICTURES) await plain.screenshot({ path: path.join(process.env.PICTURES, name + "-plain.png") });
     await at("#exam/x1", plain);
     await until("the exam", async () => (await text("#exTitle", plain)) === "Biology");
     assert.strictEqual(await plain.locator("#exRest .xsec").count(), 0);
-    if (process.env.PICTURES) await snap(plain, { path: path.join(process.env.PICTURES, name + "-plain-exam.png") });
+    if (process.env.PICTURES) await plain.screenshot({ path: path.join(process.env.PICTURES, name + "-plain-exam.png") });
     await at("#settings", plain);
     assert.ok(!(await plain.isChecked("[data-feature=tracker]")));
     await plain.click("[data-feature=tracker]");
@@ -1306,7 +1315,7 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
   let phone, third, camera;
   it("connects a second device from the QR code on the screen", async () => {
     await page.click("#ghShare");
-    const png = PNG.sync.read(await snap(page.locator("#shareQr")));
+    const png = PNG.sync.read(await quietly(() => page.locator("#shareQr").screenshot()));
     const code = jsQR(new Uint8ClampedArray(png.data), png.width, png.height);
     assert.ok(code, "no QR code could be read off the screen");
     assert.strictEqual(code.data, await page.inputValue("#shareLink"));
@@ -1326,10 +1335,10 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
   });
   it("connects a third device with Scan the code, past a refusal and a wrong code", async () => {
     await page.evaluate(() => { document.getElementById("shareQr").innerHTML = window.Keel.qr.svg("https://example.com/", { size: 220 }); });
-    const shots = [await snap(page.locator("#shareQr"))];
+    const shots = [await quietly(() => page.locator("#shareQr").screenshot())];
     await page.click("#ghShare");
     await page.click("#ghShare");
-    shots.push(await snap(page.locator("#shareQr")));
+    shots.push(await quietly(() => page.locator("#shareQr").screenshot()));
     const film = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "task-center-")), "camera.y4m");
     fs.writeFileSync(film, filmOf(shots.map((x) => PNG.sync.read(x))));
     // The full browser: the headless-only build has no camera support.
@@ -1351,7 +1360,7 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
     await until("the right code", async () => (await third.inputValue("#ghToken")) === TOKEN);
     assert.ok(await third.evaluate(() => !document.getElementById("scanVideo").srcObject), "the camera is still on");
     assert.ok(await third.isVisible("#syncOff"), "it connected without being asked");
-    if (process.env.PICTURES) await snap(third, { path: path.join(process.env.PICTURES, name + "-scanned.png") });
+    if (process.env.PICTURES) await third.screenshot({ path: path.join(process.env.PICTURES, name + "-scanned.png") });
     await third.click("#ghGo");
     await until("synced", async () => / ok/.test(await mode(third)));
     assert.deepStrictEqual((await data(third)).items, (await data()).items);
@@ -1435,7 +1444,7 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
     await until("the changes", async () => (await rows.count()) > 3);
     assert.match(await rows.first().textContent(), /ללמוד לבוחן/);
     await note(page);
-    if (process.env.PICTURES) await snap(page, { path: path.join(process.env.PICTURES, name + "-history.png") });
+    if (process.env.PICTURES) await page.screenshot({ path: path.join(process.env.PICTURES, name + "-history.png") });
     await undoOf("date").click();
     await until("the date gone", async () => !(await item(id)).due);
     assert.strictEqual((await item(id)).note, "Chapter 4");
@@ -1457,7 +1466,7 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
     const fewer = (what) => until(what, async () => (await rows.count()) > 0 && (await rows.count()) < every);
     assert.ok(await page.isVisible("#hisFind"), "the search bar is always there");
     assert.ok(!(await page.isVisible("#hisBoard")), "the other filters wait behind Advanced Filter");
-    if (process.env.PICTURES) await snap(page, { path: path.join(process.env.PICTURES, name + "-history-closed.png") });
+    if (process.env.PICTURES) await page.screenshot({ path: path.join(process.env.PICTURES, name + "-history-closed.png") });
     await page.fill("#hisFind", "לבוחן");
     await fewer("found by its text");
     await page.click("#hisFilt");
@@ -1465,7 +1474,7 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
     await page.selectOption("#hisCourse", "Physics");
     await fewer("found by all of them");
     await note(page);
-    if (process.env.PICTURES) await snap(page, { path: path.join(process.env.PICTURES, name + "-history-filter.png") });
+    if (process.env.PICTURES) await page.screenshot({ path: path.join(process.env.PICTURES, name + "-history-filter.png") });
     await page.selectOption("#hisBoard", "university");
     await until("nothing there", async () => !(await rows.count()) && (await text("#hisMsg")));
     await page.click("#hisClear");
@@ -1540,28 +1549,60 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
     await page.click("#ghNow");
     await until("synced", async () => / ok/.test(await mode()));
   });
-  it("writes a problem report that can be edited, copied and posted, with no token in it", async () => {
+  it("writes a problem report that can be edited, shared, downloaded and posted, with no token in it", async () => {
     await page.evaluate((k) => window.Keel.errlog.note("test", "It broke with " + k), TOKEN);
     await page.click("a[href='#report']");
     const box = () => page.inputValue("#repText");
     await until("the report", async () => /It broke with github_pat_…/.test(await box()));
     assert.ok(!(await box()).includes(TOKEN));
     assert.match(await box(), /Sync: synced/);
+    assert.match(await box(), /Activity, newest first[\s\S]* synced: sent [\s\S]* opened the app, /);
+    const names = await page.evaluate(() => Object.values(JSON.parse(localStorage.getItem("task-center.data")).items).map((i) => i.title));
+    const log = (await box()).split("Activity, newest first")[1];
+    assert.ok(names.length && !names.some((n) => log.includes(n)), "a task's name is in the log");
     await page.locator("#repText").fill((await box()).replace("What happened: ", "What happened: הכפתור לא עובד"));
     await at("#settings");
     await at("#report");
     assert.match(await box(), /הכפתור/, "what was typed is gone");
-    await page.click("#repCopy");
-    await until("copied", () => text("#repMsg"));
-    if (BROWSER === "chromium") assert.strictEqual(await page.evaluate(() => navigator.clipboard.readText()), await box());
+    await page.uncheck("#repLog");
+    assert.ok(!/Activity|opened the app/.test(await box()) && /הכפתור/.test(await box()) && /It broke/.test(await box()));
+    await page.check("#repLog");
+    assert.match(await box(), /הכפתור[\s\S]*It broke[\s\S]*opened the app/);
+    await page.click("#repShare");
+    await until("shared", () => page.evaluate(() => window.shared));
+    const shared = await page.evaluate(() => window.shared);
+    assert.match(shared.name, /^task-center-report-.*\.txt$/);
+    assert.strictEqual(shared.text, await box());
+    const [file] = await Promise.all([page.waitForEvent("download"), page.click("#repSave")]);
+    assert.match(file.suggestedFilename(), /^task-center-report-\d{4}-\d\d-\d\d\.txt$/);
+    assert.strictEqual(fs.readFileSync(await file.path(), "utf8"), await box());
     await page.evaluate(() => { window.open = (url) => { window.opened = url; }; });
     await page.click("#repPost");
+    assert.ok(await page.isVisible("#repWarn") && !(await page.evaluate(() => window.opened)), "the log was posted without asking");
+    if (process.env.PICTURES) await page.screenshot({ path: path.join(process.env.PICTURES, name + "-report-warning.png"), fullPage: true });
+    await page.click("#repCancel");
+    assert.ok(await page.isHidden("#repWarn") && !(await page.evaluate(() => window.opened)));
+    await page.click("#repPost");
+    await page.click("#repWith");
+    await until("told to paste it", () => text("#repMsg"));
+    if (BROWSER === "chromium") assert.match(await page.evaluate(() => navigator.clipboard.readText()), /^<!-- task-center-log -->\n```\nActivity, newest first[\s\S]*opened the app[\s\S]*```$/);
+    assert.ok(!/opened the app/.test(new URL(await page.evaluate(() => window.opened)).searchParams.get("body")), "the log is in the issue's own text");
+    await page.click("#repPost");
+    await page.click("#repWithout");
     const url = new URL(await page.evaluate(() => window.opened));
     assert.strictEqual(url.origin + url.pathname, "https://github.com/omri-ehud/task-center/issues/new");
     assert.strictEqual(url.searchParams.get("title"), "הכפתור לא עובד");
     assert.match(url.searchParams.get("body"), /```\nTask Center [\s\S]*It broke/);
-    await page.click("#repReset");
-    await until("written again", async () => !/הכפתור/.test(await box()));
+    assert.ok(!/Activity|opened the app/.test(url.searchParams.get("body")), "the log went to a public page");
+    await page.uncheck("#repLog");
+    await page.evaluate(() => { window.opened = ""; });
+    await page.click("#repPost");
+    assert.ok(await page.isHidden("#repWarn") && (await page.evaluate(() => window.opened)), "asked about a log that isn't there");
+    await page.check("#repLog");
+    await page.fill("#repText", "");
+    await at("#settings");
+    await at("#report");
+    await until("an emptied report written again", async () => /What happened: \n[\s\S]*It broke/.test(await box()));
     await page.click("#report .back");
     await until("Settings again", () => page.isVisible("#settings"));
   });
@@ -1594,7 +1635,7 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
       failed++;
       console.log("  FAIL - " + name + ": " + what + "\n    " + String(e.message).split("\n").slice(0, BROWSER === "android" ? 16 : 4).join("\n    ") + inFront());
     }
-    if (process.env.PICTURES) await snap(page, { path: path.join(process.env.PICTURES, name + "-" + String(n + 1).padStart(2, "0") + ".png") });
+    if (process.env.PICTURES) await page.screenshot({ path: path.join(process.env.PICTURES, name + "-" + String(n + 1).padStart(2, "0") + ".png") });
   }
   if (camera) await camera.close();
   const unused = [...seen].filter((c) => !used.has(c)).sort();
