@@ -1,6 +1,6 @@
-// The Settings page: sync, the tabs, looks and backups. app.js starts it.
+// The Settings page: sync, the boards, looks and backups. app.js starts it.
 // What is this device's own (theme, language, the connection) stays in
-// localStorage; the tabs' names and which show are the person's, so they
+// localStorage; the boards and features are the person's, so they
 // sync, in meta/prefs.
 (function () {
   const TOKEN_PAGE = "https://github.com/settings/personal-access-tokens/new?name=Task+Center&description=Lets+Task+Center+keep+tasks+in+one+private+repo&expires_in=none&contents=write";
@@ -200,48 +200,18 @@
     }
     twice("ghOff", t("Press again to disconnect"), () => sync.disconnect());
 
-    // ---- Tabs ----
+    // ---- Boards ----
     const savePrefs = (change) => store.doc("meta/prefs").set({ ...((store.all().meta || {}).prefs || {}), ...change });
-    async function saveTab(key, change) {
-      const now = (store.all().meta || {}).prefs || {}, all = { ...(now.tabs || {}) };
-      const next = { ...(all[key] || {}), ...change };
-      if (!next.name) delete next.name;
-      all[key] = next;
-      await savePrefs({ tabs: all });
-    }
-    function drawTabs() {
-      const box = $("tabPrefs");
-      if (box.contains(document.activeElement)) return;
-      box.replaceChildren(...tasks.tabs().filter((x) => x.key !== "today").map((x) => {
-        const row = document.createElement("div"), show = document.createElement("input"), name = document.createElement("input");
-        row.className = "tabpref";
-        show.type = "checkbox";
-        show.checked = !x.hidden;
-        show.setAttribute("aria-label", t("Show {tab}", { tab: x.name }));
-        show.addEventListener("change", () => saveTab(x.key, { hidden: !show.checked }));
-        name.type = "text";
-        name.dir = "auto";
-        name.maxLength = 24;
-        name.value = x.name;
-        name.placeholder = x.was;
-        name.setAttribute("aria-label", t("Name of the {tab} tab", { tab: x.was }));
-        name.addEventListener("change", () => {
-          const v = name.value.trim();
-          saveTab(x.key, { name: v === x.was ? "" : v });
-        });
-        row.append(show, name);
-        return row;
-      }));
-    }
-    store.collection("items").onSnapshot(drawTabs);
-    store.doc("meta/prefs").onSnapshot(drawTabs);
+    const drawBoards = () => { $("boardList").innerHTML = tasks.boardRows(); };
+    store.collection("items").onSnapshot(drawBoards);
+    store.doc("meta/prefs").onSnapshot(drawBoards);
 
     // ---- Features ----
     function drawFeatures() {
       const box = $("featurePrefs"), at = box.contains(document.activeElement) ? document.activeElement.dataset.feature : "";
       box.replaceChildren(...tasks.features().map((f) => {
         const row = document.createElement("label"), on = document.createElement("input"), name = document.createElement("span");
-        row.className = "tabpref";
+        row.className = "pref";
         on.type = "checkbox";
         on.checked = f.on;
         on.disabled = f.locked;

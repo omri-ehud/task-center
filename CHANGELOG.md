@@ -4,6 +4,11 @@ Every release of Task Center, newest first, in words a person using it would
 use. Written only by `node tools/release.js x.y.z`, from the notes in
 `changes/`.
 
+## [0.12.0] - 2026-12-26
+
+### Added
+- Boards: tabs are now boards. Add one from the plus on the bar or in Settings, with its own name and icon, and choose if it has exams, if it's in the bar and if its tasks show in Today and Week. Removing one moves its tasks to another board or deletes them, and you can undo it. With five or more you can switch to one page of tiles. Turn a task on a courses board into an exam, and back, with a switch in its form.
+
 ## [0.11.0] - 2026-12-26
 
 ### Added
