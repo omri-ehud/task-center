@@ -12,6 +12,14 @@ use. Written only by `node tools/release.js x.y.z`, from the notes in
 ### Changed
 - The app asks your browser to keep your tasks when space runs short. The browser can still say no, so sync or a saved copy is the safest.
 
+## [0.4.0] - 2026-12-26
+
+### Added
+- Add an exam yourself: press Add exam on the Courses tab, or pick Exam as the type of a new task. It gets its own page, with sittings and prep tasks.
+
+### Fixed
+- An exam with no dates says so, instead of saying that every sitting is over.
+
 ## [0.3.0] - 2026-12-26
 
 ### Added
