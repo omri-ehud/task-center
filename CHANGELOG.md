@@ -4,6 +4,12 @@ Every release of Task Center, newest first, in words a person using it would
 use. Written only by `node tools/release.js x.y.z`, from the notes in
 `changes/`.
 
+## [0.20.0] - 2026-12-26
+
+### Added
+- Changelog, in Settings under About: every version and what it changed, in English and Hebrew. After an update, a card on Today says what's new.
+- Test builds and unreleased builds, in the same place: try a change before it's released, on a copy of your tasks with sync off.
+
 ## [0.19.0] - 2026-12-26
 
 ### Added
