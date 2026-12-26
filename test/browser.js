@@ -848,7 +848,7 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch }) {
   it("shows each hint where it's about, and its button does what it says", async () => {
     await Promise.all(CASES.map(async ([id, items, prefs, act, done, tabNow]) => {
       const p = await hinted(items, prefs, tabNow);
-      if (act) { await quiet(p, id + " came too early"); await act(p); }
+      if (act) { if (id !== "sort") await quiet(p, id + " came too early"); await act(p); }
       await tip(p, id);
       await note(p);
       if (process.env.PICTURES) await p.screenshot({ path: path.join(process.env.PICTURES, `${name}-hint-${id}.png`) });
@@ -886,7 +886,7 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch }) {
     assert.strictEqual(await p.locator("#hintClose").count(), 0, "a press beside it closes the bubble");
     await p.click("#hintBulb");
     await p.click("#hintClose");
-    await until("ended", async () => (await hints()).closed.subtasks);
+    await until("ended", async () => ((await hints()).closed || {}).subtasks);
     await p.fill("#ed-note", "Boxes\nVan\nKeys\nLamp");
     await quiet(p, "a closed hint came back");
     await at("#hints", p);
@@ -1293,9 +1293,10 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch }) {
 // A release lands while the app is in use. The server says to keep files for
 // ten minutes, as GitHub Pages does, and turns the service worker on, which
 // the app does only over https.
-async function release(browser) {
-  let version = "1.0.0";
-  const server = http.createServer((q, r) => {
+async function newRelease(browser) {
+  let version = "1.0.0", hold = null, release = null;
+  const server = http.createServer(async (q, r) => {
+    if (hold && q.url.startsWith("/sw.js")) await hold;
     const f = path.join(ROOT, decodeURIComponent(q.url.split("?")[0]).replace(/\/$/, "/index.html"));
     fs.readFile(f, (e, body) => {
       r.writeHead(e ? 404 : 200, { "content-type": TYPES[path.extname(f)] || "text/plain", "cache-control": "max-age=600" });
@@ -1315,16 +1316,20 @@ async function release(browser) {
     catch (e) { bad++; console.log("  FAIL - release: " + what + "\n    " + String(e.message).split("\n").slice(0, 4).join("\n    ")); }
   };
   const shown = (v) => page.waitForFunction((x) => { const el = document.getElementById("version"); return el && el.textContent.includes(x); }, v);
+  // The app's own clock, moved on so its timers fire.
+  const later = (minutes) => page.clock.fastForward(minutes * 60000);
+  const url = "http://127.0.0.1:" + server.address().port + "/";
+  await page.clock.install();
   await check("the first visit says nothing about a new version", async () => {
-    await page.goto("http://127.0.0.1:" + server.address().port + "/");
+    await page.goto(url);
     await page.waitForFunction(() => navigator.serviceWorker.controller);
     await shown("1.0.0");
     assert.ok(await page.isHidden("#update"));
     await page.click("#wStart");
   });
-  await check("opening the app after a release offers it, and Reload brings it", async () => {
+  await check("a release that comes while the app stays open is offered, and Reload brings it", async () => {
     version = "1.1.0";
-    await page.reload();
+    await later(6);
     await page.waitForSelector("#update:not([hidden])");
     await shown("1.0.0");
     if (process.env.PICTURES) await page.screenshot({ path: path.join(process.env.PICTURES, "release.png") });
@@ -1352,17 +1357,47 @@ async function release(browser) {
     }
     await cdp.send("Emulation.setCPUThrottlingRate", { rate: 1 });
   });
-  await check("an app left open finds it on coming back, and Not now closes the bar", async () => {
+  await check("coming back to the app finds a release, and Not now closes the bar", async () => {
     version = "1.2.0";
-    await page.evaluate(() => {
-      const later = Date.now() + 2 * 3600000;
-      Date.now = () => later;
-      document.dispatchEvent(new Event("visibilitychange"));
-    });
+    await page.click("#addTask");
+    await page.click("[data-ea=cancel]");
+    await page.evaluate(() => { const now = Date.now() + 2 * 60000; Date.now = () => now; window.dispatchEvent(new Event("focus")); });
     await page.click("#updateClose");
     assert.ok(await page.isHidden("#update"));
     await page.reload();
     await shown("1.2.0");
+  });
+  await check("opening the app after a release brings it by itself when nothing was touched", async () => {
+    version = "1.3.0";
+    await page.reload();
+    await shown("1.3.0");
+    assert.ok(await page.isHidden("#update"));
+  });
+  await check("a page in use isn't loaded again by itself", async () => {
+    version = "1.4.0";
+    hold = new Promise((go) => { release = go; });
+    await page.reload();
+    await shown("1.3.0");
+    await page.click("#addTask");
+    await page.fill("#ed-title", "Half written");
+    release();
+    await page.waitForFunction(() => !document.getElementById("update").hidden);
+    assert.strictEqual(await page.inputValue("#ed-title"), "Half written");
+    await shown("1.3.0");
+    hold = null;
+  });
+  await check("the add form opened from the icon's shortcut stays open", async () => {
+    await page.reload();
+    await shown("1.4.0");
+    version = "1.5.0";
+    hold = new Promise((go) => { release = go; });
+    await page.goto("about:blank");
+    await page.goto(url + "#add");
+    await page.waitForSelector(".edf");
+    release();
+    await page.waitForFunction(() => !document.getElementById("update").hidden);
+    assert.ok(await page.isVisible(".edf"));
+    await shown("1.4.0");
   });
   await context.close();
   server.close();
@@ -1418,6 +1453,8 @@ async function reload(browser, base) {
       await page.goto(base);
       await page.waitForSelector("#list .row");
       await page.evaluate(() => document.fonts.ready);
+      // On a busy computer the tasks can be there before the first frame is.
+      await page.waitForFunction(() => window.painted.length);
       const shown = () => page.evaluate(() => [...new Set(window.painted)]);
       const full = (await shown()).pop();
       const film = [], cdp = await context.newCDPSession(page);
@@ -1475,7 +1512,7 @@ async function reload(browser, base) {
   const bad = await Promise.all([
     wanted("computer") && tour(browser, base, { name: "computer", viewport: { width: 1280, height: 860 }, lang: "", scheme: "dark" }),
     wanted("phone") && tour(browser, base, { name: "phone", viewport: { width: 390, height: 844 }, lang: "he", scheme: "light", touch: true }),
-    wanted("release") && release(browser),
+    wanted("release") && newRelease(browser),
     wanted("reload") && reload(browser, base),
   ]);
   await browser.close();

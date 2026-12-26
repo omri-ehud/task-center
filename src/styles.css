@@ -1419,7 +1419,7 @@ button.tbtn {
     opacity: 1;
   }
   #toast {
-    bottom: 88px;
+    bottom: calc(88px + var(--tip-lift, 0px));
   }
   .editing .tabs {
     display: none;
