@@ -238,22 +238,30 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
     await until("rows", async () => (await page.locator("#list .row").count()) > 3);
   });
   if (android) it("keeps the field being typed in above the on-screen keyboard", async () => {
-    onScreenKeyboard(true);
-    await page.click("#addTask");
-    await until("the keyboard", keyboardShown);
-    await until("the page making room", () => page.evaluate(() => window.visualViewport.height < screen.height * 0.7));
     const seen = (sel) => page.evaluate((q) => {
       const box = document.querySelector(q).getBoundingClientRect(), v = window.visualViewport;
       return box.top >= v.offsetTop && box.bottom <= v.offsetTop + v.height + 1;
     }, sel);
-    if (process.env.PICTURES) await android.screenshot({ path: path.join(process.env.PICTURES, name + "-keyboard.png") });
-    assert.ok(await seen("#ed-title"), "the title is behind the keyboard");
-    // The form is longer than what's left above the keyboard: its end is a scroll away.
-    await page.evaluate(() => document.querySelector(".edf [type=submit]").scrollIntoView({ block: "end", behavior: "instant" }));
-    await until("Add task above the keyboard", () => seen(".edf [type=submit]"));
-    adb("shell", "input", "keyevent", "BACK");
-    await until("the keyboard gone", () => !keyboardShown());
-    onScreenKeyboard(false);
+    const room = () => page.evaluate(() => window.visualViewport.height < screen.height * 0.7);
+    try {
+      onScreenKeyboard(true);
+      await page.click("#addTask");
+      // The keyboard app was just switched on and may miss the first call: the field is tapped again.
+      let looks = 0;
+      await until("the keyboard and the page making room", async () => {
+        if (await room()) return keyboardShown();
+        if (++looks % 40 === 0) await page.click("#ed-title");
+      });
+      if (process.env.PICTURES) await android.screenshot({ path: path.join(process.env.PICTURES, name + "-keyboard.png") });
+      assert.ok(await seen("#ed-title"), "the title is behind the keyboard");
+      // The form is longer than what's left above the keyboard: its end is a scroll away.
+      await page.evaluate(() => document.querySelector(".edf [type=submit]").scrollIntoView({ block: "end", behavior: "instant" }));
+      await until("Add task above the keyboard", () => seen(".edf [type=submit]"));
+    } finally {
+      if (keyboardShown()) adb("shell", "input", "keyevent", "BACK");
+      onScreenKeyboard(false);
+    }
+    await until("the keyboard gone", async () => !(await room()));
     await page.click("[data-ea=cancel]");
   });
   it("welcomes a new person once, and ticks off the first steps", async () => {
