@@ -719,6 +719,7 @@ async function release(browser) {
     await page.waitForFunction(() => navigator.serviceWorker.controller);
     await shown("1.0.0");
     assert.ok(await page.isHidden("#update"));
+    await page.click("#wStart");
   });
   await check("opening the app after a release offers it, and Reload brings it", async () => {
     version = "1.1.0";
