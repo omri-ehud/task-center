@@ -34,7 +34,7 @@
     let touched = false;
 
     // en-only: whoever fixes the app reads it, whatever language it runs in
-    async function write() {
+    async function compose() {
       let kept = "unknown";
       try { kept = (await navigator.storage.persisted()) ? "yes" : "no"; } catch (e) { /* an older browser */ }
       const s = sync.state, all = errlog.list().reverse();
@@ -53,7 +53,7 @@
       if (location.hash !== "#report") return;
       say("repMsg", "");
       if (touched) return;
-      const text = await write();
+      const text = await compose();
       if (!touched) $("repText").value = text;
     }
     $("repText").addEventListener("input", () => { touched = true; });
@@ -67,7 +67,7 @@
       say("repMsg", cut ? t("The report is too long for GitHub's page, so its end was left out. Copy it to send all of it.") : "");
     });
     $("repReset").addEventListener("click", async () => {
-      $("repText").value = await write();
+      $("repText").value = await compose();
       touched = false;
       say("repMsg", t("Report written again"));
     });

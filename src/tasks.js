@@ -789,12 +789,12 @@
       }
       const h = location.hash;
       const t = h === "#tracker" && isOn("tracker"),
-        page = ["#settings", "#report"].find((p) => p === h);
+        page = ["#settings", "#history", "#report"].find((p) => p === h);
       const m = h.match(/^#exam\/(.+)$/);
       curExam = m ? decodeURIComponent(m[1]) : null;
       $("tracker").hidden = !t;
       $("exampage").hidden = !curExam;
-      for (const id of ["settings", "report"]) $(id).hidden = page !== "#" + id;
+      for (const id of ["settings", "history", "report"]) $(id).hidden = page !== "#" + id;
       for (const id of ["hdr", "tabs", "bar", "tools", "list", "foot"]) $(id).hidden = t || !!page || !!curExam;
       if (t || page || curExam) window.scrollTo(0, 0);
       if (t) renderTracker();
@@ -1587,6 +1587,72 @@ ${k === "weekly" ? edF("scope", i18n.t("Apply changes to"), edS("scope", "week",
         if (ch.has("repeat") && tk) await db.doc("ticks/" + id).set(tk);
       });
     }
+    const evIds = (doc) => (Array.isArray(doc.sittings) ? doc.sittings : []).map((s) => s.eventId).filter(Boolean);
+    // What a removed task leaves in `skipped`, so a run doesn't offer it again.
+    const skipOf = (doc, title) => ({
+      course: doc.course || "",
+      type: doc.type || "",
+      title,
+      url: doc.url || "",
+      due: doc.due || "",
+      skipped: iso(new Date()),
+      reason: "removed from page",
+      eventId: doc.eventId || null,
+      ...(evIds(doc).length ? { eventIds: evIds(doc) } : {}),
+    });
+    // How a stored task shows, for the Earlier versions page. A board that's gone keeps its key as its name.
+    function about(id, doc) {
+      const i = eff({ id, ...doc }),
+        board = tabOf(i);
+      return {
+        title: isExam(i) ? exName(i) + ", " + i18n.t("Exam") : i.title || id,
+        course: i.course || "",
+        due: i.due || "",
+        note: i.note || "",
+        type: i.type || "task",
+        typeName: TNAME[i.type || "task"] || i.type,
+        board,
+        boardName: tabName(board) || board,
+      };
+    }
+    // Puts tasks as `to` says, { id: { item, tick } }, either left out when it's not there, with an Undo. A task that goes is
+    // skipped and one that comes back isn't, as when they're removed and undone by hand. goes(n) hears how many are about to
+    // go, before each write, so sync doesn't ask about them.
+    async function putBack(to, said, goes) {
+      const { same } = window.TaskCenter.merge;
+      const now = db.all(),
+        was = [],
+        next = [];
+      const put = (list, c, id, v) => list.push([c, id, v]);
+      for (const id of Object.keys(to)) {
+        const old = now.items[id];
+        let { item, tick } = to[id];
+        if (old && item) {
+          const p = {};
+          for (const k of new Set([...Object.keys(old), ...Object.keys(item)])) if (k !== "calPending" && !same(old[k], item[k])) p[k] = item[k];
+          item = patched(old, markCal(id, old, p, isExam(old) ? "exam" : "own"));
+        }
+        for (const [c, v] of [["items", item], ["ticks", tick]])
+          if (!same(now[c][id], v)) {
+            put(was, c, id, now[c][id]);
+            put(next, c, id, v);
+          }
+        if (!old !== !item && !((item || old).type === "prep")) {
+          put(was, "skipped", id, now.skipped[id]);
+          put(next, "skipped", id, item ? undefined : skipOf(old, about(id, old).title));
+        }
+      }
+      const write = async (list) => {
+        goes(list.filter(([c, , v]) => c !== "ticks" && v === undefined).length);
+        for (const [c, id, v] of list) await (v === undefined ? db.doc(c + "/" + id).delete() : db.doc(c + "/" + id).set(v));
+      };
+      try {
+        await write(next);
+      } catch (e) {
+        return toast(i18n.t("That didn't save. Try again."));
+      }
+      toast(said, () => write(was));
+    }
     async function removeItem(id) {
       const it = items.find((i) => i.id === id);
       if (!it) return;
@@ -1595,19 +1661,8 @@ ${k === "weekly" ? edF("scope", i18n.t("Apply changes to"), edS("scope", "week",
       const doc = { ...raw.data() },
         tk = tickDocs[id],
         prep = isPrep(it);
-      const evs = (Array.isArray(doc.sittings) ? doc.sittings : []).map((s) => s.eventId).filter(Boolean);
-      if (!prep)
-        await db.doc("skipped/" + id).set({
-          course: doc.course || "",
-          type: doc.type || "",
-          title: it.title || id,
-          url: doc.url || "",
-          due: doc.due || "",
-          skipped: iso(new Date()),
-          reason: "removed from page",
-          eventId: doc.eventId || null,
-          ...(evs.length ? { eventIds: evs } : {}),
-        });
+      const evs = evIds(doc);
+      if (!prep) await db.doc("skipped/" + id).set(skipOf(doc, it.title || id));
       await db.doc("items/" + id).delete();
       if (tk) await db.doc("ticks/" + id).delete();
       toast(doc.eventId || evs.length ? i18n.t("Removed. Its calendar event stays until a run asks you.") : i18n.t("Removed"), async () => {
@@ -1775,6 +1830,6 @@ ${k === "weekly" ? edF("scope", i18n.t("Apply changes to"), edS("scope", "week",
       }
       calm(paint)();
     });
-    return { toast, tabs: () => tabs(true), features };
+    return { toast, tabs: () => tabs(true), features, about, putBack };
   }
 })();

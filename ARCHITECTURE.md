@@ -18,6 +18,7 @@ src/sync.js          this device and the private repo kept the same
 src/repeat.js        a repeating task's next date
 src/tasks.js         the lists, exam pages, tracker, and the add and edit form
 src/settings.js      sync setup, tabs, looks, backup
+src/history.js       the Earlier versions page: what each sync changed, and putting it back
 src/report.js        the Reporting and Debugging page: this device's errors in a box to copy or post
 src/scan.js          reads the setup QR code with the camera, on the device
 src/vendor/jsqr/     jsQR 1.4.0, the QR reader scan.js loads, with its licence
@@ -88,6 +89,18 @@ and a `due`. Ticking it writes no tick: it moves `due` to the next date,
 sets `lastDone`, and keeps the day of the month in `repeatDay` when a
 short month cut it. Idleon's dailies and weeklies are the exception: they
 clear themselves by the clock, ticked or not.
+
+## Earlier versions
+
+Each sync that changed something is a commit in the data repo. history.js
+asks for the commits under `tasks/` a page at a time, reads `items` and
+`ticks` of each, and compares every one with the one before it. A file is
+fetched once, by its sha. Undo this takes one change out of the tasks as
+they are now: the fields it touched go back, later edits stay (`back`).
+Going back to before a day puts every task and tick as it was then. Both
+write through tasks.js's `putBack`, are commits themselves, and so can be
+undone here too. Other collections (what was skipped, settings, exam dates
+typed on the tracker) aren't listed.
 
 ## A new release on the web
 

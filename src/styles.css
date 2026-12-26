@@ -1387,6 +1387,23 @@ a.act {
   align-items: center;
   text-decoration: none;
 }
+#hisFilters {
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  max-width: 760px;
+}
+#hisFilters[hidden] {
+  display: none;
+}
+#hisList .xsh {
+  align-items: center;
+  margin-top: 26px;
+}
+#hisList .li {
+  flex-wrap: nowrap;
+}
+#hisList .li .act {
+  flex: none;
+}
 #repText {
   resize: vertical;
   font-size: 15px;
