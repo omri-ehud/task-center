@@ -1489,6 +1489,12 @@ button.tbtn {
 .card a {
   color: inherit;
 }
+.facts {
+  margin: 8px 0 0;
+  padding-inline-start: 20px;
+  display: grid;
+  gap: 8px;
+}
 .card .eq {
   margin-top: 10px;
 }
