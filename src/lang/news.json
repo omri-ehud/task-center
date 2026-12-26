@@ -366,6 +366,27 @@
   "en": "Importing a spreadsheet: you can now correct what each column is.",
   "he": "בייבוא גיליון אפשר עכשיו לתקן מה יש בכל עמודה."
  },
+ "A new app asks four questions, sets itself up from the answers and shows what you got. You can change all of it later in Settings.": {
+  "en": "A new app asks four questions and sets itself up from the answers.",
+  "he": "אפליקציה חדשה שואלת ארבע שאלות ומגדירה את עצמה לפי התשובות."
+ },
+ "A new app starts with a Welcome board, whose tasks show how to use what you picked. It replaces the Get started card.": {
+  "en": "A new app starts with a Welcome board, whose tasks show how to use it.",
+  "he": "אפליקציה חדשה מתחילה עם הלוח ״ברוכים הבאים״, והמשימות בו מראות איך להשתמש בה."
+ },
+ "\"Set up again\" in Settings, under Help, asks the same questions with your current choices marked. Nothing changes until you save.": {
+  "he": "״הגדרה מחדש״ בהגדרות, תחת עזרה: אותן שאלות עם הבחירות שלך מסומנות. שום דבר לא משתנה עד השמירה."
+ },
+ "Anything that would delete tasks without you pressing Remove on them warns you first: undoing an import, going back in Earlier versions, and removing a shared board that ended.": {
+  "en": "The app warns you before anything deletes tasks you didn't remove yourself.",
+  "he": "האפליקציה מזהירה לפני כל פעולה שתמחק משימות שלא הסרת בעצמך."
+ },
+ "Removing an exam, or turning it into a task, no longer hides the tasks you made to prepare for it.": {
+  "he": "הסרה של מבחן, או הפיכה שלו למשימה, כבר לא מסתירה את משימות ההכנה אליו."
+ },
+ "The app no longer stops working when every board is removed.": {
+  "he": "האפליקציה כבר לא נתקעת כשמסירים את כל הלוחות."
+ },
  "Adding a board has an Import Board button, which opens Import for a new board. The name, icon and settings you chose go along.": {
   "en": "Import Board: when you add a board, you can bring it in from another app or a file.",
   "he": "ייבוא לוח: כשמוסיפים לוח, אפשר להביא אותו מאפליקציה אחרת או מקובץ."

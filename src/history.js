@@ -55,7 +55,7 @@
     TURNS = 5, // pages it looks through by itself
     MANY = 4; // more of one kind in one version share a row
 
-  function startHistory({ i18n, store, sync, tasks }) {
+  function startHistory({ i18n, store, sync, tasks, sure }) {
     const { t, tn } = i18n;
     const { $, say, el, bdi } = window.TaskCenter.dom;
     let rows = [], next = null, more = false, turn = 0, busy = false, readTo = null;
@@ -235,6 +235,16 @@
 
     // ---- Putting back ----
     const goes = (n) => sync.expect(n);
+    // Tasks that would go are asked about first: nobody pressed Remove on them.
+    const goesOk = (to) => {
+      const now = store.all().items, its = Object.keys(to).filter((id) => now[id] && !to[id].item);
+      if (!its.length) return true;
+      return sure({
+        title: tn(its.length, "This deletes {n} task", "This deletes {n} tasks"),
+        text: its.slice(0, 3).map((id) => bdi(tasks.about(id, now[id]).title)).join(", ") + (its.length > 3 ? " " + t("and {n} more", { n: its.length - 3 }) : ""),
+        yes: tn(its.length, "Delete {n} task", "Delete {n} tasks"), no: t("Keep"),
+      });
+    };
     async function undo(group) {
       const now = store.all(), to = {};
       let gone = 0;
@@ -247,14 +257,14 @@
         else to[r.id] = { item: back(item, r.before, r.after), tick };
       }
       for (const id of Object.keys(to)) if (same(to[id].item, now.items[id]) && same(to[id].tick, now.ticks[id])) delete to[id];
-      if (Object.keys(to).length) return tasks.putBack(to, t("Undone"), goes);
+      if (Object.keys(to).length) return (await goesOk(to)) && tasks.putBack(to, t("Undone"), goes);
       tasks.toast(gone ? t("That task was removed since. Undo the removal first.") : t("It's already like that"));
     }
 
     // Every task as it was when the day began. The first press says how many
     // change, the second does it.
     async function beforeDay(b, day) {
-      if (b.ready) { const to = b.ready; b.ready = null; b.textContent = t("Go back to before this day"); return tasks.putBack(to, t("Your tasks are back to before that day"), goes); }
+      if (b.ready) { const to = b.ready; b.ready = null; b.textContent = t("Go back to before this day"); return (await goesOk(to)) && tasks.putBack(to, t("Your tasks are back to before that day"), goes); }
       b.disabled = true;
       try {
         const [v] = await sync.versions({ until: new Date(new Date(day + "T00:00") - 1000).toISOString(), count: 1 });

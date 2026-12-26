@@ -8,6 +8,8 @@
 // lectures and course names, `away` keeps it out of Today and Week. The
 // three in BUILT are the ones the Claude skills write to, so a removed one
 // comes back when a task turns up in it, and nothing is lost from sight.
+// STARTERS are the boards a new person's answers add (welcome.js). They're
+// made boards whose name and icon needn't be stored.
 (function () {
   const ICONS = {
     work: '<path d="M4 8h16v11H4zM9 8V5h6v3M4 13h16"/>',
@@ -28,6 +30,14 @@
       idleon: { name: i18n.t("Idleon"), icon: "idleon", n: 2 },
       other: { name: i18n.t("Other tasks"), icon: "other", n: 3 },
     };
+    const { WELCOME, isLesson } = window.TaskCenter;
+    const STARTERS = {
+      [WELCOME]: { name: i18n.t("Welcome"), icon: "star", n: 0 },
+      bwork: { name: i18n.t("Work"), icon: "work", n: 4 },
+      bhome: { name: i18n.t("Home"), icon: "home", n: 5 },
+      bhobbies: { name: i18n.t("Hobbies"), icon: "heart", n: 6 },
+    };
+    const baseOf = (k) => BUILT[k] || STARTERS[k] || VIEWS[k] || {};
     const VIEWS = { today: { name: i18n.t("Today"), icon: "today", n: -2 }, week: { name: i18n.t("Week"), icon: "week", n: -1 } };
     let set = {}, all = new Map();
 
@@ -35,25 +45,29 @@
     function setBoards(tabs, used) {
       set = tabs || {};
       all = new Map();
-      const keys = [...Object.keys(BUILT).filter((k) => !(set[k] && set[k].removed) || used.has(k)), ...Object.keys(set).filter((k) => set[k] && set[k].made)];
-      const make = (k, base) => {
-        const own = set[k] || {}, b = { key: k, was: base.name || "", ...base, ...own };
+      // A task whose board was removed on another device shows on Other tasks, so that's there for it.
+      const lost = [...used].some((k) => !BUILT[k] && !(set[k] && set[k].made));
+      const keys = [...Object.keys(BUILT).filter((k) => !(set[k] && set[k].removed) || used.has(k) || (k === "other" && lost)), ...Object.keys(set).filter((k) => set[k] && set[k].made)];
+      const make = (k) => {
+        const base = baseOf(k), own = set[k] || {}, b = { key: k, was: base.name || "", ...base, ...own };
         b.name = own.name || base.name || i18n.t("Board");
         // Idleon stays off the bar until it's turned on or has tasks.
         b.hidden = own.hidden != null ? !!own.hidden : k === "idleon" && !used.has(k);
         return b;
       };
-      for (const b of keys.map((k) => make(k, BUILT[k] || {})).sort((x, y) => x.n - y.n || x.key.localeCompare(y.key))) all.set(b.key, b);
-      for (const k of Object.keys(VIEWS)) VIEWS[k].now = { ...make(k, VIEWS[k]), view: true };
+      for (const b of keys.map((k) => make(k)).sort((x, y) => x.n - y.n || x.key.localeCompare(y.key))) all.set(b.key, b);
+      for (const k of Object.keys(VIEWS)) VIEWS[k].now = { ...make(k), view: true };
     }
     // The courses the skills keep and Idleon can be switched off with their features. Other boards stay.
     const FEATURE = { university: "courses", idleon: "idleon" };
     const isOpen = (k) => !FEATURE[k] || isOn(FEATURE[k]);
-    const get = (k) => all.get(k) || (VIEWS[k] && VIEWS[k].now);
+    const get = (k) => all.get(k) || (VIEWS[k] && VIEWS[k].now) || (k === "other" ? { key: k, was: BUILT.other.name, ...BUILT.other } : undefined);
     const usable = () => [...all.values()].filter((b) => isOpen(b.key));
     const views = () => [VIEWS.today.now, VIEWS.week.now];
-    // Where a task with no board goes: a new one from Today, or one another device added to a board removed here.
-    const home = () => (all.has("other") ? "other" : (usable()[0] || [...all.values()][0]).key);
+    // Where a task can be put: not on Welcome, whose tasks show how the app works.
+    const ownPlaces = () => usable().filter((b) => b.key !== WELCOME);
+    // Where a task with no board goes. Without Other tasks it's the first plain board, and with none Other tasks comes back for it.
+    const home = () => (all.has("other") ? "other" : (ownPlaces().find((b) => !b.group && !b.courses && b.key !== "idleon") || { key: "other" }).key);
     // A task without a known tab is one of the skills' courses.
     const stored = (tab) => (BUILT[tab] || /^b/.test(tab || "") ? tab : "university");
     const keyOf = (tab) => (all.has(stored(tab)) ? stored(tab) : home());
@@ -71,7 +85,7 @@
     const changed = (next) => save(Object.fromEntries(Object.keys(next).filter((k) => JSON.stringify(next[k]) !== JSON.stringify(set[k])).map((k) => [k, next[k]])));
     // Only what isn't the board's own default is kept, so its name still follows the language.
     function entry(k, v) {
-      const base = BUILT[k] || VIEWS[k] || {}, now = get(k), e = { ...set[k], ...v };
+      const base = baseOf(k), now = get(k), e = { ...set[k], ...v };
       delete e.removed;
       if (now && v.hidden === now.hidden && !(set[k] && set[k].hidden != null)) delete e.hidden;
       for (const f of ["name", "icon", "courses"]) if (e[f] === (base[f] || (f === "courses" ? false : ""))) delete e[f];
@@ -96,17 +110,17 @@
       return `<form novalidate><h2 dir="auto" tabindex="-1" autofocus>${news ? i18n.t("New board") : esc(b.name)}</h2>
 <div class="ef"><label for="bd-name">${i18n.t("Name")}</label><input type="text" id="bd-name" dir="auto" maxlength="24" value="${esc(news ? "" : b.name)}" placeholder="${esc(b.was || "")}" aria-describedby="bd-err"><div class="eerr" id="bd-err" aria-live="polite"></div></div>
 ${b.view ? "" : `<div class="ef"><span class="elb" id="bd-il">${i18n.t("Icon")}</span>${picker(b.icon, "bd-il")}</div>`}
-${b.view || b.group || b.key === "idleon" || !isOn("courses") ? "" : toggle("bd-courses", i18n.t("Courses board"), b.courses, i18n.t("Adds exams, lectures and course names"))}
+${b.view || b.group || b.key === "idleon" || b.key === WELCOME || !isOn("courses") ? "" : toggle("bd-courses", i18n.t("Courses board"), b.courses, i18n.t("Adds exams, lectures and course names"))}
 ${b.key === "today" || (!b.view && isOn("boardpage")) ? "" : toggle("bd-show", i18n.t("Show in the bar"), !b.hidden)}
 ${b.view ? "" : toggle("bd-in", i18n.t("Include in Today and Week"), !b.away)}
 <p class="hint" id="bd-lost" role="status"></p>
 ${b.view ? "" : `<details class="names"><summary>${i18n.t("Tags and categories")}</summary><div id="bd-names"></div></details>`}
-${news || b.view ? "" : b.group || b.made ? `<button type="button" class="act" data-bd="close" data-sh="open" data-b="${esc(b.key)}">${b.group ? i18n.t("People on this board") : i18n.t("Share with someone")}</button>` : `<p class="hint">${i18n.t("To share tasks with someone, add a board for them.")}</p>`}
+${news || b.view || b.key === WELCOME ? "" : b.group || b.made ? `<button type="button" class="act" data-bd="close" data-sh="open" data-b="${esc(b.key)}">${b.group ? i18n.t("People on this board") : i18n.t("Share with someone")}</button>` : `<p class="hint">${i18n.t("To share tasks with someone, add a board for them.")}</p>`}
 <p class="eerr" id="bd-form" role="alert"></p>
-<div class="eq"><button type="submit" class="act go">${news ? i18n.t("Add board") : i18n.t("Save")}</button><button type="button" class="act" data-bd="close">${i18n.t("Cancel")}</button>${news || b.view || b.group || usable().length < 2 ? "" : `<button type="button" class="act warn eend" data-bd="ask">${i18n.t("Remove board")}</button>`}${news ? `<button type="button" class="act pop eend" data-bd="import">${icon("bring")}${i18n.t("Import Board")}</button>` : ""}</div></form>`;
+<div class="eq"><button type="submit" class="act go">${news ? i18n.t("Add board") : i18n.t("Save")}</button><button type="button" class="act" data-bd="close">${i18n.t("Cancel")}</button>${news || b.view || b.group || (b.key !== WELCOME && ownPlaces().length < 2) ? "" : `<button type="button" class="act warn eend" data-bd="ask">${i18n.t("Remove board")}</button>`}${news ? `<button type="button" class="act pop eend" data-bd="import">${icon("bring")}${i18n.t("Import Board")}</button>` : ""}</div></form>`;
     }
     function removeHtml(b, n) {
-      const to = usable().filter((x) => x.key !== b.key && !x.group);
+      const to = ownPlaces().filter((x) => x.key !== b.key && !x.group);
       return `<form novalidate><h2 dir="auto" tabindex="-1" autofocus>${esc(i18n.t("Remove {b}?", { b: b.name }))}</h2>
 <p>${i18n.tn(n, "It has {n} task. Choose what happens to it.", "It has {n} tasks. Choose what happens to them.")}</p>
 ${to.length ? `<div class="ef"><label for="bd-to">${i18n.t("Move them to")}</label><select id="bd-to">${to.map((x) => `<option value="${esc(x.key)}">${esc(x.name)}</option>`).join("")}</select></div>` : ""}
@@ -160,6 +174,35 @@ ${to.length ? `<div class="ef"><label for="bd-to">${i18n.t("Move them to")}</lab
         notSaved();
       }
     }
+    // Welcome, gone at once with an Undo, from its last task.
+    function endWelcome() {
+      at = WELCOME;
+      return drop();
+    }
+
+    // What the questions in Settings can change (welcome.js): each board of the person's own with how many tasks it has, and
+    // then the ones they could have. An own board with the same name stands for the one the questions offer.
+    function choices() {
+      const own = [...all.values()].filter((b) => !b.group && (b.key === "idleon" ? isOpen(b.key) && !b.hidden : b.key !== "university" || isOpen(b.key)));
+      const more = ["university", "bwork", "bhome", "bhobbies", WELCOME].filter((k) => !own.some((b) => b.key === k || b.name === baseOf(k).name)).map((k) => ({ key: k, ...baseOf(k) }));
+      const asChoice = (b, on) => ({ key: b.key, name: b.name, icon: b.icon, courses: !!b.courses, n: tasksIn(b.key).filter((i) => !isLesson(i)).length, on });
+      return [...own.map((b) => asChoice(b, true)), ...more.map((b) => asChoice(b, false))];
+    }
+    // The boards' settings with those in `on` there and those in `off` gone.
+    function takeChoices(on, off) {
+      const next = structuredClone(set);
+      for (const k of on) {
+        if (!BUILT[k]) next[k] = { ...next[k], made: true };
+        else if (next[k]) for (const f of ["removed", "hidden"]) delete next[k][f];
+      }
+      for (const k of off) {
+        leave(next, k);
+        if (BUILT[k]) next[k] = { ...next[k], removed: true };
+        else delete next[k];
+      }
+      return next;
+    }
+
     // `to` is the board the tasks move to, or nothing to delete them.
     async function drop(to) {
       const k = at, b = get(k), its = tasksIn(k);
@@ -175,7 +218,8 @@ ${to.length ? `<div class="ef"><label for="bd-to">${i18n.t("Move them to")}</lab
           if (back) await back();
         });
       } catch (e) {
-        notSaved();
+        if (box.open) notSaved();
+        else toast(i18n.t("That didn't save. Try again."));
       }
     }
     box.addEventListener("submit", (e) => {
@@ -199,7 +243,8 @@ ${to.length ? `<div class="ef"><label for="bd-to">${i18n.t("Move them to")}</lab
       else if (does === "drop") drop();
       else if (does === "ask") {
         const n = tasksIn(at).length;
-        if (n) box.innerHTML = removeHtml(get(at), n);
+        // Welcome's own tasks go without a question: they're the app's, not the person's.
+        if (n && at !== WELCOME) box.innerHTML = removeHtml(get(at), n);
         else drop();
       }
     });
@@ -246,7 +291,7 @@ ${to.length ? `<div class="ef"><label for="bd-to">${i18n.t("Move them to")}</lab
     const page = (count) =>
       `<div class="btiles">${usable().map((b) => tile(b, count(b.key))).join("")}<button type="button" class="btile new" data-board=""><span class="bico">${icon("plus")}</span><b>${i18n.t("Add board")}</b></button></div>`;
 
-    return { raw: () => set, read: setBoards, get, list: usable, views, isOpen, stored, keyOf, home, rows, page, toGroup, withNew, onImport: (f) => { toImport = f; } };
+    return { raw: () => set, read: setBoards, get, list: usable, places: ownPlaces, choices, choose: takeChoices, endWelcome, views, isOpen, stored, keyOf, home, rows, page, toGroup, withNew, onImport: (f) => { toImport = f; } };
   }
 
   createBoards.ICONS = ICONS;

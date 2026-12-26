@@ -9,7 +9,7 @@
   window.TaskCenter = window.TaskCenter || {};
   window.TaskCenter.startTasks = startTasks;
 
-  function startTasks({ i18n, motion, moves, groups, expect }) {
+  function startTasks({ i18n, motion, moves, groups, lessons, expect }) {
     const { $, say, esc, wide, setCover } = window.TaskCenter.dom;
     const db = groups.db; // the person's own tasks and the group boards'
     const { repeat, createWeek, quickAdd, createTemplates, createBoards, createTags, createAsk, createSkills, addLink, createCards, calendar } = window.TaskCenter;
@@ -153,6 +153,7 @@
           : t === "idleon"
             ? isOn("idleon")
             : !["assignment", "quiz", "forum", "university"].includes(t) || isOn("courses");
+    const { WELCOME, isLesson } = window.TaskCenter;
     const isShown = (i) => boards.isOpen(tabOf(i)) && (!(isExam(i) || i.type === "prep" || isStudy(i)) || typeOn(i.type));
     // What the bar holds: Today, Week and the boards, or one entry for the page of boards.
     const bar = () => {
@@ -299,7 +300,8 @@
       for (const bar of root.querySelectorAll("[data-w]")) bar.style.width = bar.dataset.w + "%";
     };
     let items = [],
-      stored = []; // every task, the switched-off ones too
+      stored = [], // every task, the switched-off ones too
+      examIds = new Set();
     let ticked = {};
     const iso = (d) => d.toLocaleDateString("en-CA");
     const cards = createCards({ i18n, groups });
@@ -355,7 +357,8 @@
     const isDone = (i) =>
       i.type !== "exam" && !!(i.moodleDone || (ticked[i.id] && (!isRep(i) || new Date(tickAt[i.id] || 0) >= repStart(i))));
     const isExam = (i) => i.type === "exam";
-    const isPrep = (i) => i.type === "prep" && !!i.examId;
+    // An exam's own prep task. One whose exam is gone, or is a task now, is listed as any other task, or nothing would show it.
+    const isPrep = (i) => i.type === "prep" && examIds.has(i.examId);
     // An exam added here is the person's own, so its fields are edited in place. Moodle's are named for their course.
     const isOwnExam = (r) => r.type === "exam" && r.source === "page";
     const exName = (i) => ((i._raw || i).type !== "exam" && i.title) || (i._raw && i._raw.mine && i._raw.mine.title) || (isOwnExam(i) && i.title) || i.courseFull || i.course;
@@ -514,13 +517,13 @@
       const gl = tabOf(i) === "idleon" && !isDaily(i) && !isDone(i) && d && d < now;
       return `<div class="row${isDone(i) ? " done" : ""}${no ? " notopen" : ""}${gl ? " lateg" : ""}" data-open="${esc(i.id)}">
 <input type="checkbox" data-id="${esc(i.id)}" ${isDone(i) ? "checked" : ""} ${i.moodleDone ? `disabled title="${esc(i18n.t("Submitted on Moodle"))}"` : no ? `disabled title="${esc(i.waitingFor ? opensTxt(i) : i18n.t("{when}: can't be done yet", { when: opensTxt(i) }))}"` : ""} aria-label="${esc(i18n.t("Done: {t}", { t: i.title }))}">
-<div><div class="t" dir="auto">${prTag(i)}${EMO[i.type] || ""} ${nameBtn(i)}${isStudy(i) ? `<span class="kind">${STUDY[i.type]}</span>` : ""}${i.flag && !isDone(i) ? `<span class="flag">${esc(i.flag)}</span>` : ""}${no ? `<span class="soon">${esc(opensTxt(i))}</span>` : ""}${calTag(i)}</div>
+<div><div class="t" dir="auto">${prTag(i)}${isLesson(i) ? "" : EMO[i.type] || ""} ${nameBtn(i)}${isStudy(i) ? `<span class="kind">${STUDY[i.type]}</span>` : ""}${i.flag && !isDone(i) ? `<span class="flag">${esc(i.flag)}</span>` : ""}${no ? `<span class="soon">${esc(opensTxt(i))}</span>` : ""}${calTag(i)}</div>
 <div class="m">${[i.course ? `<span dir="auto">${esc(i.course)}</span>` : "", isPrep(i) ? `<a href="#exam/${esc(i.examId || "")}">${i18n.t("exam prep")}</a>` : "", i.url ? `<a target="_blank" rel="noopener" href="${esc(safeUrl(i.url))}">${isMoodleUrl(i.url) ? i18n.t("Open in Moodle") : i18n.t("Open link")}</a>` : "", i.moodleDone ? i18n.t("submitted") : "", movesOn(i) ? esc(REPEATS[i.repeat]) + (i.lastDone ? ", " + i18n.t("last done {d}", { d: fmt(parse(i.lastDone)) }) : "") : "", i.takes ? `<span class="takes" title="${esc(i18n.t("Time needed"))}">${icon("clock")}<bdi>${esc(i.takes)}</bdi></span>` : ""].filter(Boolean).join(" · ")}${(() => {
         if (isGroup(tabOf(i))) return forTag(i);
         const s = usesSkills() && SRC[srcOf(i)];
         return s ? `<span class="src ${s[1]}">${s[0]}</span>` : "";
-      })()}</div>${tagRow(i)}${offDue(i)}${i.note ? `<div class="note" dir="auto">${esc(i.note)}</div>` : ""}${subsHtml(i)}</div>
-<div class="due">${isDaily(i) ? `<b>${i18n.t("every day")}</b>${isDone(i) ? i18n.t("back at") : i18n.t("resets at")} ${nextReset(i).toLocaleTimeString(LOC, { hour: "2-digit", minute: "2-digit" })}` : d ? (isStudy(i) ? `<b>${fmt(d)}</b>${myDue(i) ? i18n.t("your date") : i.est ? i18n.t("estimated date") : i18n.t("class date")}` : `<b>${left(d)}</b>${myDue(i) ? i18n.t("your target:") + " " : isWeekly(i) ? (isDone(i) ? i18n.t("every week, back") + " " : i18n.t("every week, until") + " ") : tabOf(i) === "idleon" ? i18n.t("until") + " " : ""}${fmt(d)} ${time(i, d)}`) : `<b>${i18n.t("no date")}</b>`}</div>${rowPens(i)}</div>`;
+      })()}</div>${tagRow(i)}${offDue(i)}${i.note ? `<div class="note" dir="auto">${esc(i.note)}</div>` : ""}${subsHtml(i)}${lessons.button(i)}</div>
+<div class="due">${isDaily(i) ? `<b>${i18n.t("every day")}</b>${isDone(i) ? i18n.t("back at") : i18n.t("resets at")} ${nextReset(i).toLocaleTimeString(LOC, { hour: "2-digit", minute: "2-digit" })}` : d ? (isStudy(i) ? `<b>${fmt(d)}</b>${myDue(i) ? i18n.t("your date") : i.est ? i18n.t("estimated date") : i18n.t("class date")}` : `<b>${left(d)}</b>${myDue(i) ? i18n.t("your target:") + " " : isWeekly(i) ? (isDone(i) ? i18n.t("every week, back") + " " : i18n.t("every week, until") + " ") : tabOf(i) === "idleon" ? i18n.t("until") + " " : ""}${fmt(d)} ${time(i, d)}`) : isLesson(i) ? "" : `<b>${i18n.t("no date")}</b>`}</div>${rowPens(i)}</div>`;
     }
     const stat = ([n, l, h]) => `<div class="stat${h ? " hot" : ""}"><b>${n}</b><span>${l}</span></div>`;
     const endTom = () => {
@@ -665,7 +668,7 @@
       const board = !find && boards.list().find((b) => b.key === tab);
       if (skills) skills.line();
       $("askTop").hidden = !isOn("asktop");
-      $("askWrap").hidden = !isOn("askbar") || !!find || tab !== "today";
+      $("askWrap").hidden = !isOn("askbar") || !!find || tab !== "today" || $("list").hidden; // Settings can redraw it from its own page
       $("boardSet").hidden = !board;
       $("boardSet").dataset.board = tab;
       document.body.dataset.tab = find ? "find" : tab;
@@ -729,6 +732,8 @@
             ? todaySecs(open, vis)
             : tab === "idleon"
               ? catSecs(open, vis)
+            : tab === WELCOME
+              ? lessons.html(open, row) || `<p class="empty">${i18n.t("That's all of it. You can remove this board now.")}</p><div class="eq"><button type="button" class="act go" data-lesson="end">${i18n.t("Remove board")}</button></div>`
               : sA !== "date"
                 ? byG
                 : sec("over", i18n.t("Overdue")) +
@@ -769,6 +774,8 @@
             ]
               .map(stat)
               .join("")
+          : tab === WELCOME
+          ? stat([all.length, i18n.t("to try")])
           : [
               [all.length, i18n.t("open")],
               [wk, i18n.t("due this week")],
@@ -780,6 +787,7 @@
       const hl = $("headline");
       hl.textContent = nxt ? i18n.t("Next up: {t}, {w}", { t: nxt.title, w: left(parse(nxt.due)) }) : i18n.t("All caught up");
       if (tab === "today") hl.textContent = now.toLocaleDateString(LOC, { weekday: "long", day: "numeric", month: "long" });
+      if (tab === WELCOME) hl.textContent = board ? board.name : i18n.t("Welcome");
       if (tab === "boards") hl.textContent = i18n.t("Boards");
       hl.dir = "auto";
       $("sub").textContent =
@@ -1162,7 +1170,7 @@ ${infRows.length || usesSkills() ? `<div class="xinfo">${infRows.length ? `<dl>$
     const placeN = (p) => (p === "misc" ? i18n.t("{b}, Misc", { b: boards.get("university").name }) : boards.get(p).name);
     const canShare = (i) => kindOf(i._raw) === "own" && i.type !== "prep"; // Moodle's tasks and exams don't go on group boards
     const places = (now, shared) =>
-      Object.fromEntries([...new Set([...boards.list().filter((b) => shared || !b.group).flatMap((b) => (b.key === "university" ? [b.key, "misc"] : [b.key])), now])].map((p) => [p, placeN(p)]));
+      Object.fromEntries([...new Set([...boards.places().filter((b) => shared || !b.group).flatMap((b) => (b.key === "university" ? [b.key, "misc"] : [b.key])), now])].map((p) => [p, placeN(p)]));
     const examBoards = () => boards.list().filter((b) => hasExams(b.key));
     const kindOf = (r) => (r.type === "exam" || (r.mine || {}).type === "exam" ? "exam" : r.weeklyFor ? "weekly" : srcOf(r) === "moodle" ? "moodle" : "own");
     const inDays = (n) => {
@@ -1555,7 +1563,7 @@ ${k === "weekly" ? edF("scope", i18n.t("Apply changes to"), edS("scope", "week",
     function blankEd(type, at) {
       const exam = type === "exam",
         kind = exam ? "exam" : "own",
-        here = boards.list().find((b) => b.key === tab),
+        here = boards.places().find((b) => b.key === tab),
         to = exam ? (here && hasExams(tab) ? tab : examBoards()[0].key) : !here ? boards.home() : tab === "university" ? "misc" : tab,
         start = vals(
           {
@@ -1626,7 +1634,7 @@ ${k === "weekly" ? edF("scope", i18n.t("Apply changes to"), edS("scope", "week",
       if (!isOn("addlink")) return;
       if (edDirty()) return toast(i18n.t("Save or cancel the open form first, then open the link again."));
       if (ed) closeEd();
-      const board = v.board && boards.list().find((b) => [b.key, b.name.toLowerCase()].includes(v.board.toLowerCase())),
+      const board = v.board && boards.places().find((b) => [b.key, b.name.toLowerCase()].includes(v.board.toLowerCase())),
         place = board ? board.key : boards.home();
       blankEd("task", place);
       fillEd({ title: v.title || "", place, date: v.date || "", time: v.time || "", course: v.category || "", note: v.note || "", url: v.link || "", prio: v.priority || "" }, []);
@@ -1664,7 +1672,7 @@ ${k === "weekly" ? edF("scope", i18n.t("Apply changes to"), edS("scope", "week",
       const board = boards.list().find((b) => b.key === tab),
         soon = parse(inDays(8)),
         far = parse(inDays(60)),
-        open = items.filter((x) => (board ? tabOf(x) === board.key : onHome(x)) && !isDone(x) && !isExam(x) && !isDaily(x)),
+        open = items.filter((x) => !isLesson(x) && (board ? tabOf(x) === board.key : onHome(x)) && !isDone(x) && !isExam(x) && !isDaily(x)),
         its = open.filter((x) => (board ? !isPrep(x) || x.due : x.due && parse(x.due) < soon && !isStudy(x))).sort((a, b) => (a.due || "9").localeCompare(b.due || "9")),
         exams = items.filter((x) => isExam(x) && (board ? tabOf(x) === board.key : onHome(x))).map((x) => [x, nextSit(x)]).filter(([, s]) => s && parse(s.date) < far);
       return [
@@ -2222,7 +2230,7 @@ ${k === "weekly" ? edF("scope", i18n.t("Apply changes to"), edS("scope", "week",
         raw = await db.doc("items/" + id).get();
       const doc = { ...raw.data() },
         tk = tickDocs[id],
-        noSkip = isPrep(it) || isGroup(tabOf(it)); // a run offers neither again
+        noSkip = it.type === "prep" || isLesson(it) || isGroup(tabOf(it)); // a run offers neither again
       const evs = evIds(doc);
       if (!noSkip) await db.doc("skipped/" + id).set(skipOf(doc, it.title || id));
       await db.doc("items/" + id).delete();
@@ -2469,6 +2477,7 @@ ${k === "weekly" ? edF("scope", i18n.t("Apply changes to"), edS("scope", "week",
     // What the store holds, and again on every change, from here or from another device.
     db.collection("items").onSnapshot((snap) => {
       stored = snap.docs.map((d) => eff({ ...d.data(), id: d.id }));
+      examIds = new Set(stored.filter(isExam).map((i) => i.id));
       readBoards();
       items = stored.filter(isShown);
       loaded = true;
@@ -2521,7 +2530,7 @@ ${k === "weekly" ? edF("scope", i18n.t("Apply changes to"), edS("scope", "week",
     }
     // Every task that shows, as formats.js writes one. An exam is a task for each of its sittings.
     function forFiles() {
-      return items.flatMap((i) => {
+      return items.filter((i) => !isLesson(i)).flatMap((i) => {
         const subs = subsOf(i).map((s) => ({ title: s.title, done: subDone(i, s) })),
           x = { id: i.id, title: i.title || i.id, due: i.due || "", repeat: i.due && repeat.EVERY.includes(i.repeat) ? i.repeat : "", prio: +i.prio || 0, category: i.course || "", board: boards.get(tabOf(i)).name, boardKey: tabOf(i), tags: tagsOf(i).map(tagN), note: i.note || "", url: safeUrl(i.url) === "#" ? "" : i.url, done: isDone(i) };
         if (i.takes) x.takes = i.takes;
@@ -2539,7 +2548,7 @@ ${k === "weekly" ? edF("scope", i18n.t("Apply changes to"), edS("scope", "week",
         low = (s) => s.toLowerCase(),
         known = Object.keys(TLAB).filter((k) => !NOTAG.includes(k) && k !== "idleon");
       list.forEach((x, n) => {
-        const own = x.board && boards.list().find((b) => !b.group && low(b.name) === low(x.board)),
+        const own = x.board && boards.places().find((b) => !b.group && low(b.name) === low(x.board)),
           its = (x.tags || []).map((g) => known.find((k) => low(TLAB[k]) === low(g) || k === low(g)) || g),
           type = its.find((g) => known.includes(g)) || "task",
           rest = [...new Set(its)].filter((g) => g !== type),
@@ -2557,7 +2566,7 @@ ${k === "weekly" ? edF("scope", i18n.t("Apply changes to"), edS("scope", "week",
     function facts() {
       const ahead = [1, 2, 3, 4, 5, 6].map((n) => parse(inDays(n))).map((day) => ({ day, n: onDay(iso(day)).n }));
       const exams = items.filter(isExam).map((i) => ({ id: i.id, title: exName(i), prep: prepOf(i).length, next: nextSit(i) && sDay(nextSit(i)) }));
-      const all = boards.list().map((b) => {
+      const all = boards.places().map((b) => {
         const its = stored.filter((i) => tabOf(i) === b.key);
         // The last day anything happened there: a task added or due, or the board made (its key holds when).
         const days = [...its.flatMap((i) => [i.added, i.due]).filter(Boolean).map((d) => +parse(d)), b.made ? parseInt(b.key.slice(1), 36) : 0];
@@ -2566,7 +2575,7 @@ ${k === "weekly" ? edF("scope", i18n.t("Apply changes to"), edS("scope", "week",
       return {
         tab: find ? "find" : tab,
         boards: all,
-        shown: boards.list().filter((b) => !b.hidden).length,
+        shown: boards.places().filter((b) => !b.hidden).length,
         onePage: isOn("boardpage"),
         pageSet: switches.boardpage != null,
         sorted: sA !== "date" || sB !== "prio",
@@ -2578,14 +2587,62 @@ ${k === "weekly" ? edF("scope", i18n.t("Apply changes to"), edS("scope", "week",
         canWeek: canShow("week"),
         busiest: ahead.reduce((a, b) => (b.n > a.n ? b : a)),
         tasks: items
-          .filter((i) => !isExam(i) && !isStudy(i) && !isPrep(i))
+          .filter((i) => !isExam(i) && !isStudy(i) && !isPrep(i) && !isLesson(i))
           .map((i) => ({ id: i.id, title: i.title || "", tab: tabOf(i), note: i.note || "", due: i.due, done: isDone(i), own: ownFields(i._raw), repeat: !!i.repeat && ownFields(i._raw) && !isRep(i), steps: subsOf(i).length, canExam: hasExams(tabOf(i)) })),
         exams,
         exam: exams.find((x) => x.id === curExam),
         form: ed && (ed.kind === "own" || ed.kind === "moodle") ? { isNew: ed.isNew && ed.kind === "own", title: $e("title").value.trim(), date: $e("date").value } : ed && {},
       };
     }
+    // What the questions ask about, and the switches each answer turns on; the rest of its switches only go off with it.
+    const ASKED = { repeat: ["repeat"], subtasks: ["subtasks"], templates: ["tpltiles"], quick: ["tplbar"], calendar: ["calendar"], claude: ["asktop", "askbar"] },
+      ALSO = { templates: ["tpltype"], claude: ["asktask"] };
+    const setupNow = () => ({ boards: boards.choices(), features: Object.fromEntries(Object.keys(ASKED).map((k) => [k, [...ASKED[k], ...(ALSO[k] || [])].some(isOn)])) });
+    // What answers would do to what's here: `gone` are the boards that go with their tasks. Courses is only switched off, so
+    // its tasks wait in `hidden`, unless another courses board still needs the switch.
+    function setChange({ boards: want, features }) {
+      const now = setupNow(), on = now.boards.filter((b) => !b.on && want.includes(b.key)), off = now.boards.filter((b) => b.on && !want.includes(b.key));
+      const more = now.boards.some((b) => b.courses && b.key !== "university" && want.includes(b.key)), hidden = more ? [] : off.filter((b) => b.key === "university");
+      return { on, gone: off.filter((b) => !hidden.includes(b)), hidden, flips: Object.keys(ASKED).filter((k) => features[k] !== now.features[k]) };
+    }
+    // Saves the answers, only where they differ from how things are, and gives back what undoes it. `isNew` is an app nobody has
+    // used yet: it starts with the boards picked and Welcome, and nothing else.
+    async function setUp(want, isNew) {
+      const { WELCOME: W } = window.TaskCenter, { on, gone, hidden, flips } = setChange(want), ref = db.doc("meta/prefs"), now = (await ref.get()).data() || {}, had = setupNow();
+      const keys = isNew ? want.boards : on.map((b) => b.key), sw = { ...now.features };
+      for (const k of isNew ? Object.keys(ASKED) : flips) {
+        for (const f of ASKED[k]) sw[f] = want.features[k];
+        if (!want.features[k]) for (const f of ALSO[k] || []) sw[f] = false;
+      }
+      if (keys.includes("university")) sw.courses = true;
+      else if (hidden.length || isNew) sw.courses = false;
+      const got = (features, list) => ({ ...features, courses: list.includes("university") }), all = lessons.make({ ...got(want.features, want.boards), devices: want.devices });
+      const before = isNew || keys.includes(W) ? {} : lessons.make(got(had.features, had.boards.filter((b) => b.on).map((b) => b.key)));
+      const add = want.boards.includes(W) ? Object.keys(all).filter((id) => !before[id] && !stored.some((i) => i.id === id)) : [];
+      const its = gone.flatMap((b) => stored.filter((i) => tabOf(i) === b.key));
+      const tabs = isNew ? { ...boards.choose(keys, ["university", "idleon", "other"].filter((k) => !keys.includes(k))) } : boards.choose(keys, gone.map((b) => b.key));
+      if (keys.includes(W)) tabs[W] = { ...tabs[W], away: true };
+      expect(its.length);
+      const back = await each(its, (i) => takeOut(i.id));
+      await ref.set({ ...now, tabs, features: sw });
+      for (const id of add) await db.doc("items/" + id).set(all[id]);
+      return async () => {
+        const { tabs: t, features: f, ...rest } = (await ref.get()).data();
+        await ref.set({ ...rest, ...(now.tabs ? { tabs: now.tabs } : {}), ...(now.features ? { features: now.features } : {}) });
+        expect(add.length);
+        for (const id of add) if (stored.some((i) => i.id === id)) await takeOut(id);
+        await undoAll(back)();
+      };
+    }
+    document.addEventListener("click", (e) => {
+      const b = e.target.closest("[data-lesson]");
+      if (!b) return;
+      if (b.dataset.lesson === "add") $("addTask").click();
+      else if (b.dataset.lesson === "install") lessons.install();
+      else boards.endWelcome();
+    });
+    lessons.onChange(() => paint());
     // Today, Week and the boards, for the history page: `view` marks the first two, which hold no tasks of their own.
-    return { toast, usesSkills, shareBoard, boardName: (k) => boards.get(k).name, tabs: () => [...boards.views(), ...boards.list()], boardRows: boards.rows, features, boxes: BOXES, onCount, about, putBack, forFiles, fromFiles, repeats: REPEATS, home: boards.home, addBoards: boards.withNew, onImportBoard: boards.onImport, facts, skills, show: showTab, onDraw: (f) => { afterDraw = f; }, locale: LOC };
+    return { toast, setupNow, setChange, setUp, places: boards.places, learning: lessons.left, usesSkills, shareBoard, boardName: (k) => boards.get(k).name, tabs: () => [...boards.views(), ...boards.list()], boardRows: boards.rows, features, boxes: BOXES, onCount, about, putBack, forFiles, fromFiles, repeats: REPEATS, home: boards.home, addBoards: boards.withNew, onImportBoard: boards.onImport, facts, skills, show: showTab, onDraw: (f) => { afterDraw = f; }, locale: LOC };
   }
 })();

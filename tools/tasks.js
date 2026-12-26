@@ -28,6 +28,7 @@ const { spawnSync } = require("child_process");
 const merge = require("../src/merge.js");
 const repeat = require("../src/repeat.js");
 const guard = require("../src/keel/syncguard.js");
+const { isLesson } = require("../src/lessons.js");
 
 // store.js is a browser file, which puts itself on window.
 global.window = global.window || {};
@@ -142,7 +143,8 @@ function look(docs, id, now) {
 }
 
 function view(docs, head, now) {
-  const items = Object.keys(docs.items).sort().map((id) => {
+  // The Welcome board's tasks show how the app works, so they aren't the person's.
+  const items = Object.keys(docs.items).filter((id) => !isLesson(docs.items[id])).sort().map((id) => {
     const raw = docs.items[id], { x, done, can } = look(docs, id, now), stored = {};
     for (const k of new Set([...Object.keys(raw), ...Object.keys(x)])) if (k !== "info" && !merge.same(raw[k], x[k])) stored[k] = raw[k] === undefined ? null : raw[k];
     delete x.mine;
@@ -184,7 +186,7 @@ function change(docs, op, now) {
     const { id } = op, raw = Object.hasOwn(docs.items, id) ? docs.items[id] : stop(what + ": there's no such task");
     const { x, can } = look(docs, id, now);
     if (op.op === "remove") {
-      if (!(x.type === "prep" && x.examId)) {
+      if (!(x.type === "prep" && x.examId) && !isLesson(raw)) {
         const evs = eventsOf(raw);
         put("skipped", id, { course: raw.course || "", type: raw.type || "", title: x.title || id, url: raw.url || "", due: raw.due || "", skipped: day(now), reason: "removed from page", eventId: raw.eventId || null, ...(savedByMe(raw) ? { calAsked: raw.calAsked } : {}), ...(evs.length ? { eventIds: evs } : {}) });
       }

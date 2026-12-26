@@ -11,6 +11,7 @@ window.Keel.syncguard = require("../src/keel/syncguard.js");
 window.TaskCenter.merge = require("../src/merge.js");
 require("../src/store.js");
 require("../src/sync.js");
+require("../src/lessons.js");
 const { createStore, createSync, readLink, merge } = window.TaskCenter;
 const real = window.Keel.github;
 
@@ -22,7 +23,7 @@ function device(h) {
   const storage = memory();
   const store = createStore({ key: "d", storage });
   const github = { ...real, client: (cfg) => real.client(cfg, { fetch: h.fetch }) };
-  const sync = createSync({ store, storage, github });
+  const sync = createSync({ store, storage, github, joining: window.TaskCenter.joining });
   return { store, sync, storage, set: (p, v) => store.doc(p).set(v), del: (p) => store.doc(p).delete(), join: () => sync.connect({ token: "x", repo: "data" }) };
 }
 
@@ -40,6 +41,47 @@ test("a task added on one device reaches the other, and an unchanged sync writes
   await a.sync.now(); await b.sync.now();
   assert.strictEqual(h.writes, n);
   assert.strictEqual(h.files()["README.md"], "hi");
+});
+
+test("a new app joining a list leaves its Welcome board and first choices behind, and brings its own tasks", async () => {
+  const h = hub(), a = device(h), b = device(h);
+  const prefs = { tabs: { bwork: { made: true, name: "Job" }, other: { removed: true } }, features: { calendar: false } };
+  await a.set("items/x", { title: "one", tab: "bwork" });
+  await a.set("meta/prefs", prefs);
+  await a.join();
+  await b.set("items/w-tick", { title: "Tick this task", tab: "bwelcome", step: "first" });
+  await b.set("ticks/w-tick", { done: true });
+  await b.set("items/y", { title: "mine", tab: "bhome" });
+  await b.set("meta/prefs", { tabs: { bwelcome: { made: true, away: true }, bhome: { made: true }, bhobbies: { made: true }, university: { removed: true } }, features: { calendar: true } });
+  await b.join(); await a.sync.now();
+  const want = { ...prefs, tabs: { ...prefs.tabs, bhome: { made: true } } };
+  for (const d of [a, b]) {
+    const { items, ticks, meta } = d.store.all();
+    assert.deepStrictEqual([Object.keys(items).sort(), ticks, meta.prefs], [["x", "y"], {}, want]);
+  }
+});
+
+test("a device in use, with no Welcome board, joins as it always did", async () => {
+  const { joining, tidy } = window.TaskCenter;
+  const docs = tidy({ items: { y: { title: "two", tab: "bjob" } }, meta: { prefs: { tabs: { bjob: { made: true }, other: { removed: true } } } } });
+  assert.strictEqual(joining(docs, tidy({ items: { x: { title: "one" } } })), null);
+});
+
+test("a list with no settings of its own keeps it that way when a new app joins", async () => {
+  const h = hub(), a = device(h), b = device(h);
+  await a.set("items/x", { title: "one" });
+  await a.join();
+  await b.set("items/w-tick", { title: "Tick this task", tab: "bwelcome", step: "first" });
+  await b.set("meta/prefs", { tabs: { bwelcome: { made: true } }, features: { courses: false } });
+  await b.join();
+  assert.deepStrictEqual([Object.keys(h.tasks("items")), (h.tasks("meta") || {}).prefs], [["x"], undefined]);
+});
+
+test("a new app that starts the list takes its Welcome board along", async () => {
+  const h = hub(), a = device(h);
+  await a.set("items/w-tick", { title: "Tick this task", tab: "bwelcome", step: "first" });
+  await a.join();
+  assert.deepStrictEqual(Object.keys(h.tasks("items")), ["w-tick"]);
 });
 
 test("an empty repo is started", async () => {

@@ -48,6 +48,35 @@
     box.addEventListener("click", (e) => { if (e.target === box) leave(); });
     return { open: showBox, shut: shutBox, onLeave(f) { leave = f; } };
   }
+  // Asks before something that can't be taken lightly, above whatever is open: true when they go on. The safe answer has the focus.
+  function createSure(motion) {
+    const box = $("sureBox"), win = createDialog(box, motion);
+    let settle = null;
+    const answerSure = (yes) => {
+      win.shut();
+      settle(yes);
+    };
+    win.onLeave(() => answerSure(false));
+    box.addEventListener("click", (e) => {
+      const b = e.target.closest("[data-sure]");
+      if (b) answerSure(b.dataset.sure === "yes");
+    });
+    return ({ title, text, yes, no }) => new Promise((done) => {
+      settle = done;
+      box.replaceChildren(el("h2", "", title), el("p", "", text));
+      const row = el("div", "eq");
+      for (const [does, words, cls] of [["no", no, "act go"], ["yes", yes, "act warn"]]) {
+        const b = el("button", cls, words);
+        b.type = "button";
+        b.dataset.sure = does;
+        row.append(b);
+      }
+      box.append(row);
+      for (const x of box.querySelectorAll("h2, p")) x.dir = "auto";
+      win.open();
+      row.firstChild.focus();
+    });
+  }
   window.TaskCenter = window.TaskCenter || {};
   // Room for Settings as a window over the app. On less, a phone lying on its side too, it's pages.
   const wide = matchMedia("(min-width: 700px) and (min-height: 480px)");
@@ -65,5 +94,5 @@
     html.style.scrollbarGutter = over && innerWidth > html.clientWidth ? "stable" : "";
     html.classList.toggle("held", over);
   }
-  window.TaskCenter.dom = { $, say, el, esc, bdi, download, wide, setCover, createDialog };
+  window.TaskCenter.dom = { $, say, el, esc, bdi, download, wide, setCover, createDialog, createSure };
 })();

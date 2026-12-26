@@ -11,7 +11,7 @@
   const readJoin = (hash) => (/^#join=([a-z0-9-]{1,39})$/i.exec(hash) || [])[1];
 
   // tasks is what startTasks gives back.
-  function startSharing({ i18n, motion, groups, sync, tasks }) {
+  function startSharing({ i18n, motion, groups, sync, tasks, sure: asks }) {
     const { t } = i18n, { $, esc, createDialog } = window.TaskCenter.dom, { namesOf, avatar } = createCards({ i18n, groups });
     const box = $("shareBox"), win = createDialog(box, motion);
     let want = null, page = "", key = "", guest = null, found = null, adding = false, went = false, sure = null, drawn = "";
@@ -195,7 +195,10 @@
       yes: () => sure.run(),
       back: () => showPage("people"),
       async keep({ b }) { tasks.show(await groups.keepCopy(b)); },
-      drop: ({ b }) => groups.drop(b),
+      async drop({ b }) {
+        const { name } = groups.about(b);
+        if (await asks({ title: t("Remove {b}?", { b: name }), text: t("Its tasks go from your app for good. Keep a copy first if you want them."), yes: t("Remove board"), no: t("Keep") })) await groups.drop(b);
+      },
       // From a board: its people, or the way to its first ones.
       open({ b }) {
         if (groups.isGroup(b)) {
