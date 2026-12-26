@@ -119,7 +119,7 @@ ${to.length ? `<div class="ef"><label for="bd-to">${i18n.t("Move them to")}</lab
       if (!k) $("bd-name").focus();
     }
     const shut = () => box.close();
-    const failed = () => { $("bd-form").textContent = i18n.t("That didn't save. Try again."); };
+    const notSaved = () => { $("bd-form").textContent = i18n.t("That didn't save. Try again."); };
     const checked = (id, or) => ($(id) ? $(id).checked : or);
 
     async function submit() {
@@ -142,7 +142,7 @@ ${to.length ? `<div class="ef"><label for="bd-to">${i18n.t("Move them to")}</lab
         if (added) open(k);
         toast(added ? i18n.t("Board added") : i18n.t("Saved"), undo);
       } catch (e) {
-        failed();
+        notSaved();
       }
     }
     // `to` is the board the tasks move to, or nothing to delete them.
@@ -160,7 +160,7 @@ ${to.length ? `<div class="ef"><label for="bd-to">${i18n.t("Move them to")}</lab
           if (back) await back();
         });
       } catch (e) {
-        failed();
+        notSaved();
       }
     }
     box.addEventListener("submit", (e) => {

@@ -30,7 +30,7 @@
       return [...all].filter((n) => kept[n] !== false && (what === "cats" || fits(n)));
     }
     // What was typed, as the name that's already there if there is one.
-    function nameOf(typed, known, what) {
+    function matchName(typed, known, what) {
       const t = typed.replace(/\s+/g, " ").trim().slice(0, 30), low = t.toLowerCase();
       return known.find((n) => (what === "cats" ? n : label(n)).toLowerCase() === low) || t;
     }
@@ -97,7 +97,7 @@
           : "");
     }
     function addName(box) {
-      const f = box.querySelector("#bn-text"), what = st.adding, n = nameOf(f.value, [...now(what), ...st.off[what]], what);
+      const f = box.querySelector("#bn-text"), what = st.adding, n = matchName(f.value, [...shownNames(what), ...st.off[what]], what);
       if (n) {
         st.off[what] = st.off[what].filter((x) => x !== n);
         if (!shownNames(what).includes(n)) st.add[what].push(n);
@@ -123,14 +123,13 @@
       box.querySelector("#" + f.id).focus();
     }
     function apply(next, k) {
+      const synced = !!st.with && st.how === "sync" && group(k, next).includes(st.with);
+      if (!synced) leave(next, k); // first, so what's changed here stays off the board it was shared with
       for (const what of ["tags", "cats"]) {
         for (const n of st.off[what]) setName(next, k, what, n, false);
         for (const n of st.add[what]) setName(next, k, what, n, true);
       }
-      const synced = !!st.with && group(k, next).includes(st.with);
-      if (!st.with || st.how === "copy") leave(next, k);
-      if (st.with && st.how === "copy") copy(next, k, st.with);
-      if (st.with && st.how === "sync" && !synced) join(next, k, st.with);
+      if (st.with && !synced) (st.how === "copy" ? copy : join)(next, k, st.with);
     }
 
     // ---- In the task form. `on` is the task's tags; `typing` finds them by typing, for boards with many. ----
@@ -143,21 +142,21 @@
       const known = [...all, ...on].some((n) => label(n).toLowerCase() === q);
       const hitRow = (n, text, small) => `<div><button type="button" class="hit" data-tg="${esc(n)}"><span dir="auto">${text}</span>${small ? `<small>${small}</small>` : ""}</button></div>`;
       return hits.length || !known
-        ? `<div class="sugg">${hits.slice(0, 5).map((n) => hitRow(n, esc(label(n)), many[n] ? i18n.tn(many[n], "{n} task", "{n} tasks") : "")).join("")}${known ? "" : hitRow(nameOf(typed, [], "tags"), "+ " + esc(i18n.t("New tag “{t}”", { t: typed.trim() })))}</div>`
+        ? `<div class="sugg">${hits.slice(0, 5).map((n) => hitRow(n, esc(label(n)), many[n] ? i18n.tn(many[n], "{n} task", "{n} tasks") : "")).join("")}${known ? "" : hitRow(matchName(typed, [], "tags"), "+ " + esc(i18n.t("New tag “{t}”", { t: typed.trim() })))}</div>`
         : "";
     }
-    const manyTags = (k) => offered(k, "tags").length > MANY;
+    const tooMany = (names) => names.length > MANY;
     function picker(k, on, { typing, adding }) {
       const all = [...new Set([...offered(k, "tags"), ...on])];
       if (typing)
         return `<div class="tagsin line">${on.map((n) => `<button type="button" class="tagb on" data-tg="${esc(n)}" aria-label="${esc(i18n.t("Remove the tag {t}", { t: label(n) }))}"><span dir="auto">${esc(label(n))}</span><span aria-hidden="true">×</span></button>`).join("")}<input type="text" id="tg-text" dir="auto" maxlength="30" autocomplete="off" aria-label="${i18n.t("Find or add a tag")}" placeholder="${i18n.t("Find or add a tag")}"></div><div id="tg-sugg"></div>`;
       return (
         `<div class="tagsin">${all.map((n) => `<button type="button" class="tagb" data-tg="${esc(n)}" aria-pressed="${on.includes(n)}" dir="auto">${esc(label(n))}</button>`).join("")}${adding ? `<span class="tagnew">${textIn("tg-text", "tags")}<button type="button" class="act" data-tgadd="1">${i18n.t("Add")}</button></span>` : `<button type="button" class="tagb new" data-tgnew="1">+ ${i18n.t("New tag")}</button>`}</div>` +
-        (manyTags(k) ? `<div class="tagtip"><span>${i18n.t("That's a lot of tags. You can type to find one instead.")}</span><button type="button" class="act" data-tgset="1">${i18n.t("Open the setting")}</button></div>` : "")
+        (tooMany(all) ? `<div class="tagtip"><span>${i18n.t("That's a lot of tags. You can type to find one instead.")}</span><button type="button" class="act" data-tgset="1">${i18n.t("Open the setting")}</button></div>` : "")
       );
     }
 
-    return { offered, nameOf, leave, suggest, picker, catWord, window: { start, draw: drawNames, pressed, changed: fieldChanged, apply, addName } };
+    return { offered, matchName, leave, suggest, picker, catWord, window: { start, draw: drawNames, pressed, changed: fieldChanged, apply, addName } };
   }
 
   window.TaskCenter = window.TaskCenter || {};

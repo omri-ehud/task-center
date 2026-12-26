@@ -36,9 +36,9 @@ const SAMPLE = fs.readFileSync(path.join(__dirname, "fixtures", "sample-tasks.js
 function watchControls() {
   const name = (el) => {
     if (el.closest("#update")) return null;
-    for (const k of ["ea", "s", "sf", "k", "restore", "q", "wk", "wl", "bd", "bp"]) if (el.dataset[k]) return k + "=" + el.dataset[k];
+    for (const k of ["ea", "s", "sf", "k", "restore", "q", "wk", "wl", "setup", "bd", "bp"]) if (el.dataset[k]) return k + "=" + el.dataset[k];
     for (const k of ["ask", "do", "cancel"]) if (el.dataset[k]) return k + "=" + el.dataset[k].split(":")[0];
-    for (const k of ["ed", "p", "id", "pe", "score", "tab", "unskip", "rmprep", "feature", "subs", "sub", "day", "ic", "tpl", "tpled", "tplnew", "tplmode", "board", "tg", "tgnew", "tgadd", "tgset"]) if (el.dataset[k] !== undefined) return k;
+    for (const k of ["ed", "p", "id", "pe", "score", "tab", "unskip", "rmprep", "undo", "before", "feature", "subs", "sub", "day", "ic", "tpl", "tpled", "tplnew", "tplmode", "board", "tg", "tgnew", "tgadd", "tgset"]) if (el.dataset[k] !== undefined) return k;
     if (el.id) return "#" + el.id;
     if (el.closest(".edf") && el.type === "submit") return "save task";
     if (el.closest("#boardBox") && el.type === "submit") return "save board";
@@ -69,8 +69,9 @@ function filmOf(pictures) {
 }
 
 async function tour(browser, base, { name, viewport, lang, scheme, touch }) {
-  const github = hub(), seen = new Set(), used = new Set(), problems = [];
+  const github = hub(), CLOCK = Date.now(), seen = new Set(), used = new Set(), problems = [];
   let step = "", fresh;
+  github.now = () => new Date(NOW.getTime() + Date.now() - CLOCK); // the pages' day
 
   async function device(size, seed, on = browser, more = true) {
     const context = await on.newContext({ viewport: size, colorScheme: scheme, hasTouch: touch, timezoneId: "Asia/Jerusalem", locale: "en-GB", reducedMotion: "reduce", serviceWorkers: "block" });
@@ -163,8 +164,52 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch }) {
     await until("the first step ticked", async () => (await fresh.locator("#startSteps .done").count()) === 1);
     await until("the form gone", async () => !(await fresh.locator(".edf").count()));
     if (process.env.PICTURES) await fresh.screenshot({ path: path.join(process.env.PICTURES, name + "-first.png") });
+    await fresh.click("#start-no");
+    await until("the question gone", async () => !(await fresh.isVisible("#start-yes")) && (await start(fresh)).sync === "no");
+    await at("#settings", fresh);
+    await fresh.click("#startShow");
+    await fresh.click("#start-yes");
+    await until("the first question", () => fresh.isVisible("[data-page=ask]"));
+    const pic = async (n) => { if (process.env.PICTURES) await fresh.screenshot({ path: path.join(process.env.PICTURES, name + "-setup-" + n + ".png") }); };
+    const stepOn = (n) => until("setup page " + n, () => fresh.isVisible(`[data-page="${n}"]`));
+    await note(fresh);
+    await pic("ask");
+    await fresh.click("[data-page=ask] [data-setup=scan]");
+    await stepOn("scan");
+    await note(fresh);
+    await pic("scan");
+    await fresh.click("#setupBack");
+    await stepOn("ask");
+    await fresh.click("[data-page=ask] [data-setup='1']");
+    await stepOn(1);
+    await note(fresh);
+    await pic(1);
+    await fresh.click("[data-page='1'] [data-setup=ask]");
+    await stepOn("ask");
+    await fresh.click("[data-page=ask] [data-setup='1']");
+    await stepOn(1);
+    assert.match(await fresh.getAttribute("#repoPage", "href"), /visibility=private/);
+    await fresh.click("[data-page='1'] [data-setup='2']");
+    await stepOn(2);
+    await note(fresh);
+    await pic(2);
+    await fresh.click("[data-page='2'] [data-setup='1']");
+    await stepOn(1);
+    await fresh.click("[data-page='1'] [data-setup='2']");
+    await stepOn(2);
+    // A phone may drop the app while its person is on GitHub.
+    await fresh.reload();
+    await stepOn(2);
+    await fresh.click("[data-page='2'] [data-setup='3']");
+    await stepOn(3);
+    assert.strictEqual(await fresh.inputValue("#ghRepo"), "task-center-data");
+    await note(fresh);
+    await pic(3);
+    await fresh.click("#setupBack");
+    await stepOn(2);
+    await at("", fresh);
     await fresh.click("#start-sync");
-    await until("the sync setup", () => fresh.isVisible("#ghForm"));
+    await stepOn(2);
     await at("", fresh);
     await fresh.click("#startHide");
     await until("hidden", async () => !(await fresh.isVisible("#start")) && !(await start(fresh)).on);
@@ -206,7 +251,7 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch }) {
     await save();
     assert.ok(await text("#ee-title"));
     await page.fill("#ed-title", "Renew the card");
-    await page.selectOption("#ed-type", "errand");
+    await page.click(".edf [data-tg=errand]");
     await page.selectOption("#ed-place", "idleon");
     await page.selectOption("#ed-cat", "event");
     await note(page);
@@ -351,7 +396,7 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch }) {
     await page.click("#ed-tpls [data-tplnew]");
     assert.strictEqual(await field("title"), "Laundry");
     await page.click("[data-ic=laundry]");
-    await page.selectOption("#ed-type", "errand");
+    await page.click(".edf [data-tg=errand]");
     await page.fill("#ed-course", "Home");
     await page.click("[data-ea=addsub]");
     await page.keyboard.type("Hang it up");
@@ -368,7 +413,7 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch }) {
     // A tile fills the form and leaves the date that was picked.
     await page.fill("#ed-date", "2027-01-08");
     await page.click("#ed-tpls [data-tpl]");
-    assert.deepStrictEqual([await field("title"), await field("type"), await field("course"), await field("date"), await page.inputValue("[data-sf]")], ["Laundry", "errand", "Home", "2027-01-08", "Hang it up"]);
+    assert.deepStrictEqual([await field("title"), await field("tags"), await field("course"), await field("date"), await page.inputValue("[data-sf]")], ["Laundry", "errand", "Home", "2027-01-08", "Hang it up"]);
     await save();
     await until("added from it", async () => (await titled("Laundry")).length === 1);
     assert.strictEqual(Object.values((await titled("Laundry"))[0].subtasks)[0].title, "Hang it up");
@@ -428,14 +473,15 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch }) {
     await tab("university");
     await page.click("[data-ed=a4]");
     await page.fill("#ed-title", "My set 6");
-    await page.selectOption("#ed-type", "quiz");
+    await page.click(".edf [data-tg=assignment]");
+    await page.click(".edf [data-tg=quiz]");
     await page.selectOption("#ed-place", "misc");
     await page.fill("#ed-course", "Algebra");
     await page.fill("#ed-opens", "2026-12-30T08:00");
     await page.fill("#ed-url", "https://example.com/x");
     await page.fill("#ed-note", "n");
     await note(page);
-    for (const k of ["title", "type", "place", "course", "opens", "url", "note", "date"]) await page.click(`[data-restore=${k}]`);
+    for (const k of ["title", "tags", "place", "course", "opens", "url", "note", "date"]) await page.click(`[data-restore=${k}]`);
     assert.strictEqual(await page.locator("[data-restore]").count(), 0);
     await page.fill("#ed-title", "My set 6");
     await save();
@@ -773,6 +819,97 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch }) {
     assert.strictEqual(await page.evaluate(() => document.documentElement.dataset.theme), scheme === "dark" ? "light" : "dark");
     await page.selectOption("#setTheme", "");
   });
+  it("tags a task by tapping, by typing, and filters by a tag", async () => {
+    await at("");
+    await tab("other");
+    await page.click("#addTask");
+    await page.fill("#ed-title", "Renew the passport");
+    await page.click(".edf [data-tg=errand]");
+    for (const [t, press] of [["Quick", (f) => f.press("Enter")], ["At home", () => page.click("[data-tgadd]")]]) {
+      if (!(await page.locator("#tg-text").count())) await page.click("[data-tgnew]");
+      await page.fill("#tg-text", t);
+      await press(page.locator("#tg-text"));
+    }
+    // One that's already there is that one, and not a second.
+    await page.fill("#tg-text", "quick");
+    await page.press("#tg-text", "Enter");
+    const bill = (await page.textContent(".edf [data-tg=bill]")).slice(0, 2);
+    // With more than five, the setting to type instead is one tap away, and the form waits.
+    await page.click("[data-tgset]");
+    await until("the setting", () => page.evaluate(() => document.activeElement.dataset.feature === "tagtype"));
+    await page.click("[data-feature=tagtype]");
+    await at("");
+    assert.strictEqual(await page.inputValue("#ed-title"), "Renew the passport");
+    await page.click(".edf [data-tg='At home']");
+    await page.fill("#tg-text", bill);
+    await page.click("#tg-sugg [data-tg=bill]");
+    await save();
+    await until("the task", () => itemNamed("Renew the passport"));
+    const [id, t] = await itemNamed("Renew the passport");
+    assert.deepStrictEqual([t.type, t.tags], ["errand", ["Quick", "bill"]]);
+    assert.strictEqual(await page.locator(`.row:has([data-id=${id}]) .tagr span`).count(), 3);
+    if (!(await page.isVisible("#types .chip"))) await page.click("#filt");
+    await page.click("#types .chip[data-v=Quick]");
+    assert.strictEqual(await page.locator("#list .row").count(), 1);
+    await page.click("#types .chip[data-v=all]");
+    await at("#settings");
+    await page.click("[data-feature=tagtype]");
+  });
+  it("changes a board's tags and categories, and shares the names in sync or copied", async () => {
+    await at("");
+    const [health] = Object.entries((await data()).meta.prefs.tabs).find(([, b]) => b.name === "Health");
+    const names = async (k) => { await tab(k); await page.click("#boardSet"); await page.click(".names summary"); };
+    const add = async (w, n) => { await page.click(`[data-bd=namenew][data-w=${w}]`); await page.fill("#bn-text", n); await page.press("#bn-text", "Enter"); };
+    const keep = async () => { await page.click("#boardBox [type=submit]"); await until("closed", async () => !(await page.isVisible("#boardBox"))); };
+    const offers = async (k) => {
+      await tab(k);
+      await page.click("#addTask");
+      const got = await page.locator(".edf [data-tg]").evaluateAll((o) => o.map((x) => x.dataset.tg)), cats = await page.locator("#ed-courses option").evaluateAll((o) => o.map((x) => x.value));
+      await page.click("[data-ea=cancel]");
+      await until("the form gone", async () => !(await page.locator(".edf").count()));
+      return [...got, ...cats];
+    };
+    await names(health);
+    await add("tags", "Medicine");
+    await page.fill("#bn-text", "Checkup");
+    await page.click("[data-bd=nameadd]");
+    await add("cats", "Dentist visits");
+    await page.click("[data-bd=nameoff][data-n=reading]");
+    await keep();
+    let got = await offers(health);
+    assert.ok(["Medicine", "Checkup", "Dentist visits"].every((n) => got.includes(n)) && !got.includes("reading"), String(got));
+    // In sync: each board has the other's, and a later change shows on both.
+    await names(health);
+    await page.selectOption("#bn-with", "other");
+    await keep();
+    got = await offers("other");
+    assert.ok(got.includes("Medicine") && got.includes("Dentist visits"), String(got));
+    await names("other");
+    assert.strictEqual(await page.inputValue("#bn-with"), health);
+    await add("tags", "Urgent");
+    await keep();
+    assert.ok((await offers(health)).includes("Urgent"));
+    // Apart again: both keep the names, and the next change stays on its own board.
+    await names(health);
+    await page.selectOption("#bn-with", "");
+    await page.click("[data-bd=nameoff][data-n=Urgent]");
+    await add("tags", "Only here");
+    await keep();
+    assert.ok((await offers(health)).includes("Quick") && !(await offers("other")).includes("Only here"));
+    // Copied: the names come once.
+    await names("idleon");
+    await page.selectOption("#bn-with", health);
+    await page.click("#bn-copy");
+    await page.click("#bn-sync");
+    await page.click("#bn-copy");
+    await keep();
+    assert.ok((await offers("idleon")).includes("Only here"));
+    await names("idleon");
+    assert.strictEqual(await page.inputValue("#bn-with"), "");
+    await add("tags", "Just Idleon");
+    await keep();
+    assert.ok(!(await offers(health)).includes("Just Idleon"));
+  });
   it("keeps the skills' parts away from someone without them", async () => {
     assert.ok(await page.evaluate(() => !document.getElementById("openTracker").hidden));
     const plain = await device(viewport, `window.TaskSample = { items: { x1: { tab: "university", type: "exam", source: "page", title: "Biology", course: "Biology", sittings: [{ moed: "א", date: "2027-02-03" }] }, t1: { tab: "other", type: "task", source: "page", title: "Buy paper", due: "2026-12-29" } }, ticks: {}, meta: {}, awaiting: {}, skipped: {}, past: {}, exams: {} };`, browser, false);
@@ -794,6 +931,7 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch }) {
   it("switches features off and on, hiding their tasks and keeping them", async () => {
     const flip = (k) => page.click(`[data-feature=${k}]`);
     const before = (await data()).items;
+    await at("#settings");
     await flip("idleon");
     await until("no Idleon tab", async () => !(await page.locator(".tab[data-tab=idleon]").count()));
     await flip("courses");
@@ -815,7 +953,7 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch }) {
     await at("#settings");
     for (const k of ["idleon", "courses", "tracker"]) await flip(k);
     for (const k of ["exams", "lectures", "repeat", "subbar", "subtasks"]) { await flip(k); await flip(k); }
-    await until("all back on", async () => Object.entries((await data()).meta.prefs.features).every(([k, on]) => on || ["tplbar", "tpltype", "boardpage"].includes(k)));
+    await until("all back on", async () => Object.entries((await data()).meta.prefs.features).every(([k, on]) => on || ["tplbar", "tpltype", "tagtype", "boardpage"].includes(k)));
     assert.deepStrictEqual((await data()).items, before);
   });
   it("says why it can't connect: no token, a refused one, no network, a wrong or public repo", async () => {
@@ -827,6 +965,8 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch }) {
       await until(what, async () => !(await page.isDisabled("#ghGo")) && (await text("#ghMsg")) && (await text("#ghMsg")) !== was);
       assert.ok(await page.isVisible("#syncOff"), what);
     };
+    for (const n of [1, 2, 3]) await page.click(`[data-page]:not([hidden]) [data-setup="${n}"]`);
+    await until("the form", () => page.isVisible("#ghRepo"));
     await tryIt("no token", "", "data");
     github.refuse = true;
     await tryIt("refused", TOKEN, "data");
@@ -879,6 +1019,7 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch }) {
     camera = await chromium.launch({ channel: "chromium", args: ["--use-fake-device-for-media-stream", "--use-file-for-fake-video-capture=" + film] });
     third = await device({ width: 390, height: 844 }, "", camera);
     await third.goto(base + "#settings");
+    await third.click("[data-page=ask] [data-setup=scan]");
     await third.click("#scanGo");
     await until("told the camera is refused", () => third.locator("#scanMsg.bad").count());
     assert.ok(await third.isVisible("#scanGo"));
@@ -947,12 +1088,172 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch }) {
     await open(JSON.stringify(copy));
     await until("brought back", async () => (await item("old")) && !(await page.locator("#copyMsg.bad").count()));
   });
+  it("shows what each version changed, and undoes one change without the later ones", async () => {
+    const sent = async (what, ok) => { await page.evaluate(() => { location.hash = "#settings"; }); await page.click("#ghNow"); await until(what, ok); };
+    const add = async (title, course) => {
+      await at("");
+      await page.click("#addTask");
+      await page.fill("#ed-title", title);
+      await page.fill("#ed-course", course);
+      await page.selectOption("#ed-place", "other");
+      await save();
+      await until("the task", () => itemNamed(title));
+      await sent("sent", () => Object.values(github.tasks("items")).some((i) => i.title === title));
+      return (await itemNamed(title))[0];
+    };
+    const id = await add("ללמוד לבוחן", "Physics");
+    await at("");
+    await tab("other");
+    await page.click(`[data-ed='${id}']`);
+    await page.fill("#ed-date", "2027-01-09");
+    await save();
+    await sent("the date sent", () => github.tasks("items")[id].due === "2027-01-09");
+    await at("");
+    await page.click(`[data-ed='${id}']`);
+    await page.fill("#ed-note", "Chapter 4");
+    await save();
+    await sent("the note sent", () => github.tasks("items")[id].note === "Chapter 4");
+    await page.click("a[href='#history']");
+    const rows = page.locator("#hisList .li"), undoOf = (kind) => page.locator(`#hisList [data-undo=${kind}]`).first();
+    await until("the changes", async () => (await rows.count()) > 3);
+    assert.match(await rows.first().textContent(), /ללמוד לבוחן/);
+    await note(page);
+    if (process.env.PICTURES) await page.screenshot({ path: path.join(process.env.PICTURES, name + "-history.png") });
+    await undoOf("date").click();
+    await until("the date gone", async () => !(await item(id)).due);
+    assert.strictEqual((await item(id)).note, "Chapter 4");
+    await undo();
+    await until("the date back", async () => (await item(id)).due === "2027-01-09");
+    await undoOf("added").click();
+    await until("the task gone", async () => !(await item(id)) && (await data()).skipped[id]);
+    await undoOf("edited").click();
+    assert.ok(await text("#toastT"));
+    assert.ok(!(await item(id)), "undoing an edit brought a removed task back");
+    await at("#settings");
+    await page.click("a[href='#history']");
+    await until("the removal listed", () => page.locator("#hisList [data-undo=removed]").count());
+    await undoOf("removed").click();
+    await until("the task back", async () => (await item(id)) && !(await data()).skipped[id]);
+  });
+  it("finds a change by text, board, type, course and day", async () => {
+    const rows = page.locator("#hisList .li"), every = await rows.count();
+    const fewer = (what) => until(what, async () => (await rows.count()) > 0 && (await rows.count()) < every);
+    assert.ok(await page.isVisible("#hisFind"), "the search bar is always there");
+    assert.ok(!(await page.isVisible("#hisBoard")), "the other filters wait behind Advanced Filter");
+    if (process.env.PICTURES) await page.screenshot({ path: path.join(process.env.PICTURES, name + "-history-closed.png") });
+    await page.fill("#hisFind", "לבוחן");
+    await fewer("found by its text");
+    await page.click("#hisFilt");
+    await page.selectOption("#hisBoard", "other");
+    await page.selectOption("#hisCourse", "Physics");
+    await fewer("found by all of them");
+    await note(page);
+    if (process.env.PICTURES) await page.screenshot({ path: path.join(process.env.PICTURES, name + "-history-filter.png") });
+    await page.selectOption("#hisBoard", "university");
+    await until("nothing there", async () => !(await rows.count()) && (await text("#hisMsg")));
+    await page.click("#hisClear");
+    await until("all again", async () => (await rows.count()) >= every);
+    await page.selectOption("#hisTag", "assignment");
+    await fewer("found by a tag");
+    await page.click("#hisClear");
+    await page.fill("#hisDay", "2026-12-28");
+    await until("nothing that day", async () => !(await rows.count()) && (await text("#hisMsg")));
+    await page.fill("#hisDay", "2026-12-29");
+    await until("that day's", async () => (await rows.count()) > 0);
+    await page.click("#hisClear");
+    await page.click("#hisFilt");
+  });
+  it("goes back to before a day on the second press, and says so when offline", async () => {
+    const was = (await data()).items;
+    // Every version so far is from one day, so there's nothing before it.
+    await page.locator("#hisList [data-before]").first().click();
+    await until("told there's none", () => page.isVisible("#toast"));
+    assert.deepStrictEqual((await data()).items, was);
+    // A day later there is, once everything from today is sent.
+    await at("#settings");
+    await page.click("#ghNow");
+    await until("sent", async () => JSON.stringify(Object.keys(github.tasks("items")).sort()) === JSON.stringify(Object.keys(was).sort()) && / ok/.test(await mode()));
+    const now = github.now;
+    github.now = () => new Date(now().getTime() + 864e5);
+    await at("");
+    await page.click("#addTask");
+    await page.fill("#ed-title", "Tomorrow's task");
+    await save();
+    await at("#settings");
+    await page.click("#ghNow");
+    await until("sent", () => Object.values(github.tasks("items")).some((i) => i.title === "Tomorrow's task"));
+    await page.click("a[href='#history']");
+    const go = page.locator("#hisList [data-before='2026-12-30']");
+    await go.click();
+    await until("asked again", async () => /1/.test(await go.textContent()) || /אחת/.test(await go.textContent()));
+    assert.ok(await itemNamed("Tomorrow's task"));
+    await go.click();
+    await until("back", async () => !(await itemNamed("Tomorrow's task")));
+    assert.deepStrictEqual((await data()).items, was);
+    github.now = now;
+  });
+  it("reads older versions a page at a time, and further back for a search", async () => {
+    const id = Object.keys(github.tasks("items"))[0], items = github.tasks("items");
+    for (let n = 0; n < 24; n++) github.push("tasks/items.json", JSON.stringify({ ...items, [id]: { ...items[id], note: "note " + n } }));
+    github.push("tasks/items.json", JSON.stringify(items));
+    await at("#settings");
+    await page.click("a[href='#history']");
+    const rows = page.locator("#hisList .li");
+    await until("the first page", () => page.isVisible("#hisMore"));
+    const first = await rows.count();
+    await note(page);
+    await page.click("#hisMore");
+    await until("more", async () => (await rows.count()) > first);
+    await at("#settings");
+    await at("#history");
+    await until("the first page again", () => page.isVisible("#hisMore"));
+    await page.click("#hisFilt");
+    await page.fill("#hisFind", "לבוחן");
+    await until("found further back", async () => (await rows.count()) > 1);
+    await page.click("#hisClear");
+    await page.click("#hisFilt");
+  });
+  it("says so when it can't reach the earlier versions", async () => {
+    github.online = false;
+    await at("#settings");
+    await at("#history");
+    await until("told it's offline", () => page.locator("#hisMsg.bad").count());
+    github.online = true;
+    await at("#settings");
+    await page.click("#ghNow");
+    await until("synced", async () => / ok/.test(await mode()));
+  });
+  it("writes a problem report that can be edited, copied and posted, with no token in it", async () => {
+    await page.evaluate((k) => window.Keel.errlog.note("test", "It broke with " + k), TOKEN);
+    await page.click("a[href='#report']");
+    const box = () => page.inputValue("#repText");
+    await until("the report", async () => /It broke with github_pat_…/.test(await box()));
+    assert.ok(!(await box()).includes(TOKEN));
+    assert.match(await box(), /Sync: synced/);
+    await page.locator("#repText").fill((await box()).replace("What happened: ", "What happened: הכפתור לא עובד"));
+    await at("#settings");
+    await at("#report");
+    assert.match(await box(), /הכפתור/, "what was typed is gone");
+    await page.click("#repCopy");
+    await until("copied", () => text("#repMsg"));
+    assert.strictEqual(await page.evaluate(() => navigator.clipboard.readText()), await box());
+    await page.evaluate(() => { window.open = (url) => { window.opened = url; }; });
+    await page.click("#repPost");
+    const url = new URL(await page.evaluate(() => window.opened));
+    assert.strictEqual(url.origin + url.pathname, "https://github.com/omri-ehud/task-center/issues/new");
+    assert.strictEqual(url.searchParams.get("title"), "הכפתור לא עובד");
+    assert.match(url.searchParams.get("body"), /```\nTask Center [\s\S]*It broke/);
+    await page.click("#repReset");
+    await until("written again", async () => !/הכפתור/.test(await box()));
+    await page.click("#report .back");
+    await until("Settings again", () => page.isVisible("#settings"));
+  });
   it("disconnects on the second press, forgets the token and keeps the tasks", async () => {
     await page.click("#ghOff");
     assert.ok(await page.isVisible("#syncOn"));
     await page.click("#ghOff");
     await until("disconnected", () => page.isVisible("#syncOff"));
-    assert.ok(!(await page.evaluate(() => JSON.stringify(localStorage))).includes("github_"));
+    assert.ok(!(await page.evaluate(() => JSON.stringify(localStorage))).includes(TOKEN));
     assert.ok(await item("old"));
   });
   it("changes language", async () => {
@@ -1127,9 +1428,12 @@ async function reload(browser, base) {
       const start = Date.now();
       await page.reload();
       await page.waitForSelector("#list .row");
+      // A busy computer can film the first frame a while after the tasks are there.
+      const filmed = () => film.filter((f) => f.at > start);
+      for (let n = 0; n < 100 && !filmed().length; n++) await page.waitForTimeout(100);
       await page.waitForTimeout(300);
       await cdp.send("Page.stopScreencast");
-      const after = film.filter((f) => f.at > start);
+      const after = filmed();
       assert.ok(held && after.length, "nothing was held back or filmed");
       assert.deepStrictEqual(await shown(), [full], "a frame showed an unfinished page");
       const note = await page.evaluate(() => sessionStorage.getItem("noted"));

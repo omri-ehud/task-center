@@ -9,7 +9,7 @@
   window.TaskCenter = window.TaskCenter || {};
   window.TaskCenter.startTasks = startTasks;
 
-  function startTasks({ i18n, motion, store: db }) {
+  function startTasks({ i18n, motion, store: db, expect }) {
     const { $, say } = window.TaskCenter.dom;
     const { repeat, createWeek, quickAdd, createTemplates, createBoards, createTags } = window.TaskCenter;
     const LOC = i18n.lang === "he" ? "he-IL" : "en-GB";
@@ -264,7 +264,10 @@
       leave: tags.leave,
       tasksIn: (k) => stored.filter((i) => tabOf(i) === k),
       move: (its, to) => moveTasks(its, to),
-      remove: async (its) => undoAll(await each(its, (i) => takeOut(i.id))),
+      async remove(its) {
+        expect(its.length);
+        return undoAll(await each(its, (i) => takeOut(i.id)));
+      },
       // A board added in Settings doesn't take the person out of there.
       open: (k) => !$("list").hidden && showTab(k),
       toast,
@@ -360,8 +363,8 @@
         prio: i18n.t("Priority"),
         date: i18n.t("Date"),
         time: i18n.t("Time of day"),
-        course: i18n.t("Course"),
-        type: i18n.t("Type"),
+        course: i18n.t("Category"),
+        type: i18n.t("Tag"),
       },
       SORTKEY = "task-center-sort";
     let sA = "date",
@@ -972,17 +975,17 @@
       }
       const h = location.hash;
       const t = h === "#tracker" && isOn("tracker"),
-        set = h === "#settings";
+        page = ["#settings", "#history", "#report"].find((p) => p === h);
       const m = h.match(/^#exam\/(.+)$/);
       curExam = m ? decodeURIComponent(m[1]) : null;
       $("tracker").hidden = !t;
       $("exampage").hidden = !curExam;
-      $("settings").hidden = !set;
-      for (const id of ["hdr", "tabs", "bar", "tools", "startBox", "quick", "list", "foot"]) $(id).hidden = t || set || !!curExam;
-      if (t || set || curExam) window.scrollTo(0, 0);
+      for (const id of ["settings", "history", "report"]) $(id).hidden = page !== "#" + id;
+      for (const id of ["hdr", "tabs", "bar", "tools", "startBox", "quick", "list", "foot"]) $(id).hidden = t || !!page || !!curExam;
+      if (t || page || curExam) window.scrollTo(0, 0);
       if (t) renderTracker();
       if (curExam) renderExam();
-      if (!t && !set && !curExam) render();
+      if (!t && !page && !curExam) render();
       if (ed) {
         place();
         pens();
@@ -1368,7 +1371,7 @@ ${k === "weekly" ? edF("scope", i18n.t("Apply changes to"), edS("scope", "week",
     }
     function addTag() {
       const f = ed.node.querySelector("#tg-text"),
-        n = tags.nameOf(f.value, [...tags.offered(edBoardKey(), "tags"), ...tagList()], "tags");
+        n = tags.matchName(f.value, [...tags.offered(edBoardKey(), "tags"), ...tagList()], "tags");
       setTags(n ? [...tagList(), n] : tagList(), !!n);
       (ed.node.querySelector("#tg-text") || ed.node.querySelector("[data-tgnew]")).focus();
     }
@@ -2015,6 +2018,71 @@ ${k === "weekly" ? edF("scope", i18n.t("Apply changes to"), edS("scope", "week",
         if (ch.has("repeat") && tk) await db.doc("ticks/" + id).set(tk);
       });
     }
+    const evIds = (doc) => (Array.isArray(doc.sittings) ? doc.sittings : []).map((s) => s.eventId).filter(Boolean);
+    // What a removed task leaves in `skipped`, so a run doesn't offer it again.
+    const skipOf = (doc, title) => ({
+      course: doc.course || "",
+      type: doc.type || "",
+      title,
+      url: doc.url || "",
+      due: doc.due || "",
+      skipped: iso(new Date()),
+      reason: "removed from page",
+      eventId: doc.eventId || null,
+      ...(evIds(doc).length ? { eventIds: evIds(doc) } : {}),
+    });
+    // How a stored task shows, for the Earlier versions page. A board that's gone still groups its tasks.
+    function about(id, doc) {
+      const i = eff({ id, ...doc }),
+        board = boards.stored(i.tab);
+      return {
+        title: isExam(i) ? exName(i) + ", " + i18n.t("Exam") : i.title || id,
+        course: i.course || "",
+        due: i.due || "",
+        note: i.note || "",
+        tags: kindsOf(i).map((t) => [t, TNAME[t] || t]),
+        board,
+        boardName: (boards.get(board) || { name: i18n.t("A removed board") }).name,
+      };
+    }
+    // Puts tasks as `to` says, { id: { item, tick } }, either left out when it's not there, with an Undo. A task that goes is
+    // skipped and one that comes back isn't, as when they're removed and undone by hand. goes(n) hears how many are about to
+    // go, before each write, so sync doesn't ask about them.
+    async function putBack(to, said, goes) {
+      const { same } = window.TaskCenter.merge;
+      const now = db.all(),
+        was = [],
+        next = [];
+      const put = (list, c, id, v) => list.push([c, id, v]);
+      for (const id of Object.keys(to)) {
+        const old = now.items[id];
+        let { item, tick } = to[id];
+        if (old && item) {
+          const p = {};
+          for (const k of new Set([...Object.keys(old), ...Object.keys(item)])) if (k !== "calPending" && !same(old[k], item[k])) p[k] = item[k];
+          item = patched(old, markCal(id, old, p, isExam(old) ? "exam" : "own"));
+        }
+        for (const [c, v] of [["items", item], ["ticks", tick]])
+          if (!same(now[c][id], v)) {
+            put(was, c, id, now[c][id]);
+            put(next, c, id, v);
+          }
+        if (!old !== !item && !((item || old).type === "prep")) {
+          put(was, "skipped", id, now.skipped[id]);
+          put(next, "skipped", id, item ? undefined : skipOf(old, about(id, old).title));
+        }
+      }
+      const write = async (list) => {
+        goes(list.filter(([c, , v]) => c !== "ticks" && v === undefined).length);
+        for (const [c, id, v] of list) await (v === undefined ? db.doc(c + "/" + id).delete() : db.doc(c + "/" + id).set(v));
+      };
+      try {
+        await write(next);
+      } catch (e) {
+        return toast(i18n.t("That didn't save. Try again."));
+      }
+      toast(said, () => write(was));
+    }
     // Runs a change on each task, and gives back what undoes them all.
     async function each(its, change) {
       const undos = [];
@@ -2041,19 +2109,8 @@ ${k === "weekly" ? edF("scope", i18n.t("Apply changes to"), edS("scope", "week",
       const doc = { ...raw.data() },
         tk = tickDocs[id],
         prep = isPrep(it);
-      const evs = (Array.isArray(doc.sittings) ? doc.sittings : []).map((s) => s.eventId).filter(Boolean);
-      if (!prep)
-        await db.doc("skipped/" + id).set({
-          course: doc.course || "",
-          type: doc.type || "",
-          title: it.title || id,
-          url: doc.url || "",
-          due: doc.due || "",
-          skipped: iso(new Date()),
-          reason: "removed from page",
-          eventId: doc.eventId || null,
-          ...(evs.length ? { eventIds: evs } : {}),
-        });
+      const evs = evIds(doc);
+      if (!prep) await db.doc("skipped/" + id).set(skipOf(doc, it.title || id));
       await db.doc("items/" + id).delete();
       if (tk) await db.doc("ticks/" + id).delete();
       return async () => {
@@ -2309,6 +2366,6 @@ ${k === "weekly" ? edF("scope", i18n.t("Apply changes to"), edS("scope", "week",
       calm(paint)();
     });
     // Today, Week and the boards, for the history page: `view` marks the first two, which hold no tasks of their own.
-    return { toast, tabs: () => [...boards.views(), ...boards.list()], boardRows: boards.rows, features };
+    return { toast, tabs: () => [...boards.views(), ...boards.list()], boardRows: boards.rows, features, about, putBack, locale: LOC };
   }
 })();

@@ -1447,11 +1447,51 @@ button.tbtn {
 }
 
 /* Settings, and what the tracker and exam pages needed without style attributes */
-#settings {
+#settings,
+.page {
   padding: 0 0 60px;
 }
-#settings[hidden] {
+.page .hint {
+  font-size: 13px;
+  color: var(--mut);
+}
+.page .eq {
+  margin-top: 12px;
+}
+a.act {
+  display: inline-flex;
+  align-items: center;
+  text-decoration: none;
+}
+#hisFilters {
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  max-width: 760px;
+}
+#hisFilt {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+}
+#hisFilt[aria-expanded="true"] .ic {
+  transform: rotate(90deg);
+}
+#hisFilters[hidden] {
   display: none;
+}
+#hisList .xsh {
+  align-items: center;
+  margin-top: 26px;
+}
+#hisList .li {
+  flex-wrap: nowrap;
+}
+#hisList .li .act {
+  flex: none;
+}
+#repText {
+  resize: vertical;
+  font-size: 15px;
 }
 #settings p {
   margin: 8px 0;
@@ -1460,6 +1500,10 @@ button.tbtn {
   display: grid;
   gap: 12px;
   margin-top: 10px;
+}
+.stack[hidden],
+.stack label[hidden] {
+  display: none;
 }
 .stack label {
   display: grid;
@@ -1471,6 +1515,7 @@ button.tbtn {
 .stack select,
 #boardBox input[type="text"],
 #boardBox select,
+.stack textarea,
 #shareLink {
   font: inherit;
   font-size: 16px;
@@ -1482,23 +1527,105 @@ button.tbtn {
   background: var(--bg);
   color: var(--ink);
 }
-.steps {
-  margin: 8px 0;
-  padding-inline-start: 22px;
+/* Setting sync up, a page at a time (settings.js). */
+#syncOff {
+  overflow-x: clip;
 }
-.steps li a {
+.card .setup h3 {
+  font-size: 18px;
+}
+.setup h3:focus {
+  outline: none;
+}
+.setup .act {
+  min-height: 48px;
+}
+.setup a.act {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
+}
+.setup .eq .act {
+  flex: 1;
+}
+.choice {
+  display: block;
+  width: 100%;
+  margin-top: 10px;
+  padding: 14px;
+  text-align: start;
+  font: inherit;
+  color: var(--ink);
+  background: var(--bg);
+  border: 1px solid var(--field);
+  border-radius: 12px;
+  cursor: pointer;
+}
+.choice b,
+.choice span {
   display: block;
 }
-.steps li {
-  margin: 6px 0;
+.choice span {
+  margin-top: 2px;
+  font-size: 14px;
+  color: var(--mut);
+}
+.bars {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  margin: 16px 0;
+}
+.bars[hidden] {
+  display: none;
+}
+.bars i {
+  height: 5px;
+  border-radius: 3px;
+  background: var(--line);
+}
+.bars .on {
+  background: var(--brand);
+}
+.pick {
+  margin: 12px 0;
+  padding: 2px 12px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  font-size: 14px;
+}
+.pick div {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  padding: 8px 0;
+}
+.pick div + div {
+  border-top: 1px solid var(--line);
+}
+.pick dt {
+  color: var(--mut);
+}
+.pick dd {
+  margin: 0;
+  font-weight: 600;
 }
 .card a {
   color: inherit;
 }
+.facts {
+  margin: 8px 0 0;
+  padding-inline-start: 20px;
+  display: grid;
+  gap: 8px;
+}
 .card .eq {
   margin-top: 10px;
 }
-.card .act {
+.card .act,
+.page .act {
   min-height: 44px;
 }
 .warnbox {
@@ -1769,7 +1896,7 @@ body:not([data-tab="today"]) .start {
   font-size: 14px;
   color: var(--mut);
 }
-.step .act {
+.step .eq {
   margin-top: 10px;
 }
 .step.done b {
