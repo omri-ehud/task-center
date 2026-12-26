@@ -133,7 +133,7 @@ function watchControls() {
     if (el.closest("#update")) return null;
     for (const k of ["ea", "s", "sf", "k", "restore", "q", "wk", "wl", "setup", "bd"]) if (el.dataset[k]) return k + "=" + el.dataset[k];
     for (const k of ["ask", "do", "cancel"]) if (el.dataset[k]) return k + "=" + el.dataset[k].split(":")[0];
-    for (const k of ["ed", "p", "id", "pe", "score", "tab", "unskip", "rmprep", "undo", "before", "found", "feature", "subs", "sub", "day", "ic", "tpl", "tpled", "tplnew", "tplmode", "board", "tg", "tgnew", "tgadd", "hintgo", "th", "hintrm"]) if (el.dataset[k] !== undefined) return k;
+    for (const k of ["ed", "p", "id", "pe", "score", "tab", "unskip", "rmprep", "undo", "before", "found", "feature", "subs", "sub", "day", "ic", "tpl", "tpled", "tplnew", "tplmode", "board", "tg", "tgnew", "tgadd", "hintgo", "th", "hintrm", "askt", "askq"]) if (el.dataset[k] !== undefined) return k;
     if (el.id) return "#" + el.id;
     if (el.closest(".edf") && el.type === "submit") return "save task";
     if (el.closest("#boardBox") && el.type === "submit") return "save board";
@@ -445,6 +445,108 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
       await page.click("[data-ea=cancel]");
       await until("the form gone", async () => !(await page.locator(".edf").count()));
     }
+  });
+  it("asks Claude from the top, a task and Today, and keeps question templates", async () => {
+    const SWITCHES = ["asktop", "asktask", "askbar", "addlink"], open = () => page.locator("#askBox[open]").count();
+    const kept = async () => Object.values(((await data()).meta.prefs || {}).asks || {});
+    const sent = async () => new URL(await page.getAttribute("#askGo", "href"));
+    await tab("today");
+    assert.ok((await page.isHidden("#askTop")) && (await page.isHidden("#askWrap")) && !(await page.locator("[data-askt]").count()), "off until switched on");
+    await at("#settings/features");
+    for (const k of SWITCHES) await page.click(`[data-feature=${k}]`);
+    await at("");
+    await page.click("#askTop");
+    assert.ok(await page.isDisabled("#askSave"), "nothing to save yet");
+    // Typing opens the list, and it says so when nothing fits.
+    await page.fill("#askQ", "zebra");
+    assert.ok((await page.isVisible("#askList .hint")) && !(await page.locator("[data-askpick]").count()));
+    assert.ok(await page.isEnabled("#askSave"));
+    await page.press("#askQ", "Escape");
+    assert.ok((await page.isHidden("#askList")) && (await open()), "Escape closes the list first");
+    await page.fill("#askQ", "");
+    await page.click("#askMore");
+    const all = await page.locator("[data-askpick]").count();
+    assert.strictEqual(all, 4);
+    const day = await text("[data-askpick=day]");
+    await page.click("[data-askpick=day]");
+    assert.strictEqual(await page.inputValue("#askQ"), day);
+    assert.ok((await page.inputValue("#askM")) && (await page.isDisabled("#askSave")), "an unchanged template");
+    // The link holds exactly what's shown.
+    const url = await sent();
+    assert.strictEqual(url.origin + url.pathname, "https://claude.ai/new");
+    assert.strictEqual(url.searchParams.get("q"), (await Promise.all(["#askQ", "#askM", "#askT"].map((x) => page.inputValue(x)))).join("\n\n"));
+    assert.ok((await page.inputValue("#askT")).includes("Lab report 1") && (await page.inputValue("#askT")).includes("#add?title="));
+    await page.fill("#askT", "Only this & that");
+    assert.ok((await sent()).searchParams.get("q").endsWith("\n\nOnly this & that"));
+    // A changed message updates that template; Undo, then a new question makes a new one.
+    await page.fill("#askM", "Leave an hour for lunch");
+    await page.click("#askSave");
+    await until("updated", async () => (await kept()).length === 1 && (await kept())[0].m === "Leave an hour for lunch");
+    await until("grey again", () => page.isDisabled("#askSave"));
+    await page.click("#askUndo");
+    await until("undone", async () => !(await kept()).length);
+    await page.fill("#askQ", "מה עם <b>מחר</b>?");
+    await page.click("#askSave");
+    await until("a new template", async () => (await kept()).some((a) => a.q === "מה עם <b>מחר</b>?" && a.m === "Leave an hour for lunch"));
+    // Picking one over a message written here can be undone.
+    await page.fill("#askM", "mine");
+    await page.fill("#askQ", day.slice(0, 4));
+    await page.press("#askQ", "ArrowDown");
+    await page.press("#askQ", "Enter");
+    assert.notStrictEqual(await page.inputValue("#askM"), "mine");
+    await page.click("#askUndo");
+    assert.strictEqual(await page.inputValue("#askM"), "mine");
+    await page.fill("#askQ", "מה עם <b>מחר</b>?");
+    await page.click("#askGone");
+    await until("removed", async () => !(await kept()).length);
+    await page.click("#askCopy");
+    await until("copied or told why not", () => text("#askMsg"));
+    await page.click("#askClose");
+    assert.ok(!(await open()));
+    // From one task, with only that task, and its own templates.
+    await page.click("[data-askt=o1]");
+    const one = await page.inputValue("#askT");
+    assert.ok(one.includes("electricity") && !one.includes("Lab report 1"));
+    await page.click("#askMore");
+    assert.strictEqual(await page.locator("[data-askpick]").count(), 3);
+    await page.click("[data-askpick=split]");
+    await page.click("#askClose");
+    // From Today's bar: typed, and a ready one.
+    await page.fill("#askText", "Is it a busy week?");
+    await page.click("#askBar [type=submit]");
+    assert.strictEqual(await page.inputValue("#askQ"), "Is it a busy week?");
+    await page.click("#askClose");
+    await page.click("[data-askq] >> nth=0");
+    assert.ok((await page.inputValue("#askM")) && (await page.isDisabled("#askSave")));
+    await page.click("#askClose");
+  });
+  it("fills the add form from a link, never adds by itself, and does nothing when that's off", async () => {
+    const link = (q) => at("#add?" + q), n = async () => Object.keys((await data()).items).length, before = await n();
+    await link("title=" + encodeURIComponent("Dentist <img src=x>") + "&date=2027-01-05&time=10:30&category=Health&board=other&tag=Errand&priority=2&note=" + encodeURIComponent("Bring the form") + "&link=https%3A%2F%2Fexample.com");
+    await until("the form", () => page.isVisible(".edf .says"));
+    for (const [k, v] of Object.entries({ title: "Dentist <img src=x>", date: "2027-01-05", time: "10:30", course: "Health", place: "other", note: "Bring the form", url: "https://example.com" })) assert.strictEqual(await page.inputValue("#ed-" + k), v, k);
+    assert.strictEqual(await page.getAttribute(".epr [data-p='2']", "aria-pressed"), "true");
+    assert.ok(!(await page.evaluate(() => location.hash)) && (await n()) === before, "only filled in");
+    // Another link doesn't replace a form that's open.
+    await link("title=Other");
+    await page.waitForTimeout(100);
+    assert.strictEqual(await page.inputValue("#ed-title"), "Dentist <img src=x>");
+    await save();
+    await until("added", async () => (await n()) === before + 1);
+    await until("the form gone", async () => !(await page.locator(".edf").count()));
+    await link("title=X&date=2027-02-31");
+    await until("says what it left out", async () => (await text(".says")).length > 60);
+    assert.strictEqual(await page.inputValue("#ed-date"), "");
+    await page.click("[data-ea=cancel]");
+    await until("the form gone", async () => !(await page.locator(".edf").count()));
+    await at("#settings/features");
+    for (const k of ["asktop", "asktask", "askbar", "addlink"]) await page.click(`[data-feature=${k}]`);
+    await at("");
+    await link("title=Dentist");
+    await until("says links are off", () => page.isVisible("#linkOff"));
+    assert.strictEqual(await page.locator(".edf").count(), 0);
+    await page.click("#linkClose");
+    assert.ok(await page.isHidden("#linkOff"));
   });
   it("repeats a task: a tick moves it on, and undo brings it back", async () => {
     await page.click("[data-ed=o1]");
@@ -1384,7 +1486,7 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
     await at("#settings/features");
     for (const k of ["idleon", "courses", "tracker"]) await flip(k);
     for (const k of ["exams", "lectures", "repeat", "subbar", "subtasks"]) { await flip(k); await flip(k); }
-    await until("all back on", async () => Object.entries((await data()).meta.prefs.features).every(([k, on]) => on || ["tplbar", "tpltype", "tagtype", "boardpage"].includes(k)));
+    await until("all back on", async () => Object.entries((await data()).meta.prefs.features).every(([k, on]) => on || ["tplbar", "tpltype", "tagtype", "boardpage", "asktop", "asktask", "askbar", "addlink"].includes(k)));
     assert.deepStrictEqual((await data()).items, before);
   });
   it("says why it can't connect: no token, a refused one, no network, a wrong or public repo", async () => {
@@ -2033,10 +2135,19 @@ async function moving(browser, base, { name, viewport, lang, touch, android }) {
 
     step = "a tick is saved before its move ends, and leaves nothing behind";
     const before = await ticks();
+    // Looked at in the page, at the first moment a row moves: a phone's tap arrives later than the press.
+    await page.evaluate(() => {
+      window.firstMove = null;
+      const look = () => {
+        const moving = document.getAnimations().some((a) => a.effect.target.matches(".ghost, #list .row"));
+        if (moving) window.firstMove = Object.keys(JSON.parse(localStorage.getItem("task-center.data")).ticks).length;
+        else requestAnimationFrame(look);
+      };
+      look();
+    });
     await press("#list .row:not(.done) input[data-id]:enabled");
-    const now = await page.evaluate(() => document.getAnimations().length);
-    assert.strictEqual(await ticks(), before + 1);
-    assert.ok(now, "nothing moved");
+    await page.waitForFunction(() => window.firstMove !== null);
+    assert.strictEqual(await page.evaluate(() => window.firstMove), before + 1);
     await still();
     await page.waitForSelector(".ghost", { state: "detached" });
 

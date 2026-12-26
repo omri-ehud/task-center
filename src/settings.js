@@ -222,7 +222,14 @@
           savePrefs({ features: { ...now, [f.key]: on.checked } });
         });
         name.textContent = f.name;
-        row.append(name, on);
+        const words = document.createElement("span");
+        words.append(name);
+        if (f.note) {
+          const note = document.createElement("small");
+          note.textContent = f.note;
+          words.append(note);
+        }
+        row.append(words, on);
         return row;
       }));
       if (at) box.querySelector(`[data-feature="${at}"]`).focus();

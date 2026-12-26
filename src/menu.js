@@ -5,7 +5,7 @@
 (function () {
   function startMenus({ motion, place }) {
     let menu = null, from = null, top = 0; // top: where the select was when its menu opened
-    const pick = (e) => (e.target instanceof HTMLSelectElement && !e.target.disabled && !e.target.multiple ? e.target : null);
+    const aSelect = (e) => (e.target instanceof HTMLSelectElement && !e.target.disabled && !e.target.multiple ? e.target : null);
 
     function shutMenu(back) {
       if (!menu) return;
@@ -61,15 +61,15 @@
       wasOpen = from;
       if (menu && !menu.contains(e.target)) shutMenu();
     }, true);
-    document.addEventListener("mousedown", (e) => { if (pick(e)) e.preventDefault(); });
+    document.addEventListener("mousedown", (e) => { if (aSelect(e)) e.preventDefault(); });
     document.addEventListener("click", (e) => {
-      const sel = pick(e);
+      const sel = aSelect(e);
       if (sel && sel !== wasOpen) open(sel);
     });
     let typed = "", typedAt = 0;
     document.addEventListener("keydown", (e) => {
       if (!menu) {
-        const sel = pick(e);
+        const sel = aSelect(e);
         if (!sel || !(e.key === "Enter" || e.key === " " || (e.altKey && e.key === "ArrowDown"))) return;
         e.preventDefault();
         open(sel);

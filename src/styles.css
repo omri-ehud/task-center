@@ -948,9 +948,13 @@ a.excard {
   .row {
     grid-template-columns: 40px minmax(0, 1fr) 44px;
   }
-  .row .pen {
+  .row > .pen,
+  .row > .pens {
     grid-column: 3;
     grid-row: 1;
+  }
+  .row > .pens {
+    flex-direction: column;
   }
   .srt {
     gap: 8px 6px;
@@ -966,7 +970,7 @@ a.excard {
 .row.notopen {
   opacity: 1;
 }
-.row.notopen > :not(.pen) {
+.row.notopen > :not(.pen):not(.pens) {
   opacity: 0.5;
 }
 .edf {
@@ -1798,6 +1802,7 @@ a.act {
 .stack input,
 .stack select,
 #boardBox input[type="text"],
+#askBox textarea,
 #boardBox select,
 .stack textarea,
 #shareLink {
@@ -2328,17 +2333,23 @@ body:not([data-tab="today"]) .start {
   color: var(--brand);
   font-size: 18px;
 }
-#quick {
+#quick,
+#askWrap,
+#linkOff {
   margin-top: 14px;
 }
-#quick[hidden] {
+#quick[hidden],
+#askWrap[hidden],
+#linkOff[hidden] {
   display: none;
 }
-#quickForm {
+#quickForm,
+#askBar {
   display: flex;
   gap: 8px;
 }
-#quickText {
+#quickText,
+#askText {
   flex: 1;
   min-width: 0;
   min-height: 48px;
@@ -2353,7 +2364,8 @@ body:not([data-tab="today"]) .start {
 #quickWhen {
   margin: 4px 0;
 }
-#quickTpls {
+#quickTpls,
+#askChips {
   margin-top: 8px;
   align-items: center;
   flex-wrap: nowrap;
@@ -2695,7 +2707,8 @@ input.sw:checked {
 input.sw:checked::after {
   inset-inline-start: 23px;
 }
-#boardBox {
+#boardBox,
+#askBox {
   width: min(480px, 100% - 32px);
   max-height: 90dvh;
   overflow: auto;
@@ -2705,7 +2718,8 @@ input.sw:checked::after {
   background: var(--bg);
   color: var(--ink);
 }
-#boardBox::backdrop {
+#boardBox::backdrop,
+#askBox::backdrop {
   background: #001e1999;
   transition: opacity var(--spring-control-ms) var(--spring-control-edge);
 }
@@ -2720,14 +2734,17 @@ input.sw:checked::after {
 #hdr .wrap {
   display: flow-root;
 }
-#boardBox h2 {
+#boardBox h2,
+#askBox h2 {
   outline: 0;
   margin-bottom: 14px;
 }
-#boardBox .ef {
+#boardBox .ef,
+#askBox .ef {
   margin-bottom: 12px;
 }
-#boardBox .eq {
+#boardBox .eq,
+#askBox .eq {
   margin-top: 14px;
 }
 .bico {
@@ -2833,7 +2850,8 @@ input.sw:checked::after {
   #boardSet:not([hidden]) + #openTracker {
     display: none;
   }
-  #boardBox {
+  #boardBox,
+  #askBox {
     width: 100%;
     max-width: none;
     margin: auto 0 0;
@@ -3212,6 +3230,117 @@ input.sw:checked::after {
 .taghow small {
   color: var(--mut);
   font-size: 13px;
+}
+
+/* Ask Claude, and links that fill in the add form */
+.pens {
+  display: flex;
+}
+.wl [data-askt] {
+  display: none;
+}
+.askq {
+  position: relative;
+  display: flex;
+  border: 1px solid var(--field);
+  border-radius: 8px;
+  background: var(--bg);
+}
+.askq:focus-within {
+  outline: 2px solid var(--brand);
+  outline-offset: 1px;
+}
+#askBox #askQ {
+  flex: 1;
+  min-width: 0;
+  min-height: 44px;
+  padding: 6px 12px;
+  color: var(--ink);
+  font: inherit;
+  font-size: 16px;
+  border: 0;
+  outline: 0;
+  background: none;
+}
+#askMore {
+  flex: none;
+  width: 46px;
+  border: 0;
+  border-inline-start: 1px solid var(--line);
+  background: none;
+  color: var(--brand);
+  font-size: 20px;
+}
+#askList {
+  position: absolute;
+  z-index: 1;
+  inset-inline: -1px;
+  top: calc(100% + 4px);
+  max-height: 190px;
+  overflow: auto;
+  border: 1px solid var(--field);
+  border-radius: 10px;
+  background: var(--bg);
+}
+#askList [role="option"] {
+  padding: 11px 12px;
+  min-height: 44px;
+  cursor: pointer;
+}
+#askList [role="option"] + [role="option"] {
+  border-top: 1px solid var(--line);
+}
+#askList [role="option"]:hover,
+#askList [aria-selected="true"] {
+  background: var(--card);
+}
+#askList .hint {
+  margin: 0;
+  padding: 11px 12px;
+}
+#askBox .msg {
+  margin: 0;
+}
+#askBox .msg:has(#askMsg:empty) {
+  height: 0;
+  overflow: hidden;
+}
+#askBox .ehint {
+  margin: 0 0 8px;
+}
+#askGone {
+  margin-top: 8px;
+}
+@media (max-width: 700px) {
+  #askBox {
+    padding-inline: 16px;
+  }
+  #askBox .eq {
+    flex-wrap: nowrap;
+    gap: 6px;
+  }
+  #askBox .eq .act {
+    padding-inline: 12px;
+    white-space: nowrap;
+  }
+}
+[dir="rtl"] #askText:placeholder-shown {
+  direction: rtl;
+}
+.linkoff,
+.says {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--card);
+}
+.linkoff {
+  padding: 2px 14px 14px;
+}
+.says {
+  margin: 0 0 14px;
+  padding: 10px 12px;
+  outline: 0;
+  font-size: 14px;
 }
 
 /* Settings (setmenu.js): pages on a phone, and with .over a window over the app */
