@@ -59,9 +59,9 @@ motion; a CSS transition uses its `--spring-*` variables.
 **Used, not only loaded.** `test/browser.js` uses the app in a browser the
 way a person does, in both languages, and fails on any button, field or
 menu that no step used. A new control gets its step in the same change,
-with values as long and awkward as real ones. Every change runs it three
-ways: in Chromium, in WebKit (the engine iPhones use) and in Chrome on a
-virtual Android phone, with taps and the on-screen keyboard. What it can't
+with values as long and awkward as real ones. Every change runs it in
+Chromium and in WebKit (the engine iPhones use), and its update steps in
+Chrome on a virtual Android phone. What it can't
 reach (a real camera, an installed app, an iPhone itself) is said plainly in
 the pull request, and Omri checks it by hand after a big update.
 
