@@ -1,2 +1,0 @@
-### Added
-- Boards: tabs are now boards. Add one from the plus on the bar or in Settings, with its own name and icon, and choose if it has exams, if it's in the bar and if its tasks show in Today and Week. Removing one moves its tasks to another board or deletes them, and you can undo it. With five or more you can switch to one page of tiles. Turn a task on a courses board into an exam, and back, with a switch in its form.
