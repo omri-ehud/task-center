@@ -120,6 +120,12 @@
     } catch (e) {}
     const STUDY = { lecture: i18n.t("Lecture"), recitation: i18n.t("Recitation") };
     const isStudy = (i) => !!STUDY[i.type];
+    // An exam's sittings are kept by their Hebrew letters, which the skills write. English shows A, B, C.
+    const MOEDS = ["א", "ב", "ג", "מ"];
+    const sitName = (m) => {
+      if (i18n.lang === "he" || !MOEDS.includes(m)) return i18n.t("Sitting {m}", { m });
+      return m === "מ" ? "Special sitting" /* en-only: Hebrew returned above */ : i18n.t("Sitting {m}", { m: "ABC"[MOEDS.indexOf(m)] });
+    };
     // Idleon tasks sit in sections by item.cat. A cat that isn't listed here gets a section of its own, named by its text.
     const CATS = { daily: i18n.t("Daily"), weekly: i18n.t("Weekly"), event: i18n.t("Event"), arcade: i18n.t("Arcade") },
       CATEND = { other: i18n.t("Other") };
@@ -323,8 +329,8 @@
       const ss = sits(i),
         nx = nextSit(i),
         pg = exProg(i);
-      const sum = ss.map((s) => `מועד ${s.moed} ${fmt(sDay(s))}`).join(" · ");
-      return `<a class="excard" href="#exam/${esc(i.id)}"><span class="eico" aria-hidden="true">${icon("exam")}</span><div><div class="t" dir="auto">${prTag(i)}${esc(exName(i))}${calTag(i)}</div><div class="m" dir="auto">${sum ? esc(sum) : i18n.t("No dates yet")}</div>${pg ? `<div class="prog">${esc(pg)}</div>` : ""}</div><div class="due">${nx ? `<b>${left(sDay(nx))} ›</b>${i18n.t("next:")} מועד ${esc(nx.moed)}` : !ss.length ? "<b>›</b>" : `<b>${i18n.t("passed")} ›</b>${i18n.t("all sittings over")}`}</div></a>`;
+      const sum = ss.map((s) => `${sitName(s.moed)} ${fmt(sDay(s))}`).join(" · ");
+      return `<a class="excard" href="#exam/${esc(i.id)}"><span class="eico" aria-hidden="true">${icon("exam")}</span><div><div class="t" dir="auto">${prTag(i)}${esc(exName(i))}${calTag(i)}</div><div class="m" dir="auto">${sum ? esc(sum) : i18n.t("No dates yet")}</div>${pg ? `<div class="prog">${esc(pg)}</div>` : ""}</div><div class="due">${nx ? `<b>${left(sDay(nx))} ›</b>${i18n.t("next:")} ${esc(sitName(nx.moed))}` : !ss.length ? "<b>›</b>" : `<b>${i18n.t("passed")} ›</b>${i18n.t("all sittings over")}`}</div></a>`;
     }
     function exSec(ex) {
       const add = hasExams(tab) && (fType === "all" || fType === "exam");
@@ -1017,7 +1023,7 @@
       $("exPen").dataset.ed = x.id;
       $("exPen").hidden = false;
       $("exSub").textContent = nx
-        ? i18n.t("Next sitting: {m}, {w}", { m: "מועד " + nx.moed, w: left(sDay(nx)) })
+        ? i18n.t("Next sitting: {m}, {w}", { m: sitName(nx.moed), w: left(sDay(nx)) })
         : ss.length
           ? i18n.t("All sittings are over")
           : i18n.t("No dates yet");
@@ -1048,7 +1054,7 @@
             const d = sDay(s),
               past = d < new Date(),
               tm = String(s.date).includes("T") ? String(s.date).slice(11, 16) : s.time || "";
-            return `<div class="sit${past ? " past" : ""}"><span class="moed${s === nx ? " next" : ""}" dir="auto">מועד ${esc(s.moed)}</span><span>${esc(d.toLocaleDateString(LOC, { weekday: "short", day: "numeric", month: "short", year: "numeric" }))} · ${tm ? esc(tm) : i18n.t("time not announced")}${s.room ? " · " + esc(s.room) : ""}${s.note ? " · " + esc(s.note) : ""}</span>${s.eventId ? `<a class="lk" target="_blank" rel="noopener" href="${esc(cl(s.eventId))}">${i18n.t("Calendar")}</a>` : usesSkills() ? `<span class="note">${i18n.t("not on calendar")}</span>` : ""}</div>`;
+            return `<div class="sit${past ? " past" : ""}"><span class="moed${s === nx ? " next" : ""}" dir="auto">${esc(sitName(s.moed))}</span><span>${esc(d.toLocaleDateString(LOC, { weekday: "short", day: "numeric", month: "short", year: "numeric" }))} · ${tm ? esc(tm) : i18n.t("time not announced")}${s.room ? " · " + esc(s.room) : ""}${s.note ? " · " + esc(s.note) : ""}</span>${s.eventId ? `<a class="lk" target="_blank" rel="noopener" href="${esc(cl(s.eventId))}">${i18n.t("Calendar")}</a>` : usesSkills() ? `<span class="note">${i18n.t("not on calendar")}</span>` : ""}</div>`;
           })
           .join("") || `<p class="empty">${i18n.t("No dates yet.")}</p>`
       }
@@ -1297,11 +1303,10 @@ ${infRows.length || usesSkills() ? `<div class="xinfo">${infRows.length ? `<dl>$
       `<select id="ed-${k}">${Object.keys(o)
         .map((x) => `<option value="${esc(x)}"${x === v ? " selected" : ""}>${esc(o[x])}</option>`)
         .join("")}</select>`;
-    const MOEDS = ["א", "ב", "ג", "מ"];
     const sitForm = (s, n) => {
       const m = [...new Set([...MOEDS, s.moed].filter(Boolean))],
         t = String(s.date || "").includes("T") ? String(s.date).slice(11, 16) : s.time || "";
-      return `<div class="esit" data-n="${n}"><select data-s="moed" aria-label="${i18n.t("Sitting")}">${m.map((x) => `<option value="${esc(x)}"${x === s.moed ? " selected" : ""}>מועד ${esc(x)}</option>`).join("")}</select><input data-s="room" dir="auto" aria-label="${i18n.t("Room")}" placeholder="${i18n.t("Room")}" value="${esc(s.room || "")}"><button type="button" class="rmx" data-ea="rmsit" aria-label="${i18n.t("Remove this sitting")}">×</button><input data-s="date" type="date" aria-label="${i18n.t("Date")}" value="${esc(String(s.date || "").slice(0, 10))}"><input data-s="time" type="time" aria-label="${i18n.t("Time")}" value="${esc(t)}"></div>`;
+      return `<div class="esit" data-n="${n}"><select data-s="moed" aria-label="${i18n.t("Sitting")}">${m.map((x) => `<option value="${esc(x)}"${x === s.moed ? " selected" : ""}>${esc(sitName(x))}</option>`).join("")}</select><input data-s="room" dir="auto" aria-label="${i18n.t("Room")}" placeholder="${i18n.t("Room")}" value="${esc(s.room || "")}"><button type="button" class="rmx" data-ea="rmsit" aria-label="${i18n.t("Remove this sitting")}">×</button><input data-s="date" type="date" aria-label="${i18n.t("Date")}" value="${esc(String(s.date || "").slice(0, 10))}"><input data-s="time" type="time" aria-label="${i18n.t("Time")}" value="${esc(t)}"></div>`;
     };
     const subForm = (s) =>
       `<div class="esub" data-n="${esc(s.id || "")}"><input data-sf="title" dir="auto" aria-label="${i18n.t("Subtask")}" placeholder="${i18n.t("Subtask")}" value="${esc(s.title || "")}"><button type="button" class="rmx" data-ea="rmsub" aria-label="${i18n.t("Remove this subtask")}">×</button></div>`;
