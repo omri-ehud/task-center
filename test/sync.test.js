@@ -67,9 +67,9 @@ test("a device in use that connects again keeps the settings it made meanwhile",
   await a.set("meta/prefs", { features: { week: false } });
   await a.join();
   await b.set("items/y", { title: "two" });
-  await b.set("meta/prefs", { features: { idleon: false } });
+  await b.set("meta/prefs", { sort: { other: "date" } });
   await b.join();
-  assert.deepStrictEqual([Object.keys(b.store.all().items).sort(), b.store.all().meta.prefs.features], [["x", "y"], { week: false, idleon: false }]);
+  assert.deepStrictEqual([Object.keys(b.store.all().items).sort(), b.store.all().meta.prefs], [["x", "y"], { features: { week: false }, sort: { other: "date" } }]);
 });
 
 test("a list with no settings of its own keeps it that way when a new app joins", async () => {
