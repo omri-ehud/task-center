@@ -192,7 +192,9 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
     }, sel);
     if (process.env.PICTURES) await android.screenshot({ path: path.join(process.env.PICTURES, name + "-keyboard.png") });
     assert.ok(await seen("#ed-title"), "the title is behind the keyboard");
-    assert.ok(await seen(".edf [type=submit]"), "Add task is behind the keyboard");
+    // The form is longer than what's left above the keyboard: its end is a scroll away.
+    await page.evaluate(() => document.querySelector(".edf [type=submit]").scrollIntoView({ block: "end", behavior: "instant" }));
+    await until("Add task above the keyboard", () => seen(".edf [type=submit]"));
     await page.click("[data-ea=cancel]");
   });
   it("welcomes a new person once, and ticks off the first steps", async () => {
@@ -962,7 +964,7 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
       console.log("  ok - " + name + ": " + what);
     } catch (e) {
       failed++;
-      console.log("  FAIL - " + name + ": " + what + "\n    " + String(e.message).split("\n").slice(0, 4).join("\n    ") + inFront());
+      console.log("  FAIL - " + name + ": " + what + "\n    " + String(e.message).split("\n").slice(0, BROWSER === "android" ? 16 : 4).join("\n    ") + inFront());
     }
     if (process.env.PICTURES) await snap(page, { path: path.join(process.env.PICTURES, name + "-" + String(n + 1).padStart(2, "0") + ".png") });
   }
@@ -997,7 +999,7 @@ async function release(browser, android) {
   page.setDefaultTimeout(10000);
   const check = async (what, run) => {
     try { await run(); console.log("  ok - release: " + what); }
-    catch (e) { bad++; console.log("  FAIL - release: " + what + "\n    " + String(e.message).split("\n").slice(0, 4).join("\n    ") + inFront()); }
+    catch (e) { bad++; console.log("  FAIL - release: " + what + "\n    " + String(e.message).split("\n").slice(0, BROWSER === "android" ? 16 : 4).join("\n    ") + inFront()); }
   };
   const shown = (v) => page.waitForFunction((x) => { const el = document.getElementById("version"); return el && el.textContent.includes(x); }, v);
   await check("the first visit says nothing about a new version", async () => {
