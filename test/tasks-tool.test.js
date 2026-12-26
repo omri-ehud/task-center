@@ -119,6 +119,19 @@ test("done ticks a task, moves a repeating one on, and refuses what can't be tic
   assert.deepStrictEqual(h.tasks("ticks"), {});
 });
 
+test("a done that had to wait counts from when it was done, and making it twice changes nothing", async () => {
+  const h = start({ items: {
+    d: { title: "Boss", tab: "idleon", cat: "daily" },
+    r: { title: "Bins", tab: "other", repeat: "weekly", due: "2026-12-21" },
+  } }), from = h.head, at = "2026-12-21T18:00:00.000Z";
+  const ops = [{ op: "done", id: "d", at }, { op: "done", id: "r", at }];
+  await apply(h, ops, from);
+  assert.deepStrictEqual([h.tasks("ticks").d.at, h.tasks("items").r.due, h.tasks("items").r.lastDone], [at, "2026-12-28", "2026-12-21"]);
+  assert.strictEqual((await run(h, "read")).items.find((i) => i.id === "d").done, false, "its day is over");
+  assert.strictEqual((await apply(h, ops, from)).written, false);
+  await assert.rejects(apply(h, [{ op: "done", id: "d", at: "2027-01-01T00:00:00Z" }]), says(/passed/));
+});
+
 test("remove leaves what the app leaves, so it isn't offered again", async () => {
   const h = start({ items: { x: { title: "x", tab: "other", eventId: "e1" } }, ticks: { x: { done: true } } });
   await apply(h, [{ op: "remove", id: "x" }]);

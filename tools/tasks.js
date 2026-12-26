@@ -14,7 +14,8 @@
 // An op is { op, path, data } with `set` (a new doc), `merge` (fields laid over
 // the doc, nested ones too, { "__delete__": true } takes one away) or `delete`;
 // or { op, id } with `done`, `undone` or `remove`, which do what the app's
-// checkbox and Remove do. All of them are written, or none.
+// checkbox and Remove do. `done` can carry `at`, when it was really done, for a
+// change that had to wait. All of them are written, or none.
 //
 // What changed in the repo after `from` is merged as the app does it
 // (merge.js), and there the other side wins: a field the person changed
@@ -174,6 +175,11 @@ function change(docs, op, now) {
   };
   const what = op.op + " " + (op.path || op.id);
   if (["done", "undone", "remove"].includes(op.op)) {
+    if (op.op === "done" && op.at !== undefined) {
+      const at = new Date(op.at);
+      if (typeof op.at !== "string" || !(at <= now)) stop(what + ": at has to be a time that has passed");
+      now = at;
+    }
     const { id } = op, raw = Object.hasOwn(docs.items, id) ? docs.items[id] : stop(what + ": there's no such task");
     const { x, can } = look(docs, id, now);
     if (op.op === "remove") {
