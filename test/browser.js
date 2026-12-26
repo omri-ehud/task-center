@@ -94,6 +94,9 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch }) {
     await page.addInitScript(watchControls);
     // Whether a browser keeps the data is its own choice, so a stand-in says no until it's asked.
     await page.addInitScript(() => {
+      // Stands in for the device's share menu, which this browser may not have.
+      navigator.canShare = () => true;
+      navigator.share = async ({ files: [f] }) => { window.shared = { name: f.name, text: await f.text() }; };
       navigator.storage.persisted = async () => !!localStorage.getItem("kept");
       navigator.storage.persist = async () => { localStorage.setItem("kept", 1 + Number(localStorage.getItem("kept"))); return true; };
     });
@@ -1128,7 +1131,7 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch }) {
     await page.click("#ghNow");
     await until("synced", async () => / ok/.test(await mode()));
   });
-  it("writes a problem report that can be edited, downloaded and posted, with no token in it", async () => {
+  it("writes a problem report that can be edited, shared, downloaded and posted, with no token in it", async () => {
     await page.evaluate((k) => window.Keel.errlog.note("test", "It broke with " + k), TOKEN);
     await page.click("a[href='#report']");
     const box = () => page.inputValue("#repText");
@@ -1147,6 +1150,11 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch }) {
     assert.ok(!/Activity|opened the app/.test(await box()) && /הכפתור/.test(await box()) && /It broke/.test(await box()));
     await page.check("#repLog");
     assert.match(await box(), /הכפתור[\s\S]*It broke[\s\S]*opened the app/);
+    await page.click("#repShare");
+    await until("shared", () => page.evaluate(() => window.shared));
+    const shared = await page.evaluate(() => window.shared);
+    assert.match(shared.name, /^task-center-report-.*\.txt$/);
+    assert.strictEqual(shared.text, await box());
     const [file] = await Promise.all([page.waitForEvent("download"), page.click("#repSave")]);
     assert.match(file.suggestedFilename(), /^task-center-report-\d{4}-\d\d-\d\d\.txt$/);
     assert.strictEqual(fs.readFileSync(await file.path(), "utf8"), await box());
@@ -1156,6 +1164,7 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch }) {
     assert.strictEqual(url.origin + url.pathname, "https://github.com/omri-ehud/task-center/issues/new");
     assert.strictEqual(url.searchParams.get("title"), "הכפתור לא עובד");
     assert.match(url.searchParams.get("body"), /```\nTask Center [\s\S]*It broke/);
+    assert.ok(!/Activity|opened the app/.test(url.searchParams.get("body")), "the log went to a public page");
     await page.fill("#repText", "");
     await at("#settings");
     await at("#report");

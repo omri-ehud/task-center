@@ -163,8 +163,9 @@ adds a line here.
   end of addresses; an error can still quote a word from a task, so the
   whole report is shown first and can be edited.
   activity.js's log says which kinds of things and fields changed, and when,
-  but no task's words: posted, it shows when the person used the app. It can
-  be left out with one tick.
+  but no task's words, so it shows when the person used the app. Post on
+  GitHub always leaves it out; it goes only into a report that's shared or
+  downloaded, and one tick leaves it out there too.
 - **Removed tasks stay in the data repo's history.** So does every older
   version of a task.
 - **Two devices changing the same field**: the one that syncs last wins it.

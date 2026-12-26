@@ -1,15 +1,15 @@
 // The "Reporting and Debugging" page (#report, opened from Settings), on
 // window.TaskCenter.startReport. It writes what the app knows about a
 // problem into one box: the version, the device, the errors keel's
-// errlog.js kept and, unless its box is unticked, activity.js's log. Nothing leaves the device until the person downloads it
-// or posts it, and they can change every word of it first.
+// errlog.js kept and, unless its box is unticked, activity.js's log. Nothing leaves the device until the person shares,
+// downloads or posts it, and they can change every word of it first.
 (function () {
   const ISSUES = "https://github.com/omri-ehud/task-center/issues/new";
   const MAX = 6000; // GitHub refuses an address much longer than this
   const START = "Task Center "; // the line the app's own part starts with
 
   // Where Post on GitHub goes: the person's words first, then the app's part
-  // as it is. What doesn't fit is left out from the end, the oldest activity first (`cut`).
+  // as it is. What doesn't fit is left out from the end, the oldest errors first (`cut`).
   function issueUrl(text) {
     const lines = text.trim().split("\n");
     const at = lines.findIndex((l) => l.startsWith(START));
@@ -60,14 +60,25 @@
     // What was typed stays until the app is opened again, or the box is emptied.
     $("repText").addEventListener("input", () => { touched = !!$("repText").value.trim(); });
     $("repLog").addEventListener("change", () => { $("repText").value = logged($("repText").value); });
+    const asFile = () => ({ name: "task-center-report-" + new Date().toLocaleDateString("en-CA") + ".txt", type: "text/plain", text: $("repText").value });
+    const asShare = ({ name, type, text }) => ({ files: [new File([text], name, { type })] });
+    // The device's own share menu, where there is one that takes a file.
+    try { $("repShare").hidden = !navigator.canShare(asShare(asFile())); } catch (e) { /* no share menu here: Download does it */ }
+    $("repShare").addEventListener("click", async () => {
+      say("repMsg", "");
+      try { await navigator.share(asShare(asFile())); }
+      catch (e) { if (e.name !== "AbortError") say("repMsg", t("Sharing didn't work here. Download the report and send the file."), true); }
+    });
     $("repSave").addEventListener("click", () => {
-      download("task-center-report-" + new Date().toLocaleDateString("en-CA") + ".txt", "text/plain", $("repText").value);
+      const { name, type, text } = asFile();
+      download(name, type, text);
       say("repMsg", t("Report downloaded"));
     });
+    // A post is public, so the log never goes with it.
     $("repPost").addEventListener("click", () => {
-      const { url, cut } = issueUrl($("repText").value);
+      const { url, cut } = issueUrl(withActivity($("repText").value, ""));
       window.open(url, "_blank", "noopener");
-      say("repMsg", cut ? t("The report is too long for GitHub's page, so its end was left out. Download it to send all of it.") : "");
+      say("repMsg", cut ? t("The report is too long for GitHub's page, so its end was left out.") : "");
     });
     window.addEventListener("hashchange", openReport);
     openReport();
