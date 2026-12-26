@@ -70,6 +70,13 @@ test("read gives each task as the app shows it, and keeps Moodle's own date besi
   assert.deepStrictEqual(["a", "r", "o", "s"].map((k) => by[k].can), ["tick", "next date", "locked", "submitted"]);
 });
 
+test("the Welcome board's tasks aren't read as the person's, and a removed one isn't kept in skipped", async () => {
+  const h = start({ items: { a: { title: "Bins", tab: "other" }, "w-tick": { title: "Tick this task", tab: "bwelcome", step: "first" }, b: { title: "Mine", tab: "bwelcome" } } });
+  assert.deepStrictEqual((await run(h, "read")).items.map((i) => i.id), ["a", "b"]);
+  await apply(h, [{ op: "remove", id: "w-tick" }], h.head);
+  assert.deepStrictEqual([Object.keys(h.tasks("items")).sort(), Object.keys(h.tasks("skipped") || {})], [["a", "b"], []]);
+});
+
 test("a task added here reaches the app, and one the app adds meanwhile stays", async () => {
   const h = start({ items: {} }), a = device(h);
   await a.join();

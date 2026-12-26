@@ -213,9 +213,10 @@
       light: t("Light"), paper: t("Paper"), ocean: t("Ocean"), blossom: t("Blossom"), lavender: t("Lavender"), lemon: t("Lemon"), contrast: t("High contrast"),
       dark: t("Dark"), black: t("Black"), midnight: t("Midnight"), arcade: t("Arcade"), coffee: t("Coffee"),
     };
+    const themePicture = (n) => `<span class="thp" aria-hidden="true"><span data-theme="${n}">${"<i></i>".repeat(6)}</span></span>`;
     for (const kind of ["light", "dark"])
       $(kind + "Themes").innerHTML = theme.THEMES[kind].map((n) =>
-        `<button type="button" class="th" data-th="${n}"><span class="thp" aria-hidden="true"><span data-theme="${n}">${"<i></i>".repeat(6)}</span></span>${THEME_NAMES[n]}</button>`).join("");
+        `<button type="button" class="th" data-th="${n}">${themePicture(n)}${THEME_NAMES[n]}</button>`).join("");
     function drawThemes() {
       const auto = theme.auto();
       $("themeAuto").checked = auto;
@@ -248,7 +249,7 @@
     window.addEventListener("hashchange", openLink);
     openLink();
     // For the welcome page, whose person said they have it on another device.
-    return { scanPage: () => turnTo("scan") };
+    return { scanPage: () => turnTo("scan"), themePicture, themeName: (n) => THEME_NAMES[n], drawThemes };
   }
 
   window.TaskCenter = window.TaskCenter || {};

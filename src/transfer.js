@@ -17,7 +17,7 @@
     paste: '<path d="M7 5h10v16H7zM10 3h4v4h-4zM10 12h4M10 16h4"/>',
   };
 
-  function startTransfer({ i18n, store, sync, tasks }) {
+  function startTransfer({ i18n, store, sync, tasks, sure }) {
     const { t, tn } = i18n;
     const { formats, xlsx, tidy } = window.TaskCenter;
     const { $, say, el, bdi, download } = window.TaskCenter.dom;
@@ -163,7 +163,7 @@
       }
       $("xCard").replaceChildren(...card);
     }
-    const boardsHere = () => tasks.tabs().filter((b) => !b.view && !b.group);
+    const boardsHere = () => tasks.places().filter((b) => !b.group);
 
     // ---- Out ----
     const fileName = (end) => "task-center-" + new Date().toLocaleDateString("en-CA") + "." + end;
@@ -422,8 +422,10 @@
       sync.now();
       return now;
     }
-    function undoLast() {
+    async function undoLast() {
       const ids = lastOnes(), n = ids.filter(([c]) => c === "items").length;
+      const ok = await sure({ title: tn(n, "This deletes {n} task", "This deletes {n} tasks"), text: t("They're the ones from the last import, with any changes you made to them since."), yes: tn(n, "Delete {n} task", "Delete {n} tasks"), no: t("Keep") });
+      if (!ok) return;
       // A tick given since belongs to a task that goes, so it goes too.
       const its = new Set(ids.filter(([c]) => c === "items").map(([, id]) => id)), ticks = Object.keys(store.all().ticks).filter((id) => its.has(id)).map((id) => ["ticks", id]);
       const all = [...ids.filter(([c]) => c !== "ticks"), ...ticks, ...ids.filter(([c, id]) => c === "ticks" && !its.has(id))], was = without(all);

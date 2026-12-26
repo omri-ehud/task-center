@@ -66,13 +66,6 @@
           <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
         </button>
       </section>
-      <section class="start" id="start" aria-labelledby="startName" hidden>
-        <div class="starth">
-          <h2 id="startName"></h2>
-          <button type="button" class="act" id="startHide" data-t>Hide</button>
-        </div>
-        <ol id="startSteps"></ol>
-      </section>
     </div>
     <div class="wrap" id="quick" hidden>
       <form id="quickForm">
@@ -102,6 +95,7 @@
     <dialog id="boardBox"></dialog>
     <dialog id="shareBox"></dialog>
     <dialog id="askBox"></dialog>
+    <dialog id="sureBox"></dialog>
     <div id="settings" aria-labelledby="setName" hidden>
       <div id="setWin" tabindex="-1">
         <div id="setNav">
@@ -446,8 +440,8 @@
               <div class="card">
                 <p class="hint" data-t>Something wrong? See what the app noted on this device, and send it if you want.</p>
                 <div class="eq"><a class="act" href="#report" data-t>Reporting and Debugging</a></div>
-                <p class="hint" data-t>Want the first steps again? They come back to the Today board.</p>
-                <div class="eq"><button class="act" type="button" id="startShow" data-t>Show Get started</button></div>
+                <p class="hint" data-t>Answer the first questions again. Your choices are marked, and nothing changes until you save.</p>
+                <div class="eq"><button class="act" type="button" id="setAgain" data-t>Set up again</button></div>
               </div>
             </div>
           </section>
@@ -634,26 +628,30 @@
         <div id="exRest"></div>
       </div>
     </div>
-    <div id="welcome" class="welcome" role="dialog" aria-modal="true" aria-labelledby="wName" hidden>
-      <div class="wtop">
-        <div>
-          <img src="icon.svg" alt="" width="56" height="56" />
-          <h1 id="wName">Task Center</h1>
-          <p data-t>Everything you need to do, on your own boards.</p>
+    <div id="welcome" class="welcome" role="dialog" aria-modal="true" aria-label="Task Center" hidden>
+      <div id="wOpen" class="wopen">
+        <div class="wtop">
+          <div>
+            <img src="icon.svg" alt="" width="56" height="56" />
+            <h1>Task Center</h1>
+            <p data-t>Everything you need to do, on your own boards.</p>
+          </div>
+        </div>
+        <div class="wbody">
+          <ul>
+            <li data-t>A few questions set it up for you.</li>
+            <li data-t>Your tasks stay on this device. No account needed.</li>
+            <li data-t>Turn on sync later to see them on every device.</li>
+            <li data-t>It works offline.</li>
+          </ul>
+          <div class="wgo">
+            <button type="button" class="act go" id="wStart" data-t>Set it up for me</button>
+            <button type="button" class="act" id="wConnect" data-t>I already use it on another device</button>
+            <button type="button" class="act" id="wLang"></button>
+          </div>
         </div>
       </div>
-      <div class="wbody">
-        <ul>
-          <li data-t>Your tasks stay on this device. No account needed.</li>
-          <li data-t>Turn on sync later to see them on every device.</li>
-          <li data-t>It works offline.</li>
-        </ul>
-        <div class="wgo">
-          <button type="button" class="act go" id="wStart" data-t>Start with an empty list</button>
-          <button type="button" class="act" id="wConnect" data-t>I already use it on another device</button>
-          <button type="button" class="act" id="wLang"></button>
-        </div>
-      </div>
+      <div id="wAsk" class="wask" hidden></div>
     </div>
     <div id="printed" aria-hidden="true"></div>
     <div id="toast" hidden><span id="toastT" role="status"></span><button type="button" id="undoBtn" data-t>Undo</button></div>
@@ -688,6 +686,7 @@
     <script src="src/askclaude.js?v=0.33.2"></script>
     <script src="src/templates.js?v=0.33.2"></script>
     <script src="src/tags.js?v=0.33.2"></script>
+    <script src="src/lessons.js?v=0.33.2"></script>
     <script src="src/boards.js?v=0.33.2"></script>
     <script src="src/moves.js?v=0.33.2"></script>
     <script src="src/menu.js?v=0.33.2"></script>

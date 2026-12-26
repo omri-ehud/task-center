@@ -135,9 +135,9 @@ const SAMPLE = fs.readFileSync(path.join(__dirname, "fixtures", "sample-tasks.js
 function watchControls() {
   const name = (el) => {
     if (el.closest("#update")) return null;
-    for (const k of ["ea", "s", "sf", "k", "restore", "q", "wk", "wl", "setup", "bd", "sh", "way"]) if (el.dataset[k]) return k + "=" + el.dataset[k];
+    for (const k of ["ea", "s", "sf", "k", "restore", "q", "wk", "wl", "setup", "w", "sure", "lesson", "bd", "sh", "way"]) if (el.dataset[k]) return k + "=" + el.dataset[k];
     for (const k of ["ask", "do", "cancel"]) if (el.dataset[k]) return k + "=" + el.dataset[k].split(":")[0];
-    for (const k of ["ed", "p", "id", "pe", "score", "tab", "sugyes", "sugno", "again", "rmprep", "undo", "before", "found", "feature", "subs", "sub", "day", "ic", "tpl", "tpled", "tplnew", "tplmode", "board", "tg", "tgnew", "tgadd", "hintgo", "th", "hintrm", "xt", "xr", "xs", "xto", "xh", "xc", "xw", "askt", "askq", "set", "who", "base"]) if (el.dataset[k] !== undefined) return k;
+    for (const k of ["ed", "p", "id", "pe", "score", "tab", "sugyes", "sugno", "again", "rmprep", "undo", "before", "found", "feature", "subs", "sub", "day", "ic", "tpl", "tpled", "tplnew", "tplmode", "board", "tg", "tgnew", "tgadd", "hintgo", "th", "hintrm", "xt", "xr", "xs", "xto", "xh", "xc", "xw", "askt", "askq", "set", "who", "base", "pick"]) if (el.dataset[k] !== undefined) return k;
     if (el.id) return "#" + el.id;
     if (el.closest(".edf") && el.type === "submit") return "save task";
     if (el.closest("#boardBox") && el.type === "submit") return "save board";
@@ -354,35 +354,162 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
     await until("the keyboard gone", async () => !(await room()));
     await page.click("[data-ea=cancel]");
   });
-  it("welcomes a new person once, and ticks off the first steps", async () => {
-    const start = async (p) => p.evaluate(() => JSON.parse(localStorage.getItem("task-center.start") || "null"));
+  // The questions: picks[n] is what's pressed on the n-th page.
+  const answers = async (p, picks) => {
+    for (const keys of picks) {
+      for (const k of keys) await p.click(`#wAsk [data-pick][data-v="${k}"]`);
+      await note(p);
+      await p.click("[data-w=next]");
+    }
+  };
+  const sure = async (p, yes) => {
+    await until("asked first", () => p.isVisible("#sureBox [data-sure]"));
+    await note(p);
+    await p.click("[data-sure=" + (yes ? "yes" : "no") + "]");
+    await until("the question gone", async () => !(await p.isVisible("#sureBox")));
+  };
+  const pressed = (p) => p.locator("#wAsk [data-pick][aria-pressed=true]").evaluateAll((l) => l.map((b) => b.dataset.v));
+  const gone = (p) => until("the questions gone", async () => !(await p.isVisible("#welcome")));
+  const same = async (p, was) => {
+    const now = await data(p);
+    assert.deepStrictEqual([now.items, now.ticks, now.meta.prefs, now.skipped], [was.items, was.ticks, was.meta.prefs, was.skipped]);
+  };
+  it("asks a new person four questions, sets the app up from them and opens Welcome", async () => {
     assert.ok(!(await page.isVisible("#welcome")), "someone with tasks was welcomed");
     fresh = await device(viewport, "");
     await fresh.goto(base);
     await until("the welcome page", () => fresh.isVisible("#welcome"));
     assert.ok(await fresh.isHidden("#news"), "a new person was told of an update");
     await note(fresh);
-    if (process.env.PICTURES) await fresh.screenshot({ path: path.join(process.env.PICTURES, name + "-welcome.png") });
+    const pic = async (n) => { if (process.env.PICTURES) await fresh.screenshot({ path: path.join(process.env.PICTURES, name + "-first-" + n + ".png") }); };
+    await pic("open");
     const dir = () => fresh.evaluate(() => document.documentElement.dir);
     for (const want of lang === "he" ? ["ltr", "rtl"] : ["rtl", "ltr"]) {
       await fresh.click("#wLang");
       await until("the other language", async () => (await dir()) === want && (await fresh.isVisible("#wLang")));
     }
     await fresh.click("#wStart");
-    await until("the page gone", async () => !(await fresh.isVisible("#welcome")));
+    await pic("boards");
+    assert.deepStrictEqual(await pressed(fresh), []);
+    await fresh.click("[data-w=back]");
+    await until("the first page again", () => fresh.isVisible("#wOpen"));
+    await fresh.click("#wStart");
+    await answers(fresh, [["bhome"], ["subtasks", "calendar"], ["ocean"], []]);
+    await until("the summary", () => fresh.isVisible("[data-w=save]"));
     await note(fresh);
-    if (process.env.PICTURES) await fresh.screenshot({ path: path.join(process.env.PICTURES, name + "-started.png") });
-    await fresh.click("#start-add");
+    await pic("summary");
+    await fresh.click("[data-w=to][data-v=boards]");
+    assert.deepStrictEqual(await pressed(fresh), ["bhome"]);
+    await fresh.click("[data-w=skip]");
+    assert.deepStrictEqual((await data(fresh)).items || {}, {}, "something was saved before the end");
+    await fresh.click("[data-w=save]");
+    await gone(fresh);
+    await until("Welcome", async () => (await fresh.getAttribute(".tab[data-tab=bwelcome]", "aria-selected")) === "true" || (await fresh.evaluate(() => document.body.dataset.tab)) === "bwelcome");
+    const got = await data(fresh), { tabs, features } = got.meta.prefs;
+    assert.deepStrictEqual(await fresh.locator("#tabs .tab[data-tab]").evaluateAll((l) => l.map((b) => b.dataset.tab)), ["today", "week", "bwelcome", "bhome"]);
+    assert.ok(tabs.bhome.made && tabs.bwelcome.made && tabs.other.removed && tabs.university.removed);
+    assert.deepStrictEqual([features.courses, features.subtasks, features.repeat, features.calendar, features.tpltiles], [false, false, true, true, true]);
+    assert.ok(got.items["w-repeat"] && got.items["w-calendar"] && !got.items["w-subtasks"] && !got.items["w-exam"], "Welcome teaches what was picked");
+    assert.strictEqual(await fresh.evaluate(() => document.documentElement.dataset.theme), "ocean");
+    await note(fresh);
+    await pic("welcome");
+  });
+  it("ticks what was tried on Welcome, and keeps its tasks out of the person's own", async () => {
+    const ticked = (id) => until(id + " ticked", async () => !!(await data(fresh)).ticks[id]);
+    await fresh.click("[data-lesson=add]");
     await fresh.fill("#ed-title", "First one");
+    assert.strictEqual(await fresh.locator("#ed-place option[value=bwelcome]").count(), 0, "a task can be put on Welcome");
     await fresh.click(".edf [type=submit]");
-    await until("the first step ticked", async () => (await fresh.locator("#startSteps .done").count()) === 1);
+    await ticked("w-add");
     await until("the form gone", async () => !(await fresh.locator(".edf").count()));
-    if (process.env.PICTURES) await fresh.screenshot({ path: path.join(process.env.PICTURES, name + "-first.png") });
-    await fresh.click("#start-no");
-    await until("the question gone", async () => !(await fresh.isVisible("#start-yes")) && (await start(fresh)).sync === "no");
+    assert.strictEqual(Object.values((await data(fresh)).items).find((i) => i.title === "First one").tab, "bhome");
+    await fresh.reload();
+    await until("the tabs", () => fresh.locator("#tabs .tab").first().isVisible());
+    assert.ok(!(await fresh.isVisible("#welcome")), "asked twice");
+    assert.strictEqual(await fresh.locator("#list .row").filter({ hasText: "First one" }).count(), 0, "Today shows a task with no date");
+    await fresh.click(".tab[data-tab=bwelcome]");
+    await fresh.click("input[data-id=w-tick]");
+    await ticked("w-tick");
+  });
+  it("asks the same questions again from Help, with everything as it is until something is changed", async () => {
+    const was = await data(fresh);
     await at("#settings/help", fresh);
-    await fresh.click("#startShow");
-    await fresh.click("#start-yes");
+    await fresh.click("#setAgain");
+    assert.deepStrictEqual(await pressed(fresh), ["bwelcome", "bhome"]);
+    await fresh.click("[data-w=close]");
+    await gone(fresh);
+    await fresh.click("#setAgain");
+    await fresh.keyboard.press("Escape");
+    await gone(fresh);
+    await fresh.click("#setAgain");
+    await fresh.click("[data-w=next]");
+    assert.deepStrictEqual(await pressed(fresh), ["repeat", "templates", "calendar"]);
+    await answers(fresh, [[], [], []]);
+    await fresh.click("[data-w=save]");
+    await gone(fresh);
+    await same(fresh, was);
+    // Unmarking a board with a task on it warns, and going back keeps it.
+    await fresh.click("#setAgain");
+    await answers(fresh, [["bhome", "university"], ["subtasks"], ["dark"], []]);
+    assert.ok(await fresh.isVisible(".wwarn"), "the summary doesn't say a task goes");
+    await fresh.click("[data-w=save]");
+    if (process.env.PICTURES) { await until("the warning", () => fresh.isVisible("#sureBox")); await fresh.screenshot({ path: path.join(process.env.PICTURES, name + "-first-warning.png") }); }
+    await sure(fresh, false);
+    await same(fresh, was);
+    await fresh.click("[data-w=save]");
+    await sure(fresh, true);
+    await gone(fresh);
+    const now = await data(fresh);
+    assert.ok(!Object.values(now.items).some((i) => i.title === "First one") && now.items["w-tick"] && now.items["w-subtasks"] && now.items["w-exam"]);
+    assert.ok(!now.meta.prefs.tabs.bhome && now.meta.prefs.features.courses && now.meta.prefs.features.subtasks);
+    await fresh.click("#undoBtn");
+    await until("all of it back", async () => Object.values((await data(fresh)).items).some((i) => i.title === "First one"));
+    await until("the settings back", async () => JSON.stringify((await data(fresh)).meta.prefs) === JSON.stringify(was.meta.prefs));
+    await same(fresh, was);
+    assert.strictEqual(await fresh.evaluate(() => document.documentElement.dataset.theme), "ocean");
+  });
+  it("hides Courses with its tasks instead of deleting them, and leaves someone's own list as it was", async () => {
+    const other = await device(viewport, SAMPLE);
+    await other.goto(base);
+    await until("rows", async () => (await other.locator("#list .row").count()) > 3);
+    const was = await data(other);
+    assert.ok(!(await other.isVisible("#welcome")) && !was.items["w-tick"]);
+    // Its preparation tasks outlive an exam.
+    await other.evaluate(() => { location.hash = "#exam/exam-la"; });
+    await other.click("#exPen");
+    await other.click("[data-ea=remove]");
+    await until("the exam gone", async () => !(await data(other)).items["exam-la"]);
+    await at("", other);
+    await other.click(".tab[data-tab=university]");
+    await until("what was for it", () => other.isVisible("input[data-id=p1]"));
+    await other.click("#undoBtn");
+    await until("the exam back", async () => !!(await data(other)).items["exam-la"]);
+    await at("#settings/help", other);
+    await other.click("#setAgain");
+    await answers(other, [["university"], [], [], []]);
+    await other.click("[data-w=save]");
+    await gone(other);
+    const now = await data(other);
+    assert.deepStrictEqual([now.items, now.ticks, now.meta.prefs.features.courses], [was.items, was.ticks, false]);
+    // Every board can go, and a task added then still has a place.
+    await other.click("#setAgain");
+    await answers(other, [await pressed(other), [], [], []]);
+    await other.click("[data-w=save]");
+    await sure(other, true);
+    await gone(other);
+    await at("", other);
+    await other.click("#addTask");
+    await other.fill("#ed-title", "Alone");
+    await other.click(".edf [type=submit]");
+    await until("it's there", async () => Object.values((await data(other)).items).some((i) => i.title === "Alone" && i.tab === "other"));
+    await other.context().close();
+  });
+  it("sets up sync one step at a time, from Welcome", async () => {
+    await at("#settings/help", fresh);
+    await fresh.click("#setAgain");
+    await answers(fresh, [[], [], [], ["all"]]);
+    await fresh.click("[data-w=save]");
+    await gone(fresh);
     await until("the first question", () => fresh.isVisible("[data-page=ask]"));
     const pic = async (n) => { if (process.env.PICTURES) await fresh.screenshot({ path: path.join(process.env.PICTURES, name + "-setup-" + n + ".png") }); };
     const stepOn = (n) => until("setup page " + n, () => fresh.isVisible(`[data-page="${n}"]`));
@@ -422,21 +549,19 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
     await fresh.click("#setupBack");
     await stepOn(2);
     await at("", fresh);
-    await fresh.click("#start-sync");
-    await stepOn(2);
-    await at("", fresh);
-    await fresh.click("#startHide");
-    await until("hidden", async () => !(await fresh.isVisible("#start")) && !(await start(fresh)).on);
-    await fresh.reload();
-    await until("the task", () => fresh.locator("#tabs .tab").first().isVisible());
-    assert.ok(!(await fresh.isVisible("#welcome")) && !(await fresh.isVisible("#start")));
-    await at("#settings/help", fresh);
-    await fresh.click("#startShow");
-    await until("shown again", () => fresh.isVisible("#start"));
+    // Welcome goes when they're done with it, with an Undo.
+    await fresh.click(".tab[data-tab=bwelcome]");
+    await fresh.click("[data-lesson=end]");
+    await until("Welcome gone", async () => { const d = await data(fresh); return !d.items["w-tick"] && !(d.meta.prefs.tabs.bwelcome || {}).made; });
+    assert.ok(Object.values((await data(fresh)).items).some((i) => i.title === "First one"));
+    assert.deepStrictEqual(Object.keys((await data(fresh)).skipped || {}), []);
     const second = await device(viewport, "");
     await second.goto(base);
     await second.click("#wConnect");
     await until("the connect screen", () => second.isVisible("#scanBox"));
+    // Back without connecting, it still offers both ways.
+    await at("", second);
+    await until("the welcome page again", () => second.isVisible("#wOpen"));
     await second.context().close();
     await fresh.context().close();
   });
@@ -2092,6 +2217,7 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
     assert.deepStrictEqual([rent.due, rent.repeat, rent.tab, Object.values(rent.subtasks).map((x) => x.title)], ["2027-01-01", "monthly", "other", ["Call"]]);
     assert.strictEqual((await itemNamed("<img src=x onerror=alert(1)>"))[1].type, "errand");
     await page.click("#xUndo");
+    await sure(page, true);
     await until("taken out", async () => Object.keys((await data()).items).length === before);
     // A pasted list, looked at and left.
     await page.click("[data-xt=list]");
@@ -2144,6 +2270,7 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
     assert.strictEqual(await page.locator("[data-xr]:checked").count(), 0, "what's on the list already starts unticked");
     await page.click("#xCancel");
     await page.click("#xUndo");
+    await sure(page, true);
     await until("taken out", async () => Object.keys((await data()).items).length === before && !(await made()).length);
     await page.click("[data-way=out]");
   });
@@ -2185,6 +2312,10 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
     await undo();
     await until("the date back", async () => (await item(id)).due === "2027-01-09");
     await undoOf("added").click();
+    await sure(page, false);
+    assert.ok(await item(id), "keeping it removed it");
+    await undoOf("added").click();
+    await sure(page, true);
     await until("the task gone", async () => !(await item(id)) && (await data()).skipped[id]);
     await undoOf("edited").click();
     assert.ok(await text("#toastT"));
@@ -2249,6 +2380,7 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
     await until("asked again", async () => /1/.test(await go.textContent()) || /אחת/.test(await go.textContent()));
     assert.ok(await itemNamed("Tomorrow's task"));
     await go.click();
+    await sure(page, true);
     await until("back", async () => !(await itemNamed("Tomorrow's task")));
     assert.deepStrictEqual((await data()).items, was);
     github.now = now;
@@ -2511,6 +2643,7 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
     assert.ok(await board(dana, "Our flat"));
     await until2("Noa told it ended", () => noa.isVisible(".pcard [data-sh=drop]"));
     await noa.click(".pcard [data-sh=drop]");
+    await sure(noa, true);
     await until("the board gone, the copy kept", async () => !(await noa.locator(`.tab[data-tab=${k}]`).count()) && !!(await board(noa, "Our flat")));
     for (const p of [dana, noa]) await p.context().close();
   });
@@ -2610,6 +2743,9 @@ async function newRelease(browser, android) {
     await shown("1.0.0");
     assert.ok(await page.isHidden("#update"));
     await page.click("#wStart");
+    await page.click("[data-w=skip]");
+    await page.click("[data-w=save]");
+    await page.waitForSelector("#welcome", { state: "hidden" });
   });
   await check("a release that comes while the app stays open is offered, and Reload brings it", async () => {
     version = "1.1.0";
@@ -2623,6 +2759,7 @@ async function newRelease(browser, android) {
     await page.click("#updateBtn");
     await shown("1.1.0");
     assert.ok(await page.isHidden("#update"));
+    await page.click(".tab[data-tab=today]"); // a new app opens on Welcome
     assert.ok((await page.textContent("#newsName")).includes("1.1.0") && (await page.isVisible("#news")), "nothing says it was updated");
   });
   // Only Chromium can be slowed down.

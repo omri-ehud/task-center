@@ -28,6 +28,7 @@ src/calendar.js      a task's event in Google Calendar: the address that fills o
 src/askclaude.js     Ask Claude: the window with the question, message and tasks, its templates, and the bar on Today
 src/templates.js     task templates: their icons, tiles, chips and suggestions
 src/tags.js          tag and category names per board, sharing them, and picking tags
+src/lessons.js       the Welcome board: its tasks, when each ticks itself, and what a new app leaves behind when it joins a list
 src/boards.js        which boards there are, their settings window, list and tiles
 src/moves.js         how the list moves when it changes: rows glide, arrive and leave
 src/menu.js          the app's own menu for every <select>, which stays as it is underneath
@@ -45,7 +46,7 @@ src/setmenu.js       getting around Settings: its menu, its search and which par
 src/history.js       the Earlier versions page, opened from Sync: what each sync changed, and putting it back
 src/activity.js      what the app did in the last three days, for that report; never a task's words
 src/report.js        the Reporting and Debugging page: this device's errors in a box to copy or post
-src/welcome.js       the welcome page and the Get started card, for a device with no tasks yet
+src/welcome.js       the welcome page and its questions, for a device with no tasks yet, and the same questions from Help
 src/news.js          the card on Today after an update, and the Changelog in About
 src/builds.js        About's test builds and the Unreleased switch: lists them, makes the copy, opens one
 src/testrun.js, testrun.css  inside an open build: keeps it to the copy, and the bar with Go back
@@ -169,6 +170,28 @@ Subtasks are `subtasks` (`{ <id>: { title, n, done } }`): an object, so two
 devices' changes merge step by step. `n` is the order and `done` is when it
 was ticked, so a daily or weekly task's subtasks clear with its own tick.
 A Moodle task's are in its `mine`. Moving a repeating task on clears them.
+
+A new, empty app starts with the questions in welcome.js. Nothing is written
+before their last button: `setUp` in tasks.js then stores the answers as
+the person's own `tabs` and `features`, so the app's defaults, and with them
+everyone who already has tasks, stay as they are. The boards offered have
+fixed keys (`bwork`, `bhome`, `bhobbies`, and `bwelcome` for Welcome) with
+their names in `STARTERS` in boards.js. "Set up again" in Help asks the same
+questions with today's state marked and writes only what differs, with an
+Undo. Unmarking Courses switches the feature off, which hides its tasks;
+unmarking another board deletes it with its tasks, after a warning.
+
+Welcome's tasks have a `step` (lessons.js). They aren't the person's own:
+exports, Ask Claude, the hints and `tools/tasks.js read` pass over them, and
+nothing can be added to that board. A device that connects to a list with
+tasks in it brings only its own tasks and their boards (`joining`), never its
+Welcome board or first choices.
+
+Whatever deletes tasks without the person pressing Remove on them asks first
+through `createSure` in dom.js: undoing an import, Undo this and going back a
+day in Earlier versions, removing a group board that ended, and Set up again.
+Something new that does so has to ask too. An exam's preparation tasks
+whose exam is gone show on their own board.
 
 Task templates are in `meta/prefs.templates` (`{ <id>: { icon, n, task } }`).
 `task` holds an item's own fields, so adding from one copies them and gives

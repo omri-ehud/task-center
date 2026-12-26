@@ -61,7 +61,7 @@
     } catch (e) { return null; }
   }
 
-  function createSync({ store, storage = window.localStorage, github = window.Keel.github, guard = window.Keel.syncguard, merge = window.TaskCenter.merge, tidy = window.TaskCenter.tidy }) {
+  function createSync({ store, storage = window.localStorage, github = window.Keel.github, guard = window.Keel.syncguard, merge = window.TaskCenter.merge, tidy = window.TaskCenter.tidy, joining }) {
     const CFG = "task-center.sync", BASE = "task-center.base";
     const read = (k) => { try { return JSON.parse(storage.getItem(k) || "null"); } catch (e) { return null; } };
     let cfg = read(CFG);
@@ -123,8 +123,16 @@
         // GitHub can answer with a commit from just before our last write.
         // Taking it for news would undo that write here.
         if (base.seen.includes(head)) head = base.head;
-        const mine = store.all();
         const there = head === base.head ? { docs: tidy(base.docs), shas: base.shas } : await remote(head);
+        // A repo with tasks in it already: what a new, empty app starts with stays behind (lessons.js), and the settings
+        // agreed on are the repo's.
+        const fresh = !base.head && joining && Object.keys(there.docs.items).length ? joining(store.all(), there.docs) : null;
+        if (fresh) {
+          store.replace(fresh);
+          base.docs = { ...base.docs, meta: { ...base.docs.meta, prefs: there.docs.meta.prefs } };
+          if (!there.docs.meta.prefs) delete base.docs.meta.prefs;
+        }
+        const mine = store.all();
         guard.guardMissing({ base: ids(base.docs), here: ids(mine), there: ids(there.docs), allow });
         const merged = merge.all(base.docs, mine, there.docs);
         const files = Object.keys(merged).filter((c) => !merge.same(merged[c], there.docs[c] || {}))
