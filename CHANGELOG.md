@@ -4,6 +4,12 @@ Every release of Task Center, newest first, in words a person using it would
 use. Written only by `node tools/release.js x.y.z`, from the notes in
 `changes/`.
 
+## [0.29.0] - 2026-12-26
+
+### Added
+- Group boards: share a board you added with someone else. You both see and change its tasks, and your other boards stay yours. Open the board, press Board, then Share with someone.
+- On a group board, a task can say who it's for, and a row of names filters by person. A card at the top shows who's on the board and what happened last.
+
 ## [0.26.0] - 2026-12-26
 
 ### Added

@@ -6,6 +6,7 @@
  "On a group board, a task can say who it's for, and a row of names filters by person. A card at the top shows who's on the board and what happened last.": {
   "en": "Who it's for: pick people for a task on a group board, and filter by person.",
   "he": "בשביל מי: בלוח משותף בוחרים למי מיועדת כל משימה, ומסננים לפי אנשים."
+ },
  "Credits, in Settings under About: the code, fonts and services the app is built with.": {
   "en": "Credits: the code, fonts and services the app is built with, in Settings under About.",
   "he": "קרדיטים: הקוד, הגופנים והשירותים שהאפליקציה בנויה מהם, בהגדרות תחת ״על האפליקציה״."
