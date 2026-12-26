@@ -15,6 +15,9 @@
   "en": "Copy of your tasks is now Export and Import.",
   "he": "החלק \"עותק של המשימות\" נקרא עכשיו ייצוא וייבוא."
  },
+ "On a phone, a drop-down in the task form could close by itself right after it opened.": {
+  "he": "בטלפון, רשימה נפתחת בטופס המשימה יכלה להיסגר מעצמה מיד אחרי שנפתחה."
+ },
  "Tasks glide to their new place when you add, tick, sort or filter, new ones grow in, and ticked ones slide away. Ticking never waits for it.": {
   "en": "Smooth motion: tasks glide to their new place, new ones grow in, and ticked ones slide away.",
   "he": "תנועה חלקה: משימות מחליקות למקום החדש, חדשות נפתחות ומסומנות זזות הצידה."
