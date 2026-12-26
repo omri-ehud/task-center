@@ -1336,7 +1336,7 @@ async function newRelease(browser, android) {
     assert.ok(await page.isHidden("#update"));
     await shown("1.1.0");
     // Until it's asked for, whatever the page still loads is the old version's.
-    const app = await page.evaluate(async () => (await fetch("src/app.js?v=1.1.0")).text());
+    const app = await page.evaluate(async () => (await fetch("src/app.js?v=1.1.0", { cache: "reload" })).text());
     assert.ok(app.includes('"1.1.0"'), "the old page got the new version's files");
   });
   await check("opening the app after a release brings it by itself when nothing was touched", async () => {
