@@ -66,15 +66,23 @@ async function finger(thing) {
   await thing.waitFor({ state: "visible" });
   for (;;) {
     const at = await thing.evaluate(async (el) => {
-      const view = window.visualViewport, frame = () => new Promise((done) => requestAnimationFrame(done));
+      const view = window.visualViewport;
       const place = () => { const b = el.getBoundingClientRect(); return { x: b.x + b.width / 2, y: b.y + b.height / 2 }; };
       const inside = (p) => p.y > view.offsetTop && p.y < view.offsetTop + view.height && p.x > view.offsetLeft && p.x < view.offsetLeft + view.width;
-      if (!inside(place())) el.scrollIntoView({ block: "center", inline: "center", behavior: "instant" });
-      const before = place(), up = view.offsetTop;
-      await frame(); await frame(); await frame();
-      const p = place(), mine = (x) => !!x && (el.contains(x) || (x.closest("label") || {}).control === el);
-      const top = document.elementFromPoint(p.x, p.y);
-      if (el.disabled || !inside(p) || p.x !== before.x || p.y !== before.y || view.offsetTop !== up || !mine(top)) return { wait: el.disabled ? "it's off" : !inside(p) ? "it's off the screen" : mine(top) ? "it's moving" : "covered by " + (top ? top.outerHTML.slice(0, 90) : "nothing") };
+      const mine = (x) => !!x && (el.contains(x) || (x.closest("label") || {}).control === el);
+      const under = (p) => document.elementFromPoint(p.x, p.y);
+      const clear = (p) => inside(p) && mine(under(p));
+      const where = () => { const p = place(); return [p.x, p.y, view.offsetTop, view.height, window.scrollY].map(Math.round).join(); };
+      const settle = async (ms) => { const was = where(); await new Promise((done) => setTimeout(done, ms)); return was === where(); };
+      if (!clear(place())) {
+        // Off the screen, or under the tabs that stay at the top.
+        el.scrollIntoView({ block: "center", inline: "center", behavior: "instant" });
+        await settle(300);
+      }
+      // Chrome's toolbar moves the page for a moment after a scroll.
+      const still = await settle(view.offsetTop ? 300 : 50);
+      const p = place(), top = under(p);
+      if (el.disabled || !still || !clear(p)) return { wait: el.disabled ? "it's off" : !still ? "it's moving" : !inside(p) ? "it's off the screen" : "covered by " + (top ? top.outerHTML.slice(0, 90) : "nothing") };
       window.touched = null;
       window.addEventListener("pointerdown", (e) => { window.touched = mine(e.target) ? "it" : { x: e.clientX, y: e.clientY, top: view.offsetTop, control: !!e.target.closest("a, button, input, select, textarea, label, summary"), what: e.target.outerHTML.slice(0, 90) }; }, { capture: true, once: true });
       return { x: p.x - view.offsetLeft, y: p.y - view.offsetTop, screen: [view.offsetTop, view.height, view.scale, window.innerHeight, window.scrollY] };
