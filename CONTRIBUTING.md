@@ -68,9 +68,11 @@ keel and hold for every change. `test/motion.test.js`,
 `test/waits.test.js` and `test/deadcode.test.js` check the ones a test
 can.
 
-**Ask first for big things.** A new look, a reworked screen or a big
-change is shown to Omri first, in pictures made from the real app, and
-waits for an OK.
+**Show it, and offer three.** Whatever is made is shown to Omri in
+pictures from the real app (`PICTURES=<folder> node test/browser.js`),
+with made-up tasks. A design choice that isn't minor, such as a new look, a
+new screen or a reworked one, starts with three different previews to
+choose from, and nothing is built until one is picked.
 
 ## Keeping the notes files right
 
