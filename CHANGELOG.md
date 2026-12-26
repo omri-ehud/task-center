@@ -4,6 +4,12 @@ Every release of Task Center, newest first, in words a person using it would
 use. Written only by `node tools/release.js x.y.z`, from the notes in
 `changes/`.
 
+## [0.7.0] - 2026-12-26
+
+### Added
+- Subtasks: split a task into steps with their own ticks. The task shows how many are done, a tap opens the list, and a progress bar shows how far along it is. The bar, or subtasks altogether, can be switched off in Settings under Features.
+- A Week tab: seven days with a bar for how full each is, every day's tasks listed, or a month. It opens on the seven days.
+
 ## [0.6.0] - 2026-12-26
 
 ### Added

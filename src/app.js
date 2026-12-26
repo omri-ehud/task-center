@@ -1,7 +1,8 @@
 // Task Center: starts the app. start.js has set the theme and language in
-// the head; keel's files (src/keel/) load before this, then the app's own: merge.js, store.js, sync.js, tasks.js, settings.js, welcome.js.
+// the head; keel's files (src/keel/) load before this,
+// then the app's own: merge.js, store.js, sync.js, tasks.js, settings.js, welcome.js.
 (function () {
-  const APP_VERSION = "0.6.0";
+  const APP_VERSION = "0.7.0";
   const K = window.Keel, TC = window.TaskCenter;
   const { $ } = TC.dom;
 
