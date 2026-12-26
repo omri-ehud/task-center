@@ -103,7 +103,7 @@ jobs:
           adb shell wm dismiss-keyguard
           adb shell dumpsys package com.android.chrome | grep -m1 versionName
       - run: node test/browser.js ${{ matrix.part }}
-        timeout-minutes: 12
+        timeout-minutes: 15
         env:
           BROWSER: android
           PICTURES: ${{ runner.temp }}

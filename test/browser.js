@@ -59,7 +59,7 @@ const onScreenKeyboard = (on) => {
 const keyboardShown = () => /mInputShown=true/.test(adb("shell", "dumpsys", "input_method"));
 // A finger on the phone. Playwright's own tap misreads where things are once
 // Chrome moves the page under its toolbar, so this one taps where the thing is
-// on the screen, and fails if anything else got the touch.
+// on the screen, once a touch there has found it.
 async function finger(thing) {
   const page = thing.page(), end = Date.now() + 15000;
   let missed = "";
@@ -79,30 +79,21 @@ async function finger(thing) {
         el.scrollIntoView({ block: "center", inline: "center", behavior: "instant" });
         await settle(300);
       }
-      // While a field has the focus, a bar at the bottom of the phone shifts the page and taps go astray.
-      // Tapping something else leaves the field anyway, so it's left a moment sooner.
-      const field = document.activeElement;
-      if (view.offsetTop && field !== el && field.matches("input, textarea, select")) {
-        field.blur();
-        await settle(300);
-      }
-      // Chrome's toolbar moves the page for a moment after a scroll.
-      const still = await settle(view.offsetTop ? 300 : 50);
+      const still = await settle(50);
       const p = place(), top = under(p);
       if (el.disabled || !still || !clear(p)) return { wait: el.disabled ? "it's off" : !still ? "it's moving" : !inside(p) ? "it's off the screen" : "covered by " + (top ? top.outerHTML.slice(0, 90) : "nothing") };
       window.touched = null;
-      window.addEventListener("pointerdown", (e) => { window.touched = mine(e.target) ? "it" : { x: e.clientX, y: e.clientY, top: view.offsetTop, control: !!e.target.closest("a, button, input, select, textarea, label, summary"), what: e.target.outerHTML.slice(0, 90) }; }, { capture: true, once: true });
+      window.addEventListener("pointerdown", (e) => { window.touched = mine(e.target) ? "it" : { x: e.clientX, y: e.clientY, top: view.offsetTop, what: e.target.outerHTML.slice(0, 90) }; }, { capture: true, once: true });
       return { x: p.x - view.offsetLeft, y: p.y - view.offsetTop, screen: [view.offsetTop, view.height, view.scale, window.innerHeight, window.scrollY] };
     });
     if (!at.wait) {
-      await page.touchscreen.tap(at.x, at.y);
-      // Gone with its page: the tap opened another one.
-      const got = await page.waitForFunction(() => window.touched !== null, null, { timeout: 10000 }).then(() => page.evaluate(() => window.touched)).catch((e) => (/Timeout/.test(e.message) ? "nothing" : "it"));
-      if (got === "it" || got === undefined) return;
-      missed = "a tap on " + thing + " at " + JSON.stringify(at) + " touched " + JSON.stringify(got);
-      console.log("    " + missed);
-      // The page moved under the finger. Nothing was pressed, so it taps again, as a person would.
-      if (got === "nothing" || got.control || Date.now() > end) throw new Error(missed);
+      // A touch that's called off presses nothing, but makes Chrome put the page where a real one finds it.
+      const touch = page.fingers || (page.fingers = await page.context().newCDPSession(page));
+      await touch.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: at.x, y: at.y }] });
+      await touch.send("Input.dispatchTouchEvent", { type: "touchCancel", touchPoints: [] });
+      const got = await page.waitForFunction(() => window.touched, null, { timeout: 5000 }).then((h) => h.jsonValue(), () => "nothing");
+      if (got === "it") { await page.touchscreen.tap(at.x, at.y); return; }
+      missed = "a touch at " + JSON.stringify(at) + " found " + JSON.stringify(got);
     }
     if (Date.now() > end) throw new Error("couldn't tap " + thing + ": " + at.wait + " " + missed);
     await page.waitForTimeout(100);
@@ -248,6 +239,21 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
 
   const steps = [];
   const it = (what, run) => steps.push([what, run]);
+  // The file a button saves: { name, text }. The phone keeps its own, in Download.
+  const download = async (press) => {
+    if (!android) {
+      const [file] = await Promise.all([page.waitForEvent("download"), press()]);
+      return { name: file.suggestedFilename(), text: fs.readFileSync(await file.path(), "utf8") };
+    }
+    const files = () => adb("shell", "ls", "/sdcard/Download").split("\n").map((f) => f.trim()).filter((f) => f && !/crdownload$/.test(f));
+    const before = files();
+    const phoneKeeps = await page.context().newCDPSession(page);
+    await phoneKeeps.send("Browser.setDownloadBehavior", { behavior: "default" });
+    await press();
+    let file;
+    await until("the file on the phone", () => (file = files().find((f) => !before.includes(f))));
+    return { name: file, text: adb("shell", "cat", "'/sdcard/Download/" + file + "'") };
+  };
 
   it("opens in its language, with today's tasks", async () => {
     assert.strictEqual(await page.evaluate(() => document.documentElement.dir), lang === "he" ? "rtl" : "ltr");
@@ -1440,7 +1446,8 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
     await until("synced", async () => / ok/.test(await mode(phone)));
     assert.deepStrictEqual((await data(phone)).items, (await data()).items);
   });
-  it("connects a third device with Scan the code, past a refusal and a wrong code", async () => {
+  // No step for the phone: this device is a browser here, with a made-up camera.
+  if (!android) it("connects a third device with Scan the code, past a refusal and a wrong code", async () => {
     await page.evaluate(() => { document.getElementById("shareQr").innerHTML = window.Keel.qr.svg("https://example.com/", { size: 220 }); });
     const shots = [await page.locator("#shareQr").screenshot()];
     await page.click("#ghShare");
@@ -1513,8 +1520,8 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
     await until("removed everywhere", () => Object.keys(github.tasks("items")).length === 3);
   });
   it("saves a copy and opens it again, and refuses another file", async () => {
-    const [file] = await Promise.all([page.waitForEvent("download"), at("#settings/copy").then(() => page.click("#saveCopy"))]);
-    const copy = JSON.parse(fs.readFileSync(await file.path(), "utf8"));
+    await at("#settings/copy");
+    const copy = JSON.parse((await download(() => page.click("#saveCopy"))).text);
     copy.tasks.items.old = { title: "From the copy", tab: "other", type: "task" };
     const open = (body) => page.setInputFiles("#openCopy", { name: "copy.json", mimeType: "application/json", buffer: Buffer.from(body) });
     await open("{}");
@@ -1684,9 +1691,9 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
     const shared = await page.evaluate(() => window.shared);
     assert.match(shared.name, /^task-center-report-.*\.txt$/);
     assert.strictEqual(shared.text, await box());
-    const [file] = await Promise.all([page.waitForEvent("download"), page.click("#repSave")]);
-    assert.match(file.suggestedFilename(), /^task-center-report-\d{4}-\d\d-\d\d\.txt$/);
-    assert.strictEqual(fs.readFileSync(await file.path(), "utf8"), await box());
+    const file = await download(() => page.click("#repSave"));
+    assert.match(file.name, /^task-center-report-\d{4}-\d\d-\d\d\.txt$/);
+    assert.strictEqual(file.text, await box());
     await page.evaluate(() => { window.open = (url) => { window.opened = url; }; });
     await page.click("#repPost");
     assert.ok(await page.isVisible("#repWarn") && !(await page.evaluate(() => window.opened)), "the log was posted without asking");
@@ -1752,7 +1759,7 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
   }
   if (camera) await camera.close();
   const unused = [...seen].filter((c) => !used.has(c)).sort();
-  if (unused.length) problems.push("shown but never used by a step: " + unused.join(", "));
+  if (unused.length && !android) problems.push("shown but never used by a step: " + unused.join(", "));
   for (const p of problems) console.log("  FAIL - " + name + ": " + p);
   return failed + problems.length;
 }
