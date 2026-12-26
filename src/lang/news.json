@@ -1,11 +1,22 @@
 {
+ "Credits, in Settings under About: the code, fonts and services the app is built with.": {
+  "en": "Credits: the code, fonts and services the app is built with, in Settings under About.",
+  "he": "קרדיטים: הקוד, הגופנים והשירותים שהאפליקציה בנויה מהם, בהגדרות תחת ״על האפליקציה״."
+ },
  "In Settings, Your privacy is inside About now, and About comes before Help.": {
   "en": "Settings list: Your privacy is inside About now, and About comes before Help.",
   "he": "רשימת ההגדרות: ״הפרטיות שלך״ עברה לתוך ״על האפליקציה״, שמופיעה עכשיו לפני העזרה."
  },
- "Credits, in Settings under About: who made the app, and the code, fonts and services it's built with.": {
-  "en": "Credits: who made the app, and what it's built with, in Settings under About.",
-  "he": "קרדיטים: מי בנה את האפליקציה ועם מה, בהגדרות תחת ״על האפליקציה״."
+ "Settings, Claude skills: answer what the skills found, with Add or Don't offer again. Today shows a line while something waits.": {
+  "en": "Claude skills in Settings: add or turn down what the skills found for you.",
+  "he": "הסקילים של Claude בהגדרות: מוסיפים או דוחים את מה שהם מצאו בשבילך."
+ },
+ "A task that's on your calendar has a link to its event in its edit form.": {
+  "he": "למשימה שנמצאת ביומן יש קישור לאירוע שלה, בטופס העריכה."
+ },
+ "Claude skills in Settings takes the place of the Tracker data page. It keeps what won't be offered again and past deadlines; the rest was already on the boards. Untick all is gone.": {
+  "en": "The Tracker data page is gone: what only it had is in Settings now.",
+  "he": "הדף נתוני מעקב ירד: מה שהיה רק בו נמצא עכשיו בהגדרות."
  },
  "A feature that needs another one sits under it, and shows while that one is on. Idleon and Tracker data are listed once you have tasks for them.": {
   "he": "תכונה שצריכה תכונה אחרת מופיעה מתחתיה, ורק כשהאחרת דולקת. Idleon ונתוני מעקב מופיעים ברשימה כשיש משימות שלהם."
