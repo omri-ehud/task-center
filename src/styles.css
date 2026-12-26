@@ -3911,6 +3911,99 @@ section:first-child > .fhead {
   border-radius: 50%;
   background: var(--g);
 }
+/* Export and Import (transfer.js). */
+.xseg {
+  display: flex;
+}
+.xseg button {
+  flex: 1;
+}
+.xh {
+  margin: 18px 0 0;
+  font-size: 17px;
+}
+.btile[data-xt][aria-pressed="true"] {
+  padding: 13px;
+  border: 2px solid var(--g);
+}
+#xLast[hidden] {
+  display: none;
+}
+#xCard {
+  margin: 16px 0 0;
+  scroll-margin-block: 90px 16px;
+}
+#xCard h3,
+#xCheck h3 {
+  margin-top: 0;
+  font-size: 17px;
+}
+#xCard h4 {
+  margin: 14px 0 0;
+  font-size: 14px;
+}
+#xCard .hint,
+#xCheck .hint {
+  margin: 10px 0 0;
+}
+.xsteps {
+  display: grid;
+  gap: 8px;
+  margin: 8px 0 0;
+  padding-inline-start: 22px;
+  font-size: 15px;
+}
+.xsteps li::marker {
+  color: var(--brand);
+  font-weight: 700;
+}
+.xlist .swl + .swl {
+  border-top: 1px solid var(--line);
+}
+.xk {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  margin: 0;
+  accent-color: var(--g);
+}
+#printed {
+  display: none;
+}
+@media print {
+  body > * {
+    display: none !important;
+  }
+  body > #printed {
+    display: block !important;
+    color: #000000;
+  }
+  #printed h2 {
+    margin: 16px 0 4px;
+    font-size: 16px;
+  }
+  #printed ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  #printed ul ul {
+    padding-inline-start: 24px;
+  }
+  #printed li {
+    padding: 4px 0;
+    break-inside: avoid;
+  }
+  #printed li::before {
+    content: "☐ ";
+  }
+  #printed .did::before {
+    content: "☑ ";
+  }
+  #printed small {
+    margin-inline-start: 10px;
+  }
+}
 
 /* A drop-down's menu (menu.js), and a row on its way out (moves.js) */
 .menu {
