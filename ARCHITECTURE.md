@@ -19,6 +19,7 @@ src/sync.js          this device and the private repo kept the same
 src/repeat.js        a repeating task's next date
 src/week.js          the Week view: seven days, a list of every day, or a month
 src/quickadd.js      finds the day and time in a typed line, English or Hebrew
+src/formats.js       tasks as other apps' files, both ways: calendar, spreadsheet, Todoist, TickTick, Google Tasks, Trello, a list (not on the page yet)
 src/templates.js     task templates: their icons, tiles, chips and suggestions
 src/tags.js          tag and category names per board, sharing them, and picking tags
 src/boards.js        which boards there are, their settings window, list and tiles
