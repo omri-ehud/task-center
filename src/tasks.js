@@ -9,7 +9,7 @@
   window.TaskCenter = window.TaskCenter || {};
   window.TaskCenter.startTasks = startTasks;
 
-  function startTasks({ i18n, motion, store: db, expect }) {
+  function startTasks({ i18n, motion, moves, store: db, expect }) {
     const { $, say, wide, setCover } = window.TaskCenter.dom;
     const { repeat, createWeek, quickAdd, createTemplates, createBoards, createTags, createAsk, addLink } = window.TaskCenter;
     const LOC = i18n.lang === "he" ? "he-IL" : "en-GB";
@@ -594,7 +594,12 @@
       render();
       renderTracker();
     }
-    function render() {
+    // What the list is showing. A change within it moves; another board, day or search doesn't.
+    const view = () => [find, tab, tab === "week" ? week.chosen() + week.columns() : ""].join("|");
+    const asMove = (draw) => moves.glide($("list"), view, draw);
+    let drawn = null; // the list's HTML as last drawn
+    const render = () => asMove(drawTasks);
+    function drawTasks() {
       clock();
       items.forEach(roll);
       if (loaded && !canShow(tab)) tab = "today";
@@ -643,7 +648,7 @@
       }
       const exams = board && sA === "date" ? vis.filter(isExam) : [],
         withExams = exams.length > 0 || (!!board && sA === "date" && hasExams(tab));
-      $("list").innerHTML =
+      const html =
         (board && isOn("boardpage") ? `<button type="button" class="act toboards" data-tab="boards"><span aria-hidden="true" class="arr">←</span> ${i18n.t("Boards")}</button>` : "") +
         ((find
           ? secH("", i18n.t("Search results"), vis.length, vis.map((i) => (isExam(i) ? exCard(i) : row(i))).join(""))
@@ -669,6 +674,9 @@
         (done.length
           ? `<details${wasOpen ? " open" : ""}><summary>${i18n.t("Done")} (${done.length})</summary>${done.map(row).join("")}</details>`
           : "");
+      // The same tasks again, as when a tick just drawn is saved: left alone, so what's moving goes on.
+      if (html === drawn) for (const c of $("list").querySelectorAll("input[type=checkbox]")) c.checked = c.defaultChecked;
+      else $("list").innerHTML = drawn = html;
       drawBars($("list"));
       $("quick").hidden = tab !== "today" || !!find || !isOn("tplbar") || $("list").hidden;
       drawTpls();
@@ -826,9 +834,8 @@
       find = e.target.value.trim().toLowerCase();
       render();
     });
-    $("filt").addEventListener("click", (e) => {
-      const on = document.body.classList.toggle("filters");
-      e.currentTarget.setAttribute("aria-expanded", on);
+    $("filt").addEventListener("click", () => {
+      asMove(() => $("filt").setAttribute("aria-expanded", document.body.classList.toggle("filters")));
     });
     const week = createWeek({ i18n, locale: LOC, esc, iso, onDay, redraw: render });
     chips();

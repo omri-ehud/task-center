@@ -257,7 +257,7 @@
     let ready = false, mode = "device", now = null, about = null, view = "", drawn = "", open = false;
     // An empty line of a form's hints isn't drawn, so its field answers for it.
     const seen = (el) => !!el && (el.matches(".ehint:empty") ? el.parentElement : el).getClientRects().length > 0;
-    const covered = () => !$("welcome").hidden || !$("settings").matches("[hidden], .leaving") || seen($("start")) || !!document.querySelector("dialog[open]");
+    const covered = () => !$("welcome").hidden || !$("settings").matches("[hidden], .leaving") || seen($("start")) || !!document.querySelector("dialog[open]:not(.leaving)");
 
     function lookNow() {
       if (!ready) return;
