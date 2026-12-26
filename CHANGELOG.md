@@ -4,6 +4,15 @@ Every release of Task Center, newest first, in words a person using it would
 use. Written only by `node tools/release.js x.y.z`, from the notes in
 `changes/`.
 
+## [0.23.0] - 2026-12-26
+
+### Changed
+- The Features page in Settings. Three ready sets on top (Simple, Studies and Everything), a search, and every switch in a group with a line on what it does. Picking a set keeps your own choice, and "My own" brings it back.
+- A feature that needs another one sits under it, and shows while that one is on. Idleon and Tracker data are listed once you have tasks for them.
+
+### Removed
+- The "Exam dates" card in Settings. Add an exam with "Add exam" at the bottom of a courses board instead. Dates already typed there are kept for the next run of the skills.
+
 ## [0.22.0] - 2026-12-26
 
 ### Added
