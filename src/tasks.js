@@ -1418,6 +1418,14 @@ ${k === "weekly" ? edF("scope", i18n.t("Apply changes to"), edS("scope", "week",
       motion.dim(edBox, true);
       edMove(true);
     }
+    // The phone's keyboard covers the page instead of making it lower, so the window goes in what's left above it.
+    const seenPart = window.visualViewport;
+    function aboveKeyboard() {
+      const typing = !edBox.hidden && seenPart.scale === 1 && seenPart.height < innerHeight * 0.8;
+      Object.assign(edBox.style, typing ? { top: seenPart.offsetTop + "px", bottom: "auto", height: seenPart.height + "px" } : { top: "", bottom: "", height: "" });
+      if (typing && $("edIn").contains(document.activeElement)) document.activeElement.scrollIntoView({ block: "nearest" });
+    }
+    for (const type of ["resize", "scroll"]) seenPart.addEventListener(type, aboveKeyboard);
     // Leaving with changes that aren't saved asks first. Cancel is the one way out that doesn't.
     function askLeave(on) {
       $("edAsk").hidden = !on;
