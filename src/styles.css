@@ -1428,9 +1428,30 @@ button.tbtn {
 #filt {
   display: none;
 }
+.hideg {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.hideg[hidden] {
+  display: none;
+}
+.hideg input {
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  accent-color: var(--g);
+}
+.hideg small {
+  color: var(--mut);
+}
 @media (min-width: 701px) {
   #tools {
     display: flex;
+    flex-wrap: wrap;
     gap: 16px;
     align-items: end;
   }
@@ -1468,8 +1489,14 @@ button.tbtn {
   body:not(.filters) #types,
   body:not(.filters) #courses,
   body:not(.filters) #people,
-  body:not(.filters) .srt label {
+  body:not(.filters) .srt label,
+  body:not(.filters) .hideg:not(:has(:checked)) {
     display: none;
+  }
+  /* A list that leaves tasks out says so with the filters closed too. */
+  .hideg {
+    flex: 1 0 100%;
+    margin-top: 8px;
   }
   body:not(.filters) .srt {
     padding: 0;

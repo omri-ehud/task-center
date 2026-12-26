@@ -1037,6 +1037,50 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
     await page.click("#sortDef");
     assert.strictEqual(await page.inputValue("#sortA"), "date");
   });
+  it("hides a board's grayed out tasks, when it has any", async () => {
+    const board = async (k) => { await page.click(`.tab[data-tab=${k}]`); if ((await page.isVisible("#filt")) && (await page.getAttribute("#filt", "aria-expanded")) === "false") await page.click("#filt"); };
+    const has = (id) => page.locator(`#list [data-id=${id}]`).count(), shown = () => page.isVisible("#grayRow"), n = async () => Number(await page.textContent("#grayN"));
+    // A quiz that isn't open yet, one submitted on Moodle, a lecture that's done, and a task that waits for something.
+    await board("university");
+    assert.deepStrictEqual([await has("a6"), await has("a7"), await has("l3"), await n()], [1, 1, 1, 4]);
+    await page.check("#hideGray");
+    assert.deepStrictEqual([await has("a6"), await has("a7"), await has("l3"), await has("a4"), await page.locator("#list details").count()], [0, 0, 0, 1, 0]);
+    // With another filter it counts what that one leaves, and an empty board says why.
+    await page.click("#courses .chip[data-v=Physics]");
+    assert.strictEqual(await n(), 3);
+    await page.click("#types .chip[data-v=quiz]");
+    assert.strictEqual(await page.locator("#list .row").count(), 0);
+    assert.ok((await page.textContent("#list .empty")).includes((await page.textContent("#grayRow span")).trim()));
+    await page.click("#types .chip[data-v=all]");
+    await page.click("#courses .chip[data-v=all]");
+    // Another board has its own choice, and none without a gray task.
+    await board("other");
+    assert.strictEqual(await shown(), false);
+    await page.click("input[data-id=o2]");
+    assert.deepStrictEqual([await shown(), await page.isChecked("#hideGray"), await has("o2")], [true, false, 1]);
+    await page.check("#hideGray");
+    assert.strictEqual(await has("o2"), 0);
+    await page.uncheck("#hideGray");
+    await page.click("#list summary");
+    await page.click("input[data-id=o2]");
+    assert.strictEqual(await shown(), false);
+    // The heading still counts a daily that's done.
+    await board("idleon");
+    const head = await page.textContent("#list .gcat h2");
+    await page.check("#hideGray");
+    assert.deepStrictEqual([await has("i3"), await page.textContent("#list .gcat h2")], [0, head]);
+    await page.uncheck("#hideGray");
+    // A search finds them all the same, and the choice is still there after a reload, with the filters closed.
+    await page.fill("#find", "unit quiz");
+    assert.deepStrictEqual([await page.locator("#list .row").count(), await shown()], [3, false]);
+    await page.fill("#find", "");
+    await note(page);
+    await page.reload();
+    await page.click(".tab[data-tab=university]");
+    assert.deepStrictEqual([await shown(), await page.isChecked("#hideGray"), await has("a7")], [true, true, 0]);
+    await page.uncheck("#hideGray");
+    assert.strictEqual(await has("a7"), 1);
+  });
   it("shows the week in its three layouts, and moves through it", async () => {
     const day = (d) => page.click(`[data-day="${d}"]`), under = () => page.locator(".wd .row").count();
     const has = (id) => page.locator(`.wd input[data-id=${id}]`).count();
@@ -2410,6 +2454,14 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
     await noa.click("#list input[data-id=f2]");
     await until2("Noa's tick", async () => (await dana.locator("#list input[data-id=f2]:checked").count()) === 1 || (await dana.locator(".done input[data-id=f2]").count()) === 1 || /Noa/.test(await text(".pcard small", dana)));
     await pic(dana, "ticked");
+    // Hiding gray tasks counts only the chosen person's, and is this person's own choice.
+    await until("a gray task", async () => dana.isVisible("#hideGray"));
+    await dana.check("#hideGray");
+    assert.deepStrictEqual([await dana.locator("#list [data-id=f2]").count(), await dana.textContent("#grayN"), await noa.locator("#list [data-id=f2]").count()], [0, "1", 1]);
+    await dana.click("#people [data-v=noa]");
+    assert.strictEqual(await dana.textContent("#grayN"), "0");
+    await dana.click("#people [data-v=all]");
+    await dana.uncheck("#hideGray");
     await pic(noa, "theirs");
     await open(noa, "today");
     await pic(noa, "today");

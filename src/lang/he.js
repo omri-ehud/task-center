@@ -362,6 +362,8 @@ Keel.i18n.strings("he", {
   "Settings": "הגדרות",
   "Search all tasks": "חיפוש בכל המשימות",
   "Filter and sort": "סינון ומיון",
+  "Hide grayed out tasks": "הסתרת משימות אפורות",
+  "The tasks here are grayed out, so they’re hidden. Untick “Hide grayed out tasks” to see them.": "המשימות כאן אפורות ולכן הן מוסתרות. כדי לראות אותן, מבטלים את הסימון של ”הסתרת משימות אפורות“.",
   "Sort by": "מיון לפי",
   "Then by": "ואז לפי",
   "Default order": "סדר רגיל",
