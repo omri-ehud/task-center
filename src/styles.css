@@ -2153,6 +2153,17 @@ body:not([data-tab="today"]) .news {
   flex: none;
   color: var(--mut);
 }
+.setrow > small {
+  flex: none;
+}
+.seth {
+  margin: 22px 0 8px;
+  font-size: 14px;
+  color: var(--mut);
+}
+.seth:first-child {
+  margin-top: 0;
+}
 .setrows .msg:empty {
   display: none;
 }

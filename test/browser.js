@@ -205,8 +205,9 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
       // Stands in for the device's share menu, which this browser may not have.
       navigator.canShare = () => true;
       navigator.share = async ({ files: [f] }) => { window.shared = { name: f.name, text: await f.text() }; };
-      navigator.storage.persisted = async () => !!localStorage.getItem("kept");
-      navigator.storage.persist = async () => { localStorage.setItem("kept", 1 + Number(localStorage.getItem("kept"))); return true; };
+      // On the prototype: WebKit can drop navigator.storage and make it anew, without what was set on it.
+      StorageManager.prototype.persisted = async () => !!localStorage.getItem("kept");
+      StorageManager.prototype.persist = async () => { localStorage.setItem("kept", 1 + Number(localStorage.getItem("kept"))); return true; };
     });
     await page.addInitScript(([code, l, rest]) => {
       if (localStorage.getItem("seeded")) return;
@@ -302,6 +303,11 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
     await at("settings/about");
     await page.click("#unrel");
     await until("why the switch stays off", async () => !!(await text("#unrelMsg")).trim() && !(await page.isChecked("#unrel")) && (await page.isEnabled("#unrel")));
+    await note(page);
+    // Everything credited is a way out of the app, never away from it.
+    await page.click(".setp[data-part=about] a[href='#settings/credits']");
+    await until("the credits", () => page.isVisible(".setp[data-part=credits]"));
+    assert.ok(await page.locator(".setp[data-part=credits] .setrow").evaluateAll((rows) => rows.length > 5 && rows.every((r) => r.target === "_blank" && r.href.startsWith("https://"))));
     await note(page);
     await at("settings/tests");
     await page.click("#testAgain");
@@ -1496,7 +1502,7 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
     assert.strictEqual(await open("look"), wide);
     // Every part opens from the menu, alone.
     const parts = await page.locator("#setMenu a").evaluateAll((all) => all.map((a) => a.dataset.to));
-    assert.strictEqual(parts.length, 11);
+    assert.deepStrictEqual([parts.length, ...parts.slice(-2)], [10, "about", "help"]);
     for (const id of parts) {
       await page.click(`#setMenu [data-to=${id}]`);
       await until(id, () => open(id));
@@ -1509,6 +1515,11 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
       await until("the menu", () => page.isVisible("#setMenu"));
       assert.strictEqual(await page.evaluate(() => document.activeElement.dataset.to), id, "Back lost the place");
     }
+    await at("#settings/about");
+    await page.click(".setp[data-part=about] .setrows:last-child .setrow");
+    await until("your privacy, from About's last row", () => open("privacy"));
+    if (!wide) await page.click("[data-part=privacy] .back");
+    if (!wide) await until("About again", () => open("about"));
     // The state beside a name follows the setting.
     await at("#settings/features");
     const before = await state("features");
