@@ -45,7 +45,7 @@
       {
         look: { note: () => t("Theme and language"), state: () => ($("themeAuto").checked ? t("Auto") : $("themes").querySelector("[aria-pressed=true]").textContent) },
         boards: { note: () => i18n.tn(boards(), "{n} board", "{n} boards"), state: () => String(boards()) },
-        features: { note: () => t("Switch off what you don't use"), state: () => { const all = tasks.features(); return t("{a} of {b}", { a: all.filter((f) => f.on).length, b: all.length }); } },
+        features: { note: () => t("Switch off what you don't use"), state: () => { const all = tasks.features().filter((f) => f.listed); return t("{a} of {b}", { a: all.filter((f) => f.on).length, b: all.length }); } },
         hints: { note: () => t("Tips where they help"), state: hints },
       },
       {
