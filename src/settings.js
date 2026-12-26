@@ -92,7 +92,9 @@
       if (!on) return;
       const link = sync.link(location.href);
       $("shareLink").value = link;
-      $("shareQr").innerHTML = window.Keel.qr.svg(link, { size: 220 }) || "";
+      const code = window.Keel.qr.svg(link, { size: 220 });
+      $("shareQr").innerHTML = code || "";
+      say("shareMsg", code ? "" : t("This link is too long for a QR code. Copy it and open it on the other device."));
     });
     $("shareCopy").addEventListener("click", async () => {
       try { await navigator.clipboard.writeText($("shareLink").value); say("shareMsg", t("Copied")); }

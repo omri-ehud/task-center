@@ -22,6 +22,7 @@ Keel.i18n.strings("he", {
   "Connecting…": "מתחבר…",
   "Couldn't connect: {why}": "ההתחברות לא הצליחה: {why}",
   "Copied": "הועתק",
+  "This link is too long for a QR code. Copy it and open it on the other device.": "הקישור ארוך מדי לקוד QR. אפשר להעתיק אותו ולפתוח אותו במכשיר השני.",
   "Copy the selected link": "אפשר להעתיק את הקישור המסומן",
   "Press again to disconnect": "לחיצה נוספת תנתק",
   "Show {tab}": "הצגת {tab}",
