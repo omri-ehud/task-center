@@ -13,7 +13,7 @@
 
   // What this device brings to a repo that already has tasks: not its Welcome board, nor the choices made for a new,
   // empty app. A board made here that has tasks comes along. Gives { items, ticks, meta } to hold instead,
-  // or null for a device with no Welcome board: an app in use that connects again keeps the settings made meanwhile.
+  // or null for a device with no Welcome board, whose tasks and settings merge like any other.
   function joining(here, there) {
     if (!(((here.meta.prefs || {}).tabs || {})[WELCOME] || {}).made && !Object.values(here.items).some(isLesson)) return null;
     const own = Object.entries(here.items).filter(([, i]) => !isLesson(i)), gone = new Set(Object.keys(here.items).filter((id) => isLesson(here.items[id])));

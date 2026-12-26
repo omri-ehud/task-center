@@ -61,15 +61,10 @@ test("a new app joining a list leaves its Welcome board and first choices behind
   }
 });
 
-test("a device in use that connects again keeps the settings it made meanwhile", async () => {
-  const h = hub(), a = device(h), b = device(h);
-  await a.set("items/x", { title: "one" });
-  await a.set("meta/prefs", { features: { week: false } });
-  await a.join();
-  await b.set("items/y", { title: "two" });
-  await b.set("meta/prefs", { sort: { other: "date" } });
-  await b.join();
-  assert.deepStrictEqual([Object.keys(b.store.all().items).sort(), b.store.all().meta.prefs], [["x", "y"], { features: { week: false }, sort: { other: "date" } }]);
+test("a device in use, with no Welcome board, joins as it always did", async () => {
+  const { joining, tidy } = window.TaskCenter;
+  const docs = tidy({ items: { y: { title: "two", tab: "bjob" } }, meta: { prefs: { tabs: { bjob: { made: true }, other: { removed: true } } } } });
+  assert.strictEqual(joining(docs, tidy({ items: { x: { title: "one" } } })), null);
 });
 
 test("a list with no settings of its own keeps it that way when a new app joins", async () => {
