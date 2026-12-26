@@ -1728,6 +1728,7 @@ a.act {
 }
 .stack input,
 .stack select,
+.xcol select,
 #boardBox input[type="text"],
 #shareBox input[type="text"],
 #askBox textarea,
@@ -4377,4 +4378,50 @@ select.opened {
 .found {
   color: var(--brand);
   font-weight: 700;
+}
+/* How long a task takes, in its row. */
+.takes {
+  white-space: nowrap;
+}
+.takes .ic {
+  width: 14px;
+  height: 14px;
+  margin-inline-end: 3px;
+  vertical-align: -2px;
+}
+/* What each column of a spreadsheet is (sheets.js). */
+.xsheet {
+  padding: 4px 0 14px;
+  border-top: 1px solid var(--line);
+}
+#xCheck .hint + .xsheet {
+  margin-top: 12px;
+}
+.xcols {
+  display: grid;
+  gap: 10px;
+  margin-top: 14px;
+}
+.xcol {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 12px;
+  align-items: center;
+}
+.xcol small,
+.xnote {
+  display: block;
+  overflow: hidden;
+  color: var(--mut);
+  font-size: 13px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.xcol > span,
+.xlist .swl > span {
+  min-width: 0;
+}
+.xlist h4 {
+  margin: 20px 0 0;
+  font-size: 16px;
 }

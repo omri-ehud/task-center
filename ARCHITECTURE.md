@@ -36,6 +36,8 @@ src/tasks.js         the lists, exam pages, and the add and edit form
 src/hints.js         the hints: when each shows and where, their look, and the list in Settings
 src/guide.js         what a hint's Proceed starts: dims all but the next thing to press
 src/formats.js       reads and writes other apps' files (Todoist, TickTick, Google Tasks, Trello, .ics, CSV, lists, .zip); knows nothing of the page
+src/xlsx.js          opens an Excel file: its sheets as rows of text, with links, comments and colored rows. No library, runs no formula
+src/sheets.js        the page that checks a spreadsheet: which sheets, which board, what each column is
 src/transfer.js      Export and Import in Settings: the tiles, each app's steps, the check before adding, undo, full copies, printing
 src/settings.js      what the parts of Settings do: sync setup a page at a time, boards, looks
 src/features.js      the Features part of Settings: ready sets, a search, and the switches in groups, with strips (pick one) and chips (pick any) for BOXES in tasks.js
@@ -159,6 +161,9 @@ and a `due`. Ticking it writes no tick: it moves `due` to the next date,
 sets `lastDone`, and keeps the day of the month in `repeatDay` when a
 short month cut it. Idleon's dailies and weeklies are the exception: they
 clear themselves by the clock, ticked or not.
+
+`takes` is how long a task needs, as the person wrote it ("1-2h", "<1h").
+It's text and nothing is worked out from it.
 
 Subtasks are `subtasks` (`{ <id>: { title, n, done } }`): an object, so two
 devices' changes merge step by step. `n` is the order and `done` is when it
@@ -291,9 +296,21 @@ before anything is added. tasks.js makes the records (`forFiles`) and turns
 them into tasks (`fromFiles`), so the stored shape stays in one place.
 
 An import is one `store.replace` of new ids starting with `f-`. It never
-changes a task that's here: one with the same title and day starts unticked.
-The last import's ids are kept on this device (`task-center.lastimport`), so
+changes a task that's here: one with the same title and day starts
+unticked, unless both have notes and those differ. The last import's ids are kept on this device (`task-center.lastimport`), so
 Undo works after a reload. A full copy adds what's missing and nothing else.
+
+A spreadsheet (.xlsx, or a CSV that isn't Todoist's or TickTick's) first goes
+through sheets.js. `guess` finds the headings' row and what each column is,
+the person checks it, and `readSheet` makes the records. What has no place of
+its own goes in the note, and what can't come over (colors, rows with no
+title) is counted and said. A sheet whose rows are all in another one starts
+off. A sheet can go to a new board, made in the same `store.replace`, kept in
+`lastimport` as `["board", key]`, and removed by Undo while nothing else is on it.
+
+xlsx.js reads the XML with patterns, not the browser's parser, so the same
+code runs in Node's tests. An .xlsx that unpacks to more than 80 MB is refused.
+A date is what the cell shows: an hour its format hides is left out.
 
 A new app needs a reader in formats.js, its steps in `IN` in transfer.js and
 a made-up file in `test/formats.test.js`. The steps name the other app's own

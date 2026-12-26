@@ -338,5 +338,17 @@
  },
  "Debate is no longer a ready-made tag. Anyone who wants it can add it as a tag of their own.": {
   "he": "דיבייט כבר לא תגית מוכנה מראש. מי שרוצה אותה יכול להוסיף אותה כתגית משלו."
+ },
+ "Import an Excel file (.xlsx) as it is: pick the sheets, the board for each one, or a new board, and check what every column is before you see the tasks. It opens on your device, without a server.": {
+  "en": "Import Excel files (.xlsx): pick the sheets and boards, and check every column first.",
+  "he": "ייבוא קובצי Excel ‏(xlsx): בוחרים גיליונות ולוחות, ובודקים כל עמודה לפני שמוסיפים."
+ },
+ "A task can say how long it needs, such as 1-2h. It shows with a small clock, and is a column of its own when you export a spreadsheet.": {
+  "en": "Time needed: write how long a task takes, such as 1-2h. It shows with a small clock.",
+  "he": "זמן נדרש: אפשר לכתוב כמה זמן משימה לוקחת, למשל 1-2 שעות. הוא מופיע עם שעון קטן."
+ },
+ "Importing a spreadsheet shows its columns first, so you can correct what each one is.": {
+  "en": "Importing a spreadsheet: you can now correct what each column is.",
+  "he": "בייבוא גיליון אפשר עכשיו לתקן מה יש בכל עמודה."
  }
 }
