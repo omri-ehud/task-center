@@ -46,9 +46,16 @@ const cleanChrome = () => {
   adb("shell", "pm", "grant", "com.android.chrome", "android.permission.POST_NOTIFICATIONS");
   onScreenKeyboard(false);
 };
-// The virtual phone also has a real keyboard, so the on-screen one is a choice.
-// Playwright's taps miss while it holds the page up, so only its own step has it.
-const onScreenKeyboard = (on) => adb("shell", "settings", "put", "secure", "show_ime_with_hard_keyboard", on ? "1" : "0");
+// Even with a real keyboard, the phone's keyboard app shows a bar that shifts
+// the page, and taps then land beside what they're aimed at. So it's on only
+// for the step about it.
+const onScreenKeyboard = (on) => {
+  const app = (/mCurMethodId=(\S+)/.exec(adb("shell", "dumpsys", "input_method")) || [])[1];
+  if (app && app !== "null") onScreenKeyboard.app = app;
+  adb("shell", "settings", "put", "secure", "show_ime_with_hard_keyboard", on ? "1" : "0");
+  adb("shell", "ime", on ? "enable" : "disable", onScreenKeyboard.app);
+  if (on) adb("shell", "ime", "set", onScreenKeyboard.app);
+};
 const keyboardShown = () => /mInputShown=true/.test(adb("shell", "dumpsys", "input_method"));
 // A finger on the phone. Playwright's own tap misreads where things are once
 // Chrome moves the page under its toolbar, so this one taps where the thing is

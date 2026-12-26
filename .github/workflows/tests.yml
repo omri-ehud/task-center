@@ -67,7 +67,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [probe]
+        part: [phone, phone-english, release]
     env:
       NODE_PATH: ${{ github.workspace }}/../browser-tools/node_modules
       IMAGE: system-images;android-35;google_apis;x86_64
@@ -102,7 +102,7 @@ jobs:
           adb shell settings put system screen_off_timeout 1800000
           adb shell wm dismiss-keyguard
           adb shell dumpsys package com.android.chrome | grep -m1 versionName
-      - run: node test/probe.js
+      - run: node test/browser.js ${{ matrix.part }}
         timeout-minutes: 12
         env:
           BROWSER: android
