@@ -1,4 +1,12 @@
 {
+ "Credits, in Settings under About: the code, fonts and services the app is built with.": {
+  "en": "Credits: the code, fonts and services the app is built with, in Settings under About.",
+  "he": "קרדיטים: הקוד, הגופנים והשירותים שהאפליקציה בנויה מהם, בהגדרות תחת ״על האפליקציה״."
+ },
+ "In Settings, Your privacy is inside About now, and About comes before Help.": {
+  "en": "Settings list: Your privacy is inside About now, and About comes before Help.",
+  "he": "רשימת ההגדרות: ״הפרטיות שלך״ עברה לתוך ״על האפליקציה״, שמופיעה עכשיו לפני העזרה."
+ },
  "Settings, Claude skills: answer what the skills found, with Add or Don't offer again. Today shows a line while something waits.": {
   "en": "Claude skills in Settings: add or turn down what the skills found for you.",
   "he": "הסקילים של Claude בהגדרות: מוסיפים או דוחים את מה שהם מצאו בשבילך."
@@ -28,6 +36,9 @@
  "Copy of your tasks in Settings is now Export and Import. Full copies work as before.": {
   "en": "Copy of your tasks is now Export and Import.",
   "he": "החלק \"עותק של המשימות\" נקרא עכשיו ייצוא וייבוא."
+ },
+ "On a phone, a drop-down in the task form could close by itself right after it opened.": {
+  "he": "בטלפון, רשימה נפתחת בטופס המשימה יכלה להיסגר מעצמה מיד אחרי שנפתחה."
  },
  "Tasks glide to their new place when you add, tick, sort or filter, new ones grow in, and ticked ones slide away. Ticking never waits for it.": {
   "en": "Smooth motion: tasks glide to their new place, new ones grow in, and ticked ones slide away.",
