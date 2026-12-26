@@ -1,4 +1,12 @@
 {
+ "Credits, in Settings under About: the code, fonts and services the app is built with.": {
+  "en": "Credits: the code, fonts and services the app is built with, in Settings under About.",
+  "he": "קרדיטים: הקוד, הגופנים והשירותים שהאפליקציה בנויה מהם, בהגדרות תחת ״על האפליקציה״."
+ },
+ "In Settings, Your privacy is inside About now, and About comes before Help.": {
+  "en": "Settings list: Your privacy is inside About now, and About comes before Help.",
+  "he": "רשימת ההגדרות: ״הפרטיות שלך״ עברה לתוך ״על האפליקציה״, שמופיעה עכשיו לפני העזרה."
+ },
  "Settings, Claude skills: answer what the skills found, with Add or Don't offer again. Today shows a line while something waits.": {
   "en": "Claude skills in Settings: add or turn down what the skills found for you.",
   "he": "הסקילים של Claude בהגדרות: מוסיפים או דוחים את מה שהם מצאו בשבילך."

@@ -17,7 +17,8 @@ comes back.
 ## Decisions that are already made
 
 - **No build step, no dependencies.** Plain files, served as they are.
-  Anything vendored goes under `src/vendor/` with its licence beside it.
+  Anything vendored goes under `src/vendor/` with its licence beside it, and
+  gets a row in Credits (Settings, About), with its author and licence.
   `package.json` is only the native builds' tools (Capacitor, Tauri); the
   app never loads anything from it.
 - **One set of files everywhere.** The web app, the phone apps and the
