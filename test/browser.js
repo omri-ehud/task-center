@@ -1425,9 +1425,15 @@ async function newRelease(browser, android) {
   const page = await context.newPage();
   if (android) useFinger(page);
   page.setDefaultTimeout(10000);
+  // Which version the page runs, and how far the next one got.
+  const state = () => page.evaluate(async () => {
+    const reg = await navigator.serviceWorker.getRegistration(), of = (w) => (w ? w.state : "none");
+    return "Runs " + document.getElementById("version").textContent + ", bar " + (document.getElementById("update").hidden ? "hidden" : "shown") + ", " + location.hash
+      + ", installing " + of(reg.installing) + ", waiting " + of(reg.waiting) + ", active " + of(reg.active) + ", stored " + (await caches.keys()).join(" ");
+  }).catch((e) => e.message.split("\n")[0]);
   const check = async (what, run) => {
     try { await run(); console.log("  ok - release: " + what); }
-    catch (e) { bad++; console.log("  FAIL - release: " + what + "\n    " + String(e.message).split("\n").slice(0, BROWSER === "android" ? 16 : 4).join("\n    ") + inFront()); }
+    catch (e) { bad++; console.log("  FAIL - release: " + what + "\n    " + String(e.message).split("\n").slice(0, BROWSER === "android" ? 16 : 4).join("\n    ") + "\n    " + await state() + inFront()); }
   };
   const shown = (v) => page.waitForFunction((x) => { const el = document.getElementById("version"); return el && el.textContent.includes(x); }, v);
   // The app's own clock, moved on so its timers fire.
