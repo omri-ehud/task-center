@@ -1830,6 +1830,6 @@ ${k === "weekly" ? edF("scope", i18n.t("Apply changes to"), edS("scope", "week",
       }
       calm(paint)();
     });
-    return { toast, tabs: () => tabs(true), features, about, putBack };
+    return { toast, tabs: () => tabs(true), features, about, putBack, locale: LOC };
   }
 })();

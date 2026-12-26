@@ -67,15 +67,15 @@
       return e;
     };
     const bdi = (s) => "\u2068" + s + "\u2069"; // a Hebrew title in an English line, or the other way round, keeps its place
-    const { about } = tasks;
+    const { about, locale } = tasks;
     const info = (r) => about(r.id, r.kind === "removed" ? r.before : r.after || r.before);
     const nameOf = (r) => (r.past ? info(r).title + ", " + r.past : info(r).title);
     const dayOf = (at) => new Date(at).toLocaleDateString("en-CA");
     const dayName = (at) => {
       const n = Math.round((new Date(dayOf(Date.now()) + "T12:00") - new Date(dayOf(at) + "T12:00")) / 864e5);
-      return n === 0 ? t("Today") : n === 1 ? t("Yesterday") : i18n.date(at, { weekday: "long", day: "numeric", month: "long" });
+      return n === 0 ? t("Today") : n === 1 ? t("Yesterday") : new Date(at).toLocaleDateString(locale, { weekday: "long", day: "numeric", month: "long" });
     };
-    const due = (d) => (d ? i18n.date(d.slice(0, 10) + "T12:00", { day: "numeric", month: "short" }) + (d.includes("T") ? " " + d.slice(11, 16) : "") : t("no date"));
+    const due = (d) => (d ? new Date(d.slice(0, 10) + "T12:00").toLocaleDateString(locale, { day: "numeric", month: "short" }) + (d.includes("T") ? " " + d.slice(11, 16) : "") : t("no date"));
 
     const LINE = {
       added: (n) => t("Added: {task}", { task: n }),
@@ -136,7 +136,7 @@
       const li = el("div", "li"), who = el("div", "who"), b = el("button", "act", t("Undo this"));
       const line = one ? LINE[r.kind](bdi(nameOf(r))) : groupLine(r.kind, group.length);
       const more = one ? detail(r) : i18n.join(group.slice(0, 3).map((x) => bdi(nameOf(x))).concat(group.length > 3 ? [tn(group.length - 3, "{n} more", "{n} more")] : []));
-      who.append(el("div", "t", line), el("div", "m", [i18n.time(r.at, { hour: "2-digit", minute: "2-digit" }), more].filter(Boolean).join(", ")));
+      who.append(el("div", "t", line), el("div", "m", [new Date(r.at).toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit" }), more].filter(Boolean).join(", ")));
       b.type = "button";
       b.dataset.undo = r.kind;
       b.setAttribute("aria-label", t("Undo this") + ": " + line);
