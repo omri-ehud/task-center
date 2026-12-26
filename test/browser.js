@@ -1459,6 +1459,8 @@ async function reload(browser, base) {
         cdp.send("Page.screencastFrameAck", { sessionId: f.sessionId }).catch(() => { /* the film ended */ });
       });
       await cdp.send("Page.startScreencast", { format: "png" });
+      // A busy computer can take a while to film the first frame.
+      for (let n = 0; n < 100 && !film.length; n++) await page.waitForTimeout(100);
       await page.waitForTimeout(300);
       const before = PNG.sync.read(Buffer.from(film[film.length - 1].png, "base64"));
       slow = true;
