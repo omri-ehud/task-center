@@ -14,11 +14,12 @@ function test(name, fn) {
 }
 
 const css = fs.readFileSync(path.join(__dirname, "..", "src", "styles.css"), "utf8");
-const THEMES = { light: ":root", dark: ':root[data-theme="dark"]' };
+const THEMES = { light: ":root", dark: ":root[data-theme=\"dark\"]" };
+for (const n of ["paper", "ocean", "blossom", "lavender", "lemon", "contrast", "black", "midnight", "arcade", "coffee"]) THEMES[n] = `:root[data-theme="${n}"]`;
 const PAIRS = [
   ["ink", "bg"], ["ink", "card"], ["mut", "bg"], ["mut", "card"], ["late", "bg"], ["late", "card"], ["bg", "late"],
-  ["mail", "bg"], ["ok", "bg"], ["brand", "bg"], ["on-g", "g"], ["lime", "g"], ["g", "lime"],
-  ["coral", "g", "ui"], ["field", "bg", "ui"], ["field", "card", "ui"],
+  ["mail", "bg"], ["ok", "bg"], ["brand", "bg"], ["on-g", "g"], ["on-lime", "lime"], ["on-head", "head"], ["soft", "head"], ["on-p1", "p1"], ["on-p2", "p2"], ["on-toast", "toast"], ["ok", "card"], ["mail", "card"], ["brand", "card"],
+  ["hot", "head", "ui"], ["field", "bg", "ui"], ["field", "card", "ui"],
   // --line only divides rows, so nothing depends on seeing it.
 ];
 
