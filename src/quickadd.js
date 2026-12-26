@@ -4,7 +4,7 @@
 //
 // parse(text, now) gives { title, date, time }: `date` "YYYY-MM-DD" and
 // `time` "HH:MM", each "" when the text has none. What it doesn't
-// understand stays in the title, so nothing typed is lost.
+// understand stays in the title, so nothing typed is lost. two(5) is "05".
 (function () {
   const two = (n) => String(n).padStart(2, "0");
   const DAYS = [["sunday"], ["monday", "mon"], ["tuesday", "tues", "tue"], ["wednesday", "wed"], ["thursday", "thurs", "thur", "thu"], ["friday", "fri"], ["saturday"]];
@@ -78,7 +78,7 @@
     };
   }
 
-  const api = { parse: readLine };
+  const api = { parse: readLine, two };
   if (typeof window !== "undefined") { window.TaskCenter = window.TaskCenter || {}; window.TaskCenter.quickAdd = api; }
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })();

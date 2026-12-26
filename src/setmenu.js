@@ -52,7 +52,7 @@
         sync: { note: () => $("syncNow").textContent, state: () => (SYNC[mode] || (() => t("Needs you")))() },
         history: { note: () => t("See changes and undo them") },
         claude: { note: () => (waits() ? i18n.tn(waits(), "{n} suggestion for you", "{n} suggestions for you") : t("What they found for you")), state: () => (waits() ? t("{n} waiting", { n: waits() }) : ""), off: () => !tasks.skills.isOn() },
-        copy: { note: () => t("Save or open a copy") },
+        copy: { note: () => t("Move tasks in or out") },
       },
       {
         privacy: { note: () => t("Where your tasks are kept") },
@@ -190,7 +190,7 @@
       for (const el of box.querySelectorAll("h3, label, button, a.act, a.setrow, .brow b, summary")) {
         const up = el.closest("[hidden]");
         if (up && up !== box && !up.contains(box)) continue;
-        const own = el.matches("label, .setrow") ? el.querySelector("b > span") || el.querySelector("b, span") : el;
+        const own = el.matches("label, .setrow") ? el.querySelector("b > span") || el.querySelector("b, span") : el.querySelector("b") || el;
         const text = ((own && own.textContent) || "").trim();
         if (text && !out.some((o) => o.text === text)) out.push({ id, text, el });
       }
