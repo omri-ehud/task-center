@@ -2,7 +2,7 @@
 // on window.TaskCenter. A reload once showed a white page with no tasks
 // until the last script had run. Now the first paint is the finished page:
 // the theme is set here, the language's words hold the paint while they
-// load, and index.html's <link rel="expect"> holds it until app.js has drawn.
+// load, and `blocking="render"` on app.js holds it until app.js has drawn.
 // A browser without these holds (Firefox) shows the empty page for that
 // moment, in the right colours and direction.
 (function () {

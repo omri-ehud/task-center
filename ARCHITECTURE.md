@@ -136,8 +136,9 @@ Things that broke once and would again.
 
 - **The first paint is the finished page.** The scripts are at the end of
   the body, so the browser once painted a white page with no tasks before
-  they ran. start.js sets the theme and language in the head, and
-  `<link rel="expect" href="#drawn">` holds the paint until the parser gets
-  past app.js, which draws in the same go. So nothing between app.js
-  starting and the first draw may wait on a timer, a request or a frame.
-  Firefox ignores the hold and shows the empty page in the right colours.
+  they ran. start.js sets the theme and language in the head, and app.js is
+  there too, with `defer blocking="render"`: it runs after every other
+  script, and nothing is painted until it has drawn. So nothing between
+  app.js starting and the first draw may wait on a timer, a request or a
+  frame. Firefox ignores the hold and shows the empty page in the right
+  colours. `node test/browser.js reload` checks all of it.
