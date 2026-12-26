@@ -2118,6 +2118,143 @@ header,
   padding: 16px;
   margin-top: 16px;
 }
+.news {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 16px;
+  padding-block: 12px;
+  padding-inline: 16px 6px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--card);
+}
+.news[hidden],
+body:not([data-tab="today"]) .news {
+  display: none;
+}
+.news > div {
+  flex: 1;
+}
+.news h2 {
+  font-size: 17px;
+  line-height: 1.3;
+}
+/* The line is read a moment after the first paint, so its room is kept. */
+.news p {
+  margin: 0;
+  min-height: 1.5em;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--mut);
+}
+.news .act {
+  display: grid;
+  place-items: center;
+  min-height: 44px;
+  white-space: nowrap;
+}
+@media (max-width: 600px) {
+  .news p {
+    min-height: 3em;
+  }
+}
+.setrows {
+  padding-block: 4px;
+}
+.setrow {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 52px;
+  margin: 0;
+  padding: 10px 0;
+  color: inherit;
+  text-decoration: none;
+}
+.setrows > * + :is(.setrow, .swl) {
+  border-top: 1px solid var(--line);
+}
+.setrow b,
+.setrows .swl b {
+  flex: 1;
+  font-weight: 600;
+}
+.setrows small {
+  display: block;
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--mut);
+}
+.setrow .ic {
+  flex: none;
+  color: var(--mut);
+}
+.setrows .msg:empty {
+  display: none;
+}
+.setrows .msg {
+  margin: 0 0 10px;
+}
+.builds {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.builds li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 0;
+}
+.builds li + li {
+  border-top: 1px solid var(--line);
+}
+.builds div {
+  flex: 1;
+}
+.builds b,
+.builds small {
+  display: block;
+}
+.builds small {
+  font-size: 13px;
+  color: var(--mut);
+}
+.newsl section:first-child,
+.newsl section h3 {
+  margin-top: 0;
+}
+.newsl section + section {
+  margin-top: 28px;
+}
+.newsl h3 small {
+  margin-inline-start: 6px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--mut);
+}
+.newsl h4 {
+  margin: 10px 0 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--mut);
+}
+.newsl ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.newsl li {
+  padding: 8px 0;
+  line-height: 1.45;
+}
+.newsl li + li {
+  border-top: 1px solid var(--line);
+}
+.newsl li b {
+  display: block;
+}
 body:not([data-tab="today"]) .start {
   display: none;
 }

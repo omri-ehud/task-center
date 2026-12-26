@@ -8,6 +8,8 @@
 // the menu beside the open part. Elsewhere the menu and each part are pages.
 (function () {
   const OWN = ["hints", "history", "report"];
+  // Pages inside a part, and which: Back goes there, and the menu marks it.
+  const INSIDE = { report: "help", tests: "about", news: "about" };
   const LIT = 2000; // ms a found row stays marked
   const ICONS = {
     look: '<path d="M12 4a8 8 0 1 0 0 16c1.500 0 1.500-1.500 1-2.500s0-2 1.500-2H17a3 3 0 0 0 3-3C20 8 16.500 4 12 4zM8 12v.01M10 8.500v.01M14.500 8.500v.01"/>',
@@ -89,9 +91,9 @@
       const h = location.hash.slice(1);
       if (OWN.includes(h)) return h;
       const [page, id = ""] = h.split("/");
-      return page !== "settings" ? null : ORDER.includes(id) && !OWN.includes(id) ? id : "";
+      return page !== "settings" ? null : (ORDER.includes(id) || INSIDE[id]) && !OWN.includes(id) ? id : "";
     }
-    const depth = (id) => (id === "report" ? 2 : id ? 1 : 0);
+    const depth = (id) => (INSIDE[id] ? 2 : id ? 1 : 0);
     let was = null, wasWide = wide.matches, opener = null, menuAt = 0;
 
     function openPart() {
@@ -112,7 +114,7 @@
       pane.hidden = !id;
       for (const el of pane.children) el.hidden = el.dataset.part !== id;
       for (const row of menu.querySelectorAll("a")) {
-        if (row.dataset.to === (id === "report" ? "help" : id)) row.setAttribute("aria-current", "true");
+        if (row.dataset.to === (INSIDE[id] || id)) row.setAttribute("aria-current", "true");
         else row.removeAttribute("aria-current");
       }
       setModal(over);
@@ -181,10 +183,10 @@
     // Everything with a name in the parts: headings, switches, fields and buttons.
     function rowsOf(id) {
       const box = part(id), out = [];
-      for (const el of box.querySelectorAll("h3, label, button, a.act, .brow b, summary")) {
+      for (const el of box.querySelectorAll("h3, label, button, a.act, a.setrow, .brow b, summary")) {
         const up = el.closest("[hidden]");
         if (up && up !== box && !up.contains(box)) continue;
-        const own = el.matches("label") ? el.querySelector("b, span") : el;
+        const own = el.matches("label, .setrow") ? el.querySelector("b > span") || el.querySelector("b, span") : el;
         const text = ((own && own.textContent) || "").trim();
         if (text && !out.some((o) => o.text === text)) out.push({ id, text, el });
       }

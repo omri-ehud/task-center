@@ -6,17 +6,18 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="color-scheme" content="light dark" />
     <meta name="theme-color" content="#00463c" />
+    <meta name="keel-repo" content="omri-ehud/task-center" />
     <title>Task Center</title>
     <link rel="manifest" href="manifest.json" />
     <link rel="icon" href="icon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="assets/icon-180.png" />
-    <script src="src/keel/errlog.js?v=0.19.0" data-key="task-center.log" data-keep="50" data-console></script>
-    <link rel="stylesheet" href="src/styles.css?v=0.19.0" />
-    <script src="src/keel/platform.js?v=0.19.0"></script>
-    <script src="src/keel/i18n.js?v=0.19.0"></script>
-    <script src="src/start.js?v=0.19.0"></script>
+    <script src="src/keel/errlog.js?v=0.20.0" data-key="task-center.log" data-keep="50" data-console></script>
+    <link rel="stylesheet" href="src/styles.css?v=0.20.0" />
+    <script src="src/keel/platform.js?v=0.20.0"></script>
+    <script src="src/keel/i18n.js?v=0.20.0"></script>
+    <script src="src/start.js?v=0.20.0"></script>
     <!-- Runs last, after the scripts at the end of the body. Nothing is painted until it has drawn the page. -->
-    <script src="src/app.js?v=0.19.0" defer blocking="render"></script>
+    <script src="src/app.js?v=0.20.0" defer blocking="render"></script>
   </head>
   <body>
     <header id="hdr">
@@ -53,6 +54,16 @@
       </div>
     </div>
     <div class="wrap" id="startBox">
+      <section class="news" id="news" aria-labelledby="newsName" hidden>
+        <div>
+          <h2 id="newsName"></h2>
+          <p id="newsLine"></p>
+        </div>
+        <a class="act go" id="newsOpen" href="#settings/news" data-t>What's new</a>
+        <button type="button" class="tipx" id="newsClose" aria-label="Close" title="Close" data-t-attr="aria-label,title">
+          <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
+        </button>
+      </section>
       <section class="start" id="start" aria-labelledby="startName" hidden>
         <div class="starth">
           <h2 id="startName"></h2>
@@ -510,12 +521,50 @@
               </div>
             </div>
             <div class="wrap">
+              <div class="card setrows">
+                <p class="setrow"><b id="version"></b></p>
+                <label class="swl"
+                  ><b><span data-t>Unreleased builds</span><small data-t>Every change once it's merged, before it's a release. This device only.</small></b
+                  ><input type="checkbox" class="sw" id="unrel"
+                /></label>
+                <p class="msg" id="unrelMsg" role="status"></p>
+                <a class="setrow" href="#settings/tests"><b><span data-t>Test builds</span><small data-t>Try a change before it's merged</small></b><svg class="ic arr" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg></a>
+                <a class="setrow" href="#settings/news"><b><span data-t>Changelog</span><small data-t>What each version changed</small></b><svg class="ic arr" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg></a>
+                <a class="setrow" href="https://github.com/omri-ehud/task-center" target="_blank" rel="noopener"><b><span data-t>Source code</span><small data-t>Free, with no ads, and open for anyone to read</small></b><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 16L17 7M9 7h8v8" /></svg></a>
+              </div>
+            </div>
+          </section>
+          <section class="setp" data-part="tests" hidden>
+            <div class="thead">
+              <div class="wrap">
+                <a class="back" href="#settings/about"><span aria-hidden="true" class="arr">←</span>&nbsp;<span data-t>About</span></a>
+                <h2 tabindex="-1" data-t>Test builds</h2>
+              </div>
+            </div>
+            <div class="wrap">
               <div class="card">
-                <p id="version"></p>
-                <p class="hint" data-t>Free, with no ads. Its code is open for anyone to read.</p>
-                <div class="eq">
-                  <a class="act" href="https://github.com/omri-ehud/task-center/blob/main/CHANGELOG.md" target="_blank" rel="noopener" data-t>What's new</a>
+                <p class="hint" data-t>A build opens on a copy of your tasks with sync off, so nothing you do there changes your real tasks. Go back, at the top, closes it and drops the copy.</p>
+                <ul class="builds" id="testList"></ul>
+                <p class="msg" id="testMsg" role="status"></p>
+                <div class="eq"><button class="act" type="button" id="testAgain" data-t>Look again</button></div>
+              </div>
+            </div>
+          </section>
+          <section class="setp" data-part="news" hidden>
+            <div class="thead">
+              <div class="wrap">
+                <a class="back" href="#settings/about"><span aria-hidden="true" class="arr">←</span>&nbsp;<span data-t>About</span></a>
+                <h2 tabindex="-1" data-t>Changelog</h2>
+              </div>
+            </div>
+            <div class="wrap">
+              <div class="card">
+                <div id="newsList" class="newsl"></div>
+                <div id="newsFail" hidden>
+                  <p data-t>The list didn't load. Check the connection and try again.</p>
+                  <div class="eq"><button class="act" type="button" id="newsAgain" data-t>Try again</button></div>
                 </div>
+                <div class="eq"><button class="act" type="button" id="newsMore" hidden data-t>Older versions</button></div>
               </div>
             </div>
           </section>
@@ -604,36 +653,39 @@
       <button class="update-btn" id="updateBtn" type="button"></button>
       <button class="update-close" id="updateClose" type="button" aria-label="Not now" title="Not now" data-t-attr="aria-label,title">×</button>
     </div>
-    <script src="src/keel/releases.js?v=0.19.0"></script>
-    <script src="src/keel/update.js?v=0.19.0"></script>
-    <script src="src/keel/motion.js?v=0.19.0"></script>
-    <script src="src/keel/place.js?v=0.19.0"></script>
-    <script src="src/keel/github.js?v=0.19.0"></script>
-    <script src="src/keel/syncguard.js?v=0.19.0"></script>
-    <script src="src/keel/qr.js?v=0.19.0"></script>
-    <script src="src/dom.js?v=0.19.0"></script>
-    <script src="src/merge.js?v=0.19.0"></script>
-    <script src="src/store.js?v=0.19.0"></script>
-    <script src="src/sync.js?v=0.19.0"></script>
-    <script src="src/repeat.js?v=0.19.0"></script>
-    <script src="src/week.js?v=0.19.0"></script>
-    <script src="src/quickadd.js?v=0.19.0"></script>
-    <script src="src/addlink.js?v=0.19.0"></script>
-    <script src="src/askclaude.js?v=0.19.0"></script>
-    <script src="src/templates.js?v=0.19.0"></script>
-    <script src="src/tags.js?v=0.19.0"></script>
-    <script src="src/boards.js?v=0.19.0"></script>
-    <script src="src/moves.js?v=0.19.0"></script>
-    <script src="src/menu.js?v=0.19.0"></script>
-    <script src="src/tasks.js?v=0.19.0"></script>
-    <script src="src/scan.js?v=0.19.0"></script>
-    <script src="src/settings.js?v=0.19.0"></script>
-    <script src="src/setmenu.js?v=0.19.0"></script>
-    <script src="src/welcome.js?v=0.19.0"></script>
-    <script src="src/guide.js?v=0.19.0"></script>
-    <script src="src/hints.js?v=0.19.0"></script>
-    <script src="src/history.js?v=0.19.0"></script>
-    <script src="src/activity.js?v=0.19.0"></script>
-    <script src="src/report.js?v=0.19.0"></script>
+    <script src="src/keel/releases.js?v=0.20.0"></script>
+    <script src="src/keel/update.js?v=0.20.0"></script>
+    <script src="src/keel/changelog.js?v=0.20.0"></script>
+    <script src="src/keel/motion.js?v=0.20.0"></script>
+    <script src="src/keel/place.js?v=0.20.0"></script>
+    <script src="src/keel/github.js?v=0.20.0"></script>
+    <script src="src/keel/syncguard.js?v=0.20.0"></script>
+    <script src="src/keel/qr.js?v=0.20.0"></script>
+    <script src="src/dom.js?v=0.20.0"></script>
+    <script src="src/merge.js?v=0.20.0"></script>
+    <script src="src/store.js?v=0.20.0"></script>
+    <script src="src/sync.js?v=0.20.0"></script>
+    <script src="src/repeat.js?v=0.20.0"></script>
+    <script src="src/week.js?v=0.20.0"></script>
+    <script src="src/quickadd.js?v=0.20.0"></script>
+    <script src="src/addlink.js?v=0.20.0"></script>
+    <script src="src/askclaude.js?v=0.20.0"></script>
+    <script src="src/templates.js?v=0.20.0"></script>
+    <script src="src/tags.js?v=0.20.0"></script>
+    <script src="src/boards.js?v=0.20.0"></script>
+    <script src="src/moves.js?v=0.20.0"></script>
+    <script src="src/menu.js?v=0.20.0"></script>
+    <script src="src/tasks.js?v=0.20.0"></script>
+    <script src="src/scan.js?v=0.20.0"></script>
+    <script src="src/settings.js?v=0.20.0"></script>
+    <script src="src/setmenu.js?v=0.20.0"></script>
+    <script src="src/welcome.js?v=0.20.0"></script>
+    <script src="src/guide.js?v=0.20.0"></script>
+    <script src="src/hints.js?v=0.20.0"></script>
+    <script src="src/news.js?v=0.20.0"></script>
+    <script src="src/builds.js?v=0.20.0"></script>
+    <script src="src/history.js?v=0.20.0"></script>
+    <script src="src/activity.js?v=0.20.0"></script>
+    <script src="src/report.js?v=0.20.0"></script>
   </body>
 </html>
