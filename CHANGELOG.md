@@ -4,11 +4,15 @@ Every release of Task Center, newest first, in words a person using it would
 use. Written only by `node tools/release.js x.y.z`, from the notes in
 `changes/`.
 
-## [0.21.0] - 2026-12-26
+## [0.22.0] - 2026-12-26
 
 ### Added
-- Press a task to edit it, in a window over the page. The pencil button is a switch in Settings, off at first
-- A board lists the boards it shares names with, and each can be changed or removed
+- Export your tasks as a calendar, a spreadsheet, a Todoist file, a checklist or a page to print, in Settings.
+- Import tasks from Todoist, TickTick, Google Tasks, Trello, a calendar or Moodle, a spreadsheet, or a list you paste, with the steps for each.
+- An import shows its tasks and asks before it adds them, leaves out ones already on your list, and can be undone.
+
+### Changed
+- Copy of your tasks in Settings is now Export and Import. Full copies work as before.
 
 ## [0.20.0] - 2026-12-26
 

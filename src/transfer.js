@@ -1,0 +1,423 @@
+// Export and Import in Settings, on window.TaskCenter.startTransfer: a tile
+// for each app or kind of file, and under them what that one needs. formats.js
+// reads and writes the files; this asks, shows and keeps.
+//
+// An import only ever adds. Its tasks are listed first, what's already on the
+// list starts unticked, and nothing is written until the person presses Add.
+// The last import's ids stay on this device, so it can be taken out again.
+(function () {
+  const LAST = "task-center.lastimport", BIG = 2e7;
+  const ICONS = {
+    full: '<path d="M12 4v11M8 11l4 4 4-4M5 20h14"/>',
+    calendar: '<path d="M5 6h14v14H5zM5 10h14M9 3v5M15 3v5"/>',
+    sheet: '<path d="M4 5h16v14H4zM4 10h16M4 14.500h16M10 5v14"/>',
+    app: '<path d="M4 8h12M12 4l4 4-4 4M20 16H8M12 12l-4 4 4 4"/>',
+    list: '<path d="M4 7l2 2 3-4M12 7h8M4 16l2 2 3-4M12 16h8"/>',
+    print: '<path d="M7 9V4h10v5M7 17H4V9h16v8h-3M7 14h10v6H7z"/>',
+    paste: '<path d="M7 5h10v16H7zM10 3h4v4h-4zM10 12h4M10 16h4"/>',
+  };
+
+  function startTransfer({ i18n, store, sync, tasks }) {
+    const { t, tn } = i18n;
+    const { formats, tidy } = window.TaskCenter;
+    const { $, say, el, bdi, download } = window.TaskCenter.dom;
+    const press = (id, text, go) => {
+      const b = el("button", "act" + (go ? " go" : ""), text);
+      b.type = "button";
+      b.id = id;
+      return b;
+    };
+    const inRow = (...kids) => { const r = el("div", "eq"); r.append(...kids); return r; };
+    const labelled = (label, control) => {
+      const box = el("div", "stack"), l = el("label");
+      l.append(el("span", "", label), control);
+      box.append(l);
+      return box;
+    };
+
+    // ---- What there is ----
+    const OUT = {
+      full: { icon: "full", name: t("Full copy"), note: t("Everything, to open here again"), loses: t("Keeps everything: tasks, ticks, boards and settings. Only this app opens it.") },
+      calendar: { icon: "calendar", name: t("Calendar"), note: t("Google, Apple or Outlook Calendar"), loses: t("Priority, tags and ticks don't fit in a calendar. It's a copy from now, so later changes here don't reach it."), after: t("For Google Calendar, on a computer: Settings, then \"Import & export\", then choose the file.") },
+      sheet: { icon: "sheet", name: t("Spreadsheet"), note: t("Excel, Google Sheets or Notion"), loses: t("Each exam sitting is a row of its own. Past exams, scores and board settings are left out."), after: t("Excel and Google Sheets open the file. In Notion: Settings, then \"Import\", then \"CSV\".") },
+      todoist: { icon: "app", name: "Todoist", note: t("Its own import file"), loses: t("Finished tasks are left out, and priority 5 becomes 4."), after: t("In Todoist, on a computer: open a project, press the three dots at the top, then \"Import & export\", then \"Import from CSV\".") },
+      list: { icon: "list", name: t("Checklist"), note: t("Text for WhatsApp, Notion or Obsidian"), loses: t("Has names, dates, categories and subtasks. The rest is left out.") },
+      print: { icon: "print", name: t("Print or PDF"), note: t("A page to print or save"), loses: t("Has names, dates, categories and subtasks. To get a PDF, choose \"Save as PDF\" as the printer.") },
+    };
+    const here = t("Press Choose the file, and pick the one you downloaded.");
+    const IN = {
+      todoist: { icon: "app", name: "Todoist", note: t("A CSV file"), site: "https://app.todoist.com/", steps: [["", [
+        t("Open Todoist on a computer, and open the project you want."),
+        t("Press the three dots at the top, then \"Import & export\", then \"Export to CSV\"."), here, t("Do the same for each project."),
+      ]]], loses: t("Todoist leaves finished tasks out of its file.") },
+      ticktick: { icon: "app", name: "TickTick", note: t("Its backup file"), site: "https://ticktick.com/", steps: [["", [
+        t("Open TickTick in a browser and sign in."), t("Press your picture at the top, then \"Settings\", then \"Account\"."),
+        t("Under \"Backup & Import\", press \"Generate Backup\"."), here,
+      ]]], loses: t("If the file isn't recognized, set TickTick to English and make it again.") },
+      google: { icon: "app", name: "Google Tasks", note: t("From Google Takeout"), site: "https://takeout.google.com/", steps: [["", [
+        t("Open Google Takeout and sign in."), t("Press \"Deselect all\", then tick only \"Tasks\"."), t("Press \"Next step\", then \"Create export\"."),
+        t("Google sends an email when it's ready. Download the file from there."), t("Press Choose the file, and pick the .zip as it is."),
+      ]]], loses: t("Google gives the day of a task without its time.") },
+      trello: { icon: "app", name: "Trello", note: t("A board, as JSON"), site: "https://trello.com/", steps: [["", [
+        t("Open the board in a browser."), t("Open the board's menu, then \"Print, Export, and Share\", then the JSON export."),
+        t("If a page full of text opens, save that page as a file."), here,
+      ]]], loses: t("Each Trello list becomes a category. Comments and files stay in Trello.") },
+      calendar: { icon: "calendar", name: t("Calendar"), head: t("Import a calendar"), note: t("Moodle or any .ics file"), steps: [
+        [t("From Moodle"), [t("Open the calendar in Moodle and press \"Export calendar\" at the bottom."), t("Pick which events and how far ahead, then press \"Export\"."), here]],
+        [t("From Google Calendar"), [t("Open Google Calendar on a computer."), t("Point at the calendar's name, press the three dots, then \"Settings and sharing\"."), t("Press \"Export calendar\"."), here]],
+      ], loses: t("Events that have passed start unticked.") },
+      sheet: { icon: "sheet", name: t("Spreadsheet"), head: t("Import a spreadsheet"), note: t("Excel, Google Sheets or Notion"), steps: [
+        [t("From Google Sheets"), [t("Press \"File\", then \"Download\", then \"Comma Separated Values (.csv)\"."), here]],
+        [t("From Excel"), [t("Press \"File\", then \"Save As\", and pick \"CSV UTF-8 (Comma delimited)\"."), here]],
+        [t("From Notion"), [t("Open the database, press the three dots at the top, then \"Export\"."), t("Pick \"Markdown & CSV\", then press \"Export\"."), t("Press Choose the file, and pick the .zip as it is.")]],
+      ], loses: t("The first row has to name the columns. Title is a must. Date, Time, Category, Tags, Priority, Note and Link are read too.") },
+      list: { icon: "paste", name: t("Pasted list"), head: t("Import a pasted list"), note: t("Microsoft To Do, notes, WhatsApp"), steps: [["", [
+        t("Copy the tasks in the other app. Microsoft To Do has no file for other apps, so copying is the way."), t("Paste them below, one on each line."), t("Press See the tasks."),
+      ]]], loses: t("A day or time in a line is read, like \"Dentist Tuesday 10:30\". A line that starts with spaces is a subtask.") },
+      full: { icon: "full", name: t("Full copy"), head: t("Open a full copy"), note: t("Saved from this app"), steps: [["", [
+        t("On the other device, open Settings, then Export and Import."), t("Under Export, pick Full copy and press Save a copy."), t("Send the file to this device, then press Choose the file."),
+      ]]], loses: t("Adds what's missing here. It never replaces a task you already have.") },
+    };
+    const FROM = { sheet: t("a spreadsheet"), calendar: t("a calendar"), list: t("a list"), full: t("a full copy") };
+    let way = "out", pick = { out: "full", in: "todoist" }, which = "open", found = null;
+
+    // ---- The tiles, and the card under them ----
+    function drawTiles() {
+      const set = way === "out" ? OUT : IN;
+      for (const b of $("xWay").children) b.setAttribute("aria-pressed", b.dataset.way === way);
+      $("xAsk").textContent = way === "out" ? t("Where should your tasks go?") : t("Where are your tasks now?");
+      $("xTiles").replaceChildren(...Object.keys(set).map((k) => {
+        const b = el("button", "btile"), ico = el("span", "bico");
+        b.type = "button";
+        b.dataset.xt = k;
+        b.setAttribute("aria-pressed", k === pick[way]);
+        ico.innerHTML = `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${ICONS[set[k].icon]}</svg>`;
+        b.append(ico, el("b", "", set[k].name), el("small", "", set[k].note));
+        return b;
+      }));
+      if (way === "out") drawOut();
+      else drawIn();
+      drawLast();
+    }
+    const head = (text) => { const h = el("h3", "", text); h.tabIndex = -1; return h; };
+    const exporting = () => {
+      const all = tasks.forFiles();
+      return which === "all" ? all : all.filter((x) => !x.done && (which === "open" || x.boardKey === which));
+    };
+    function drawOut() {
+      const k = pick.out, o = OUT[k], its = exporting(), card = [head(o.name)];
+      if (k !== "full") {
+        const all = tasks.forFiles(), open = all.filter((x) => !x.done), s = el("select");
+        s.id = "xWhich";
+        const n = (list) => " (" + i18n.number(list.length) + ")";
+        s.append(new Option(t("Open tasks, all boards") + n(open), "open"), new Option(t("All tasks, finished too") + n(all), "all"),
+          ...boardsHere().map((b) => new Option(t("Open tasks in {b}", { b: bdi(b.name) }) + n(open.filter((x) => x.boardKey === b.key)), b.key)));
+        s.value = which;
+        card.push(labelled(t("Tasks"), s));
+      }
+      card.push(el("p", "hint", o.loses));
+      const undated = its.filter((x) => !x.due).length;
+      if (k === "calendar" && undated) card.push(el("p", "hint", tn(undated, "{n} task has no date, so it's left out.", "{n} tasks have no date, so they're left out.")));
+      if (k === "todoist" && its.length > 300) card.push(el("p", "hint", t("Todoist takes 300 tasks in a file. Export one board at a time.")));
+      const none = k !== "full" && !its.some((x) => k !== "calendar" || x.due);
+      const go = {
+        full: () => [press("saveCopy", t("Save a copy"), true)],
+        list: () => [press("xCopy", t("Copy text"), true), press("xSave", t("Save file"))],
+        print: () => [press("xPrint", t("Print"), true)],
+      }[k] || (() => [press("xSave", t("Save file"), true)]);
+      const buttons = go();
+      for (const b of buttons) b.disabled = none;
+      card.push(inRow(...buttons));
+      if (none) card.push(el("p", "hint", t("There's nothing to export here.")));
+      if (o.after) card.push(el("p", "hint", o.after));
+      $("xCard").replaceChildren(...card);
+    }
+    function drawIn() {
+      const k = pick.in, o = IN[k], card = [head(o.head || t("Import from {app}", { app: bdi(o.name) }))];
+      for (const [name, steps] of o.steps) {
+        const ol = el("ol", "xsteps");
+        ol.append(...steps.map((s) => el("li", "", s)));
+        if (name) card.push(el("h4", "", name));
+        card.push(ol);
+      }
+      card.push(el("p", "hint", o.loses));
+      if (k === "list") {
+        const box = el("textarea");
+        box.id = "xText";
+        box.rows = 6;
+        box.dir = "auto";
+        card.push(labelled(t("Your list"), box), inRow(press("xSee", t("See the tasks"), true)));
+      } else {
+        const l = el("label", "act go file"), f = el("input");
+        f.type = "file";
+        f.id = "openCopy";
+        l.append(el("span", "", t("Choose the file")), f);
+        const r = inRow(l);
+        if (o.site) {
+          const a = el("a", "act", t("Open {app}", { app: bdi(o.name) }));
+          Object.assign(a, { href: o.site, target: "_blank", rel: "noopener" });
+          r.append(a);
+        }
+        card.push(r);
+      }
+      $("xCard").replaceChildren(...card);
+    }
+    const boardsHere = () => tasks.tabs().filter((b) => !b.view);
+
+    // ---- Out ----
+    const fileName = (end) => "task-center-" + new Date().toLocaleDateString("en-CA") + "." + end;
+    const heads = { title: t("Title"), date: t("Date"), time: t("Time"), repeat: t("Repeats"), priority: t("Priority"), category: t("Category"), board: t("Board"), tags: t("Tags"), subtasks: t("Subtasks"), note: t("Note"), link: t("Link"), done: t("Done") };
+    const saves = {
+      calendar: (its) => download(fileName("ics"), "text/calendar", formats.write.calendar(its, { now: new Date(), zone: Intl.DateTimeFormat().resolvedOptions().timeZone })),
+      sheet: (its) => download(fileName("csv"), "text/csv", formats.write.sheet(its, heads)),
+      todoist: (its) => download("todoist-" + fileName("csv"), "text/csv", formats.write.todoist(its)),
+      list: (its) => download(fileName("md"), "text/markdown", formats.write.list(its, { md: true })),
+    };
+    function saveFull() {
+      download(fileName("json"), "application/json", JSON.stringify({ app: "Task Center", format: 1, saved: new Date().toISOString(), tasks: store.all() }, null, 1));
+    }
+    // The page to print is put together only then, and styles.css prints nothing else.
+    function printTasks() {
+      const page = $("printed"), groups = new Map();
+      for (const x of exporting()) groups.set(x.category || "", [...(groups.get(x.category || "") || []), x]);
+      page.replaceChildren(el("h1", "", t("Tasks, {day}", { day: new Date().toLocaleDateString(tasks.locale, { day: "numeric", month: "long", year: "numeric" }) })));
+      for (const [name, its] of [...groups].sort((a, b) => !!a[0] - !!b[0])) {
+        const ul = el("ul");
+        for (const x of its) {
+          const li = el("li", x.done ? "did" : ""), words = el("span", "", x.title);
+          words.dir = "auto";
+          li.append(words, ...(x.due ? [el("small", "", whenText(x.due))] : []));
+          if (x.subs) { const sub = el("ul"); sub.append(...x.subs.map((s) => el("li", s.done ? "did" : "", s.title))); li.append(sub); }
+          ul.append(li);
+        }
+        const h = el("h2", "", name);
+        h.dir = "auto";
+        page.append(...(name ? [h] : []), ul);
+      }
+      window.print();
+    }
+    async function copyList() {
+      try {
+        await navigator.clipboard.writeText(formats.write.list(exporting(), { md: false }));
+        say("copyMsg", t("Copied"));
+      } catch (e) { say("copyMsg", t("Couldn't copy it. Save the file instead."), true); }
+    }
+
+    // ---- In: reading a file ----
+    function whenText(due) {
+      const [day, time] = due.split("T");
+      return new Date(day + "T12:00").toLocaleDateString(tasks.locale, { weekday: "short", day: "numeric", month: "short", year: "numeric" }) + (time ? " " + time : "");
+    }
+    const WHY = {
+      unknown: () => t("The app can't read that file, so nothing was changed. Check the steps for the app it's from."),
+      empty: () => t("There are no tasks in it, so nothing was changed."),
+      big: () => t("That file is too big to be a task list, so nothing was changed."),
+    };
+    const refused = (e) => say("copyMsg", (WHY[e.message] || WHY.unknown)(), true);
+    const isCopy = (got) => got && got.app === "Task Center" && got.tasks;
+    const parsed = (text) => { try { return JSON.parse(text); } catch (e) { return null; } };
+
+    async function openFile(file) {
+      say("copyMsg", "");
+      try {
+        if (file.size > BIG) throw new Error("big");
+        const bytes = new Uint8Array(await file.arrayBuffer());
+        const texts = bytes[0] === 0x50 && bytes[1] === 0x4b ? (await formats.unzip(bytes)).map((f) => formats.decode(f.bytes)) : [formats.decode(bytes)];
+        const copy = texts.length === 1 && parsed(texts[0]);
+        if (isCopy(copy)) return checkCopy(copy);
+        checkTexts(texts);
+      } catch (e) { refused(e); }
+    }
+    // A .zip can hold several lists. What isn't tasks in it is passed over, unless it's all there is.
+    function checkTexts(texts) {
+      const all = { from: "", list: [], lost: {}, dayFirst: undefined };
+      let why = new Error("empty");
+      for (const text of texts) {
+        let got;
+        try { got = formats.read(text, { now: new Date() }); } catch (e) { why = e; continue; }
+        if (texts.length > 1 && got.from === "list") continue; // a readme, or a Notion page beside its table
+        all.from = all.from || got.from;
+        if (got.dayFirst !== undefined) all.dayFirst = got.dayFirst;
+        all.list.push(...got.tasks);
+        for (const k of Object.keys(got.lost)) all.lost[k] = (all.lost[k] || 0) + got.lost[k];
+      }
+      if (!all.list.length) throw why;
+      const sameAs = (x) => x.title.toLowerCase().replace(/\s+/g, " ") + "\n" + (x.due || "");
+      const mine = tasks.forFiles(), have = new Set(mine.map(sameAs)), ids = new Set(mine.map((x) => x.id)), today = new Date().toLocaleDateString("en-CA"), seen = new Set();
+      const rows = all.list.map((x) => {
+        const k = sameAs(x), twice = seen.has(k);
+        seen.add(k);
+        const why = have.has(k) || (x.id && ids.has(x.id)) ? t("Already on your list") : twice ? t("In the file twice") : x.done ? t("Already done") : all.from === "calendar" && x.due && x.due.slice(0, 10) < today && !x.repeat ? t("Has passed") : "";
+        const bits = [x.due ? whenText(x.due) : t("No date"), x.repeat ? tasks.repeats[x.repeat] : "", x.category, x.subs ? tn(x.subs.length, "{n} subtask", "{n} subtasks") : ""];
+        return { x, on: !why, title: x.title, line: [why, ...bits].filter(Boolean).map(bdi).join(", ") };
+      });
+      found = { rows, from: all.from, lost: all.lost, dayFirst: all.dayFirst, toDocs: (its, board) => tasks.fromFiles(its.map((r) => r.x), board) };
+      drawCheck();
+    }
+    // A full copy adds what's missing in every collection, and what's here wins, so opening an old one never undoes newer work.
+    function checkCopy(copy) {
+      const from = tidy(copy.tasks), now = store.all();
+      const rows = Object.keys(from.items).filter((id) => !now.items[id]).map((id) => {
+        const a = tasks.about(id, from.items[id]), done = (from.ticks[id] || {}).done;
+        return { id, on: true, title: a.title, line: [done ? t("Already done") : "", a.due ? whenText(a.due) : t("No date"), a.course].filter(Boolean).map(bdi).join(", ") };
+      });
+      const toDocs = (its) => {
+        const yes = new Set(its.map((r) => r.id)), no = new Set(rows.filter((r) => !yes.has(r.id)).map((r) => r.id)), out = {};
+        for (const c of Object.keys(from)) out[c] = Object.fromEntries(Object.entries(from[c]).filter(([id]) => !((c === "items" || c === "ticks") && no.has(id))));
+        return out;
+      };
+      const others = Object.keys(from).filter((c) => c !== "items").some((c) => Object.keys(from[c]).some((id) => !(now[c] || {})[id]));
+      if (!rows.length && !others) return say("copyMsg", t("Everything in that copy is already here."));
+      found = { rows, from: "full", lost: {}, toDocs };
+      drawCheck();
+    }
+
+    // ---- In: the check before anything is added ----
+    const LOST = {
+      reminders: (n) => tn(n, "{n} reminder", "{n} reminders"),
+      repeats: (n) => tn(n, "how {n} task repeats", "how {n} tasks repeat"),
+      comments: (n) => tn(n, "{n} comment", "{n} comments"),
+      files: (n) => tn(n, "files on {n} card", "files on {n} cards"),
+      subdates: (n) => tn(n, "the date of {n} subtask", "the dates of {n} subtasks"),
+    };
+    const on = () => found.rows.filter((r) => r.on);
+    function drawCheck() {
+      const f = found, card = $("xCheck"), app = FROM[f.from] || IN[f.from].name;
+      const h = head(tn(f.rows.length, "{n} task in {app}", "{n} tasks in {app}", { app: bdi(app) }));
+      const list = el("div", "xlist");
+      list.append(...f.rows.map((r, n) => {
+        const l = el("label", "swl"), words = el("span"), b = el("b", "", bdi(r.title)), box = el("input", "xk");
+        words.append(b, el("small", "", r.line));
+        Object.assign(box, { type: "checkbox", checked: r.on });
+        box.dataset.xr = n;
+        l.append(words, box);
+        return l;
+      }));
+      const all = press("xAll", "", false), parts = [h];
+      if (f.rows.length > 1) parts.push(inRow(all));
+      parts.push(list);
+      if (f.from !== "full") {
+        const s = el("select");
+        s.id = "xBoard";
+        s.append(...boardsHere().map((b) => new Option(b.name, b.key)));
+        s.value = tasks.home();
+        parts.push(labelled(t("Add them to"), s));
+        if (f.rows.some((r) => r.x.board)) parts.push(el("p", "hint", t("A task whose board has the same name here goes to that board.")));
+      }
+      if (f.dayFirst !== undefined) parts.push(el("p", "hint", f.dayFirst ? t("Dates like 1/2 are read as 1 February.") : t("Dates like 1/2 are read as 2 January.")));
+      const lost = Object.keys(f.lost).filter((k) => LOST[k]).map((k) => LOST[k](f.lost[k]));
+      if (lost.length) parts.push(el("p", "hint", t("Not brought over: {what}.", { what: i18n.join(lost) })));
+      if (f.lost.dates) parts.push(el("p", "hint", tn(f.lost.dates, "{n} date couldn't be read, so it's in the task's note.", "{n} dates couldn't be read, so they're in the tasks' notes.")));
+      parts.push(inRow(press("xAdd", "", true), press("xCancel", t("Cancel"))));
+      card.replaceChildren(...parts);
+      $("xPick").hidden = $("xLast").hidden = true;
+      card.hidden = false;
+      say("copyMsg", "");
+      countOn();
+      $("copyMsg").closest("section").scrollIntoView({ block: "start" });
+      h.focus({ preventScroll: true });
+    }
+    function countOn() {
+      const n = on().length, none = !n && !(found.from === "full" && !found.rows.length);
+      $("xAdd").textContent = n || none ? tn(n, "Add {n} task", "Add {n} tasks") : t("Bring back the settings");
+      $("xAdd").disabled = none;
+      if ($("xAll")) $("xAll").textContent = n === found.rows.length ? t("Untick all") : t("Tick all");
+    }
+    function backToTiles() {
+      found = null;
+      $("xCheck").hidden = true;
+      $("xCheck").replaceChildren();
+      $("xPick").hidden = false;
+      drawTiles();
+      $("xCard").querySelector("h3").focus({ preventScroll: true });
+    }
+
+    // ---- In: adding, and taking it out again. One write each, however many tasks. ----
+    function addFound() {
+      const now = store.all(), add = found.toDocs(on(), $("xBoard") && $("xBoard").value), next = { ...now }, ids = [];
+      for (const c of Object.keys(add)) {
+        next[c] = { ...add[c], ...(now[c] || {}) };
+        for (const id of Object.keys(add[c])) if (!(now[c] || {})[id]) ids.push([c, id]);
+      }
+      const n = ids.filter(([c]) => c === "items").length;
+      try { store.replace(next); } catch (e) { return say("copyMsg", t("There's no room for that on this device, so nothing was added."), true); }
+      try { localStorage.setItem(LAST, JSON.stringify(ids)); } catch (e) { /* no room to remember it: it can't be taken out in one press */ }
+      sync.now();
+      backToTiles();
+      say("copyMsg", n ? tn(n, "Added {n} task.", "Added {n} tasks.") : t("The settings are back."));
+    }
+    // What's still here of the last import.
+    function lastOnes() {
+      const now = store.all(), ids = parsed(localStorage.getItem(LAST));
+      return Array.isArray(ids) ? ids.filter((x) => Array.isArray(x) && now[x[0]] && now[x[0]][x[1]]) : [];
+    }
+    function drawLast() {
+      const n = lastOnes().filter(([c]) => c === "items").length;
+      $("xLast").hidden = way !== "in" || !n;
+      $("xUndo").textContent = tn(n, "Undo the last import ({n} task)", "Undo the last import ({n} tasks)");
+    }
+    function without(ids) {
+      const now = store.all(), next = { ...now };
+      for (const [c, id] of ids) { next[c] = { ...next[c] }; delete next[c][id]; }
+      sync.expect(ids.filter(([c]) => c === "items").length);
+      store.replace(next);
+      sync.now();
+      return now;
+    }
+    function undoLast() {
+      const ids = lastOnes(), n = ids.filter(([c]) => c === "items").length;
+      // A tick given since belongs to a task that goes, so it goes too.
+      const its = new Set(ids.filter(([c]) => c === "items").map(([, id]) => id)), ticks = Object.keys(store.all().ticks).filter((id) => its.has(id)).map((id) => ["ticks", id]);
+      const all = [...ids.filter(([c]) => c !== "ticks"), ...ticks, ...ids.filter(([c, id]) => c === "ticks" && !its.has(id))], was = without(all);
+      drawLast();
+      say("copyMsg", "");
+      tasks.toast(tn(n, "Removed {n} task", "Removed {n} tasks"), () => {
+        const now = store.all(), next = { ...now };
+        for (const [c, id] of all) next[c] = { [id]: was[c][id], ...next[c] };
+        store.replace(next);
+        sync.now();
+        drawLast();
+      });
+    }
+
+    // ---- Presses ----
+    const DOES = {
+      saveCopy: saveFull, xSave: () => saves[pick.out](exporting()), xCopy: copyList, xPrint: printTasks,
+      xSee: () => { say("copyMsg", ""); try { checkTexts([$("xText").value]); } catch (e) { refused(e); } },
+      xAdd: addFound, xCancel: backToTiles, xUndo: undoLast,
+      xAll: () => { const to = on().length !== found.rows.length; for (const r of found.rows) r.on = to; for (const b of $("xCheck").querySelectorAll("[data-xr]")) b.checked = to; countOn(); },
+    };
+    const part = $("xPick").closest("section");
+    part.addEventListener("click", (e) => {
+      const b = e.target.closest("button");
+      if (!b) return;
+      if (b.dataset.way || b.dataset.xt) {
+        if (b.dataset.way) way = b.dataset.way;
+        else pick[way] = b.dataset.xt;
+        say("copyMsg", "");
+        drawTiles();
+        if (b.dataset.way) return $("xWay").querySelector(`[data-way=${way}]`).focus();
+        // On a phone the card is below the tiles.
+        const h = $("xCard").querySelector("h3");
+        h.focus({ preventScroll: true });
+        $("xCard").scrollIntoView({ block: "nearest" });
+      } else if (Object.hasOwn(DOES, b.id)) DOES[b.id]();
+    });
+    part.addEventListener("change", (e) => {
+      if (e.target.id === "xWhich") { which = e.target.value; drawOut(); $("xWhich").focus(); }
+      else if (e.target.id === "openCopy") {
+        const file = e.target.files[0];
+        e.target.value = "";
+        if (file) openFile(file);
+      } else if (e.target.dataset.xr) { found.rows[e.target.dataset.xr].on = e.target.checked; countOn(); }
+    });
+    // The counts follow the tasks, but a list being typed stays.
+    const redrawn = () => { if (!found && way === "out") drawOut(); else if (!found) drawLast(); };
+    for (const c of ["items", "ticks", "meta"]) store.collection(c).onSnapshot(redrawn);
+    window.addEventListener("hashchange", redrawn);
+    drawTiles();
+  }
+
+  window.TaskCenter = window.TaskCenter || {};
+  window.TaskCenter.startTransfer = startTransfer;
+})();

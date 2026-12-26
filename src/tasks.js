@@ -2440,6 +2440,39 @@ ${k === "weekly" ? edF("scope", i18n.t("Apply changes to"), edS("scope", "week",
       }
       paint();
     });
+    // Every task that shows, as formats.js writes one. An exam is a task for each of its sittings.
+    function forFiles() {
+      return items.flatMap((i) => {
+        const subs = subsOf(i).map((s) => ({ title: s.title, done: subDone(i, s) })),
+          x = { id: i.id, title: i.title || i.id, due: i.due || "", repeat: i.due && repeat.EVERY.includes(i.repeat) ? i.repeat : "", prio: +i.prio || 0, category: i.course || "", board: boards.get(tabOf(i)).name, boardKey: tabOf(i), tags: tagsOf(i).map(tagN), note: i.note || "", url: safeUrl(i.url) === "#" ? "" : i.url, done: isDone(i) };
+        if (subs.length) x.subs = subs;
+        if (!isExam(i)) return x;
+        const ss = sits(i),
+          one = (s, n) => ({ ...x, id: s ? i.id + "-" + n : i.id, title: exName(i) + ", " + i18n.t("Exam") + (s && s.moed ? ", " + sitName(s.moed) : ""), due: s ? s.date.slice(0, 10) + (s.date.includes("T") || s.time ? "T" + (s.date.slice(11, 16) || s.time) : "") : "", repeat: "", note: [s && s.room, x.note].filter(Boolean).join("\n"), done: !!s && sDay(s) < sod });
+        return ss.length ? ss.map(one) : one();
+      });
+    }
+    // The other way: { items, ticks } to add, on the board each names, or else on `to`.
+    function fromFiles(list, to) {
+      const out = { items: {}, ticks: {} },
+        at = Date.now().toString(36),
+        low = (s) => s.toLowerCase(),
+        known = Object.keys(TLAB).filter((k) => !NOTAG.includes(k) && k !== "idleon");
+      list.forEach((x, n) => {
+        const own = x.board && boards.list().find((b) => low(b.name) === low(x.board)),
+          its = (x.tags || []).map((g) => known.find((k) => low(TLAB[k]) === low(g) || k === low(g)) || g),
+          type = its.find((g) => known.includes(g)) || "task",
+          rest = [...new Set(its)].filter((g) => g !== type),
+          id = "f-" + at + "-" + n;
+        const doc = { source: "page", status: "active", added: iso(new Date()), type, title: x.title, tab: own ? own.key : to };
+        for (const [k, v] of [["due", x.due], ["repeat", x.repeat], ["prio", x.prio], ["course", x.category], ["note", x.note], ["url", x.url]]) if (v) doc[k] = v;
+        if (rest.length) doc.tags = rest;
+        if (x.subs) doc.subtasks = Object.fromEntries(x.subs.map((s, k) => ["s" + k, { title: s.title, n: k, ...(s.done ? { done: new Date().toISOString() } : {}) }]));
+        out.items[id] = doc;
+        if (x.done) out.ticks[id] = { done: true, at: new Date().toISOString() };
+      });
+      return out;
+    }
     // What hints.js decides by.
     function facts() {
       const ahead = [1, 2, 3, 4, 5, 6].map((n) => parse(inDays(n))).map((day) => ({ day, n: onDay(iso(day)).n }));
@@ -2473,6 +2506,6 @@ ${k === "weekly" ? edF("scope", i18n.t("Apply changes to"), edS("scope", "week",
       };
     }
     // Today, Week and the boards, for the history page: `view` marks the first two, which hold no tasks of their own.
-    return { toast, tabs: () => [...boards.views(), ...boards.list()], boardRows: boards.rows, features, about, putBack, facts, show: showTab, onDraw: (f) => { afterDraw = f; }, locale: LOC };
+    return { toast, tabs: () => [...boards.views(), ...boards.list()], boardRows: boards.rows, features, about, putBack, forFiles, fromFiles, repeats: REPEATS, home: boards.home, facts, show: showTab, onDraw: (f) => { afterDraw = f; }, locale: LOC };
   }
 })();
