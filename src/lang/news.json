@@ -1,4 +1,20 @@
 {
+ "Export your tasks as a calendar, a spreadsheet, a Todoist file, a checklist or a page to print, in Settings.": {
+  "en": "Export your tasks as a calendar, a spreadsheet, a Todoist file, a checklist or a page to print.",
+  "he": "ייצוא המשימות ליומן, לגיליון אלקטרוני, ל-Todoist, לרשימת סימון או לדף להדפסה."
+ },
+ "Import tasks from Todoist, TickTick, Google Tasks, Trello, a calendar or Moodle, a spreadsheet, or a list you paste, with the steps for each.": {
+  "en": "Import tasks from Todoist, TickTick, Google Tasks, Trello, a calendar, a spreadsheet or a pasted list, with steps for each.",
+  "he": "ייבוא משימות מ-Todoist,‏ TickTick,‏ Google Tasks,‏ Trello, יומן, גיליון או רשימה מודבקת, עם צעדים לכל אחד."
+ },
+ "An import shows its tasks and asks before it adds them, leaves out ones already on your list, and can be undone.": {
+  "en": "An import shows its tasks and asks first, and can be undone.",
+  "he": "ייבוא מציג את המשימות ושואל לפני שהוא מוסיף, ואפשר לבטל אותו."
+ },
+ "Copy of your tasks in Settings is now Export and Import. Full copies work as before.": {
+  "en": "Copy of your tasks is now Export and Import.",
+  "he": "החלק \"עותק של המשימות\" נקרא עכשיו ייצוא וייבוא."
+ },
  "Tasks glide to their new place when you add, tick, sort or filter, new ones grow in, and ticked ones slide away. Ticking never waits for it.": {
   "en": "Smooth motion: tasks glide to their new place, new ones grow in, and ticked ones slide away.",
   "he": "תנועה חלקה: משימות מחליקות למקום החדש, חדשות נפתחות ומסומנות זזות הצידה."
