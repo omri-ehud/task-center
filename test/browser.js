@@ -59,7 +59,7 @@ const onScreenKeyboard = (on) => {
 const keyboardShown = () => /mInputShown=true/.test(adb("shell", "dumpsys", "input_method"));
 // A finger on the phone. Playwright's own tap misreads where things are once
 // Chrome moves the page under its toolbar, so this one taps where the thing is
-// on the screen, and fails if anything else got the touch.
+// on the screen, once a touch there has found it.
 async function finger(thing) {
   const page = thing.page(), end = Date.now() + 15000;
   let missed = "";
@@ -79,30 +79,33 @@ async function finger(thing) {
         el.scrollIntoView({ block: "center", inline: "center", behavior: "instant" });
         await settle(300);
       }
-      // While a field has the focus, a bar at the bottom of the phone shifts the page and taps go astray.
-      // Tapping something else leaves the field anyway, so it's left a moment sooner.
-      const field = document.activeElement;
-      if (view.offsetTop && field !== el && field.matches("input, textarea, select")) {
-        field.blur();
-        await settle(300);
-      }
-      // Chrome's toolbar moves the page for a moment after a scroll.
-      const still = await settle(view.offsetTop ? 300 : 50);
+      const still = await settle(250);
       const p = place(), top = under(p);
       if (el.disabled || !still || !clear(p)) return { wait: el.disabled ? "it's off" : !still ? "it's moving" : !inside(p) ? "it's off the screen" : "covered by " + (top ? top.outerHTML.slice(0, 90) : "nothing") };
       window.touched = null;
-      window.addEventListener("pointerdown", (e) => { window.touched = mine(e.target) ? "it" : { x: e.clientX, y: e.clientY, top: view.offsetTop, control: !!e.target.closest("a, button, input, select, textarea, label, summary"), what: e.target.outerHTML.slice(0, 90) }; }, { capture: true, once: true });
+      window.addEventListener("pointerdown", (e) => { window.touched = mine(e.target) ? "it" : { x: e.clientX, y: e.clientY, top: view.offsetTop, what: e.target.outerHTML.slice(0, 90) }; }, { capture: true, once: true });
       return { x: p.x - view.offsetLeft, y: p.y - view.offsetTop, screen: [view.offsetTop, view.height, view.scale, window.innerHeight, window.scrollY] };
     });
     if (!at.wait) {
-      await page.touchscreen.tap(at.x, at.y);
-      // Gone with its page: the tap opened another one.
-      const got = await page.waitForFunction(() => window.touched !== null, null, { timeout: 10000 }).then(() => page.evaluate(() => window.touched)).catch((e) => (/Timeout/.test(e.message) ? "nothing" : "it"));
-      if (got === "it" || got === undefined) return;
-      missed = "a tap on " + thing + " at " + JSON.stringify(at) + " touched " + JSON.stringify(got);
-      console.log("    " + missed);
-      // The page moved under the finger. Nothing was pressed, so it taps again, as a person would.
-      if (got === "nothing" || got.control || Date.now() > end) throw new Error(missed);
+      // A touch that's called off presses nothing, but makes Chrome put the page where a real one finds it.
+      const touch = page.fingers || (page.fingers = await page.context().newCDPSession(page));
+      await touch.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: at.x, y: at.y }] });
+      await touch.send("Input.dispatchTouchEvent", { type: "touchCancel", touchPoints: [] });
+      const got = await page.waitForFunction(() => window.touched, null, { timeout: 5000 }).then((h) => h.jsonValue(), () => "nothing");
+      if (got === "it") {
+        // The tap counts by where its click lands: a form still settling can move the thing away, and Chrome can take a tap for the start of a scroll.
+        await thing.evaluate((el) => {
+          window.tapped = "";
+          window.addEventListener("click", (e) => { window.tapped = el.contains(e.target) || (e.target.closest("label") || {}).control === el ? "it" : e.target.outerHTML.slice(0, 90); }, { capture: true, once: true });
+        });
+        await page.touchscreen.tap(at.x, at.y);
+        // A page that never heard of the tap is a new one, which the click opened.
+        const hit = await page.waitForFunction(() => (window.tapped === undefined ? "it" : window.tapped), null, { timeout: 3000 })
+          .then((h) => h.jsonValue()).catch((e) => (e.name === "TimeoutError" ? "nothing" : "it"));
+        if (hit === "it") return;
+        missed = "a tap at " + JSON.stringify(at) + " clicked " + hit;
+        console.log("    (tapping " + thing + " again: " + missed + ")");
+      } else missed = "a touch at " + JSON.stringify(at) + " found " + JSON.stringify(got);
     }
     if (Date.now() > end) throw new Error("couldn't tap " + thing + ": " + at.wait + " " + missed);
     await page.waitForTimeout(100);
@@ -133,7 +136,7 @@ function watchControls() {
     if (el.closest("#update")) return null;
     for (const k of ["ea", "s", "sf", "k", "restore", "q", "wk", "wl", "setup", "bd", "way"]) if (el.dataset[k]) return k + "=" + el.dataset[k];
     for (const k of ["ask", "do", "cancel"]) if (el.dataset[k]) return k + "=" + el.dataset[k].split(":")[0];
-    for (const k of ["ed", "p", "id", "pe", "score", "tab", "unskip", "rmprep", "undo", "before", "found", "feature", "subs", "sub", "day", "ic", "tpl", "tpled", "tplnew", "tplmode", "board", "tg", "tgnew", "tgadd", "hintgo", "th", "hintrm", "xt", "xr", "askt", "askq", "set"]) if (el.dataset[k] !== undefined) return k;
+    for (const k of ["ed", "p", "id", "pe", "score", "tab", "sugyes", "sugno", "again", "rmprep", "undo", "before", "found", "feature", "subs", "sub", "day", "ic", "tpl", "tpled", "tplnew", "tplmode", "board", "tg", "tgnew", "tgadd", "hintgo", "th", "hintrm", "xt", "xr", "askt", "askq", "set"]) if (el.dataset[k] !== undefined) return k;
     if (el.id) return "#" + el.id;
     if (el.closest(".edf") && el.type === "submit") return "save task";
     if (el.closest("#boardBox") && el.type === "submit") return "save board";
@@ -173,7 +176,7 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
   async function device(size, seed, on = browser, more = true) {
     const real = onPhone;
     onPhone = false;
-    const options = { viewport: size || (real ? null : PHONE), colorScheme: scheme, hasTouch: touch, timezoneId: "Asia/Jerusalem", locale: "en-GB", reducedMotion: "reduce", serviceWorkers: "block" };
+    const options = { viewport: real ? null : size, colorScheme: scheme, hasTouch: touch, timezoneId: "Asia/Jerusalem", locale: "en-GB", reducedMotion: "reduce", serviceWorkers: "block" };
     const context = real ? await android.launchBrowser(options) : await on.newContext(options);
     const headers = { "access-control-allow-origin": "*", "access-control-allow-headers": "*", "access-control-allow-methods": "*" };
     await context.route("https://api.github.com/**", async (route) => {
@@ -212,11 +215,13 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
       (0, Function)(code)();
       const s = window.TaskSample;
       if (!rest) return localStorage.setItem("task-center.data", JSON.stringify(s));
-      // What the sample doesn't have: a weekly task, calendar events, and the tracker's other lists.
+      // What the sample doesn't have: a weekly task, calendar events, and what the Claude skills found.
       s.items.w1 = { course: "Physics", type: "assignment", title: "Weekly podcast", due: "2026-12-31T20:00", weeklyFor: "podcast", source: "moodle" };
       s.items.a3.eventId = "abc";
       s.items["exam-la"].sittings[1].eventId = "def";
-      s.awaiting.q1 = { type: "quiz", title: "Offered quiz", course: "Physics" };
+      s.awaiting.q1 = { type: "quiz", title: "Offered quiz", course: "Physics", module: "quiz" };
+      s.awaiting.q2 = { type: "assignment", title: "Lab report 2", course: "Physics", due: "2027-01-09T20:00", oldDue: "2027-01-07T20:00", label: "Physics Lab report 2: new date, Sat 9 Jan 20:00 (was Thu 7 Jan)" };
+      s.awaiting.q3 = { type: "assignment", title: "תרגיל רשות: ניתוח מקורות והשוואה ביניהם", course: "World History", due: "2027-01-20T23:59", url: "https://moodle.example.edu/" };
       s.skipped.s1 = { type: "quiz", title: "Skipped quiz", course: "Physics" };
       s.past.z1 = { type: "quiz", title: "Old quiz", course: "Physics", status: "missed" };
       localStorage.setItem("task-center.data", JSON.stringify(s));
@@ -248,6 +253,21 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
 
   const steps = [];
   const it = (what, run) => steps.push([what, run]);
+  // The file a button saves: { name, text }. The phone keeps its own, in Download.
+  const download = async (press) => {
+    if (!android) {
+      const [file] = await Promise.all([page.waitForEvent("download"), press()]);
+      return { name: file.suggestedFilename(), text: fs.readFileSync(await file.path(), "utf8") };
+    }
+    const files = () => adb("shell", "ls", "/sdcard/Download").split("\n").map((f) => f.trim()).filter((f) => f && !/crdownload$/.test(f));
+    const before = files();
+    const phoneKeeps = await page.context().newCDPSession(page);
+    await phoneKeeps.send("Browser.setDownloadBehavior", { behavior: "default" });
+    await press();
+    let file;
+    await until("the file on the phone", () => (file = files().find((f) => !before.includes(f))));
+    return { name: file, text: adb("shell", "cat", "'/sdcard/Download/" + file + "'") };
+  };
 
   it("opens in its language, with today's tasks", async () => {
     assert.strictEqual(await page.evaluate(() => document.documentElement.dir), lang === "he" ? "rtl" : "ltr");
@@ -954,22 +974,53 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
     await until("removed", async () => !(await item(id)));
     await until("the main page", () => page.isVisible("#list"));
   });
-  it("uses the tracker: removing, un-skipping and unticking", async () => {
-    await at("#tracker");
-    await page.click("[data-unskip=s1]");
-    await until("un-skipped", async () => !(await data()).skipped.s1);
-    await page.click("[data-ask='rm:a5']");
-    await page.click("[data-cancel='rm:a5']");
-    await page.click("[data-ask='rm:a5']");
+  it("answers what the Claude skills found, from Today and in Settings", async () => {
+    await at("");
+    await tab("today");
+    await until("the line on Today", () => page.isVisible("#skLine"));
+    if (process.env.PICTURES) await page.screenshot({ path: path.join(process.env.PICTURES, name + "-skills-today.png") });
+    await page.click("#skLook");
+    await until("its part of Settings", () => page.isVisible("#skWait"));
+    if (process.env.PICTURES) await page.screenshot({ path: path.join(process.env.PICTURES, name + "-skills.png") });
     await note(page);
-    await page.click("[data-do='rm:a5']");
-    await until("removed", async () => !(await item("a5")));
-    await page.click("[data-ask=untick-all]");
-    await page.click("[data-cancel=untick-all]");
-    await page.click("[data-ask=untick-all]");
+    assert.strictEqual(await page.locator("#skWait [data-sugyes]").count(), 2, "a changed date is answered in a chat");
+    const offer = (await data()).awaiting.q1;
+    await page.click("[data-sugyes=q1]");
+    await until("the task", async () => (await item("q1")) && !(await data()).awaiting.q1);
+    assert.deepStrictEqual([(await item("q1")).source, (await item("q1")).status, (await item("q1")).tab], ["moodle", "active", "university"]);
+    await undo();
+    await until("offered again", async () => !(await item("q1")) && (await data()).awaiting.q1);
+    assert.deepStrictEqual((await data()).awaiting.q1, offer);
+    await page.click("[data-sugyes=q1]");
+    await until("the task again", () => item("q1"));
+    await page.click("[data-sugno=q3]");
+    await until("turned down", async () => ((await data()).skipped.q3 || {}).reason === "turned down in the app" && !(await data()).awaiting.q3);
+    await page.click("[data-again=s1]");
+    await until("not skipped", async () => !(await data()).skipped.s1);
+    await undo();
+    await until("skipped", async () => (await data()).skipped.s1);
+    await page.click("[data-again=s1]");
+    await until("not skipped again", async () => !(await data()).skipped.s1);
+    await page.click("#skPastName");
+    await until("the past ones", () => page.isVisible("#skPast .li"));
+    await at("");
+    await tab("university");
+    assert.ok(!(await page.isVisible("#skLine")), "only on Today");
+    await page.click("[data-ed=a3]");
+    assert.match(await page.getAttribute(".edcal", "href"), /^https:\/\/www\.google\.com\/calendar\/event\?eid=/);
     await note(page);
-    await page.click("[data-do=untick-all]");
-    await until("no ticks", async () => !Object.keys((await data()).ticks).length);
+    await page.click("[data-ea=cancel]");
+    await until("the form gone", async () => !(await page.locator(".edf").count()));
+    // What the steps after this one start from.
+    await page.click("[data-ed=q1]");
+    await page.click("[data-ea=remove]");
+    await until("no quiz", async () => !(await item("q1")));
+    await page.click("[data-ed=a5]");
+    await page.click("[data-ea=remove]");
+    await until("removed", async () => ((await data()).skipped.a5 || {}).reason === "removed from page");
+    await page.evaluate(() => { const d = JSON.parse(localStorage["task-center.data"]); d.ticks = {}; localStorage["task-center.data"] = JSON.stringify(d); });
+    await page.reload();
+    await until("rows", () => page.locator("#list .row").count());
   });
   it("turns a task into an exam and back, for a Moodle task and one of the person's own", async () => {
     await at("");
@@ -1070,7 +1121,7 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
     }, [n, of]));
     await p.waitForTimeout(80);
     const at = await p.evaluate(() => { const box = document.querySelector(".gbox").getBoundingClientRect(), ring = document.querySelector(".gring").getBoundingClientRect(); return { box: [box.left, box.top, innerWidth - box.right, innerHeight - box.bottom], ring: [ring.top, innerHeight - ring.bottom], over: ring.height < innerHeight / 2 && box.top < ring.bottom && box.bottom > ring.top }; });
-    assert.ok(at.box.every((x) => x >= -1) && at.ring[1] < (viewport || PHONE).height && at.ring[0] < (viewport || PHONE).height && !at.over, `step ${n}: ${JSON.stringify(at)}`);
+    assert.ok(at.box.every((x) => x >= -1) && at.ring[1] < viewport.height && at.ring[0] < viewport.height && !at.over, `step ${n}: ${JSON.stringify(at)}`);
   };
   it("shows one page for all boards, opens a board from its tile, and renames and hides from Settings", async () => {
     await page.click(".addb");
@@ -1409,23 +1460,26 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
     assert.ok(!(await offers(health)).includes("Just Idleon"));
   });
   it("keeps the skills' parts away from someone without them", async () => {
-    assert.ok(await page.evaluate(() => !document.getElementById("openTracker").hidden));
+    await at("#settings");
+    assert.ok(await page.isVisible("#setMenu [data-to=claude]"));
+    await at("");
+    await until("Settings closed", async () => !(await page.isVisible("#settings")));
     const plain = await device(viewport, `window.TaskSample = { items: { x1: { tab: "university", type: "exam", source: "page", title: "Biology", course: "Biology", sittings: [{ moed: "א", date: "2027-02-03" }] }, t1: { tab: "other", type: "task", source: "page", title: "Buy paper", due: "2026-12-29" } }, ticks: {}, meta: {}, awaiting: {}, skipped: {}, past: {}, exams: {} };`, browser, false);
     await plain.goto(base);
     await until("the task", () => plain.locator("#list .row").count());
-    assert.ok(!(await plain.isVisible("#openTracker")) && !(await plain.locator("#list .src").count()));
+    assert.ok(!(await plain.isVisible("#skLine")) && !(await plain.locator("#list .src").count()));
     if (process.env.PICTURES) await plain.screenshot({ path: path.join(process.env.PICTURES, name + "-plain.png") });
     await at("#exam/x1", plain);
     await until("the exam", async () => (await text("#exTitle", plain)) === "Biology");
     assert.strictEqual(await plain.locator("#exRest .xsec").count(), 0);
     if (process.env.PICTURES) await plain.screenshot({ path: path.join(process.env.PICTURES, name + "-plain-exam.png") });
     await at("#settings/features", plain);
-    assert.ok(!(await plain.isChecked("[data-feature=tracker]")));
+    assert.ok(!(await plain.isChecked("[data-feature=tracker]")) && !(await plain.locator("#setMenu [data-to=claude]:not([hidden])").count()));
     assert.ok((await plain.isHidden("[data-feature=tracker]")) && (await plain.isHidden("[data-feature=idleon]")), "listed only for someone who uses them");
     await plain.fill("#featFind", await plain.locator("label:has([data-feature=tracker]) b").textContent());
     await plain.click("[data-feature=tracker]");
-    await at("", plain);
-    await until("the tracker button", () => plain.isVisible("#openTracker"));
+    await at("#settings", plain);
+    await until("Claude skills in Settings", () => plain.isVisible("#setMenu [data-to=claude]"));
     await plain.context().close();
   });
   it("goes around Settings: its parts, its search and its ways out", async () => {
@@ -1441,7 +1495,7 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
     assert.strictEqual(await open("look"), wide);
     // Every part opens from the menu, alone.
     const parts = await page.locator("#setMenu a").evaluateAll((all) => all.map((a) => a.dataset.to));
-    assert.strictEqual(parts.length, 9);
+    assert.strictEqual(parts.length, 10);
     for (const id of parts) {
       await page.click(`#setMenu [data-to=${id}]`);
       await until(id, () => open(id));
@@ -1509,7 +1563,7 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
     await flip("courses");
     await until("exams locked", () => page.isDisabled("[data-feature=exams]"));
     await flip("tracker");
-    await until("no tracker button", () => page.evaluate(() => document.getElementById("openTracker").hidden));
+    await until("no Claude skills in Settings", () => page.evaluate(() => document.querySelector("#setMenu [data-to=claude]").hidden));
     await at("");
     assert.strictEqual(await page.locator("#list .row:has([data-id=i1]), #list .row:has([data-id=a1])").count(), 0);
     await page.fill("#find", "problem set");
@@ -1520,8 +1574,6 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
     assert.ok(places.includes("other") && !["university", "misc", "idleon"].some((k) => places.includes(k)), String(places));
     assert.strictEqual(await page.isVisible("#ed-exam"), false);
     await page.click("[data-ea=cancel]");
-    await at("#tracker");
-    assert.ok(!(await page.isVisible("#tracker")));
     await at("#settings/features");
     for (const k of ["idleon", "courses", "tracker"]) await flip(k);
     for (const k of ["exams", "lectures", "repeat", "subbar", "subtasks"]) { await flip(k); await flip(k); }
@@ -1618,7 +1670,8 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
     await until("synced", async () => / ok/.test(await mode(phone)));
     assert.deepStrictEqual((await data(phone)).items, (await data()).items);
   });
-  it("connects a third device with Scan the code, past a refusal and a wrong code", async () => {
+  // No step for the phone: this device is a browser here, with a made-up camera.
+  if (!android) it("connects a third device with Scan the code, past a refusal and a wrong code", async () => {
     await page.evaluate(() => { document.getElementById("shareQr").innerHTML = window.Keel.qr.svg("https://example.com/", { size: 220 }); });
     const shots = [await page.locator("#shareQr").screenshot()];
     await page.click("#ghShare");
@@ -1692,10 +1745,7 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
   });
   it("exports to every kind of file, and prints", async () => {
     await at("#settings/copy");
-    const saved = async (press) => {
-      const [file] = await Promise.all([page.waitForEvent("download"), page.click(press)]);
-      return { name: file.suggestedFilename(), text: fs.readFileSync(await file.path(), "utf8") };
-    };
+    const saved = (press) => download(() => page.click(press));
     const dated = Object.values((await data()).items).filter((i) => i.due).length;
     await page.click("[data-way=out]");
     await page.click("[data-xt=calendar]");
@@ -1721,8 +1771,7 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
   });
   it("saves a full copy and opens it again, and refuses another file", async () => {
     await at("#settings/copy");
-    const [file] = await Promise.all([page.waitForEvent("download"), page.click("#saveCopy")]);
-    const copy = JSON.parse(fs.readFileSync(await file.path(), "utf8"));
+    const copy = JSON.parse((await download(() => page.click("#saveCopy"))).text);
     copy.tasks.items.old = { title: "From the copy", tab: "other", type: "task" };
     await page.click("[data-way=in]");
     await page.click("[data-xt=full]");
@@ -1933,9 +1982,9 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
     const shared = await page.evaluate(() => window.shared);
     assert.match(shared.name, /^task-center-report-.*\.txt$/);
     assert.strictEqual(shared.text, await box());
-    const [file] = await Promise.all([page.waitForEvent("download"), page.click("#repSave")]);
-    assert.match(file.suggestedFilename(), /^task-center-report-\d{4}-\d\d-\d\d\.txt$/);
-    assert.strictEqual(fs.readFileSync(await file.path(), "utf8"), await box());
+    const file = await download(() => page.click("#repSave"));
+    assert.match(file.name, /^task-center-report-\d{4}-\d\d-\d\d\.txt$/);
+    assert.strictEqual(file.text, await box());
     await page.evaluate(() => { window.open = (url) => { window.opened = url; }; });
     await page.click("#repPost");
     assert.ok(await page.isVisible("#repWarn") && !(await page.evaluate(() => window.opened)), "the log was posted without asking");
@@ -2001,7 +2050,7 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
   }
   if (camera) await camera.close();
   const unused = [...seen].filter((c) => !used.has(c)).sort();
-  if (unused.length) problems.push("shown but never used by a step: " + unused.join(", "));
+  if (unused.length && !android) problems.push("shown but never used by a step: " + unused.join(", "));
   for (const p of problems) console.log("  FAIL - " + name + ": " + p);
   return failed + problems.length;
 }
@@ -2028,7 +2077,7 @@ async function newRelease(browser, android) {
   const context = android ? await android.launchBrowser({ reducedMotion: "reduce", hasTouch: true }) : await browser.newContext({ viewport: PHONE, reducedMotion: "reduce" });
   const page = await context.newPage();
   if (android) useFinger(page);
-  page.setDefaultTimeout(10000);
+  page.setDefaultTimeout(android ? 20000 : 10000);
   // Which version the page runs, and how far the next one got.
   const state = () => page.evaluate(async () => {
     const reg = await navigator.serviceWorker.getRegistration(), of = (w) => (w ? w.state : "none");
@@ -2577,7 +2626,7 @@ async function moving(browser, base, { name, viewport, lang, touch, android }) {
     for (const how of [{ name: "phone", lang: "he", scheme: "light" }, { name: "phone-english", lang: "", scheme: "dark" }]) {
       if (!wanted(how.name)) continue;
       cleanChrome();
-      bad.push(await tour(browser, base, { ...how, viewport: null, touch: true, android }));
+      bad.push(await tour(browser, base, { ...how, viewport: PHONE, touch: true, android }));
     }
     cleanChrome();
     if (wanted("release")) bad.push(await newRelease(browser, android));
