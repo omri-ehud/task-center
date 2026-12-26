@@ -4,6 +4,17 @@ Every release of Task Center, newest first, in words a person using it would
 use. Written only by `node tools/release.js x.y.z`, from the notes in
 `changes/`.
 
+## [0.33.1] - 2026-12-26
+
+### Changed
+- Credits says that Keel and Waypage are danielnoam's work, used with permission.
+
+### Fixed
+- Your privacy says that some pages on the app's address, such as Waypage, are other people's code.
+
+### Removed
+- Debate is no longer a ready-made tag. Anyone who wants it can add it as a tag of their own.
+
 ## [0.33.0] - 2026-12-26
 
 ### Added
