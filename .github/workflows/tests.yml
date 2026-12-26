@@ -68,10 +68,8 @@ jobs:
       fail-fast: false
       matrix:
         # The whole tour (phone, phone-english) runs on pull requests only, so
-        # publishing doesn't wait for it. Until it's steady, the tour
-        # reports and doesn't block.
+        # publishing doesn't wait for it.
         part: ${{ fromJSON(github.event_name == 'push' && '["release", "motion"]' || '["release", "motion", "phone", "phone-english"]') }}
-    continue-on-error: ${{ startsWith(matrix.part, 'phone') }}
     env:
       NODE_PATH: ${{ github.workspace }}/../browser-tools/node_modules
       IMAGE: system-images;android-35;google_apis;x86_64
