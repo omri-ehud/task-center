@@ -6,7 +6,7 @@
 //
 // CACHE goes up with every release (tools/release.js). A file added to or
 // removed from the app goes in or out of ASSETS (test/app.test.js checks).
-const CACHE = "task-center-v3";
+const CACHE = "task-center-v4";
 const ASSETS = [
   "./", "./index.html", "./manifest.json", "./icon.svg",
   "./src/styles.css", "./src/dom.js", "./src/merge.js", "./src/store.js", "./src/sync.js", "./src/repeat.js", "./src/week.js", "./src/tasks.js", "./src/scan.js", "./src/settings.js", "./src/app.js",
