@@ -1020,10 +1020,18 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch }) {
     await until("the report", async () => /It broke with github_pat_…/.test(await box()));
     assert.ok(!(await box()).includes(TOKEN));
     assert.match(await box(), /Sync: synced/);
+    assert.match(await box(), /Activity, newest first[\s\S]* synced: sent [\s\S]* opened the app, /);
+    const names = await page.evaluate(() => Object.values(JSON.parse(localStorage.getItem("task-center.data")).items).map((i) => i.title));
+    const log = (await box()).split("Activity, newest first")[1];
+    assert.ok(names.length && !names.some((n) => log.includes(n)), "a task's name is in the log");
     await page.locator("#repText").fill((await box()).replace("What happened: ", "What happened: הכפתור לא עובד"));
     await at("#settings");
     await at("#report");
     assert.match(await box(), /הכפתור/, "what was typed is gone");
+    await page.uncheck("#repLog");
+    assert.ok(!/Activity|opened the app/.test(await box()) && /הכפתור/.test(await box()) && /It broke/.test(await box()));
+    await page.check("#repLog");
+    assert.match(await box(), /הכפתור[\s\S]*It broke[\s\S]*opened the app/);
     await page.click("#repCopy");
     await until("copied", () => text("#repMsg"));
     assert.strictEqual(await page.evaluate(() => navigator.clipboard.readText()), await box());

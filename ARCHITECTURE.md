@@ -23,6 +23,7 @@ src/templates.js     task templates: their icons, tiles, chips and suggestions
 src/tasks.js         the lists, exam pages, tracker, and the add and edit form
 src/settings.js      sync setup a page at a time, tabs, looks, backup
 src/history.js       the Earlier versions page: what each sync changed, and putting it back
+src/activity.js      what the app did in the last three days, for that report; never a task's words
 src/report.js        the Reporting and Debugging page: this device's errors in a box to copy or post
 src/welcome.js       the welcome page and the Get started card, for a device with no tasks yet
 src/scan.js          reads the setup QR code with the camera, on the device
@@ -145,6 +146,9 @@ adds a line here.
   page opens, before Create is pressed. errlog.js cuts out tokens and the
   end of addresses; an error can still quote a word from a task, so the
   whole report is shown first and can be edited.
+  activity.js's log says which kinds of things and fields changed, and when,
+  but no task's words: posted, it shows when the person used the app. It can
+  be left out with one tick.
 - **Removed tasks stay in the data repo's history.** So does every older
   version of a task.
 - **Two devices changing the same field**: the one that syncs last wins it.

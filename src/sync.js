@@ -13,7 +13,8 @@
 //
 //   sync.onState(f)     f({ mode, at, ... }): "device" (not connected), "syncing",
 //                       "synced", "offline", "auth", "ratelimit", "missing",
-//                       "tooold", "error"
+//                       "tooold", "error". "synced" comes with how many docs
+//                       were { sent, got }
 //   sync.now()          a sync as soon as the running one is done
 //   sync.connect({ token, repo, owner })   checks the repo first; throws { kind }
 //   sync.disconnect()   forgets the token; the tasks stay on this device
@@ -38,6 +39,11 @@
     for (const id of Object.keys(docs).sort()) out[id] = docs[id];
     return JSON.stringify(out, null, 1) + "\n";
   }
+  // How many docs differ between two sets of collections.
+  const differ = (a, b, same) => [...new Set([...Object.keys(a), ...Object.keys(b)])].reduce((n, c) => {
+    const x = a[c] || {}, y = b[c] || {};
+    return n + [...new Set([...Object.keys(x), ...Object.keys(y)])].filter((id) => !same(x[id], y[id])).length;
+  }, 0);
   const ids = (all) => Object.keys(all).filter((c) => c !== "ticks").flatMap((c) => Object.keys(all[c]).map((id) => c + "/" + id));
 
   // The connection in a setup link (or a whole link pasted in), or null.
@@ -139,7 +145,7 @@
         store.replace(merge.all(mine, store.all(), merged));
         keepBase(next);
         allow = 0;
-        return;
+        return { sent: differ(merged, there.docs, merge.same), got: differ(merged, mine, merge.same) };
       }
     }
 
@@ -150,12 +156,15 @@
       clearTimeout(timer);
       running = (async () => {
         const as = cfg;
+        const moved = { sent: 0, got: 0 };
         try {
           do {
             again = false;
-            await once();
+            const { sent, got } = await once();
+            moved.sent += sent;
+            moved.got += got;
           } while (again && cfg === as);
-          if (cfg === as) setState("synced");
+          if (cfg === as) setState("synced", moved);
         } catch (e) {
           if (cfg !== as) return;
           if (e.kind === "ratelimit") heldUntil = Date.now() + LIMIT_WAIT;

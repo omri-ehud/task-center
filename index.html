@@ -351,7 +351,7 @@
         <div class="wrap">
           <a class="back" href="#settings"><span aria-hidden="true" class="arr">←</span>&nbsp;<span data-t>Back to Settings</span></a>
           <h1 data-t>Reporting and Debugging</h1>
-          <p data-t>The app notes its errors on this device only. Nothing is sent unless you send it.</p>
+          <p data-t>The app notes its errors and what it did, on this device only. Nothing is sent unless you send it.</p>
         </div>
       </div>
       <div class="wrap">
@@ -361,6 +361,7 @@
             ><textarea id="repText" rows="16" dir="auto" spellcheck="false"></textarea></label
           >
         </div>
+        <label class="tabpref"><input type="checkbox" id="repLog" checked /><span data-t>Include the activity log</span></label>
         <div class="eq">
           <button class="act" type="button" id="repCopy" data-t>Copy report</button
           ><button class="act go" type="button" id="repPost" data-t>Post on GitHub</button
@@ -450,6 +451,7 @@
     <script src="src/settings.js?v=0.11.0"></script>
     <script src="src/welcome.js?v=0.11.0"></script>
     <script src="src/history.js?v=0.11.0"></script>
+    <script src="src/activity.js?v=0.11.0"></script>
     <script src="src/report.js?v=0.11.0"></script>
   </body>
 </html>

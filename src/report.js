@@ -1,7 +1,7 @@
 // The "Reporting and Debugging" page (#report, opened from Settings), on
 // window.TaskCenter.startReport. It writes what the app knows about a
-// problem into one box: the version, the device and the errors keel's
-// errlog.js kept. Nothing leaves the device until the person copies it or
+// problem into one box: the version, the device, the errors keel's
+// errlog.js kept and, unless its box is unticked, activity.js's log. Nothing leaves the device until the person copies it or
 // posts it, and they can change every word of it first.
 (function () {
   const ISSUES = "https://github.com/omri-ehud/task-center/issues/new";
@@ -9,7 +9,7 @@
   const START = "Task Center "; // the line the app's own part starts with
 
   // Where Post on GitHub goes: the person's words first, then the app's part
-  // as it is. Errors that don't fit are left out, oldest first (`cut`).
+  // as it is. What doesn't fit is left out from the end, the oldest activity first (`cut`).
   function issueUrl(text) {
     const lines = text.trim().split("\n");
     const at = lines.findIndex((l) => l.startsWith(START));
@@ -27,11 +27,12 @@
     return { url: url(words, rest), cut };
   }
 
-  function startReport({ i18n, store, sync, version }) {
+  function startReport({ i18n, store, sync, activity, version }) {
     const { t } = i18n;
-    const { $, say } = window.TaskCenter.dom;
+    const { $, say } = window.TaskCenter.dom, { withActivity } = window.TaskCenter;
     const { errlog, platform } = window.Keel;
     let touched = false;
+    const logged = (text) => withActivity(text, $("repLog").checked ? activity.asText() : "");
 
     // en-only: whoever fixes the app reads it, whatever language it runs in
     async function compose() {
@@ -39,7 +40,7 @@
       try { kept = (await navigator.storage.persisted()) ? "yes" : "no"; } catch (e) { /* an older browser */ }
       const s = sync.state, all = errlog.list().reverse();
       const installed = platform.bundled || matchMedia("(display-mode: standalone)").matches;
-      return [
+      return logged([
         "What happened: ", "",
         START + version + (installed ? ", installed" : ", in a browser tab"),
         navigator.userAgent,
@@ -47,7 +48,7 @@
         "Sync: " + s.mode + (s.detail ? ", " + errlog.clean(s.detail, 200) : "") + ", tasks: " + Object.keys(store.all().items).length + ", storage protected: " + kept,
         "",
         all.length ? "Errors, newest first (UTC):\n\n" + errlog.asText(all) : "No errors noted on this device.",
-      ].join("\n");
+      ].join("\n"));
     }
     async function openReport() {
       if (location.hash !== "#report") return;
@@ -57,6 +58,7 @@
       if (!touched) $("repText").value = text;
     }
     $("repText").addEventListener("input", () => { touched = true; });
+    $("repLog").addEventListener("change", () => { $("repText").value = logged($("repText").value); });
     $("repCopy").addEventListener("click", async () => {
       try { await navigator.clipboard.writeText($("repText").value); say("repMsg", t("Copied")); }
       catch (e) { $("repText").select(); say("repMsg", t("Copy the selected text")); }

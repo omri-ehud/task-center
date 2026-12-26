@@ -1486,6 +1486,9 @@ a.act {
 }
 #repText {
   resize: vertical;
+  field-sizing: content;
+  min-height: 240px;
+  max-height: 65vh;
   font-size: 15px;
 }
 #settings p {

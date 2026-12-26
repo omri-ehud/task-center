@@ -99,7 +99,8 @@
     const tasks = TC.startTasks({ i18n, motion, store });
     const settings = TC.startSettings({ i18n, motion, store, sync, theme, tasks, version: APP_VERSION });
     TC.startHistory({ i18n, store, sync, tasks });
-    TC.startReport({ i18n, store, sync, version: APP_VERSION });
+    const activity = TC.createActivity({ store, sync, version: APP_VERSION });
+    TC.startReport({ i18n, store, sync, activity, version: APP_VERSION });
     TC.startWelcome({ i18n, motion, store, sync, settings });
     sync.now();
   });

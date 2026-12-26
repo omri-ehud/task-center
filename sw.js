@@ -9,7 +9,7 @@
 const CACHE = "task-center-v13";
 const ASSETS = [
   "./", "./index.html", "./manifest.json", "./icon.svg",
-  "./src/styles.css", "./src/start.js", "./src/dom.js", "./src/merge.js", "./src/store.js", "./src/sync.js", "./src/repeat.js", "./src/week.js", "./src/quickadd.js", "./src/templates.js", "./src/tasks.js", "./src/scan.js", "./src/settings.js", "./src/history.js", "./src/report.js", "./src/welcome.js", "./src/app.js",
+  "./src/styles.css", "./src/start.js", "./src/dom.js", "./src/merge.js", "./src/store.js", "./src/sync.js", "./src/repeat.js", "./src/week.js", "./src/quickadd.js", "./src/templates.js", "./src/tasks.js", "./src/scan.js", "./src/settings.js", "./src/history.js", "./src/activity.js", "./src/report.js", "./src/welcome.js", "./src/app.js",
   "./src/vendor/fonts/inter-latin-wght-normal.woff2", "./src/vendor/fonts/inter-tight-latin-wght-normal.woff2", "./src/vendor/fonts/rubik-hebrew-wght-normal.woff2",
   "./src/vendor/jsqr/jsQR.js",
   "./assets/icon-180.png", "./assets/icon-192.png", "./assets/icon-512.png",
