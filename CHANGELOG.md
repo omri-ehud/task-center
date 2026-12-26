@@ -4,10 +4,21 @@ Every release of Task Center, newest first, in words a person using it would
 use. Written only by `node tools/release.js x.y.z`, from the notes in
 `changes/`.
 
-## [0.16.1] - 2026-12-26
+## [0.17.1] - 2026-12-26
 
 ### Fixed
 - Right after an update, the app could load a mix of the old and new versions. Now the new one waits for Reload, or loads by itself when the app was just opened.
+
+## [0.17.0] - 2026-12-26
+
+### Added
+- Search settings: type a word, and press a result to go straight to that switch or button.
+- Each part of Settings shows how it's set, such as how many features are on or whether sync works, before you open it.
+
+### Changed
+- Settings is split into parts. On a computer it opens as a window over your tasks, with the parts on the side. On a phone it's a short list, and each part opens on its own screen.
+- Features are on and off switches.
+- Earlier versions and Reporting and Debugging open inside Settings. Show Get started moved to Help.
 
 ## [0.16.0] - 2026-12-26
 
