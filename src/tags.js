@@ -99,11 +99,11 @@
     }
     function linkRow({ key, how, day }) {
       const b = boards().get(key), open = st.at === key;
-      const pick = (v, title, hint) => `<label><input type="radio" name="bn-how" id="bn-${v}" value="${v}"${how === v ? " checked" : ""}><b>${title}</b><small>${hint}</small></label>`;
+      const choice = (v, title, hint) => `<label><input type="radio" name="bn-how" id="bn-${v}" value="${v}"${how === v ? " checked" : ""}><b>${title}</b><small>${hint}</small></label>`;
       const state = how === "sync" ? i18n.t("In sync") : day ? i18n.t("Copied on {d}", { d: new Date(day + "T12:00").toLocaleDateString(i18n.lang === "he" ? "he" : "en-GB", { day: "numeric", month: "short" }) }) : i18n.t("Copied once you save");
       return `<li><button type="button" class="lkb" data-bd="namelink" data-w="${esc(key)}" aria-expanded="${open}"><span class="bico">${icon(b.icon)}</span><b dir="auto">${esc(b.name)}</b><small>${state}</small>${icon("fold")}</button>${
         open
-          ? `<div class="taghow">${pick("sync", i18n.t("Keep in sync"), i18n.t("A change shows on both boards"))}${pick("copy", i18n.t("Copy once"), i18n.t("Adds that board's names here, then each is separate"))}</div>
+          ? `<div class="taghow">${choice("sync", i18n.t("Keep in sync"), i18n.t("A change shows on both boards"))}${choice("copy", i18n.t("Copy once"), i18n.t("Adds that board's names here, then each is separate"))}</div>
 <div class="eq">${how === "copy" && day ? `<button type="button" class="act" data-bd="nameagain">${i18n.t("Copy again")}</button>` : ""}<button type="button" class="act warn eend" data-bd="namerm" data-w="${esc(key)}">${i18n.t("Remove from the list")}</button></div><p class="hint">${i18n.t("After removing it, both boards keep the names they have.")}</p>`
           : ""
       }</li>`;

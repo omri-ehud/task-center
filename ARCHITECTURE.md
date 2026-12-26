@@ -19,6 +19,8 @@ src/sync.js          this device and the private repo kept the same
 src/repeat.js        a repeating task's next date
 src/week.js          the Week view: seven days, a list of every day, or a month
 src/quickadd.js      finds the day and time in a typed line, English or Hebrew
+src/addlink.js       reads a link that fills in the add form (#add?title=...); its format is at the top of the file
+src/askclaude.js     Ask Claude: the window with the question, message and tasks, its templates, and the bar on Today
 src/templates.js     task templates: their icons, tiles, chips and suggestions
 src/tags.js          tag and category names per board, sharing them, and picking tags
 src/boards.js        which boards there are, their settings window, list and tiles
@@ -47,7 +49,7 @@ src/keel/sw-preview.js  the service worker's half of a test build (from keel)
 test/run-all.js      runs every test/*.test.js (browser.js runs on its own: it needs Playwright)
 test/sync.test.js    two devices on one repo, against a stand-in for GitHub
 test/tasks-tool.test.js  tools/tasks.js beside the app's own sync, on one repo
-test/browser.js      uses the whole app in a browser, in both languages, and names any control no step used
+test/browser.js      uses the whole app in a browser, in both languages, and names any control no step used (BROWSER=webkit or android runs it there)
 test/private.test.js no email, Moodle address or token in this public repo
 test/fixtures/       made-up tasks, and the stand-in for GitHub
 test/app.test.js     index.html, sw.js's ASSETS and the version agree
@@ -181,13 +183,15 @@ typed on the tracker) aren't listed.
 
 ## A new release on the web
 
-sw.js serves the files it stored, so opening the app after a release still
-runs the old one while the new files are fetched. When the new service
-worker takes over, `watchVersion` in app.js shows the update bar with
-Reload, or loads the page again by itself if it was opened under 15 seconds
-ago and nothing was touched. An open app looks for a release every five
-minutes while it's on screen, and on coming back to it. It follows `CACHE` in sw.js, which only a release changes, so a
-merge without a version bump isn't announced.
+sw.js serves only the files its own version was installed with. A new
+release is stored beside it and waits, so a page never mixes two releases.
+`watchVersion` in app.js then shows the update bar: Reload tells the waiting
+version to take over and loads the page again. It does so by itself if the
+app was opened under 15 seconds ago and nothing was touched, and closing the
+app does it too. An open app looks for a release every five minutes while
+it's on screen, and on coming back to it. A version follows `CACHE` in sw.js,
+which only a release changes, so a merge without a version bump reaches new
+visitors only.
 
 ## Trade-offs
 
@@ -215,6 +219,15 @@ adds a line here.
   it. It goes as a comment of its own, which delete-logs.yml deletes when the
   issue is closed or after 30 days. Emails already sent and copies people
   made can't be taken back. Sharing or downloading keeps the report private.
+- **Ask Claude sends tasks to Claude**, off until it's switched on. The text
+  goes in the address of claude.ai/new, so it leaves the app when Open Claude
+  is pressed, and claude.ai sees it then if a browser opens it instead of
+  Claude's app. The whole text is shown first and can be edited. That
+  claude.ai fills in the text from an address isn't documented for phones,
+  so Copy is beside it.
+- **Anyone can write a link that fills in the add form.** Off until it's
+  switched on; it's read as plain text, sits after the #, and only fills in
+  the form. Adding is the person's press.
 - **Removed tasks stay in the data repo's history.** So does every older
   version of a task.
 - **Two devices changing the same field**: the one that syncs last wins it.
