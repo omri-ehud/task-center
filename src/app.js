@@ -1,32 +1,13 @@
-// Task Center: starts the app. keel's files (src/keel/) load before it,
+// Task Center: starts the app. start.js has set the theme and language in
+// the head; keel's files (src/keel/) load before this,
 // then the app's own: merge.js, store.js, sync.js, tasks.js, settings.js, welcome.js.
 (function () {
-  const APP_VERSION = "0.7.0";
+  const APP_VERSION = "0.7.1";
   const K = window.Keel, TC = window.TaskCenter;
   const { $ } = TC.dom;
 
-  // Words go through t() in English; src/lang/<code>.js has each other
-  // language (test/i18n.test.js checks they match). The language follows
-  // the device until one is picked in Settings.
-  const i18n = K.i18n.create({ key: "task-center.lang", langs: ["en", "he"], version: APP_VERSION });
+  const { i18n, theme, wordsReady } = TC;
   const t = i18n.t;
-
-  // The theme follows the system's light or dark until one is picked.
-  const theme = (() => {
-    const KEY = "task-center.theme";
-    const dark = window.matchMedia ? window.matchMedia("(prefers-color-scheme: dark)") : null;
-    const choice = () => { try { return localStorage.getItem(KEY) || ""; } catch (e) { return ""; } };
-    const show = () => { document.documentElement.dataset.theme = choice() || (dark && dark.matches ? "dark" : "light"); };
-    show();
-    if (dark && dark.addEventListener) dark.addEventListener("change", show);
-    return {
-      choice,
-      set(v) {
-        try { if (v) localStorage.setItem(KEY, v); else localStorage.removeItem(KEY); } catch (e) { /* private window: the system's */ }
-        show();
-      },
-    };
-  })();
 
   // The web copy works offline through sw.js. A bundled app (phone,
   // desktop) has its files on the device and no service worker. A new
@@ -72,7 +53,7 @@
       });
     }).catch((e) => K.errlog.note("sw", String(e)));
   }
-  if ("serviceWorker" in navigator && location.protocol === "https:" && !K.platform.bundled) i18n.ready.then(watchVersion);
+  if ("serviceWorker" in navigator && location.protocol === "https:" && !K.platform.bundled) wordsReady.then(watchVersion);
 
   // A newer release on GitHub, for the apps; the web copy updates itself.
   // Its name is the one on the release's assets (TaskCenter.apk) and in
@@ -85,7 +66,7 @@
   const releases = K.releases.create({ name: "TaskCenter", repo: () => (K.platform.build && K.platform.build.repo) || null });
   const updater = K.update.create({ name: "TaskCenter" });
   if (K.platform.bundled) {
-    Promise.all([K.platform.ready, i18n.ready]).then(([b]) => {
+    Promise.all([K.platform.ready, wordsReady]).then(([b]) => {
       updater.clearOld({ version: APP_VERSION, sha: b && b.sha });
       const kind = K.platform.desktopOs === "windows" ? "windows" : K.platform.os === "android" ? "android" : null;
       return releases.check({ version: APP_VERSION, sha: b && b.sha, at: b && b.builtAt }, kind);
@@ -114,7 +95,7 @@
   const motion = K.motion.create();
 
   // The page itself, once its words are in.
-  i18n.ready.then(() => {
+  wordsReady.then(() => {
     i18n.apply();
     const store = TC.createStore({ key: "task-center.data" });
     keepData(store);
