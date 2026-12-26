@@ -42,7 +42,7 @@
       {
         look: { note: () => t("Theme and language"), state: () => ($("themeAuto").checked ? t("Auto") : $("themes").querySelector("[aria-pressed=true]").textContent) },
         boards: { note: () => i18n.tn(boards(), "{n} board", "{n} boards"), state: () => String(boards()) },
-        features: { note: () => t("Switch off what you don't use"), state: () => { const all = tasks.features().filter((f) => f.listed); return t("{a} of {b}", { a: all.filter((f) => f.on).length, b: all.length }); } },
+        features: { note: () => t("Switch off what you don't use"), state: () => t("{a} of {b}", tasks.onCount(tasks.features())) },
         hints: { note: () => t("Tips where they help"), state: hints },
       },
       {
@@ -185,7 +185,7 @@
         const up = el.closest("[hidden]");
         if (up && up !== box && !up.contains(box)) continue;
         const own = el.matches("label, .setrow") ? el.querySelector("b > span") || el.querySelector("b, span") : el.querySelector("b") || el;
-        const text = ((own && own.textContent) || "").trim();
+        const text = (el.dataset.find || (own && own.textContent) || "").trim();
         if (text && !out.some((o) => o.text === text)) out.push({ id, text, el });
       }
       return out;
