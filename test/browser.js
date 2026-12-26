@@ -69,7 +69,7 @@ async function finger(thing) {
       if (el.disabled || !inside(p) || p.x !== before.x || p.y !== before.y || !mine(top)) return { wait: el.disabled ? "it's off" : !inside(p) ? "it's off the screen" : mine(top) ? "it's moving" : "covered by " + (top ? top.outerHTML.slice(0, 90) : "nothing") };
       window.touched = null;
       window.addEventListener("pointerdown", (e) => { window.touched = mine(e.target) ? "it" : e.target.outerHTML.slice(0, 90); }, { capture: true, once: true });
-      return { x: (p.x - view.offsetLeft) * view.scale, y: (p.y - view.offsetTop) * view.scale, screen: [view.offsetTop, view.height, view.scale, window.innerHeight, window.scrollY] };
+      return { x: p.x - view.offsetLeft, y: p.y - view.offsetTop, screen: [view.offsetTop, view.height, view.scale, window.innerHeight, window.scrollY] };
     });
     if (!at.wait) {
       await page.touchscreen.tap(at.x, at.y);
