@@ -28,6 +28,7 @@
       task: i18n.t("Tick"), star: i18n.t("Star"), home: i18n.t("House"), laundry: i18n.t("Washing machine"), trash: i18n.t("Bin"), cart: i18n.t("Cart"),
       food: i18n.t("Food"), heart: i18n.t("Heart"), workout: i18n.t("Dumbbell"), phone: i18n.t("Phone"), mail: i18n.t("Letter"), bill: i18n.t("Bill"),
       appointment: i18n.t("Calendar"), errand: i18n.t("Bag"), car: i18n.t("Car"), gift: i18n.t("Gift"), reading: i18n.t("Book"), idleon: i18n.t("Game"),
+      exam: i18n.t("Graduation cap"), work: i18n.t("Briefcase"), music: i18n.t("Music note"), other: i18n.t("List"),
     };
     const picture = (t) => icon(NAMES[t.icon] ? t.icon : "task");
     const inOrder = (all) =>
@@ -58,8 +59,8 @@
         const q = typed.toLowerCase(), hits = inOrder(all).filter((t) => (" " + t.task.title.toLowerCase()).includes(" " + q) && t.task.title.toLowerCase() !== q);
         return `<div class="sugg">${hits.slice(0, 4).map((t) => `<div>${button(t, false, "hit")}<button type="button" class="pen" data-tpled="${esc(t.id)}" aria-label="${esc(i18n.t("Edit {t}", { t: t.task.title }))}">${icon("edit")}</button></div>`).join("")}<div>${add("hit")}</div></div>`;
       },
-      picker: (chosen) =>
-        `<div class="icons" role="group" aria-labelledby="ed-il">${Object.keys(NAMES).map((k) => `<button type="button" data-ic="${k}" aria-pressed="${k === chosen}" aria-label="${esc(NAMES[k])}" title="${esc(NAMES[k])}">${icon(k)}</button>`).join("")}</div>`,
+      picker: (chosen, label) =>
+        `<div class="icons" role="group" aria-labelledby="${label}">${Object.keys(NAMES).map((k) => `<button type="button" data-ic="${k}" aria-pressed="${k === chosen}" aria-label="${esc(NAMES[k])}" title="${esc(NAMES[k])}">${icon(k)}</button>`).join("")}</div>`,
     };
   }
 

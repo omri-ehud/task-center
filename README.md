@@ -59,7 +59,7 @@ device joins by scanning a QR code there.
 
 ## Features
 
-- Today, Courses, Idleon and Other tasks, with tabs that can be renamed or hidden
+- Today, Week and boards of your own, each with its name, icon and settings
 - Exam pages: sittings, past exams with scores, prep tasks, lectures to go over
 - Add, edit, remove and undo; priorities, search, filters and sorting
 - English and Hebrew, light and dark

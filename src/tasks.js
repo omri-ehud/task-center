@@ -9,9 +9,9 @@
   window.TaskCenter = window.TaskCenter || {};
   window.TaskCenter.startTasks = startTasks;
 
-  function startTasks({ i18n, motion, store: db }) {
+  function startTasks({ i18n, motion, store: db, expect }) {
     const { $, say } = window.TaskCenter.dom;
-    const { repeat, createWeek, quickAdd, createTemplates } = window.TaskCenter;
+    const { repeat, createWeek, quickAdd, createTemplates, createBoards } = window.TaskCenter;
     const LOC = i18n.lang === "he" ? "he-IL" : "en-GB";
     let UPDATED = "";
     const IC = {
@@ -38,6 +38,7 @@
       edit: '<path d="M5 19l1-4L16 5l3 3L9 18z"/>',
       other: '<path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"/>',
       ...createTemplates.ICONS,
+      ...createBoards.ICONS,
     };
     const icon = (k) => (IC[k] ? `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${IC[k]}</svg>` : "");
     const EMO = Object.fromEntries(Object.keys(IC).map((k) => [k, icon(k)]));
@@ -58,9 +59,6 @@
       debate: i18n.t("Debate"),
       idleon: i18n.t("Idleon"),
     };
-    const TABS = { today: i18n.t("Today"), week: i18n.t("Week"), university: i18n.t("Courses"), idleon: i18n.t("Idleon"), other: i18n.t("Other tasks") }; // data key: label, in the order shown
-    // The person's own choices, meta/prefs.tabs: { <key>: { hidden, name } }. Idleon stays out of the way until it's turned on or has tasks.
-    let prefs = {};
     // What can be switched off in Settings, meta/prefs.features: { <key>: false }. Off hides its tasks and screens and keeps the data.
     const FEATURES = {
       courses: i18n.t("Courses"),
@@ -73,9 +71,10 @@
       tpltype: i18n.t("Suggest templates while typing"),
       subtasks: i18n.t("Subtasks"),
       subbar: i18n.t("Progress bar on subtasks"),
+      boardpage: i18n.t("One page for all boards"),
       tracker: i18n.t("Tracker data"),
     };
-    const OFF = ["tplbar", "tpltype"]; // off until they're switched on
+    const OFF = ["tplbar", "tpltype", "boardpage"]; // off until they're switched on
     const PARTS = { exams: "courses", lectures: "courses", subbar: "subtasks" }; // off whenever this one is
     let switches = {},
       skillRan = false; // meta/run is there: a Claude skill keeps this list
@@ -83,8 +82,6 @@
     const usesSkills = () => skillRan || stored.some((i) => ["moodle", "email"].includes(i.source));
     const isOn = (k) => (switches[k] == null ? !OFF.includes(k) && (k !== "tracker" || usesSkills()) : switches[k]) && (!PARTS[k] || isOn(PARTS[k]));
     const features = () => Object.keys(FEATURES).map((k) => ({ key: k, name: FEATURES[k], on: isOn(k), locked: !!PARTS[k] && !isOn(PARTS[k]) }));
-    const tabFeature = { university: "courses", idleon: "idleon" };
-    const tabOn = (k) => !tabFeature[k] || isOn(tabFeature[k]);
     const typeOn = (t) =>
       t === "exam" || t === "prep"
         ? isOn("exams")
@@ -93,18 +90,17 @@
           : t === "idleon"
             ? isOn("idleon")
             : !["assignment", "quiz", "forum", "university"].includes(t) || isOn("courses");
-    const isShown = (i) => tabOn(tabOf(i)) && (!(isExam(i) || i.type === "prep" || isStudy(i)) || typeOn(i.type));
-    const tabName = (k) => (prefs[k] && prefs[k].name) || TABS[k];
-    const tabHidden = (k) => {
-      const p = prefs[k] || {};
-      return !tabOn(k) || k !== "today" && (p.hidden != null ? !!p.hidden : k === "idleon" && !items.some((i) => tabOf(i) === "idleon"));
+    const isShown = (i) => boards.isOpen(tabOf(i)) && (!(isExam(i) || i.type === "prep" || isStudy(i)) || typeOn(i.type));
+    // What the bar holds: Today, Week and the boards, or one entry for the page of boards.
+    const bar = () => {
+      const all = [...boards.views(), ...(isOn("boardpage") ? [] : boards.list())].filter((b) => !b.hidden);
+      return isOn("boardpage") ? [...all, { key: "boards", name: i18n.t("Boards"), icon: "boards" }] : all;
     };
-    const tabs = (all) =>
-      Object.keys(TABS)
-        .filter((k) => (all ? tabOn(k) : !tabHidden(k)))
-        .map((k) => ({ key: k, name: tabName(k), was: TABS[k], hidden: tabHidden(k) }));
-    const tabOf = (i) => (i.tab === "other" || i.tab === "idleon" ? i.tab : "university");
-    const EXAMTAB = "university"; // where exams show, and where a new one goes
+    const canShow = (k) => bar().some((b) => b.key === k) || (isOn("boardpage") && boards.list().some((b) => b.key === k));
+    const tabOf = (i) => boards.keyOf(i.tab);
+    const isCourses = (k) => isOn("courses") && !!(boards.get(k) || {}).courses;
+    const hasExams = (k) => isCourses(k) && isOn("exams");
+    const onHome = (i) => !boards.get(tabOf(i)).away; // in Today and Week
     const isMisc = (i) => tabOf(i) === "university" && i.category === "misc" && !STUDY[i.type]; // a lecture never shows under Misc
     const SRC = {
       page: [i18n.t("added by you"), "chat"],
@@ -119,8 +115,7 @@
     const TABKEY = "task-center-tab";
     let tab = "today";
     try {
-      const t = localStorage.getItem(TABKEY);
-      if (TABS[t]) tab = t;
+      tab = localStorage.getItem(TABKEY) || tab;
     } catch (e) {}
     const STUDY = { lecture: i18n.t("Lecture"), recitation: i18n.t("Recitation") };
     const isStudy = (i) => !!STUDY[i.type];
@@ -182,7 +177,7 @@
     };
     let ed = null,
       stale = false,
-      loaded = false, // the tasks are in, so a tab with none is really empty
+      loaded = false, // the tasks are in, so a board with none is really empty
       tickDocs = {};
     // An item as shown: Moodle's (or the weekly task's) stored fields with the person's own edits on top. _raw keeps the stored fields.
     function eff(r) {
@@ -240,6 +235,22 @@
     const templates = createTemplates({ i18n, esc, icon });
     let tpls = {},
       tplEdit = false; // the templates' pencil is on
+    const boards = createBoards({
+      i18n, store: db, esc, icon, motion, isOn,
+      picker: templates.picker,
+      tasksIn: (k) => stored.filter((i) => tabOf(i) === k),
+      move: (its, to) => moveTasks(its, to),
+      async remove(its) {
+        expect(its.length);
+        return undoAll(await each(its, (i) => takeOut(i.id)));
+      },
+      // A board added in Settings doesn't take the person out of there.
+      open: (k) => !$("list").hidden && showTab(k),
+      toast,
+    });
+    let tabPrefs = ((db.all().meta || {}).prefs || {}).tabs;
+    const readBoards = () => boards.read(tabPrefs, new Set(stored.map((i) => boards.stored(i.tab))));
+    readBoards();
     const safeUrl = (u) => (/^https:\/\//.test(u || "") ? u : "#");
     const parse = (d) => {
       const [a, b] = d.split("T");
@@ -253,7 +264,7 @@
     const isPrep = (i) => i.type === "prep" && !!i.examId;
     // An exam added here is the person's own, so its fields are edited in place. Moodle's are named for their course.
     const isOwnExam = (r) => r.type === "exam" && r.source === "page";
-    const exName = (i) => (i._raw && i._raw.mine && i._raw.mine.title) || (isOwnExam(i) && i.title) || i.courseFull || i.course;
+    const exName = (i) => ((i._raw || i).type !== "exam" && i.title) || (i._raw && i._raw.mine && i._raw.mine.title) || (isOwnExam(i) && i.title) || i.courseFull || i.course;
     const rawC = (i) => (i._raw ? i._raw.course : i.course);
     let scores = {};
     const pastOf = (i) => (Array.isArray(i.pastExams) ? i.pastExams.filter((p) => p && p.id) : []);
@@ -292,7 +303,7 @@
       return `<a class="excard" href="#exam/${esc(i.id)}"><span class="eico" aria-hidden="true">${icon("exam")}</span><div><div class="t" dir="auto">${prTag(i)}${esc(exName(i))}${calTag(i)}</div><div class="m" dir="auto">${sum ? esc(sum) : i18n.t("No dates yet")}</div>${pg ? `<div class="prog">${esc(pg)}</div>` : ""}</div><div class="due">${nx ? `<b>${left(sDay(nx))} ›</b>${i18n.t("next:")} מועד ${esc(nx.moed)}` : !ss.length ? "<b>›</b>" : `<b>${i18n.t("passed")} ›</b>${i18n.t("all sittings over")}`}</div></a>`;
     }
     function exSec(ex) {
-      const add = isOn("exams") && (fType === "all" || fType === "exam");
+      const add = hasExams(tab) && (fType === "all" || fType === "exam");
       if (!ex.length && !add) return "";
       ex.sort(cmpS);
       return `<section class="exams"><h2>${i18n.t("Exams")}<small>${ex.length ? i18n.t("open one for its prep page") : i18n.t("none yet")}</small></h2>${ex.map(exCard).join("")}${add ? `<div class="eq"><button type="button" class="act" id="addExam">+ ${i18n.t("Add exam")}</button></div>` : ""}</section>`;
@@ -433,14 +444,15 @@
         return d;
       };
     const isToday = (i) =>
+      onHome(i) &&
       !isExam(i) &&
       !isStudy(i) &&
       !notOpen(i) &&
       (isDaily(i) || (!!i.due && parse(i.due) < endTom() && (!isDone(i) || parse(i.due) >= sod)));
     const dueNow = (i) => isToday(i) && !isDone(i) && (isDaily(i) || parse(i.due) < endDay());
     let find = "";
-    const inWeek = (i) => !isExam(i) && !isStudy(i) && !isDaily(i) && !!i.due && parse(i.due) < endWeek;
-    const inTabF = (i) => (tab === "today" ? isToday(i) : tab === "week" ? inWeek(i) : tabOf(i) === tab);
+    const inWeek = (i) => onHome(i) && !isExam(i) && !isStudy(i) && !isDaily(i) && !!i.due && parse(i.due) < endWeek;
+    const inTabF = (i) => (tab === "today" ? isToday(i) : tab === "week" ? inWeek(i) : tab === "boards" || tabOf(i) === tab);
     // A repeating task's later dates, before they come: shown, not ticked.
     function comesOn(i, day) {
       if (!(movesOn(i) && i.repeat !== "daily") && !isWeekly(i)) return false;
@@ -451,10 +463,11 @@
     const laterRow = (i) =>
       `<div class="row coming"><span class="cico">${icon("again")}</span><div><div class="t" dir="auto">${EMO[i.type] || ""} ${esc(i.title)}</div><div class="m">${REPEATS[i.repeat]}</div></div></div>`;
     function onDay(day) {
-      const its = items.filter((i) => !isExam(i) && !isStudy(i) && !isDaily(i) && (i.due || "").slice(0, 10) === day).sort(cmpS),
+      const ours = items.filter(onHome),
+        its = ours.filter((i) => !isExam(i) && !isStudy(i) && !isDaily(i) && (i.due || "").slice(0, 10) === day).sort(cmpS),
         open = its.filter((i) => !isDone(i)),
-        later = items.filter((i) => !!i.due && comesOn(i, day)),
-        ex = items.filter((i) => isExam(i) && sits(i).some((s) => String(s.date).slice(0, 10) === day));
+        later = ours.filter((i) => !!i.due && comesOn(i, day)),
+        ex = ours.filter((i) => isExam(i) && sits(i).some((s) => String(s.date).slice(0, 10) === day));
       return {
         rows: ex.map(exCard).join("") + open.map(row).join("") + later.map(laterRow).join("") + its.filter(isDone).map(row).join(""),
         n: ex.length + open.length + later.length,
@@ -507,11 +520,38 @@
         secH("", i18n.t("Tomorrow"), m.length, R(m))
       );
     }
+    let barAt = "";
+    function boardCount(k) {
+      const its = items.filter((i) => tabOf(i) === k && !isDone(i)),
+        open = its.filter((i) => !isExam(i) && !isStudy(i));
+      return { open: open.length, over: open.filter((i) => i.due && !isDaily(i) && parse(i.due) < now).length, exams: its.filter((i) => isExam(i) && nextSit(i)).length };
+    }
+    // Suggested once there are many boards, until the person says yes or no.
+    const tipHtml = () =>
+      loaded && switches.boardpage == null && boards.many()
+        ? `<section class="btip"><div><b>${i18n.t("You have {n} boards", { n: boards.list().filter((b) => !b.hidden).length })}</b><p>${i18n.t("They can share one page of tiles, so the bar stays short. You can change it later in Settings.")}</p></div><div class="eq"><button type="button" class="act go" data-bp="yes">${i18n.t("Use one page")}</button><button type="button" class="act" data-bp="no">${i18n.t("No thanks")}</button></div></section>`
+        : "";
+    function showTab(k) {
+      tab = k;
+      try {
+        localStorage.setItem(TABKEY, tab);
+      } catch (e) {}
+      fType = "all";
+      fCourse = "all";
+      find = "";
+      $("find").value = "";
+      chips();
+      render();
+      renderTracker();
+    }
     function render() {
       clock();
       items.forEach(roll);
-      if (loaded && tabHidden(tab)) tab = "today";
+      if (loaded && !canShow(tab)) tab = "today";
+      const board = !find && boards.list().find((b) => b.key === tab);
       $("openTracker").hidden = !isOn("tracker");
+      $("boardSet").hidden = !board;
+      $("boardSet").dataset.board = tab;
       document.body.dataset.tab = find ? "find" : tab;
       const vis = items.filter(passes);
       const open = vis.filter((i) => !isDone(i) && !isExam(i) && !(isPrep(i) && !i.due)).sort(cmpS);
@@ -531,7 +571,7 @@
       }
       const sec = (k, name) =>
         g[k].length ? `<section class="${k}"><h2>${name}<small>${g[k].length}</small></h2>${g[k].map(row).join("")}</section>` : "";
-      const done = tab === "week" && !find ? [] : vis.filter((i) => isDone(i) && !isPrep(i) && !isRep(i));
+      const done = (tab === "week" || tab === "boards") && !find ? [] : vis.filter((i) => isDone(i) && !isPrep(i) && !isRep(i));
       const wasOpen = document.querySelector("#list details")?.open;
       let byG = "";
       if (sA !== "date") {
@@ -545,13 +585,17 @@
           )
           .join("");
       }
-      const withExams = tab === EXAMTAB && !find && sA === "date",
-        exams = withExams ? vis.filter(isExam) : [];
+      const exams = board && sA === "date" ? vis.filter(isExam) : [],
+        withExams = exams.length > 0 || (!!board && sA === "date" && hasExams(tab));
       $("list").innerHTML =
+        (find ? "" : tipHtml()) +
+        (board && isOn("boardpage") ? `<button type="button" class="act toboards" data-tab="boards"><span aria-hidden="true" class="arr">←</span> ${i18n.t("Boards")}</button>` : "") +
         ((find
           ? secH("", i18n.t("Search results"), vis.length, vis.map((i) => (isExam(i) ? exCard(i) : row(i))).join(""))
           : tab === "week"
             ? week.html()
+          : tab === "boards"
+            ? boards.page(boardCount)
           : tab === "today"
             ? todaySecs(open, vis)
             : tab === "idleon"
@@ -584,7 +628,9 @@
       const wk = dated.filter((i) => parse(i.due) >= now && parse(i.due) < endWeek).length;
       const ov = dated.filter((i) => parse(i.due) < now).length;
       $("stats").innerHTML =
-        tab === "today"
+        tab === "boards"
+          ? ""
+          : tab === "today"
           ? [
               [all.filter(dueNow).length, i18n.t("left today")],
               [ov, i18n.t("overdue"), ov > 0],
@@ -595,24 +641,31 @@
               [all.length, i18n.t("open")],
               [wk, i18n.t("due this week")],
               [ov, i18n.t("overdue"), ov > 0],
-              ...(tab === "university" && isOn("lectures") ? [[toGo, i18n.t("to go over")]] : []),
+              ...(isCourses(tab) && isOn("lectures") ? [[toGo, i18n.t("to go over")]] : []),
             ]
               .map(stat)
               .join("");
       const hl = $("headline");
       hl.textContent = nxt ? i18n.t("Next up: {t}, {w}", { t: nxt.title, w: left(parse(nxt.due)) }) : i18n.t("All caught up");
       if (tab === "today") hl.textContent = now.toLocaleDateString(LOC, { weekday: "long", day: "numeric", month: "long" });
+      if (tab === "boards") hl.textContent = i18n.t("Boards");
       hl.dir = "auto";
       $("sub").textContent =
         tab === "today" ? (nxt ? i18n.t("Next up: {t}, {w}", { t: nxt.title, w: left(parse(nxt.due)) }) : i18n.t("All caught up")) : "";
-      const cnt = (t) =>
-        t === "today" ? items.filter(dueNow).length : t === "week" ? items.filter((i) => inWeek(i) && !isDone(i)).length : items.filter((i) => tabOf(i) === t && !isDone(i) && !isExam(i) && !isStudy(i)).length;
-      $("tabs").innerHTML = tabs()
-        .map(
-          ({ key: k, name: n }) =>
-            `<button class="tab" role="tab" data-tab="${k}" aria-selected="${k === tab}"><span class="ti">${icon({ university: "exam" }[k] || k)}</span><span dir="auto">${esc(n)}</span><small>${cnt(k)}</small></button>`,
-        )
-        .join("");
+      const cnt = (t) => (t === "today" ? items.filter(dueNow).length : t === "week" ? items.filter((i) => inWeek(i) && !isDone(i)).length : boardCount(t).open);
+      const at = board && isOn("boardpage") ? "boards" : tab;
+      $("tabs").innerHTML =
+        bar()
+          .map(
+            ({ key: k, name: n, icon: ic }) =>
+              `<button class="tab" role="tab" data-tab="${esc(k)}" aria-selected="${k === at}"><span class="ti">${icon(ic)}</span><span class="tn" dir="auto">${esc(n)}</span>${k === "boards" ? "" : `<small>${cnt(k)}</small>`}</button>`,
+          )
+          .join("") + (isOn("boardpage") ? "" : `<button type="button" class="addb" data-board="" aria-label="${i18n.t("Add board")}"><span class="ti">${icon("plus")}</span><span class="tn">${i18n.t("Board")}</span></button>`);
+      // Many boards scroll sideways, so the open one is brought into view when it changes.
+      if (at !== barAt) {
+        barAt = at;
+        $("tabs").querySelector("[aria-selected=true]")?.scrollIntoView({ block: "nearest", inline: "nearest" });
+      }
       if (ed) {
         place();
         pens();
@@ -651,18 +704,17 @@
         toast(i18n.t("That didn't save. Try again."));
       }
     }
-    document.addEventListener("click", (e) => {
-      const t = e.target.closest(".tab");
-      if (!t) return;
-      tab = t.dataset.tab;
-      try {
-        localStorage.setItem(TABKEY, tab);
-      } catch (e) {}
-      fType = "all";
-      fCourse = "all";
-      chips();
-      render();
-      renderTracker();
+    document.addEventListener("click", async (e) => {
+      const t = e.target.closest("button[data-tab]"),
+        yes = e.target.closest("[data-bp]");
+      if (t) showTab(t.dataset.tab);
+      if (!yes) return;
+      const on = yes.dataset.bp === "yes",
+        ref = db.doc("meta/prefs"),
+        s = await ref.get(),
+        was = s.exists ? s.data() : {};
+      await ref.set({ ...was, features: { ...was.features, boardpage: on } });
+      if (on) showTab("boards");
     });
     document.addEventListener("click", (e) => {
       const b = e.target.closest(".chip");
@@ -730,13 +782,6 @@
       find = e.target.value.trim().toLowerCase();
       render();
     });
-    document.addEventListener("click", (e) => {
-      if (e.target.closest(".tab") && find) {
-        find = "";
-        $("find").value = "";
-        render();
-      }
-    });
     $("filt").addEventListener("click", (e) => {
       const on = document.body.classList.toggle("filters");
       e.currentTarget.setAttribute("aria-expanded", on);
@@ -790,8 +835,8 @@
         [i18n.t("Calendar"), m.calendar || "primary"],
         [
           i18n.t("Tasks on page"),
-          `${items.length} (${tabs()
-            .filter((x) => x.key !== "today")
+          `${items.length} (${boards
+            .list()
             .map((x) => x.name + " " + items.filter((i) => tabOf(i) === x.key).length)
             .join(", ")})`,
         ],
@@ -833,7 +878,7 @@
       clock();
       const its = items.filter(passes).sort(cmpS);
       const tabN = items.filter(inTabF).length;
-      $("calN").textContent = tabName(tab) + " · " + (its.length === tabN ? its.length : i18n.t("{a} of {b}", { a: its.length, b: tabN }));
+      $("calN").textContent = (find ? i18n.t("Search results") : (boards.get(tab) || { name: i18n.t("Boards") }).name) + " · " + (its.length === tabN ? its.length : i18n.t("{a} of {b}", { a: its.length, b: tabN }));
       const taskRow = (i) => {
         const st = i.moodleDone
           ? i18n.t("submitted")
@@ -1041,7 +1086,7 @@ ${infRows.length || usesSkills() ? `<div class="xinfo">${infRows.length ? `<dl>$
       const id = "prep-" + Date.now().toString(36);
       const data = {
         type: "prep",
-        tab: "university",
+        tab: tabOf(x),
         source: "page",
         examId: x.id,
         course: rawC(x),
@@ -1163,9 +1208,14 @@ ${infRows.length || usesSkills() ? `<div class="xinfo">${infRows.length ? `<dl>$
       lecture: i18n.t("Lecture"),
       recitation: i18n.t("Recitation"),
     };
-    const PLACES = { courses: i18n.t("Courses"), misc: i18n.t("Courses, Misc"), idleon: i18n.t("Idleon"), other: i18n.t("Other tasks") };
-    const placeOf = (i) => (tabOf(i) !== "university" ? tabOf(i) : isMisc(i) ? "misc" : "courses");
-    const kindOf = (r) => (r.type === "exam" ? "exam" : r.weeklyFor ? "weekly" : srcOf(r) === "moodle" ? "moodle" : "own");
+    // Where a task can go: a board, or the Misc part of the courses the skills keep.
+    const placeOf = (i) => (isMisc(i) ? "misc" : tabOf(i));
+    const placeP = (p) => (p === "misc" ? { tab: "university", category: "misc" } : { tab: p, category: undefined });
+    const placeN = (p) => (p === "misc" ? i18n.t("{b}, Misc", { b: boards.get("university").name }) : boards.get(p).name);
+    const places = (now) =>
+      Object.fromEntries([...new Set([...boards.list().flatMap((b) => (b.key === "university" ? [b.key, "misc"] : [b.key])), now])].map((p) => [p, placeN(p)]));
+    const examBoards = () => boards.list().filter((b) => hasExams(b.key));
+    const kindOf = (r) => (r.type === "exam" || (r.mine || {}).type === "exam" ? "exam" : r.weeklyFor ? "weekly" : srcOf(r) === "moodle" ? "moodle" : "own");
     const inDays = (n) => {
       const d = new Date();
       d.setDate(d.getDate() + n);
@@ -1217,14 +1267,19 @@ ${infRows.length || usesSkills() ? `<div class="xinfo">${infRows.length ? `<dl>$
       `<div class="esub" data-n="${esc(s.id || "")}"><input data-sf="title" dir="auto" aria-label="${i18n.t("Subtask")}" placeholder="${i18n.t("Subtask")}" value="${esc(s.title || "")}"><button type="button" class="rmx" data-ea="rmsub" aria-label="${i18n.t("Remove this subtask")}">×</button></div>`;
     function edHtml(v, k, isNew) {
       const types = Object.fromEntries(Object.entries(TLAB).filter(([t]) => t === v.type || typeOn(t)));
-      const places = Object.fromEntries(Object.entries(PLACES).filter(([p]) => p === v.place || tabOn(p === "other" || p === "idleon" ? p : "university")));
       if (k !== "moodle" && !types[v.type] && v.type) types[v.type] = v.type;
-      if (isNew && k !== "template" && typeOn("exam")) types.exam = i18n.t("Exam");
+      const where =
+        k !== "exam"
+          ? places(v.place)
+          : examBoards().length > 1
+            ? Object.fromEntries([...new Set([v.place, ...examBoards().map((b) => b.key)])].map((p) => [p, placeN(p)]))
+            : null;
       const cs = [...new Set(items.map((i) => i.course).filter(Boolean))];
       return `${isNew && k === "own" && isOn("tpltiles") ? '<div id="ed-tpls"></div>' : ""}${k === "template" ? `<h2>${!isNew ? i18n.t("Edit template") : i18n.t("New task template")}</h2>` : ""}<div class="eg">${edF("title", k === "exam" ? i18n.t("Name") : i18n.t("Title"), edI("title", v.title, "", k === "exam" ? 'list="ed-courses"' : "") + (k === "own" && isNew ? '<div id="ed-sugg"></div>' : ""), 1)}
-${k === "template" ? `<div class="ef ew"><span class="elb" id="ed-il">${i18n.t("Icon")}</span><input type="hidden" id="ed-icon" value="${esc(v.icon)}">${templates.picker(v.icon)}</div>` : ""}
+${k === "template" ? `<div class="ef ew"><span class="elb" id="ed-il">${i18n.t("Icon")}</span><input type="hidden" id="ed-icon" value="${esc(v.icon)}">${templates.picker(v.icon, "ed-il")}</div>` : ""}
 <div class="ef ew"><span class="elb" id="ed-pl">${i18n.t("Priority (1 is most important)")}</span><div class="epr" role="group" aria-labelledby="ed-pl">${["1", "2", "3", "4", "5", ""].map((p) => `<button type="button" data-p="${p}" aria-pressed="${p === v.prio}">${p || i18n.t("None")}</button>`).join("")}</div></div>
-${k === "exam" && !isNew ? "" : edF("type", i18n.t("Type"), edS("type", v.type, types), k === "exam")}${k === "exam" ? "" : edF("place", i18n.t("Show in"), edS("place", v.place, places))}${k === "exam" ? "" : edF("cat", i18n.t("Idleon section"), edS("cat", v.cat, Object.fromEntries(catKeys().map((c) => [c, catN(c)]))), 1)}${edF("course", i18n.t("Course or area"), edI("course", v.course, "", 'list="ed-courses"') + `<datalist id="ed-courses">${cs.map((c) => `<option value="${esc(c)}">`).join("")}</datalist>`, 1)}
+${k === "template" || k === "weekly" ? "" : `<label class="swl ew" id="ed-exl"><span><b>${i18n.t("This is an exam")}</b><small>${i18n.t("Gives it sittings and its own prep page")}</small></span><input type="checkbox" class="sw" id="ed-exam"${k === "exam" ? " checked" : ""}></label>`}
+${k === "exam" ? "" : edF("type", i18n.t("Type"), edS("type", v.type, types))}${where ? edF("place", i18n.t("Show in"), edS("place", v.place, where), k === "exam") : ""}${k === "exam" ? "" : edF("cat", i18n.t("Idleon section"), edS("cat", v.cat, Object.fromEntries(catKeys().map((c) => [c, catN(c)]))), 1)}${edF("course", i18n.t("Course or area"), edI("course", v.course, "", 'list="ed-courses"') + `<datalist id="ed-courses">${cs.map((c) => `<option value="${esc(c)}">`).join("")}</datalist>`, 1)}
 ${
   k === "exam"
     ? `<div class="ef ew"><span class="elb">${i18n.t("Sittings")}</span><div id="ed-sits"></div><div class="eerr" id="ee-sits" aria-live="polite"></div><div><button type="button" class="act" data-ea="addsit">+ ${i18n.t("Add sitting")}</button></div></div>${edF("format", i18n.t("Exam format"), edI("format", v.format), 1)}${edF("material", i18n.t("Allowed material"), edI("material", v.material), 1)}${edF("coverage", i18n.t("What it covers"), edI("coverage", v.coverage), 1)}`
@@ -1290,6 +1345,15 @@ ${k === "weekly" ? edF("scope", i18n.t("Apply changes to"), edS("scope", "week",
       s = s || (root.id === "exampage" ? $("exEd") : root.id === "tracker" ? $("trEd") : $("edTop"));
       if (ed.node.parentNode !== s) s.append(ed.node);
     }
+    // The exam switch shows where the chosen board has exams. One from Moodle, and an exam's prep, stay what they are.
+    function edExam() {
+      const f = $e("exam");
+      if (!f) return;
+      const raw = ed.item && ed.item._raw,
+        place = $e("place") ? $e("place").value : ed.start.place,
+        fixed = !!raw && (isStudy(raw) || raw.type === "prep" || (raw.type === "exam" && !isOwnExam(raw)));
+      f.closest("label").hidden = fixed || (ed.kind !== "exam" && !hasExams(place === "misc" ? "university" : place));
+    }
     function edCat() {
       if (!ed || !$e("cat")) return;
       const g = $e("place").value === "idleon",
@@ -1310,6 +1374,7 @@ ${k === "weekly" ? edF("scope", i18n.t("Apply changes to"), edS("scope", "week",
     }
     function edHints() {
       edCat();
+      if (ed) edExam();
       if (!ed || ed.isNew || ed.kind === "weekly" || ed.kind === "own" || isOwnExam(ed.item._raw)) return;
       const raw = ed.item._raw,
         o = vals({ ...raw, _raw: null }, ed.kind),
@@ -1317,7 +1382,7 @@ ${k === "weekly" ? edF("scope", i18n.t("Apply changes to"), edS("scope", "week",
       const show = {
         title: o.title,
         type: TLAB[o.type] || o.type,
-        place: PLACES[o.place],
+        place: placeN(o.place),
         course: o.course,
         opens: o.opens ? shortDue(o.opens) : i18n.t("none"),
         url: i18n.t("original link"),
@@ -1349,15 +1414,16 @@ ${k === "weekly" ? edF("scope", i18n.t("Apply changes to"), edS("scope", "week",
       }
     }
     // The empty form for a new task, or for a new exam once its type is Exam.
-    function blankEd(type) {
+    function blankEd(type, at) {
       const exam = type === "exam",
         kind = exam ? "exam" : "own",
+        here = boards.list().find((b) => b.key === tab),
+        to = exam ? (here && hasExams(tab) ? tab : examBoards()[0].key) : !here ? boards.home() : tab === "university" ? "misc" : tab,
         start = vals(
           {
             type,
-            tab: exam ? EXAMTAB : tab === "today" || tab === "week" ? "other" : tab,
+            ...placeP(at || to),
             due: tab === "week" && !find && !week.columns() && week.chosen() >= iso(new Date()) ? week.chosen() : undefined,
-            category: !exam && tab === "university" ? "misc" : undefined,
           },
           kind,
         ),
@@ -1384,8 +1450,10 @@ ${k === "weekly" ? edF("scope", i18n.t("Apply changes to"), edS("scope", "week",
       const was = ed,
         v = edRead(),
         d = was.kind === "exam" ? sitRead()[0] || {} : v,
-        subs = was.kind === "exam" ? was.typed || [] : subRead();
-      blankEd(type);
+        subs = was.kind === "exam" ? was.typed || [] : subRead(),
+        at = v.place === "misc" ? "university" : v.place;
+      blankEd(type, type === "exam" ? hasExams(at) && at : (was.from && (was.from === "misc" ? "university" : was.from) === at && was.from) || v.place);
+      ed.from = v.place;
       ed.typed = subs; // an exam has none, so they wait here in case it's switched back
       if ($e("subs")) $e("subs").innerHTML = subs.map(subForm).join("");
       was.node.remove();
@@ -1436,7 +1504,7 @@ ${k === "weekly" ? edF("scope", i18n.t("Apply changes to"), edS("scope", "week",
       const t = id && tpls[id],
         was = ed,
         back = was && { v: edRead(), subs: subRead() };
-      const start = { ...(t ? tplVals(t) : back ? back.v : tplVals({ task: { type: "task", tab: "other" } })), icon: (t && t.icon) || "task" };
+      const start = { ...(t ? tplVals(t) : back ? back.v : tplVals({ task: { type: "task", tab: boards.home() } })), icon: (t && t.icon) || "task" };
       const node = formEl(start, "template", !t);
       ed = { id: null, isNew: true, item: null, kind: "template", start, node, sits: [], subs: t ? subsOf(t.task) : [], tpl: t ? id : "", back };
       if ($e("subs")) $e("subs").innerHTML = (t ? ed.subs : back ? back.subs : []).map(subForm).join("");
@@ -1484,11 +1552,11 @@ ${k === "weekly" ? edF("scope", i18n.t("Apply changes to"), edS("scope", "week",
     async function addNew(doc, place) {
       const id = (doc.type === "exam" ? "exam-" : place === "other" ? "o-" : place === "idleon" ? "i-" : "m-") + Date.now().toString(36);
       await db.doc("items/" + id).set({ source: "page", status: "active", added: iso(new Date()), ...doc });
-      return () => toast(i18n.t("Added to {p}", { p: PLACES[place] }), () => db.doc("items/" + id).delete());
+      return () => toast(i18n.t("Added to {p}", { p: placeN(place) }), () => db.doc("items/" + id).delete());
     }
     // From Today's bar, so it's due today unless it says otherwise.
     async function addQuick(t, title, due) {
-      const task = t ? t.task : { type: "task", tab: "other", title };
+      const task = { type: "task", title, ...(t && t.task), tab: t ? tabOf(t.task) : boards.home() };
       try {
         (await addNew({ ...task, due: due || iso(new Date()) }, placeOf(task)))();
         return true;
@@ -1533,7 +1601,7 @@ ${k === "weekly" ? edF("scope", i18n.t("Apply changes to"), edS("scope", "week",
       else {
         const kind = kindOf(it._raw),
           start = vals(it, kind);
-        ed = { id, isNew: false, item: it, kind, start, node: formEl(start, kind, false), sits: kind === "exam" ? sits(it._raw) : [], subs: subsOf(it) };
+        ed = { id, isNew: false, item: it, kind, start, node: formEl(start, kind, false), sits: kind === "exam" ? sits(it) : [], subs: subsOf(it) };
         if (kind === "exam") $e("sits").innerHTML = ed.sits.map(sitForm).join("");
         else drawSubs();
         place();
@@ -1594,12 +1662,28 @@ ${k === "weekly" ? edF("scope", i18n.t("Apply changes to"), edS("scope", "week",
         i.due || "",
         k === "exam" ? sits(i).map((s) => [s.moed, s.date, s.time || "", s.room || "", s.eventId || ""]) : 0,
       ]);
-    const placeP = (p) =>
-      p === "other" || p === "idleon"
-        ? { tab: p, category: undefined }
-        : p === "misc"
-          ? { tab: "university", category: "misc" }
-          : { tab: "university", category: undefined };
+    // Turning a task into an exam and back. `was` keeps what it was, and its sittings stay for the next time.
+    // On a Moodle task both are the person's own edits, in item.mine, so Moodle's fields and deadline aren't touched.
+    function examPatch(raw, on) {
+      const mine = srcOf(raw) === "moodle",
+        now = mine ? raw.mine || {} : raw,
+        due = eff(raw).due,
+        old = sits(now),
+        p = {};
+      if (on) {
+        p.type = "exam";
+        p.was = mine ? { type: now.type, due: now.due } : { type: raw.type, source: raw.source, course: raw.course, repeat: raw.repeat, repeatDay: raw.repeatDay };
+        p.sittings = due && !old.some((s) => s.date === due) ? [{ moed: MOEDS[0], date: due, edited: true }] : old;
+        if (!mine) Object.assign(p, { source: "page", course: raw.course || raw.title, repeat: undefined, repeatDay: undefined });
+      } else {
+        const was = now.was || {};
+        p.type = was.type || (mine ? undefined : "task");
+        p.was = undefined;
+        if (mine) p.due = was.due;
+        else Object.assign(p, { source: was.source || raw.source, repeat: was.repeat, repeatDay: was.repeatDay, course: raw.course === raw.title ? was.course : raw.course });
+      }
+      return mine ? { mine: patched(now, p) } : p;
+    }
     function buildPatch(raw, kind, v, ch, sitRows) {
       const p = {},
         ownExam = isOwnExam(raw),
@@ -1635,7 +1719,7 @@ ${k === "weekly" ? edF("scope", i18n.t("Apply changes to"), edS("scope", "week",
               : k === "opens"
                 ? String(raw.opens || "").slice(0, 16) === (f.opens || "")
                 : k === "title" && kind === "exam"
-                  ? (raw.courseFull || raw.course) === f.title
+                  ? exName({ ...raw, _raw: { type: raw.type } }) === f.title
                   : (raw[k] || "") === (f[k] || ""));
           if (same) delete m[k];
           else m[k] = f[k] === undefined ? null : f[k];
@@ -1696,9 +1780,10 @@ ${k === "weekly" ? edF("scope", i18n.t("Apply changes to"), edS("scope", "week",
                 return o;
               })
               .sort((a, b) => a.date.localeCompare(b.date));
-          p.sittings = ns;
-          const nx = ns.find((s) => sDay(s) >= new Date()) || ns[ns.length - 1];
-          p.due = nx ? nx.date : undefined;
+          const nx = ns.find((s) => sDay(s) >= new Date()) || ns[ns.length - 1],
+            to = raw.type === "exam" ? p : m; // a Moodle task made an exam keeps its own deadline
+          to.sittings = ns;
+          to.due = nx ? nx.date : undefined;
           const gone = old.filter((s, n) => s.eventId && !sitRows.some((r) => r.n === n)).map((s) => s.eventId);
           if (gone.length) p.removedEvents = [...(raw.removedEvents || []), ...gone];
         }
@@ -1767,7 +1852,8 @@ ${k === "weekly" ? edF("scope", i18n.t("Apply changes to"), edS("scope", "week",
       const e = ed && ed.node.querySelector("#ee-" + k);
       if (e) e.textContent = t;
     };
-    async function saveEd() {
+    // `exam` turns the task into an exam, or back, together with the form's other changes.
+    async function saveEd(exam) {
       if (!ed || ed.busy) return;
       for (const e of ed.node.querySelectorAll(".eerr")) e.textContent = "";
       const v = edRead(),
@@ -1801,9 +1887,8 @@ ${k === "weekly" ? edF("scope", i18n.t("Apply changes to"), edS("scope", "week",
         id = ed.id,
         name = v.title;
       if (ed.isNew) {
-        const exam = kind === "exam",
-          raw = { source: "page", ...(exam ? { type: "exam" } : {}) };
-        const all = ["title", "type", "course", "url", "note", "place", "cat", "prio", ...(exam ? ["format", "material", "coverage"] : ["date", "repeat"])];
+        const raw = { source: "page", ...(kind === "exam" ? { type: "exam" } : {}) };
+        const all = ["title", "type", "course", "url", "note", "place", "cat", "prio", ...(kind === "exam" ? ["format", "material", "coverage"] : ["date", "repeat"])];
         const doc = patched(raw, buildPatch(raw, kind, v, new Set(all), rows));
         if (subs.length) doc.subtasks = subsSaved({}, subs);
         me.busy = true;
@@ -1819,7 +1904,7 @@ ${k === "weekly" ? edF("scope", i18n.t("Apply changes to"), edS("scope", "week",
         tell();
         return;
       }
-      if (!ch.size && !sitCh && !subCh) {
+      if (!ch.size && !sitCh && !subCh && exam === undefined) {
         closeEd();
         return;
       }
@@ -1829,6 +1914,7 @@ ${k === "weekly" ? edF("scope", i18n.t("Apply changes to"), edS("scope", "week",
         inv = await writePatch(id, (raw) => {
           const p = buildPatch(raw, kind, { ...v, scope: $e("scope") ? $e("scope").value : "" }, ch, sitCh ? rows : null);
           if (subCh) Object.assign(p, subsPatch(patched(raw, p), subsSaved(subsRaw(raw), subs)));
+          if (exam !== undefined) Object.assign(p, examPatch(patched(raw, p), exam));
           return markCal(id, raw, p, kind);
         });
         // A finished task that now repeats is open again.
@@ -1843,7 +1929,12 @@ ${k === "weekly" ? edF("scope", i18n.t("Apply changes to"), edS("scope", "week",
         return;
       }
       if (ed === me) closeEd();
-      toast(i18n.t("Saved"), async () => {
+      if (exam !== undefined) {
+        if (!exam && curExam === id) location.hash = "";
+        openEd(id);
+      }
+      toast(exam === undefined ? i18n.t("Saved") : exam ? i18n.t("It's an exam now") : i18n.t("It's a task again"), async () => {
+        if (ed && ed.id === id && exam !== undefined) closeEd();
         await writePatch(id, () => inv);
         if (ch.has("repeat") && tk) await db.doc("ticks/" + id).set(tk);
       });
@@ -1861,10 +1952,10 @@ ${k === "weekly" ? edF("scope", i18n.t("Apply changes to"), edS("scope", "week",
       eventId: doc.eventId || null,
       ...(evIds(doc).length ? { eventIds: evIds(doc) } : {}),
     });
-    // How a stored task shows, for the Earlier versions page. A board that's gone keeps its key as its name.
+    // How a stored task shows, for the Earlier versions page. A board that's gone still groups its tasks.
     function about(id, doc) {
       const i = eff({ id, ...doc }),
-        board = tabOf(i);
+        board = boards.stored(i.tab);
       return {
         title: isExam(i) ? exName(i) + ", " + i18n.t("Exam") : i.title || id,
         course: i.course || "",
@@ -1873,7 +1964,7 @@ ${k === "weekly" ? edF("scope", i18n.t("Apply changes to"), edS("scope", "week",
         type: i.type || "task",
         typeName: TNAME[i.type || "task"] || i.type,
         board,
-        boardName: tabName(board) || board,
+        boardName: (boards.get(board) || { name: i18n.t("A removed board") }).name,
       };
     }
     // Puts tasks as `to` says, { id: { item, tick } }, either left out when it's not there, with an Undo. A task that goes is
@@ -1914,11 +2005,29 @@ ${k === "weekly" ? edF("scope", i18n.t("Apply changes to"), edS("scope", "week",
       }
       toast(said, () => write(was));
     }
-    async function removeItem(id) {
-      const it = items.find((i) => i.id === id);
-      if (!it) return;
-      const raw = await db.doc("items/" + id).get();
-      if (!raw.exists) return;
+    // Runs a change on each task, and gives back what undoes them all.
+    async function each(its, change) {
+      const undos = [];
+      for (const i of its) undos.push(await change(i));
+      return undos;
+    }
+    const undoAll = (undos) => async () => {
+      for (const u of undos) await u();
+    };
+    const moveTasks = async (its, to) =>
+      undoAll(
+        await each(its, async ({ id }) => {
+          const inv = await writePatch(id, (raw) => {
+            const f = placeP(to);
+            return kindOf(raw) === "own" || isOwnExam(raw) || raw.type === "prep" ? f : { mine: { ...raw.mine, tab: to, category: null } };
+          });
+          return () => writePatch(id, () => inv);
+        }),
+      );
+    // Takes a task off the page and gives back what returns it.
+    async function takeOut(id) {
+      const it = stored.find((i) => i.id === id),
+        raw = await db.doc("items/" + id).get();
       const doc = { ...raw.data() },
         tk = tickDocs[id],
         prep = isPrep(it);
@@ -1926,11 +2035,18 @@ ${k === "weekly" ? edF("scope", i18n.t("Apply changes to"), edS("scope", "week",
       if (!prep) await db.doc("skipped/" + id).set(skipOf(doc, it.title || id));
       await db.doc("items/" + id).delete();
       if (tk) await db.doc("ticks/" + id).delete();
-      toast(doc.eventId || evs.length ? i18n.t("Removed. Its calendar event stays until a run asks you.") : i18n.t("Removed"), async () => {
+      return async () => {
         await db.doc("items/" + id).set(doc);
         if (tk) await db.doc("ticks/" + id).set(tk);
         if (!prep) await db.doc("skipped/" + id).delete();
-      });
+      };
+    }
+    async function removeItem(id) {
+      const it = items.find((i) => i.id === id);
+      if (!it) return;
+      const onCal = it.eventId || sits(it).some((s) => s.eventId),
+        undo = await takeOut(id);
+      toast(onCal ? i18n.t("Removed. Its calendar event stays until a run asks you.") : i18n.t("Removed"), undo);
     }
     document.addEventListener("click", async (e) => {
       const b = e.target.closest("button");
@@ -2054,9 +2170,14 @@ ${k === "weekly" ? edF("scope", i18n.t("Apply changes to"), edS("scope", "week",
       edHints();
     });
     document.addEventListener("change", (e) => {
-      if (!ed || !ed.isNew || e.target !== $e("type") || (ed.kind === "exam") === (e.target.value === "exam")) return;
-      switchEd(e.target.value);
-      $e("type").focus();
+      if (!ed || e.target !== $e("exam")) return;
+      const on = e.target.checked;
+      if (ed.isNew) switchEd(on ? "exam" : "task");
+      else {
+        saveEd(on);
+        e.target.checked = !on; // until it's saved, or if it can't be
+      }
+      $e("exam").focus();
     });
     document.addEventListener("keydown", (e) => {
       // Enter in a subtask goes to the next one, and doesn't save the form.
@@ -2096,6 +2217,7 @@ ${k === "weekly" ? edF("scope", i18n.t("Apply changes to"), edS("scope", "week",
     // What the store holds, and again on every change, from here or from another device.
     db.collection("items").onSnapshot((snap) => {
       stored = snap.docs.map((d) => eff({ ...d.data(), id: d.id }));
+      readBoards();
       items = stored.filter(isShown);
       loaded = true;
       calm(paint)();
@@ -2109,9 +2231,10 @@ ${k === "weekly" ? edF("scope", i18n.t("Apply changes to"), edS("scope", "week",
       calm(paint)();
     });
     db.doc("meta/prefs").onSnapshot((sn) => {
-      prefs = (sn.exists && sn.data().tabs) || {};
+      tabPrefs = sn.exists && sn.data().tabs;
       tpls = (sn.exists && sn.data().templates) || {};
       switches = (sn.exists && sn.data().features) || {};
+      readBoards();
       items = stored.filter(isShown);
       $("cExams").hidden = !isOn("exams");
       calm(paint)();
@@ -2137,6 +2260,7 @@ ${k === "weekly" ? edF("scope", i18n.t("Apply changes to"), edS("scope", "week",
       }
       calm(paint)();
     });
-    return { toast, tabs: () => tabs(true), features, about, putBack, locale: LOC };
+    // Today, Week and the boards, for the history page: `view` marks the first two, which hold no tasks of their own.
+    return { toast, tabs: () => [...boards.views(), ...boards.list()], boardRows: boards.rows, features, about, putBack, locale: LOC };
   }
 })();
