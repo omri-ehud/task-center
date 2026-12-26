@@ -91,6 +91,11 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch }) {
     page.on("console", (m) => { if (["error", "warning"].includes(m.type()) && !/Failed to load resource/.test(m.text())) problems.push(step + ": " + m.text()); });
     await page.exposeFunction("usedControl", (c) => { used.add(c); });
     await page.addInitScript(watchControls);
+    // Whether a browser keeps the data is its own choice, so a stand-in says no until it's asked.
+    await page.addInitScript(() => {
+      navigator.storage.persisted = async () => !!localStorage.getItem("kept");
+      navigator.storage.persist = async () => { localStorage.setItem("kept", 1 + Number(localStorage.getItem("kept"))); return true; };
+    });
     await page.addInitScript(([code, l]) => {
       if (localStorage.getItem("seeded")) return;
       localStorage.setItem("seeded", "1");
@@ -135,13 +140,17 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch }) {
     await until("rows", async () => (await page.locator("#list .row").count()) > 3);
   });
   it("ticks a task, keeps it after a reload, and unticks it", async () => {
+    const kept = () => page.evaluate(() => localStorage.getItem("kept"));
+    assert.strictEqual(await kept(), null, "it asked to keep the data before anything was changed");
     await page.click("input[data-id=o1]");
     await until("the tick", async () => (await data()).ticks.o1);
+    await until("the browser asked to keep the data", kept);
     await page.reload();
     await page.click("#list details summary");
     assert.ok(await page.isChecked("input[data-id=o1]"));
     await page.click("input[data-id=o1]");
     await until("no tick", async () => !(await data()).ticks.o1);
+    assert.strictEqual(await kept(), "1");
   });
   it("adds a task with every field, after saying what's wrong with it", async () => {
     await page.click("#addTask");
@@ -677,6 +686,67 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch }) {
   return failed + problems.length;
 }
 
+// A release lands while the app is in use. The server says to keep files for
+// ten minutes, as GitHub Pages does, and turns the service worker on, which
+// the app does only over https.
+async function release(browser) {
+  let version = "1.0.0";
+  const server = http.createServer((q, r) => {
+    const f = path.join(ROOT, decodeURIComponent(q.url.split("?")[0]).replace(/\/$/, "/index.html"));
+    fs.readFile(f, (e, body) => {
+      r.writeHead(e ? 404 : 200, { "content-type": TYPES[path.extname(f)] || "text/plain", "cache-control": "max-age=600" });
+      if (/index\.html$/.test(f)) body = String(body).replace(/\?v=[\d.]+/g, "?v=" + version);
+      if (/src\/app\.js$/.test(f)) body = String(body).replace(/APP_VERSION = "[^"]+"/, `APP_VERSION = "${version}"`).replace('location.protocol === "https:"', "true");
+      if (/sw\.js$/.test(f)) body = String(body).replace(/CACHE = "[^"]+"/, `CACHE = "task-center-${version}"`);
+      r.end(body);
+    });
+  });
+  await new Promise((done) => server.listen(0, "127.0.0.1", done));
+  let bad = 0;
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, reducedMotion: "reduce" });
+  const page = await context.newPage();
+  page.setDefaultTimeout(10000);
+  const check = async (what, run) => {
+    try { await run(); console.log("  ok - release: " + what); }
+    catch (e) { bad++; console.log("  FAIL - release: " + what + "\n    " + String(e.message).split("\n").slice(0, 4).join("\n    ")); }
+  };
+  const shown = (v) => page.waitForFunction((x) => document.getElementById("version").textContent.includes(x), v);
+  await check("the first visit says nothing about a new version", async () => {
+    await page.goto("http://127.0.0.1:" + server.address().port + "/");
+    await page.waitForFunction(() => navigator.serviceWorker.controller);
+    await shown("1.0.0");
+    assert.ok(await page.isHidden("#update"));
+  });
+  await check("opening the app after a release offers it, and Reload brings it", async () => {
+    version = "1.1.0";
+    await page.reload();
+    await page.waitForSelector("#update:not([hidden])");
+    await shown("1.0.0");
+    if (process.env.PICTURES) await page.screenshot({ path: path.join(process.env.PICTURES, "release.png") });
+    await page.click("#addTask");
+    assert.ok(await page.isHidden("#update"), "the bar covers the form");
+    await page.click("[data-ea=cancel]");
+    await page.click("#updateBtn");
+    await shown("1.1.0");
+    assert.ok(await page.isHidden("#update"));
+  });
+  await check("an app left open finds it on coming back, and Not now closes the bar", async () => {
+    version = "1.2.0";
+    await page.evaluate(() => {
+      const later = Date.now() + 2 * 3600000;
+      Date.now = () => later;
+      document.dispatchEvent(new Event("visibilitychange"));
+    });
+    await page.click("#updateClose");
+    assert.ok(await page.isHidden("#update"));
+    await page.reload();
+    await shown("1.2.0");
+  });
+  await context.close();
+  server.close();
+  return bad;
+}
+
 (async () => {
   const server = http.createServer((q, r) => {
     const f = path.join(ROOT, decodeURIComponent(q.url.split("?")[0]).replace(/\/$/, "/index.html"));
@@ -685,9 +755,12 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch }) {
   await new Promise((done) => server.listen(0, "127.0.0.1", done));
   const base = "http://127.0.0.1:" + server.address().port + "/";
   const browser = await chromium.launch();
+  // `node test/browser.js phone release` runs only those.
+  const only = process.argv.slice(2), wanted = (name) => !only.length || only.includes(name);
   const bad = await Promise.all([
-    tour(browser, base, { name: "computer", viewport: { width: 1280, height: 860 }, lang: "", scheme: "dark" }),
-    tour(browser, base, { name: "phone", viewport: { width: 390, height: 844 }, lang: "he", scheme: "light", touch: true }),
+    wanted("computer") && tour(browser, base, { name: "computer", viewport: { width: 1280, height: 860 }, lang: "", scheme: "dark" }),
+    wanted("phone") && tour(browser, base, { name: "phone", viewport: { width: 390, height: 844 }, lang: "he", scheme: "light", touch: true }),
+    wanted("release") && release(browser),
   ]);
   await browser.close();
   server.close();

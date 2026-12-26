@@ -1588,10 +1588,24 @@ button.tbtn {
   background: var(--bg);
   color: var(--ink);
 }
+.update-btn {
+  padding: 0 14px;
+  white-space: nowrap;
+}
 .update-close {
   border-color: transparent;
   background: none;
   font-size: 20px;
+}
+/* The bar waits while the add or edit form is open, and on a phone the add
+   button and the toast sit above it. */
+.editing .update:not([hidden]) {
+  display: none;
+}
+@media (max-width: 700px) {
+  body:not(.editing):has(.update:not([hidden])) :is(#addTask, #toast) {
+    bottom: calc(166px + env(safe-area-inset-bottom, 0px));
+  }
 }
 @media (pointer: coarse) {
   .chip {
