@@ -253,6 +253,52 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
     assert.strictEqual(await page.evaluate(() => document.documentElement.dir), lang === "he" ? "rtl" : "ltr");
     await until("rows", async () => (await page.locator("#list .row").count()) > 3);
   });
+  it("says what's new after an update, once, and lists every version in About", async () => {
+    const seen = (v) => page.evaluate((x) => (x ? localStorage.setItem("task-center.news", x) : localStorage.getItem("task-center.news")), v);
+    const lineIn = async (sel) => (await text(sel)).trim();
+    const hebrew = /[\u0590-\u05ff]/;
+    await until("the card's line", async () => !!(await lineIn("#newsLine")));
+    assert.strictEqual(hebrew.test(await lineIn("#newsLine")), lang === "he");
+    await page.click(".tab[data-tab=other]");
+    assert.ok(await page.isHidden("#news"), "the card is on another board");
+    await tab("today");
+    // The list can't load: it says so, and Try again brings it.
+    await page.route("**/CHANGELOG.md*", (r) => r.abort());
+    await page.reload();
+    await until("the card without its list", async () => !!(await lineIn("#newsLine")));
+    await page.click("#newsOpen");
+    await until("that it didn't load", () => page.isVisible("#newsFail"));
+    await note(page);
+    await page.unroute("**/CHANGELOG.md*");
+    await page.click("#newsAgain");
+    await until("five versions", async () => (await page.locator("#newsList section").count()) === 5);
+    assert.ok(await page.isHidden("#newsFail"));
+    assert.strictEqual(hebrew.test(await lineIn("#newsList li")), lang === "he");
+    await note(page);
+    await page.click("#newsMore");
+    await until("older versions", async () => (await page.locator("#newsList section").count()) === 10);
+    // No build to try: the switch goes back off, and the list says so. builds() below opens real ones.
+    await at("settings/about");
+    await page.click("#unrel");
+    await until("why the switch stays off", async () => !!(await text("#unrelMsg")).trim() && !(await page.isChecked("#unrel")) && (await page.isEnabled("#unrel")));
+    await note(page);
+    await at("settings/tests");
+    await page.click("#testAgain");
+    await until("an empty list that says so", async () => !!(await text("#testMsg")).trim() && (await page.locator("#testList li").count()) === 0);
+    await note(page);
+    await at("");
+    assert.ok(await page.isHidden("#news"), "the card stayed after its news was read");
+    await page.reload();
+    await until("rows", async () => (await page.locator("#list .row").count()) > 3);
+    assert.ok(await page.isHidden("#news"), "the card came back");
+    // Two updates since: one card with both.
+    await seen("0.13.0");
+    await page.reload();
+    await until("the card again", async () => page.isVisible("#news") && !!(await lineIn("#newsLine")));
+    await page.click("#newsClose");
+    await until("the card gone", () => page.isHidden("#news"));
+    assert.notStrictEqual(await seen(), "0.13.0");
+  });
   if (android) it("keeps the field being typed in above the on-screen keyboard", async () => {
     const seen = (sel) => page.evaluate((q) => {
       const box = document.querySelector(q).getBoundingClientRect(), v = window.visualViewport;
@@ -286,6 +332,7 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
     fresh = await device(viewport, "");
     await fresh.goto(base);
     await until("the welcome page", () => fresh.isVisible("#welcome"));
+    assert.ok(await fresh.isHidden("#news"), "a new person was told of an update");
     await note(fresh);
     if (process.env.PICTURES) await fresh.screenshot({ path: path.join(process.env.PICTURES, name + "-welcome.png") });
     const dir = () => fresh.evaluate(() => document.documentElement.dir);
@@ -1930,6 +1977,7 @@ async function newRelease(browser, android) {
     await page.click("#updateBtn");
     await shown("1.1.0");
     assert.ok(await page.isHidden("#update"));
+    assert.ok((await page.textContent("#newsName")).includes("1.1.0") && (await page.isVisible("#news")), "nothing says it was updated");
   });
   // Only Chromium can be slowed down.
   if (BROWSER !== "webkit") await check("a reload from the cache says it's loading, on a slow computer too", async () => {
@@ -2097,6 +2145,193 @@ async function reload(browser, base) {
   return bad;
 }
 
+// Test builds and the unreleased one, with the real service worker and
+// stand-ins for GitHub's two addresses. The build's own code goes for the
+// real tasks the way any code of the app would, and never reaches them.
+async function builds(browser) {
+  const REPO = "omri-ehud/task-center", A = "a".repeat(40), B = "b".repeat(40), M = "c".repeat(40), M2 = "d".repeat(40);
+  const read = (r, url) => {
+    const f = path.join(ROOT, decodeURIComponent(url.split("?")[0]).replace(/\/$/, "/index.html"));
+    fs.readFile(f, (e, body) => {
+      r.writeHead(body ? 200 : 404, { "content-type": TYPES[path.extname(f)] || "text/plain" });
+      if (body && /src\/app\.js$/.test(f)) body = String(body).replace('location.protocol === "https:"', "true");
+      r.end(body);
+    });
+  };
+  const server = http.createServer((q, r) => read(r, q.url));
+  await new Promise((done) => server.listen(0, "127.0.0.1", done));
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, timezoneId: "Asia/Jerusalem", locale: "en-GB", reducedMotion: "reduce" });
+  const pull = (number, title, sha, labels, from = REPO) => ({ number, title, state: "open", updated_at: new Date(Date.now() - 7200000).toISOString(), labels: labels.map((name) => ({ name })), head: { sha, ref: "feature/" + number, repo: { full_name: from } }, base: { repo: { full_name: REPO } } });
+  let pulls = [pull(1, "Ten more themes", A, ["test build"]), pull(2, "Not for testing", B, []), pull(3, "Someone else's code", B, ["test build"], "stranger/task-center")];
+  let notes = [], main = M, down = false;
+  const written = [];
+  const cors = { "access-control-allow-origin": "*", "access-control-allow-headers": "*" };
+  await context.route("https://api.github.com/**", async (route) => {
+    const q = route.request(), at = new URL(q.url()).pathname.replace("/repos/" + REPO + "/", "");
+    if (q.method() === "OPTIONS") return route.fulfill({ status: 204, headers: { ...cors, "access-control-allow-methods": "*" } });
+    if (q.method() !== "GET") { written.push(q.method() + " " + at); return route.fulfill({ status: 200, headers: cors, json: {} }); }
+    if (down) return route.fulfill({ status: 403, headers: cors, json: {} });
+    const answer = at === "pulls" ? pulls : at === "contents/changes" ? [{ name: "README.md" }, ...notes] : at === "commits/main" ? { sha: main } : pulls.find((p) => at === "pulls/" + p.number);
+    return route.fulfill({ status: answer ? 200 : 404, headers: cors, json: answer || {} });
+  });
+  await context.route("https://raw.githubusercontent.com/**", async (route) => {
+    const [, sha, f] = /task-center\/(\w{40})\/([^?]*)/.exec(route.request().url());
+    const from = path.join(ROOT, f);
+    if (f === "changes/waiting.md") return route.fulfill({ status: 200, headers: cors, body: "### Added\n- Week: starts on Sunday.\n\n### Added\n- Boards: drag them into order.\n" });
+    if (!fs.existsSync(from)) return route.fulfill({ status: 404, headers: cors, body: "" });
+    let body = fs.readFileSync(from);
+    if (f === "index.html") body = String(body).replace("<html", '<html data-build="' + sha + '"');
+    if (f === "src/app.js") body = String(body).replace('location.protocol === "https:"', "true");
+    return route.fulfill({ status: 200, headers: cors, contentType: "text/plain", body });
+  });
+  const page = await context.newPage();
+  page.setDefaultTimeout(10000);
+  const errors = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  let bad = 0;
+  const check = async (what, run) => {
+    try { await run(); console.log("  ok - builds: " + what); }
+    catch (e) { bad++; console.log("  FAIL - builds: " + what + "\n    " + String(e.message).split("\n").slice(0, 6).join("\n    ")); }
+  };
+  const picture = async (n) => { if (process.env.PICTURES) await page.screenshot({ path: path.join(process.env.PICTURES, "builds-" + n + ".png") }); };
+  const running = (sha) => page.waitForFunction((x) => (document.documentElement.dataset.build || "") === x && document.querySelector("#list .row"), sha);
+  // The real storage, whatever page is open: read in a frame of its own, which no build's code runs in.
+  const real = async () => {
+    const other = await context.newPage();
+    await other.route("**/plain", (r) => r.fulfill({ contentType: "text/html", body: "<p>plain</p>" }));
+    const cdp = await context.newCDPSession(other);
+    await cdp.send("Network.enable");
+    await cdp.send("Network.setBypassServiceWorker", { bypass: true });
+    await other.goto(url + "plain");
+    const all = await other.evaluate(() => ({ ...localStorage }));
+    await other.close();
+    return all;
+  };
+  const url = "http://127.0.0.1:" + server.address().port + "/";
+  const about = async (part) => { await page.evaluate((h) => { location.hash = h; }, "#settings/" + part); };
+  await page.goto(url);
+  await page.waitForFunction(() => navigator.serviceWorker.controller);
+  await page.evaluate((code) => {
+    (0, Function)(code)();
+    localStorage.setItem("task-center.data", JSON.stringify(window.TaskSample));
+    localStorage.setItem("task-center.news", "99.0.0");
+    localStorage.setItem("task-center.base", JSON.stringify({ head: null, seen: [], shas: {}, docs: {} }));
+  }, SAMPLE);
+  await page.reload();
+  await running("");
+  const TOKEN_KEY = JSON.stringify({ token: "not-a-real-one", owner: "someone", repo: "data", branch: "main" });
+  let before;
+
+  await check("lists only this repo's pull requests with the label, and says when GitHub is busy", async () => {
+    down = true;
+    await about("tests");
+    await page.waitForFunction(() => document.getElementById("testMsg").classList.contains("bad"));
+    down = false;
+    await page.click("#testAgain");
+    await page.waitForSelector("[data-build]:is(button)");
+    assert.deepStrictEqual(await page.locator("#testList b").allTextContents(), ["Ten more themes"]);
+    await picture("list");
+  });
+  await check("opens a build on a copy, and its changes, its sync and its token never reach the real ones", async () => {
+    await page.evaluate((c) => localStorage.setItem("task-center.sync", c), TOKEN_KEY);
+    before = await real();
+    await page.click("button[data-build='1']");
+    await running(A);
+    await page.waitForSelector(".testrun");
+    await picture("open");
+    assert.strictEqual(await page.evaluate(() => localStorage.getItem("task-center.sync")), null, "the build can read the token");
+    await page.locator("#list input[type=checkbox][data-id]").first().click();
+    await page.waitForFunction(() => Object.keys(JSON.parse(localStorage.getItem("task-center.data")).ticks).length);
+    const tried = await page.evaluate(async () => {
+      let kept = true, wrote = true;
+      try { localStorage.setItem("task-center.sync", "x"); } catch (e) { kept = false; }
+      try { await fetch("https://api.github.com/repos/someone/data/git/commits", { method: "POST", body: "{}" }); } catch (e) { wrote = false; }
+      return [kept, wrote];
+    });
+    assert.deepStrictEqual(tried, [false, false]);
+    assert.deepStrictEqual(written, []);
+    const now = await real();
+    for (const k of Object.keys(before)) if (k !== "task-center.log" && k !== "task-center.activity") assert.strictEqual(now[k], before[k], "the build changed the real " + k);
+  });
+  await check("a build open already is still there after a reload, and can't open another", async () => {
+    await page.reload();
+    await running(A);
+    await about("tests");
+    await page.waitForFunction(() => document.getElementById("testMsg").textContent);
+    assert.strictEqual(await page.locator("#testList li").count(), 0);
+    assert.ok(await page.isDisabled("#unrel"));
+    await about("about");
+    await page.evaluate(() => { location.hash = ""; });
+  });
+  await check("offers a newer commit of the build and keeps what was tried, then says when it's finished", async () => {
+    const ticks = () => page.evaluate(() => JSON.stringify(JSON.parse(localStorage.getItem("task-center.data")).ticks));
+    const had = await ticks();
+    pulls[0].head.sha = B;
+    await page.reload();
+    await page.waitForSelector("#testNewer");
+    await picture("newer");
+    await page.click("#testNewer");
+    await running(B);
+    assert.strictEqual(await ticks(), had);
+    await page.waitForLoadState("networkidle");
+    assert.ok(!(await page.locator("#testNewer").count()), "the newest build says there's a newer one");
+    pulls[0].state = "closed";
+    const said = await page.textContent(".testrun span");
+    await page.reload();
+    await page.waitForFunction((x) => { const el = document.querySelector(".testrun span"); return el && el.textContent !== x; }, said);
+  });
+  await check("goes back to the real tasks and leaves nothing behind", async () => {
+    await page.click("#testBack");
+    await running("");
+    assert.ok(!(await page.locator(".testrun").count()));
+    const now = await real();
+    assert.deepStrictEqual(Object.keys(now).filter((k) => k.startsWith("testing")), []);
+    assert.strictEqual(now["task-center.data"], before["task-center.data"]);
+    assert.strictEqual(now["task-center.sync"], TOKEN_KEY);
+    assert.deepStrictEqual(await page.evaluate(async () => (await caches.keys()).filter((k) => k.includes("-preview-"))), []);
+  });
+  await check("the unreleased switch says when nothing waits, opens main when something does, and closes it", async () => {
+    await about("about");
+    await page.click("#unrel");
+    await page.waitForFunction(() => !document.getElementById("unrel").checked && !document.getElementById("unrel").disabled);
+    assert.ok(await page.textContent("#unrelMsg"));
+    await picture("nothing");
+    notes = [{ name: "waiting.md" }];
+    await page.clock.install();
+    await page.clock.fastForward(120000);
+    await page.click("#unrel");
+    await running(M);
+    main = M2;
+    await page.reload();
+    await page.waitForSelector("#testNewer");
+    await page.click("#testNewer");
+    await running(M2);
+    await about("about");
+    assert.ok(await page.isChecked("#unrel"));
+    // Go back is in reach with a window open over the app, too.
+    await page.setViewportSize({ width: 1280, height: 860 });
+    await page.click("#testBack", { trial: true });
+    await page.waitForTimeout(600);
+    await picture("computer");
+    await page.setViewportSize({ width: 390, height: 844 });
+    await picture("unreleased");
+    // Its changelog starts with what isn't released yet.
+    await about("news");
+    await page.waitForFunction(() => document.querySelectorAll("#newsList section").length === 5);
+    assert.ok(!/\d\.\d/.test(await page.textContent("#newsList h3")));
+    await page.waitForTimeout(400);
+    await picture("waiting");
+    await about("about");
+    await page.click("#unrel");
+    await running("");
+    assert.strictEqual((await real())["task-center.data"], before["task-center.data"]);
+  });
+  await check("nothing went wrong on the way", async () => assert.deepStrictEqual(errors, []));
+  await context.close();
+  server.close();
+  return bad;
+}
+
 // Motion and the app's own menus, with motion on: the tours above run with it reduced.
 async function moving(browser, base, { name, viewport, lang, touch, android }) {
   const context = android ? await android.launchBrowser({ hasTouch: true }) : await browser.newContext({ viewport, hasTouch: touch, isMobile: touch, locale: "en-GB", serviceWorkers: "block" });
@@ -2259,6 +2494,8 @@ async function moving(browser, base, { name, viewport, lang, touch, android }) {
       wanted("release") && newRelease(browser),
       // It films the page the way only Chromium can.
       BROWSER !== "webkit" && wanted("reload") && reload(browser, base),
+      // Its stand-in for GitHub's files answers a service worker, which only Chromium lets a test do.
+      BROWSER !== "webkit" && wanted("builds") && builds(browser),
       wanted("motion") && moving(browser, base, { name: "phone", viewport: PHONE, lang: "he", touch: true }),
       wanted("motion") && moving(browser, base, { name: "computer", viewport: { width: 1280, height: 860 } }),
     ]);
