@@ -1456,7 +1456,7 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
     assert.strictEqual(await open("look"), wide);
     // Every part opens from the menu, alone.
     const parts = await page.locator("#setMenu a").evaluateAll((all) => all.map((a) => a.dataset.to));
-    assert.strictEqual(parts.length, 10);
+    assert.deepStrictEqual([parts.length, ...parts.slice(-2)], [9, "about", "help"]);
     for (const id of parts) {
       await page.click(`#setMenu [data-to=${id}]`);
       await until(id, () => open(id));
@@ -1469,6 +1469,11 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
       await until("the menu", () => page.isVisible("#setMenu"));
       assert.strictEqual(await page.evaluate(() => document.activeElement.dataset.to), id, "Back lost the place");
     }
+    await at("#settings/about");
+    await page.click(".setp[data-part=about] .setrow:last-child");
+    await until("your privacy, from About's last row", () => open("privacy"));
+    if (!wide) await page.click("[data-part=privacy] .back");
+    if (!wide) await until("About again", () => open("about"));
     // The state beside a name follows the setting.
     await at("#settings/features");
     const before = await state("features");
