@@ -19,7 +19,7 @@
     copy: '<path d="M12 4v11M8 11l4 4 4-4M5 20h14"/>',
     privacy: '<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
     help: '<circle cx="12" cy="12" r="8"/><path d="M10 10a2 2 0 1 1 2 2.500v1M12 16.500v.01"/>',
-    about: '<circle cx="12" cy="12" r="8"/><path d="M12 11v5M12 8v.01"/>',
+    news: '<circle cx="12" cy="12" r="8"/><path d="M12 11v5M12 8v.01"/>',
   };
 
   function startSetMenu({ i18n, motion, store, sync, tasks, version }) {
@@ -52,7 +52,7 @@
       {
         privacy: { note: () => t("Where your tasks are kept") },
         help: { note: () => t("Report a problem") },
-        about: { note: () => t("Version {v}", { v: version }), state: () => version },
+        news: { note: () => t("Version {v}", { v: version }), state: () => version },
       },
     ];
     const ROWS = Object.assign({}, ...GROUPS), ORDER = Object.keys(ROWS);

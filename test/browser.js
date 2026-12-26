@@ -144,12 +144,50 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch }) {
     assert.strictEqual(await page.evaluate(() => document.documentElement.dir), lang === "he" ? "rtl" : "ltr");
     await until("rows", async () => (await page.locator("#list .row").count()) > 3);
   });
+  it("says what's new after an update, once, and lists every version in Settings", async () => {
+    const seen = (v) => page.evaluate((x) => (x ? localStorage.setItem("task-center.news", x) : localStorage.getItem("task-center.news")), v);
+    const lineIn = async (sel) => (await text(sel)).trim();
+    const hebrew = /[\u0590-\u05ff]/;
+    await until("the card's line", async () => !!(await lineIn("#newsLine")));
+    assert.strictEqual(hebrew.test(await lineIn("#newsLine")), lang === "he");
+    await page.click(".tab[data-tab=other]");
+    assert.ok(await page.isHidden("#news"), "the card is on another board");
+    await tab("today");
+    // The list can't load: it says so, and Try again brings it.
+    await page.route("**/CHANGELOG.md*", (r) => r.abort());
+    await page.reload();
+    await until("the card without its list", async () => !!(await lineIn("#newsLine")));
+    await page.click("#newsOpen");
+    await until("that it didn't load", () => page.isVisible("#newsFail"));
+    await note(page);
+    await page.unroute("**/CHANGELOG.md*");
+    await page.click("#newsAgain");
+    await until("five versions", async () => (await page.locator("#newsList section").count()) === 5);
+    assert.ok(await page.isHidden("#newsFail"));
+    assert.strictEqual(hebrew.test(await lineIn("#newsList li")), lang === "he");
+    await note(page);
+    await page.click("#newsMore");
+    await until("older versions", async () => (await page.locator("#newsList section").count()) === 10);
+    await at("");
+    assert.ok(await page.isHidden("#news"), "the card stayed after its news was read");
+    await page.reload();
+    await until("rows", async () => (await page.locator("#list .row").count()) > 3);
+    assert.ok(await page.isHidden("#news"), "the card came back");
+    // Two updates since: one card with both.
+    await seen("0.13.0");
+    await page.reload();
+    await until("the card again", async () => page.isVisible("#news") && !!(await lineIn("#newsLine")));
+    await page.click("#newsClose");
+    await until("the card gone", () => page.isHidden("#news"));
+    assert.notStrictEqual(await seen(), "0.13.0");
+  });
   it("welcomes a new person once, and ticks off the first steps", async () => {
     const start = async (p) => p.evaluate(() => JSON.parse(localStorage.getItem("task-center.start") || "null"));
     assert.ok(!(await page.isVisible("#welcome")), "someone with tasks was welcomed");
     fresh = await device(viewport, "");
     await fresh.goto(base);
     await until("the welcome page", () => fresh.isVisible("#welcome"));
+    assert.ok(await fresh.isHidden("#news"), "a new person was told of an update");
     await note(fresh);
     if (process.env.PICTURES) await fresh.screenshot({ path: path.join(process.env.PICTURES, name + "-welcome.png") });
     const dir = () => fresh.evaluate(() => document.documentElement.dir);
@@ -1669,6 +1707,7 @@ async function newRelease(browser) {
     await page.click("#updateBtn");
     await shown("1.1.0");
     assert.ok(await page.isHidden("#update"));
+    assert.ok((await page.textContent("#newsName")).includes("1.1.0") && (await page.isVisible("#news")), "nothing says it was updated");
   });
   await check("a reload from the cache says it's loading, on a slow computer too", async () => {
     await page.addInitScript(() => requestAnimationFrame(function look() {

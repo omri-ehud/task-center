@@ -54,6 +54,16 @@
       <div id="edTop"></div>
     </div>
     <div class="wrap" id="startBox">
+      <section class="news" id="news" aria-labelledby="newsName" hidden>
+        <div>
+          <h2 id="newsName"></h2>
+          <p id="newsLine"></p>
+        </div>
+        <a class="act go" id="newsOpen" href="#settings/news" data-t>What's new</a>
+        <button type="button" class="tipx" id="newsClose" aria-label="Close" title="Close" data-t-attr="aria-label,title">
+          <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
+        </button>
+      </section>
       <section class="start" id="start" aria-labelledby="startName" hidden>
         <div class="starth">
           <h2 id="startName"></h2>
@@ -484,20 +494,23 @@
               <p class="hint" data-t>Post on GitHub opens a public page with the report filled in, and you press Create there. To send the report privately, download or share it.</p>
             </div>
           </section>
-          <section class="setp" data-part="about" hidden>
+          <section class="setp" data-part="news" hidden>
             <div class="thead">
               <div class="wrap">
                 <a class="back" href="#settings"><span aria-hidden="true" class="arr">←</span>&nbsp;<span data-t>Settings</span></a>
-                <h2 tabindex="-1" data-t>About</h2>
+                <h2 tabindex="-1" data-t>What's new</h2>
               </div>
             </div>
             <div class="wrap">
               <div class="card">
-                <p id="version"></p>
-                <p class="hint" data-t>Free, with no ads. Its code is open for anyone to read.</p>
-                <div class="eq">
-                  <a class="act" href="https://github.com/omri-ehud/task-center/blob/main/CHANGELOG.md" target="_blank" rel="noopener" data-t>What's new</a>
+                <div id="newsList" class="newsl"></div>
+                <div id="newsFail" hidden>
+                  <p data-t>The list didn't load. Check the connection and try again.</p>
+                  <div class="eq"><button class="act" type="button" id="newsAgain" data-t>Try again</button></div>
                 </div>
+                <div class="eq"><button class="act" type="button" id="newsMore" hidden data-t>Older versions</button></div>
+                <p class="hint newsfree" id="version"></p>
+                <p class="hint" data-t>Task Center is free, with no ads. Its code is open for anyone to read.</p>
               </div>
             </div>
           </section>
@@ -570,6 +583,7 @@
     </div>
     <script src="src/keel/releases.js?v=0.17.0"></script>
     <script src="src/keel/update.js?v=0.17.0"></script>
+    <script src="src/keel/changelog.js?v=0.17.0"></script>
     <script src="src/keel/motion.js?v=0.17.0"></script>
     <script src="src/keel/github.js?v=0.17.0"></script>
     <script src="src/keel/syncguard.js?v=0.17.0"></script>
@@ -591,6 +605,7 @@
     <script src="src/welcome.js?v=0.17.0"></script>
     <script src="src/guide.js?v=0.17.0"></script>
     <script src="src/hints.js?v=0.17.0"></script>
+    <script src="src/news.js?v=0.17.0"></script>
     <script src="src/history.js?v=0.17.0"></script>
     <script src="src/activity.js?v=0.17.0"></script>
     <script src="src/report.js?v=0.17.0"></script>

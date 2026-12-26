@@ -31,12 +31,15 @@ src/history.js       the Earlier versions page: what each sync changed, and putt
 src/activity.js      what the app did in the last three days, for that report; never a task's words
 src/report.js        the Reporting and Debugging page: this device's errors in a box to copy or post
 src/welcome.js       the welcome page and the Get started card, for a device with no tasks yet
+src/news.js          What's new: the card on Today after an update, and every version in Settings
 src/scan.js          reads the setup QR code with the camera, on the device
 src/vendor/jsqr/     jsQR 1.4.0, the QR reader scan.js loads, with its licence
 src/vendor/fonts/    Inter, Inter Tight and Rubik (Hebrew), with their licences
 src/keel/github.js, syncguard.js, qr.js  the GitHub calls, the checks before a sync, the setup QR (from keel)
 src/styles.css       the tokens per theme ([data-theme]), then the styles
 src/lang/he.js       the Hebrew words, keyed by the English in t() (loaded only in Hebrew)
+src/lang/news.json   what each changelog line says in What's new: Hebrew, and shorter English
+src/keel/changelog.js  reads CHANGELOG.md (from keel)
 src/keel/errlog.js   the errors this device hit (from keel, loaded first)
 src/keel/platform.js where it runs: browser, phone or desktop (from keel)
 src/keel/i18n.js     the reader's language: t(), rtl, dates and numbers (from keel)
@@ -50,6 +53,7 @@ test/tasks-tool.test.js  tools/tasks.js beside the app's own sync, on one repo
 test/browser.js      uses the whole app in a browser, in both languages, and names any control no step used
 test/private.test.js no email, Moodle address or token in this public repo
 test/fixtures/       made-up tasks, and the stand-in for GitHub
+test/news.test.js    every changelog line and note has its Hebrew in news.json
 test/app.test.js     index.html, sw.js's ASSETS and the version agree
 test/i18n.test.js    every language's table has the words the code uses (keel's check)
 test/csp.test.js     the policy and the code under it (keel's check)
@@ -188,6 +192,12 @@ Reload, or loads the page again by itself if it was opened under 15 seconds
 ago and nothing was touched. An open app looks for a release every five
 minutes while it's on screen, and on coming back to it. It follows `CACHE` in sw.js, which only a release changes, so a
 merge without a version bump isn't announced.
+
+After the new version opens, news.js puts a card on Today with what changed
+since the version whose news this device last saw (`task-center.news` in
+localStorage). Opening What's new or closing the card marks it seen, so a few
+updates in one day make one card. It lists nothing newer than the version
+that runs.
 
 ## Trade-offs
 
