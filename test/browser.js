@@ -38,7 +38,7 @@ function watchControls() {
     if (el.closest("#update")) return null;
     for (const k of ["ea", "s", "sf", "k", "restore", "q", "wk", "wl", "setup"]) if (el.dataset[k]) return k + "=" + el.dataset[k];
     for (const k of ["ask", "do", "cancel"]) if (el.dataset[k]) return k + "=" + el.dataset[k].split(":")[0];
-    for (const k of ["ed", "p", "id", "pe", "score", "tab", "unskip", "rmprep", "feature", "subs", "sub", "day"]) if (el.dataset[k] !== undefined) return k;
+    for (const k of ["ed", "p", "id", "pe", "score", "tab", "unskip", "rmprep", "feature", "subs", "sub", "day", "ic", "tpl", "tpled", "tplnew", "tplmode"]) if (el.dataset[k] !== undefined) return k;
     if (el.id) return "#" + el.id;
     if (el.closest(".tabpref")) return "tabpref " + el.type;
     if (el.closest(".edf") && el.type === "submit") return "save task";
@@ -378,6 +378,89 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch }) {
     await undo();
     await tab("today");
   });
+  it("saves task templates and adds from them: tiles, suggestions, the bar on Today", async () => {
+    const tpls = async () => Object.values((await data()).meta.prefs?.templates || {}).sort((a, b) => a.n - b.n);
+    const titled = async (t) => Object.values((await data()).items).filter((i) => i.title === t);
+    const field = (k) => page.inputValue("#ed-" + k);
+    // A template starts from what's typed, and the add form comes back with it.
+    await page.click("#addTask");
+    await page.fill("#ed-title", "Laundry");
+    await page.click("#ed-tpls [data-tplnew]");
+    assert.strictEqual(await field("title"), "Laundry");
+    await page.click("[data-ic=laundry]");
+    await page.selectOption("#ed-type", "errand");
+    await page.fill("#ed-course", "Home");
+    await page.click("[data-ea=addsub]");
+    await page.keyboard.type("Hang it up");
+    await save();
+    await until("a template", async () => (await tpls()).length === 1);
+    assert.strictEqual((await tpls())[0].icon, "laundry");
+    assert.strictEqual(await field("title"), "Laundry");
+    await page.fill("#ed-title", "");
+    await page.click("#ed-tpls [data-tplnew]");
+    await page.fill("#ed-title", "לקנות אוכל לשבוע הקרוב ומתנה ליום ההולדת");
+    await page.click("[data-ic=cart]");
+    await save();
+    await until("two templates", async () => (await tpls()).length === 2);
+    // A tile fills the form and leaves the date that was picked.
+    await page.fill("#ed-date", "2027-01-08");
+    await page.click("#ed-tpls [data-tpl]");
+    assert.deepStrictEqual([await field("title"), await field("type"), await field("course"), await field("date"), await page.inputValue("[data-sf]")], ["Laundry", "errand", "Home", "2027-01-08", "Hang it up"]);
+    await save();
+    await until("added from it", async () => (await titled("Laundry")).length === 1);
+    assert.strictEqual(Object.values((await titled("Laundry"))[0].subtasks)[0].title, "Hang it up");
+    await undo();
+    await until("and undone", async () => !(await titled("Laundry")).length);
+    // The pencil: rename one, remove one, bring it back.
+    await page.click("#addTask");
+    await page.click("#ed-tpls [data-tplmode]");
+    await page.click("#ed-tpls [data-tpled]");
+    await page.fill("#ed-title", "Do the laundry");
+    await save();
+    await until("renamed", async () => (await tpls())[0].task.title === "Do the laundry");
+    await page.locator("#ed-tpls [data-tpled]").nth(1).click();
+    await page.click("[data-ea=rmtpl]");
+    await until("removed", async () => (await tpls()).length === 1);
+    await undo();
+    await until("back", async () => (await tpls()).length === 2);
+    await page.click("#ed-tpls [data-tplmode]");
+    // A day in the title is offered as the date.
+    await page.fill("#ed-title", "Dentist Friday 10:30");
+    await page.click("[data-ea=usedate]");
+    assert.deepStrictEqual([await field("title"), await field("date"), await field("time")], ["Dentist", "2027-01-01", "10:30"]);
+    await page.click("[data-ea=cancel]");
+    await at("#settings");
+    for (const k of ["tpltiles", "tplbar", "tpltype"]) await page.click(`[data-feature=${k}]`);
+    await at("#");
+    await page.click("#addTask");
+    assert.strictEqual(await page.locator("#ed-tpls").count(), 0);
+    await page.fill("#ed-title", "la");
+    assert.strictEqual(await page.locator(".sugg [data-tpl]").count(), 1);
+    await page.click(".sugg [data-tpled]");
+    await page.click("[data-ea=cancel]");
+    await page.click(".sugg [data-tpl]");
+    assert.strictEqual(await field("title"), "Do the laundry");
+    await page.click("[data-ea=cancel]");
+    // The bar: a line with a day in it, a template by name, and one tap.
+    const quick = async (t) => { await page.fill("#quickText", t); await page.click("#quickForm button"); };
+    await quick("רופא שיניים מחר ב-10:30");
+    await until("a quick task", async () => (await titled("רופא שיניים"))[0]?.due === "2026-12-30T10:30");
+    assert.strictEqual(await page.inputValue("#quickText"), "");
+    await undo();
+    await quick("do the laundry tomorrow");
+    await until("the template's own", async () => (await titled("Do the laundry"))[0]?.course === "Home");
+    await undo();
+    await page.click("#quickTpls [data-tpl]");
+    await until("due today", async () => (await titled("Do the laundry"))[0]?.due === "2026-12-29");
+    await undo();
+    await page.click("#quickTpls [data-tplnew]");
+    await page.click("[data-ea=cancel]");
+    await until("the form gone", async () => !(await page.locator(".edf").count()));
+    await at("#settings");
+    for (const k of ["tpltiles", "tplbar", "tpltype"]) await page.click(`[data-feature=${k}]`);
+    await at("#");
+    assert.ok(!(await page.isVisible("#quick")));
+  });
   it("keeps Moodle's own fields under an edit, and restores each", async () => {
     await tab("university");
     await page.click("[data-ed=a4]");
@@ -655,7 +738,7 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch }) {
     await at("#settings");
     for (const k of ["idleon", "courses", "tracker"]) await flip(k);
     for (const k of ["exams", "lectures", "repeat", "subbar", "subtasks"]) { await flip(k); await flip(k); }
-    await until("all back on", async () => Object.values((await data()).meta.prefs.features).every(Boolean));
+    await until("all back on", async () => Object.entries((await data()).meta.prefs.features).every(([k, on]) => on || ["tplbar", "tpltype"].includes(k)));
     assert.deepStrictEqual((await data()).items, before);
   });
   it("says why it can't connect: no token, a refused one, no network, a wrong or public repo", async () => {
