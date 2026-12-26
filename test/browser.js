@@ -38,7 +38,7 @@ function watchControls() {
     if (el.closest("#update")) return null;
     for (const k of ["ea", "s", "sf", "k", "restore", "q", "wk", "wl", "setup", "bd", "bp"]) if (el.dataset[k]) return k + "=" + el.dataset[k];
     for (const k of ["ask", "do", "cancel"]) if (el.dataset[k]) return k + "=" + el.dataset[k].split(":")[0];
-    for (const k of ["ed", "p", "id", "pe", "score", "tab", "unskip", "rmprep", "undo", "before", "feature", "subs", "sub", "day", "ic", "tpl", "tpled", "tplnew", "tplmode", "board"]) if (el.dataset[k] !== undefined) return k;
+    for (const k of ["ed", "p", "id", "pe", "score", "tab", "unskip", "rmprep", "undo", "before", "feature", "subs", "sub", "day", "ic", "tpl", "tpled", "tplnew", "tplmode", "board", "tg", "tgnew", "tgadd", "tgset"]) if (el.dataset[k] !== undefined) return k;
     if (el.id) return "#" + el.id;
     if (el.closest(".edf") && el.type === "submit") return "save task";
     if (el.closest("#boardBox") && el.type === "submit") return "save board";
@@ -251,7 +251,7 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch }) {
     await save();
     assert.ok(await text("#ee-title"));
     await page.fill("#ed-title", "Renew the card");
-    await page.selectOption("#ed-type", "errand");
+    await page.click(".edf [data-tg=errand]");
     await page.selectOption("#ed-place", "idleon");
     await page.selectOption("#ed-cat", "event");
     await note(page);
@@ -396,7 +396,7 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch }) {
     await page.click("#ed-tpls [data-tplnew]");
     assert.strictEqual(await field("title"), "Laundry");
     await page.click("[data-ic=laundry]");
-    await page.selectOption("#ed-type", "errand");
+    await page.click(".edf [data-tg=errand]");
     await page.fill("#ed-course", "Home");
     await page.click("[data-ea=addsub]");
     await page.keyboard.type("Hang it up");
@@ -413,7 +413,7 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch }) {
     // A tile fills the form and leaves the date that was picked.
     await page.fill("#ed-date", "2027-01-08");
     await page.click("#ed-tpls [data-tpl]");
-    assert.deepStrictEqual([await field("title"), await field("type"), await field("course"), await field("date"), await page.inputValue("[data-sf]")], ["Laundry", "errand", "Home", "2027-01-08", "Hang it up"]);
+    assert.deepStrictEqual([await field("title"), await field("tags"), await field("course"), await field("date"), await page.inputValue("[data-sf]")], ["Laundry", "errand", "Home", "2027-01-08", "Hang it up"]);
     await save();
     await until("added from it", async () => (await titled("Laundry")).length === 1);
     assert.strictEqual(Object.values((await titled("Laundry"))[0].subtasks)[0].title, "Hang it up");
@@ -473,14 +473,15 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch }) {
     await tab("university");
     await page.click("[data-ed=a4]");
     await page.fill("#ed-title", "My set 6");
-    await page.selectOption("#ed-type", "quiz");
+    await page.click(".edf [data-tg=assignment]");
+    await page.click(".edf [data-tg=quiz]");
     await page.selectOption("#ed-place", "misc");
     await page.fill("#ed-course", "Algebra");
     await page.fill("#ed-opens", "2026-12-30T08:00");
     await page.fill("#ed-url", "https://example.com/x");
     await page.fill("#ed-note", "n");
     await note(page);
-    for (const k of ["title", "type", "place", "course", "opens", "url", "note", "date"]) await page.click(`[data-restore=${k}]`);
+    for (const k of ["title", "tags", "place", "course", "opens", "url", "note", "date"]) await page.click(`[data-restore=${k}]`);
     assert.strictEqual(await page.locator("[data-restore]").count(), 0);
     await page.fill("#ed-title", "My set 6");
     await save();
@@ -818,6 +819,97 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch }) {
     assert.strictEqual(await page.evaluate(() => document.documentElement.dataset.theme), scheme === "dark" ? "light" : "dark");
     await page.selectOption("#setTheme", "");
   });
+  it("tags a task by tapping, by typing, and filters by a tag", async () => {
+    await at("");
+    await tab("other");
+    await page.click("#addTask");
+    await page.fill("#ed-title", "Renew the passport");
+    await page.click(".edf [data-tg=errand]");
+    for (const [t, press] of [["Quick", (f) => f.press("Enter")], ["At home", () => page.click("[data-tgadd]")]]) {
+      if (!(await page.locator("#tg-text").count())) await page.click("[data-tgnew]");
+      await page.fill("#tg-text", t);
+      await press(page.locator("#tg-text"));
+    }
+    // One that's already there is that one, and not a second.
+    await page.fill("#tg-text", "quick");
+    await page.press("#tg-text", "Enter");
+    const bill = (await page.textContent(".edf [data-tg=bill]")).slice(0, 2);
+    // With more than five, the setting to type instead is one tap away, and the form waits.
+    await page.click("[data-tgset]");
+    await until("the setting", () => page.evaluate(() => document.activeElement.dataset.feature === "tagtype"));
+    await page.click("[data-feature=tagtype]");
+    await at("");
+    assert.strictEqual(await page.inputValue("#ed-title"), "Renew the passport");
+    await page.click(".edf [data-tg='At home']");
+    await page.fill("#tg-text", bill);
+    await page.click("#tg-sugg [data-tg=bill]");
+    await save();
+    await until("the task", () => itemNamed("Renew the passport"));
+    const [id, t] = await itemNamed("Renew the passport");
+    assert.deepStrictEqual([t.type, t.tags], ["errand", ["Quick", "bill"]]);
+    assert.strictEqual(await page.locator(`.row:has([data-id=${id}]) .tagr span`).count(), 3);
+    if (!(await page.isVisible("#types .chip"))) await page.click("#filt");
+    await page.click("#types .chip[data-v=Quick]");
+    assert.strictEqual(await page.locator("#list .row").count(), 1);
+    await page.click("#types .chip[data-v=all]");
+    await at("#settings");
+    await page.click("[data-feature=tagtype]");
+  });
+  it("changes a board's tags and categories, and shares the names in sync or copied", async () => {
+    await at("");
+    const [health] = Object.entries((await data()).meta.prefs.tabs).find(([, b]) => b.name === "Health");
+    const names = async (k) => { await tab(k); await page.click("#boardSet"); await page.click(".names summary"); };
+    const add = async (w, n) => { await page.click(`[data-bd=namenew][data-w=${w}]`); await page.fill("#bn-text", n); await page.press("#bn-text", "Enter"); };
+    const keep = async () => { await page.click("#boardBox [type=submit]"); await until("closed", async () => !(await page.isVisible("#boardBox"))); };
+    const offers = async (k) => {
+      await tab(k);
+      await page.click("#addTask");
+      const got = await page.locator(".edf [data-tg]").evaluateAll((o) => o.map((x) => x.dataset.tg)), cats = await page.locator("#ed-courses option").evaluateAll((o) => o.map((x) => x.value));
+      await page.click("[data-ea=cancel]");
+      await until("the form gone", async () => !(await page.locator(".edf").count()));
+      return [...got, ...cats];
+    };
+    await names(health);
+    await add("tags", "Medicine");
+    await page.fill("#bn-text", "Checkup");
+    await page.click("[data-bd=nameadd]");
+    await add("cats", "Dentist visits");
+    await page.click("[data-bd=nameoff][data-n=reading]");
+    await keep();
+    let got = await offers(health);
+    assert.ok(["Medicine", "Checkup", "Dentist visits"].every((n) => got.includes(n)) && !got.includes("reading"), String(got));
+    // In sync: each board has the other's, and a later change shows on both.
+    await names(health);
+    await page.selectOption("#bn-with", "other");
+    await keep();
+    got = await offers("other");
+    assert.ok(got.includes("Medicine") && got.includes("Dentist visits"), String(got));
+    await names("other");
+    assert.strictEqual(await page.inputValue("#bn-with"), health);
+    await add("tags", "Urgent");
+    await keep();
+    assert.ok((await offers(health)).includes("Urgent"));
+    // Apart again: both keep the names, and the next change stays on its own board.
+    await names(health);
+    await page.selectOption("#bn-with", "");
+    await page.click("[data-bd=nameoff][data-n=Urgent]");
+    await add("tags", "Only here");
+    await keep();
+    assert.ok((await offers(health)).includes("Quick") && !(await offers("other")).includes("Only here"));
+    // Copied: the names come once.
+    await names("idleon");
+    await page.selectOption("#bn-with", health);
+    await page.click("#bn-copy");
+    await page.click("#bn-sync");
+    await page.click("#bn-copy");
+    await keep();
+    assert.ok((await offers("idleon")).includes("Only here"));
+    await names("idleon");
+    assert.strictEqual(await page.inputValue("#bn-with"), "");
+    await add("tags", "Just Idleon");
+    await keep();
+    assert.ok(!(await offers(health)).includes("Just Idleon"));
+  });
   it("keeps the skills' parts away from someone without them", async () => {
     assert.ok(await page.evaluate(() => !document.getElementById("openTracker").hidden));
     const plain = await device(viewport, `window.TaskSample = { items: { x1: { tab: "university", type: "exam", source: "page", title: "Biology", course: "Biology", sittings: [{ moed: "א", date: "2027-02-03" }] }, t1: { tab: "other", type: "task", source: "page", title: "Buy paper", due: "2026-12-29" } }, ticks: {}, meta: {}, awaiting: {}, skipped: {}, past: {}, exams: {} };`, browser, false);
@@ -839,6 +931,7 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch }) {
   it("switches features off and on, hiding their tasks and keeping them", async () => {
     const flip = (k) => page.click(`[data-feature=${k}]`);
     const before = (await data()).items;
+    await at("#settings");
     await flip("idleon");
     await until("no Idleon tab", async () => !(await page.locator(".tab[data-tab=idleon]").count()));
     await flip("courses");
@@ -860,7 +953,7 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch }) {
     await at("#settings");
     for (const k of ["idleon", "courses", "tracker"]) await flip(k);
     for (const k of ["exams", "lectures", "repeat", "subbar", "subtasks"]) { await flip(k); await flip(k); }
-    await until("all back on", async () => Object.entries((await data()).meta.prefs.features).every(([k, on]) => on || ["tplbar", "tpltype", "boardpage"].includes(k)));
+    await until("all back on", async () => Object.entries((await data()).meta.prefs.features).every(([k, on]) => on || ["tplbar", "tpltype", "tagtype", "boardpage"].includes(k)));
     assert.deepStrictEqual((await data()).items, before);
   });
   it("says why it can't connect: no token, a refused one, no network, a wrong or public repo", async () => {
@@ -1053,7 +1146,6 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch }) {
     await page.click("#hisFilt");
     await page.selectOption("#hisBoard", "other");
     await page.selectOption("#hisCourse", "Physics");
-    await page.selectOption("#hisType", "task");
     await fewer("found by all of them");
     await note(page);
     if (process.env.PICTURES) await page.screenshot({ path: path.join(process.env.PICTURES, name + "-history-filter.png") });
@@ -1061,6 +1153,9 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch }) {
     await until("nothing there", async () => !(await rows.count()) && (await text("#hisMsg")));
     await page.click("#hisClear");
     await until("all again", async () => (await rows.count()) >= every);
+    await page.selectOption("#hisTag", "assignment");
+    await fewer("found by a tag");
+    await page.click("#hisClear");
     await page.fill("#hisDay", "2026-12-28");
     await until("nothing that day", async () => !(await rows.count()) && (await text("#hisMsg")));
     await page.fill("#hisDay", "2026-12-29");

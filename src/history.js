@@ -104,22 +104,22 @@
     }
 
     // ---- Filters ----
-    const wanted = () => ({ text: $("hisFind").value.trim().toLowerCase(), board: $("hisBoard").value, type: $("hisType").value, course: $("hisCourse").value });
+    const wanted = () => ({ text: $("hisFind").value.trim().toLowerCase(), board: $("hisBoard").value, tag: $("hisTag").value, course: $("hisCourse").value });
     const narrowed = () => Object.values(wanted()).filter(Boolean).length;
     function matches(r, w) {
       const i = info(r), was = r.before ? about(r.id, r.before).title : "";
-      return (!w.board || i.board === w.board) && (!w.type || i.type === w.type) && (!w.course || i.course === w.course) &&
+      return (!w.board || i.board === w.board) && (!w.tag || i.tags.some(([k]) => k === w.tag)) && (!w.course || i.course === w.course) &&
         (!w.text || [nameOf(r), was, i.course, i.note].join("\n").toLowerCase().includes(w.text));
     }
-    // Every board, type and course there is now or in the versions read so
+    // Every board, tag and category there is now or in the versions read so
     // far, so one that's gone since can still be picked.
     function fillFilters() {
       const seen = [...Object.entries(store.all().items).map(([id, d]) => about(id, d)), ...rows.map(info)];
       const boards = new Map(tasks.tabs().filter((b) => b.key !== "today" && b.key !== "week").map((b) => [b.key, b.name]));
       for (const i of seen) if (!boards.has(i.board)) boards.set(i.board, i.boardName);
-      const types = new Map(seen.map((i) => [i.type, i.typeName]));
+      const tags = new Map(seen.flatMap((i) => i.tags));
       const courses = new Map(seen.filter((i) => i.course).map((i) => [i.course, i.course]));
-      for (const [id, all, m] of [["hisBoard", t("All boards"), boards], ["hisType", t("All types"), types], ["hisCourse", t("All courses"), courses]]) {
+      for (const [id, all, m] of [["hisBoard", t("All boards"), boards], ["hisTag", t("All tags"), tags], ["hisCourse", t("All categories"), courses]]) {
         const was = $(id).value, list = [...m].filter(([k]) => k);
         if (id !== "hisBoard") list.sort((a, b) => i18n.compare(a[1], b[1]));
         $(id).replaceChildren(new Option(all, ""), ...list.map(([k, n]) => new Option(n, k)));
@@ -290,11 +290,11 @@
     const filtered = () => { if (drawChanges() < ENOUGH && more && narrowed() && !busy) look(); };
     let typing = 0;
     $("hisFind").addEventListener("input", () => { clearTimeout(typing); typing = setTimeout(filtered, 250); });
-    for (const id of ["hisBoard", "hisType", "hisCourse"]) $(id).addEventListener("change", filtered);
+    for (const id of ["hisBoard", "hisTag", "hisCourse"]) $(id).addEventListener("change", filtered);
     $("hisDay").addEventListener("change", restart);
     $("hisClear").addEventListener("click", () => {
       const day = $("hisDay").value;
-      for (const id of ["hisFind", "hisBoard", "hisType", "hisCourse", "hisDay"]) $(id).value = "";
+      for (const id of ["hisFind", "hisBoard", "hisTag", "hisCourse", "hisDay"]) $(id).value = "";
       if (day) restart(); else drawChanges();
     });
     $("hisMore").addEventListener("click", look);
