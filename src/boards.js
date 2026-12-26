@@ -1,0 +1,198 @@
+// Boards, on window.TaskCenter.createBoards: which there are, what each is
+// set to, and the window that adds, changes and removes one.
+//
+// A task's board is its `tab`. What the person sets syncs in
+// meta/prefs.tabs: { <key>: { name, icon, courses, hidden, away, n, made,
+// removed } }, only what differs from BUILT. `courses` gives a board exams,
+// lectures and course names, `away` keeps it out of Today and Week. The
+// three in BUILT are the ones the Claude skills write to, so a removed one
+// comes back when a task turns up in it, and nothing is lost from sight.
+(function () {
+  const ICONS = {
+    work: '<path d="M4 8h16v11H4zM9 8V5h6v3M4 13h16"/>',
+    music: '<path d="M9 18V6l10-2v12"/><circle cx="6.500" cy="18" r="2.500"/><circle cx="16.500" cy="16" r="2.500"/>',
+    boards: '<path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/>',
+    tune: '<path d="M4 8h9M17 8h3M4 16h3M11 16h9"/><circle cx="15" cy="8" r="2"/><circle cx="9" cy="16" r="2"/>',
+  };
+  const MANY = 5; // with this many, a page of boards is suggested
+
+  // tasksIn(key) is every stored task of a board; move(tasks, key) and
+  // remove(tasks) change them and give back what undoes it; open(key) shows a
+  // board; toast(text, undo) says what happened.
+  function createBoards({ i18n, store, esc, icon, picker, motion, isOn, tasksIn, move, remove, open, toast }) {
+    const { $ } = window.TaskCenter.dom;
+    const BUILT = {
+      university: { name: i18n.t("Courses"), icon: "exam", courses: true, n: 1 },
+      idleon: { name: i18n.t("Idleon"), icon: "idleon", n: 2 },
+      other: { name: i18n.t("Other tasks"), icon: "other", n: 3 },
+    };
+    const VIEWS = { today: { name: i18n.t("Today"), icon: "today", n: -2 }, week: { name: i18n.t("Week"), icon: "week", n: -1 } };
+    let set = {}, all = new Map();
+
+    // Reads the settings and works out which boards there are. `used` holds the boards' keys that tasks have.
+    function setBoards(tabs, used) {
+      set = tabs || {};
+      all = new Map();
+      const keys = [...Object.keys(BUILT).filter((k) => !(set[k] && set[k].removed) || used.has(k)), ...Object.keys(set).filter((k) => set[k] && set[k].made)];
+      const make = (k, base) => {
+        const own = set[k] || {}, b = { key: k, was: base.name || "", ...base, ...own };
+        b.name = own.name || base.name || i18n.t("Board");
+        // Idleon stays off the bar until it's turned on or has tasks.
+        b.hidden = own.hidden != null ? !!own.hidden : k === "idleon" && !used.has(k);
+        return b;
+      };
+      for (const b of keys.map((k) => make(k, BUILT[k] || {})).sort((x, y) => x.n - y.n || x.key.localeCompare(y.key))) all.set(b.key, b);
+      for (const k of Object.keys(VIEWS)) VIEWS[k].now = { ...make(k, VIEWS[k]), view: true };
+    }
+    // The courses the skills keep and Idleon can be switched off with their features. Other boards stay.
+    const FEATURE = { university: "courses", idleon: "idleon" };
+    const isOpen = (k) => !FEATURE[k] || isOn(FEATURE[k]);
+    const get = (k) => all.get(k) || (VIEWS[k] && VIEWS[k].now);
+    const usable = () => [...all.values()].filter((b) => isOpen(b.key));
+    const views = () => [VIEWS.today.now, VIEWS.week.now];
+    // Where a task with no board goes: a new one from Today, or one another device added to a board removed here.
+    const home = () => (all.has("other") ? "other" : (usable()[0] || [...all.values()][0]).key);
+    // A task without a known tab is one of the skills' courses.
+    const stored = (tab) => (BUILT[tab] || /^b/.test(tab || "") ? tab : "university");
+    const keyOf = (tab) => (all.has(stored(tab)) ? stored(tab) : home());
+
+    // ---- The settings, saved ----
+    async function save(change) {
+      const ref = store.doc("meta/prefs"), s = await ref.get(), now = s.exists ? s.data() : {}, was = now.tabs || {}, tabs = { ...was };
+      for (const k of Object.keys(change)) {
+        if (change[k] === undefined) delete tabs[k];
+        else tabs[k] = change[k];
+      }
+      await ref.set({ ...now, tabs });
+      return () => save(Object.fromEntries(Object.keys(change).map((k) => [k, was[k]])));
+    }
+    // Only what isn't the board's own default is kept, so its name still follows the language.
+    function entry(k, v) {
+      const base = BUILT[k] || VIEWS[k] || {}, now = get(k), e = { ...set[k], ...v };
+      delete e.removed;
+      if (now && v.hidden === now.hidden && !(set[k] && set[k].hidden != null)) delete e.hidden;
+      for (const f of ["name", "icon", "courses"]) if (e[f] === (base[f] || (f === "courses" ? false : ""))) delete e[f];
+      if (!e.away) delete e.away;
+      return e;
+    }
+
+    // ---- The window ----
+    const box = $("boardBox");
+    let at = null; // the open board's key, "" for a new one
+    const toggle = (id, label, on, hint) =>
+      `<label class="swl"><span><b>${label}</b>${hint ? `<small>${hint}</small>` : ""}</span><input type="checkbox" class="sw" id="${id}"${on ? " checked" : ""}></label>`;
+    function formHtml(b) {
+      const news = !b.key;
+      return `<form novalidate><h2 dir="auto" tabindex="-1" autofocus>${news ? i18n.t("New board") : esc(b.name)}</h2>
+<div class="ef"><label for="bd-name">${i18n.t("Name")}</label><input type="text" id="bd-name" dir="auto" maxlength="24" value="${esc(news ? "" : b.name)}" placeholder="${esc(b.was || "")}" aria-describedby="bd-err"><div class="eerr" id="bd-err" aria-live="polite"></div></div>
+${b.view ? "" : `<div class="ef"><span class="elb" id="bd-il">${i18n.t("Icon")}</span>${picker(b.icon, "bd-il")}</div>`}
+${b.view || b.key === "idleon" || !isOn("courses") ? "" : toggle("bd-courses", i18n.t("Courses board"), b.courses, i18n.t("Adds exams, lectures and course names"))}
+${b.key === "today" || (!b.view && isOn("boardpage")) ? "" : toggle("bd-show", i18n.t("Show in the bar"), !b.hidden)}
+${b.view ? "" : toggle("bd-in", i18n.t("Include in Today and Week"), !b.away)}
+<p class="eerr" id="bd-form" role="alert"></p>
+<div class="eq"><button type="submit" class="act go">${news ? i18n.t("Add board") : i18n.t("Save")}</button><button type="button" class="act" data-bd="close">${i18n.t("Cancel")}</button>${news || b.view || usable().length < 2 ? "" : `<button type="button" class="act warn eend" data-bd="ask">${i18n.t("Remove board")}</button>`}</div></form>`;
+    }
+    function removeHtml(b, n) {
+      const to = usable().filter((x) => x.key !== b.key);
+      return `<form novalidate><h2 dir="auto" tabindex="-1" autofocus>${esc(i18n.t("Remove {b}?", { b: b.name }))}</h2>
+<p>${i18n.tn(n, "It has {n} task. Choose what happens to it.", "It has {n} tasks. Choose what happens to them.")}</p>
+${to.length ? `<div class="ef"><label for="bd-to">${i18n.t("Move them to")}</label><select id="bd-to">${to.map((x) => `<option value="${esc(x.key)}">${esc(x.name)}</option>`).join("")}</select></div>` : ""}
+<p class="eerr" id="bd-form" role="alert"></p>
+<div class="eq">${to.length ? `<button type="button" class="act go" data-bd="move">${i18n.t("Move and remove")}</button>` : ""}<button type="button" class="act warn" data-bd="drop">${i18n.tn(n, "Delete {n} task", "Delete {n} tasks")}</button><button type="button" class="act" data-bd="back">${i18n.t("Cancel")}</button></div></form>`;
+    }
+    function openBox(k) {
+      const b = k ? get(k) : { key: "", icon: "star" };
+      if (!b) return;
+      at = k;
+      box.innerHTML = formHtml(b);
+      if (!box.open) {
+        box.showModal();
+        if (matchMedia("(max-width: 700px)").matches) motion.rise(box);
+      }
+      if (!k) $("bd-name").focus();
+    }
+    const shut = () => box.close();
+    const failed = () => { $("bd-form").textContent = i18n.t("That didn't save. Try again."); };
+    const checked = (id, or) => ($(id) ? $(id).checked : or);
+
+    async function submit() {
+      const b = at ? get(at) : { key: "", icon: "star" }, name = $("bd-name").value.trim() || b.was || "";
+      if (!name) {
+        $("bd-err").textContent = i18n.t("Enter a name.");
+        $("bd-name").focus();
+        return;
+      }
+      const v = { name, hidden: !checked("bd-show", !b.hidden) };
+      if (!b.view) Object.assign(v, { icon: box.querySelector("[data-ic][aria-pressed=true]").dataset.ic, courses: checked("bd-courses", !!b.courses), away: !checked("bd-in", !b.away) });
+      const k = at || "b" + Date.now().toString(36);
+      if (!at) Object.assign(v, { made: true, n: Math.max(0, ...[...all.values()].map((x) => x.n)) + 1 });
+      try {
+        const undo = await save({ [k]: entry(k, v) });
+        const added = !at;
+        shut();
+        if (added) open(k);
+        toast(added ? i18n.t("Board added") : i18n.t("Saved"), undo);
+      } catch (e) {
+        failed();
+      }
+    }
+    // `to` is the board the tasks move to, or nothing to delete them.
+    async function drop(to) {
+      const k = at, b = get(k), its = tasksIn(k);
+      try {
+        const back = its.length ? await (to ? move(its, to) : remove(its)) : null;
+        const undo = await save({ [k]: BUILT[k] ? { ...set[k], removed: true } : undefined });
+        shut();
+        toast(i18n.t("{b} removed", { b: b.name }), async () => {
+          await undo();
+          if (back) await back();
+        });
+      } catch (e) {
+        failed();
+      }
+    }
+    box.addEventListener("submit", (e) => {
+      e.preventDefault();
+      if ($("bd-name")) submit();
+    });
+    box.addEventListener("click", (e) => {
+      if (e.target === box) return shut(); // beside the window
+      const ic = e.target.closest("[data-ic]"), b = e.target.closest("[data-bd]");
+      if (ic) for (const x of box.querySelectorAll("[data-ic]")) x.setAttribute("aria-pressed", x === ic);
+      if (!b) return;
+      const does = b.dataset.bd;
+      if (does === "close") shut();
+      else if (does === "back") openBox(at);
+      else if (does === "move") drop($("bd-to").value);
+      else if (does === "drop") drop();
+      else if (does === "ask") {
+        const n = tasksIn(at).length;
+        if (n) box.innerHTML = removeHtml(get(at), n);
+        else drop();
+      }
+    });
+    document.addEventListener("click", (e) => {
+      const b = e.target.closest("[data-board]");
+      if (b) openBox(b.dataset.board);
+    });
+
+    // ---- The list in Settings ----
+    const lineOf = (b) =>
+      [b.view ? i18n.t("Collects from your boards") : b.courses ? i18n.t("Courses board, with exams") : i18n.t("Tasks"), b.hidden && (b.view || !isOn("boardpage")) ? i18n.t("not in the bar") : "", b.away ? i18n.t("not in Today and Week") : ""].filter(Boolean).join(", ");
+    const rows = () =>
+      [...views(), ...usable()].map((b) => `<div class="brow"><span class="bico">${icon(b.icon)}</span><div><b dir="auto">${esc(b.name)}</b><small>${lineOf(b)}</small></div><button type="button" class="act" data-board="${esc(b.key)}" aria-label="${esc(i18n.t("Settings of {b}", { b: b.name }))}">${i18n.t("Settings")}</button></div>`).join("") +
+      `<button type="button" class="act go" data-board="">+ ${i18n.t("Add board")}</button>`;
+
+    // ---- The page of tiles, for who has many. count(key) gives { open, over, exams }. ----
+    const tile = (b, n) =>
+      `<button type="button" class="btile" data-tab="${esc(b.key)}"><span class="bico">${icon(b.icon)}</span><b dir="auto">${esc(b.name)}</b><small>${[i18n.t("{n} open", { n: n.open }), n.over ? `<em>${i18n.t("{n} overdue", { n: n.over })}</em>` : "", n.exams ? i18n.tn(n.exams, "{n} exam", "{n} exams") : ""].filter(Boolean).join(", ")}</small></button>`;
+    const page = (count) =>
+      `<div class="btiles">${usable().map((b) => tile(b, count(b.key))).join("")}<button type="button" class="btile new" data-board=""><span class="bico">${icon("plus")}</span><b>${i18n.t("Add board")}</b></button></div>`;
+
+    return { read: setBoards, get, list: usable, views, isOpen, stored, keyOf, home, rows, page, many: () => usable().filter((b) => !b.hidden).length >= MANY };
+  }
+
+  createBoards.ICONS = ICONS;
+  window.TaskCenter = window.TaskCenter || {};
+  window.TaskCenter.createBoards = createBoards;
+})();

@@ -21,14 +21,14 @@
   <body>
     <header id="hdr">
       <div class="wrap">
-        <a class="tbtn" href="#tracker" id="openTracker" data-t>Tracker data</a><a class="tbtn" href="#settings" data-t>Settings</a>
+        <button type="button" class="tbtn" id="boardSet" hidden data-t>Board</button><a class="tbtn" href="#tracker" id="openTracker" data-t>Tracker data</a><a class="tbtn" href="#settings" data-t>Settings</a>
         <h1 id="headline">Task Center</h1>
         <p id="sub"></p>
         <div class="stats" id="stats"></div>
       </div>
     </header>
 
-    <nav class="tabs" role="tablist" aria-label="Tabs" data-t-attr="aria-label" id="tabs"></nav>
+    <nav class="tabs" role="tablist" aria-label="Boards" data-t-attr="aria-label" id="tabs"></nav>
     <div class="bar" id="bar">
       <div class="wrap">
         <div class="chips" id="types"></div>
@@ -70,6 +70,7 @@
       <div class="chips" id="quickTpls"></div>
     </div>
     <main class="wrap" id="list"></main>
+    <dialog id="boardBox"></dialog>
     <div id="tracker" hidden>
       <div class="thead">
         <div class="wrap">
@@ -114,7 +115,7 @@
         <div class="grid">
           <div class="card" id="cCal">
             <h2><span data-t>Tasks and calendar events</span> <small id="calN"></small></h2>
-            <p class="hint" data-t>Shows the tab you have open on the main page.</p>
+            <p class="hint" data-t>Shows the board you have open on the main page.</p>
             <p class="hint" data-t>
               Remove takes a task off the page and stops future runs from proposing it. Its calendar event stays until the next run asks you about it.
             </p>
@@ -220,9 +221,9 @@
           </div>
         </div>
         <div class="card">
-          <h2 data-t>Tabs</h2>
-          <p class="hint" data-t>Choose which tabs show, and call them what you like.</p>
-          <div id="tabPrefs"></div>
+          <h2 data-t>Boards</h2>
+          <p class="hint" data-t>Keep each part of your life on its own board. Name them, pick icons, and choose what each one has.</p>
+          <div id="boardList"></div>
         </div>
         <div class="card">
           <h2 data-t>Features</h2>
@@ -333,6 +334,7 @@
     <script src="src/week.js?v=0.8.0"></script>
     <script src="src/quickadd.js?v=0.8.0"></script>
     <script src="src/templates.js?v=0.8.0"></script>
+    <script src="src/boards.js?v=0.8.0"></script>
     <script src="src/tasks.js?v=0.8.0"></script>
     <script src="src/scan.js?v=0.8.0"></script>
     <script src="src/settings.js?v=0.8.0"></script>
