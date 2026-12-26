@@ -2,7 +2,7 @@
 // the head; keel's files (src/keel/) load before this,
 // then the app's own: merge.js, store.js, sync.js, tasks.js, settings.js, welcome.js.
 (function () {
-  const APP_VERSION = "0.17.0";
+  const APP_VERSION = "0.17.1";
   const K = window.Keel, TC = window.TaskCenter;
   const { $ } = TC.dom;
 
@@ -11,7 +11,7 @@
 
   // The web copy works offline through sw.js. A bundled app (phone,
   // desktop) has its files on the device and no service worker. A new
-  // release's worker takes over while this page still runs the old files,
+  // release is stored and waits (sw.js) while this page runs the old one,
   // so the update bar offers a reload. The first worker of all replaces
   // nothing, so it says nothing. The browser itself looks for a release only
   // when the page loads, so an open app asks every few minutes while it's on
@@ -21,7 +21,7 @@
   // new ones a moment later. If nothing was touched by then, the page loads
   // again by itself. A link that connects sync or opens the add form has
   // been used up by then, so those pages get the bar.
-  const CHECK_EVERY = 300000, CHECK_AGAIN = 60000, JUST_OPENED = 15000;
+  const CHECK_EVERY = 300000, CHECK_AGAIN = 60000, JUST_OPENED = 15000, TAKES_OVER = 2000;
   const opened = Date.now(), plainStart = !/^#(add|connect)/.test(location.hash);
   let touched = false;
   for (const type of ["pointerdown", "keydown", "input", "wheel"]) {
@@ -29,19 +29,43 @@
   }
   function watchVersion() {
     const sw = navigator.serviceWorker;
-    let had = !!sw.controller, checked = Date.now();
+    let had = !!sw.controller, checked = Date.now(), pressed = false;
+    const offer = (load) => {
+      $("updateText").textContent = t("A new version is ready.");
+      $("updateBtn").textContent = t("Reload");
+      $("updateBtn").onclick = load;
+      $("updateClose").onclick = () => { $("update").hidden = true; };
+      $("update").hidden = false;
+    };
+    const justOpened = () => plainStart && !touched && Date.now() - opened < JUST_OPENED;
+    const reload = () => location.reload();
+    const loaded = new Promise((done) => { if (document.readyState === "complete") done(); else window.addEventListener("load", done, { once: true }); });
     sw.addEventListener("controllerchange", () => {
-      if (had) {
-        if (plainStart && !touched && Date.now() - opened < JUST_OPENED) { location.reload(); return; }
-        $("updateText").textContent = t("A new version is ready.");
-        $("updateBtn").textContent = t("Reload");
-        $("updateBtn").onclick = () => location.reload();
-        $("updateClose").onclick = () => { $("update").hidden = true; };
-        $("update").hidden = false;
-      }
+      if (pressed || (had && justOpened())) reload();
+      // Another tab brought the new version, or something was typed while it came.
+      else if (had) offer(reload);
       had = true;
     });
     sw.register("sw.js").then((reg) => {
+      const takeOver = (late) => {
+        if (!reg.waiting) { reload(); return; }
+        reg.waiting.postMessage("take over");
+        setTimeout(() => { if (reg.waiting) late(); }, TAKES_OVER);
+      };
+      // The browser can put a takeover off while the old version still serves
+      // this page's files, so it's asked for once they're all in. If it
+      // doesn't come, the bar stays or shows, and Reload loads the page again.
+      const byHand = () => offer(() => { pressed = true; takeOver(reload); });
+      const ready = async () => {
+        if (!reg.waiting || !reg.active) return;
+        await loaded;
+        if (justOpened()) takeOver(byHand);
+        else byHand();
+      };
+      const follow = (worker) => { if (worker) worker.addEventListener("statechange", ready); };
+      reg.addEventListener("updatefound", () => follow(reg.installing));
+      follow(reg.installing);
+      ready();
       const seek = (since) => {
         if (document.visibilityState !== "visible" || Date.now() - checked < since) return;
         checked = Date.now();

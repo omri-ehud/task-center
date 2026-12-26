@@ -1,12 +1,13 @@
 // The service worker for Task Center's web copy: installable and usable
-// offline. Stale-while-revalidate for the app's own files: a launch paints
-// from cache while a fresh copy is fetched for the next one, and the
-// ?v=x.y.z on every tag in index.html makes a release's files new URLs.
+// offline. Each version serves only the files it was installed with, so a
+// page never runs one release's index.html with another's scripts. A new
+// version is stored beside the old one and waits: it takes over when the
+// page asks (Reload on the update bar) or once the app has been closed.
 // Other sites' requests are never touched.
 //
 // CACHE goes up with every release (tools/release.js). A file added to or
 // removed from the app goes in or out of ASSETS (test/app.test.js checks).
-const CACHE = "task-center-v20";
+const CACHE = "task-center-v21";
 const ASSETS = [
   "./", "./index.html", "./manifest.json", "./icon.svg",
   "./src/styles.css", "./src/start.js", "./src/dom.js", "./src/merge.js", "./src/store.js", "./src/sync.js", "./src/repeat.js", "./src/week.js", "./src/quickadd.js", "./src/templates.js", "./src/tags.js", "./src/boards.js", "./src/moves.js", "./src/menu.js", "./src/tasks.js", "./src/scan.js", "./src/settings.js", "./src/setmenu.js", "./src/history.js", "./src/activity.js", "./src/report.js", "./src/welcome.js", "./src/guide.js", "./src/hints.js", "./src/app.js",
@@ -21,8 +22,10 @@ const ASSETS = [
 // file for ten minutes: without it a new release could be stored with the
 // old release's page.
 self.addEventListener("install", (e) => {
-  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(ASSETS.map((f) => new Request(f, { cache: "reload" })))).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(ASSETS.map((f) => new Request(f, { cache: "reload" })))));
 });
+
+self.addEventListener("message", (e) => { if (e.data === "take over") e.waitUntil(self.skipWaiting()); });
 
 self.addEventListener("activate", (e) => {
   e.waitUntil(
@@ -50,14 +53,9 @@ self.addEventListener("fetch", (e) => {
   e.respondWith(noted ? noted.then(() => page) : page);
 });
 
+// The ?v=x.y.z on index.html's tags isn't part of the stored names.
 function fromRelease(e) {
-  return caches.open(CACHE).then((cache) =>
-    cache.match(e.request).then((cached) => {
-      const fetching = fetch(e.request)
-        .then((res) => { if (res && res.ok) cache.put(e.request, res.clone()); return res; })
-        .catch(() => null);
-      return cached || fetching.then((res) =>
-        res || caches.match(e.request, { ignoreSearch: true }).then((r) => r || caches.match("./index.html")));
-    })
-  );
+  return caches.open(CACHE)
+    .then((cache) => cache.match(e.request, { ignoreSearch: true })
+      .then((stored) => stored || fetch(e.request).catch(() => cache.match("./index.html"))));
 }
