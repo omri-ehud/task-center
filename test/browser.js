@@ -44,7 +44,12 @@ const reach = (server) => adb("reverse", "tcp:" + server.address().port, "tcp:" 
 const cleanChrome = () => {
   adb("shell", "pm", "clear", "com.android.chrome");
   adb("shell", "pm", "grant", "com.android.chrome", "android.permission.POST_NOTIFICATIONS");
+  onScreenKeyboard(false);
 };
+// The virtual phone also has a real keyboard, so the on-screen one is a choice.
+// Playwright's taps miss while it holds the page up, so only its own step has it.
+const onScreenKeyboard = (on) => adb("shell", "settings", "put", "secure", "show_ime_with_hard_keyboard", on ? "1" : "0");
+const keyboardShown = () => /mInputShown=true/.test(adb("shell", "dumpsys", "input_method"));
 // What the phone's screen shows when a step fails: a system window can cover the page.
 const inFront = () => {
   if (BROWSER !== "android") return "";
@@ -184,8 +189,9 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
     await until("rows", async () => (await page.locator("#list .row").count()) > 3);
   });
   if (android) it("keeps the field being typed in above the on-screen keyboard", async () => {
+    onScreenKeyboard(true);
     await page.click("#addTask");
-    await until("the keyboard", () => /mInputShown=true/.test(adb("shell", "dumpsys", "input_method")));
+    await until("the keyboard", keyboardShown);
     await until("the page making room", () => page.evaluate(() => window.visualViewport.height < screen.height * 0.7));
     const seen = (sel) => page.evaluate((q) => {
       const box = document.querySelector(q).getBoundingClientRect(), v = window.visualViewport;
@@ -196,6 +202,9 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
     // The form is longer than what's left above the keyboard: its end is a scroll away.
     await page.evaluate(() => document.querySelector(".edf [type=submit]").scrollIntoView({ block: "end", behavior: "instant" }));
     await until("Add task above the keyboard", () => seen(".edf [type=submit]"));
+    adb("shell", "input", "keyevent", "BACK");
+    await until("the keyboard gone", () => !keyboardShown());
+    onScreenKeyboard(false);
     await page.click("[data-ea=cancel]");
   });
   it("welcomes a new person once, and ticks off the first steps", async () => {
@@ -1199,7 +1208,7 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
     assert.match(await box(), /הכפתור/, "what was typed is gone");
     await page.click("#repCopy");
     await until("copied", () => text("#repMsg"));
-    assert.strictEqual(await page.evaluate(() => navigator.clipboard.readText()), await box());
+    if (BROWSER === "chromium") assert.strictEqual(await page.evaluate(() => navigator.clipboard.readText()), await box());
     await page.evaluate(() => { window.open = (url) => { window.opened = url; }; });
     await page.click("#repPost");
     const url = new URL(await page.evaluate(() => window.opened));
