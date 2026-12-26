@@ -131,9 +131,9 @@ const SAMPLE = fs.readFileSync(path.join(__dirname, "fixtures", "sample-tasks.js
 function watchControls() {
   const name = (el) => {
     if (el.closest("#update")) return null;
-    for (const k of ["ea", "s", "sf", "k", "restore", "q", "wk", "wl", "setup", "bd"]) if (el.dataset[k]) return k + "=" + el.dataset[k];
+    for (const k of ["ea", "s", "sf", "k", "restore", "q", "wk", "wl", "setup", "bd", "way"]) if (el.dataset[k]) return k + "=" + el.dataset[k];
     for (const k of ["ask", "do", "cancel"]) if (el.dataset[k]) return k + "=" + el.dataset[k].split(":")[0];
-    for (const k of ["ed", "p", "id", "pe", "score", "tab", "unskip", "rmprep", "undo", "before", "found", "feature", "subs", "sub", "day", "ic", "tpl", "tpled", "tplnew", "tplmode", "board", "tg", "tgnew", "tgadd", "hintgo", "th", "hintrm"]) if (el.dataset[k] !== undefined) return k;
+    for (const k of ["ed", "p", "id", "pe", "score", "tab", "unskip", "rmprep", "undo", "before", "found", "feature", "subs", "sub", "day", "ic", "tpl", "tpled", "tplnew", "tplmode", "board", "tg", "tgnew", "tgadd", "hintgo", "th", "hintrm", "xt", "xr", "askt", "askq"]) if (el.dataset[k] !== undefined) return k;
     if (el.id) return "#" + el.id;
     if (el.closest(".edf") && el.type === "submit") return "save task";
     if (el.closest("#boardBox") && el.type === "submit") return "save board";
@@ -445,6 +445,108 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
       await page.click("[data-ea=cancel]");
       await until("the form gone", async () => !(await page.locator(".edf").count()));
     }
+  });
+  it("asks Claude from the top, a task and Today, and keeps question templates", async () => {
+    const SWITCHES = ["asktop", "asktask", "askbar", "addlink"], open = () => page.locator("#askBox[open]").count();
+    const kept = async () => Object.values(((await data()).meta.prefs || {}).asks || {});
+    const sent = async () => new URL(await page.getAttribute("#askGo", "href"));
+    await tab("today");
+    assert.ok((await page.isHidden("#askTop")) && (await page.isHidden("#askWrap")) && !(await page.locator("[data-askt]").count()), "off until switched on");
+    await at("#settings/features");
+    for (const k of SWITCHES) await page.click(`[data-feature=${k}]`);
+    await at("");
+    await page.click("#askTop");
+    assert.ok(await page.isDisabled("#askSave"), "nothing to save yet");
+    // Typing opens the list, and it says so when nothing fits.
+    await page.fill("#askQ", "zebra");
+    assert.ok((await page.isVisible("#askList .hint")) && !(await page.locator("[data-askpick]").count()));
+    assert.ok(await page.isEnabled("#askSave"));
+    await page.press("#askQ", "Escape");
+    assert.ok((await page.isHidden("#askList")) && (await open()), "Escape closes the list first");
+    await page.fill("#askQ", "");
+    await page.click("#askMore");
+    const all = await page.locator("[data-askpick]").count();
+    assert.strictEqual(all, 4);
+    const day = await text("[data-askpick=day]");
+    await page.click("[data-askpick=day]");
+    assert.strictEqual(await page.inputValue("#askQ"), day);
+    assert.ok((await page.inputValue("#askM")) && (await page.isDisabled("#askSave")), "an unchanged template");
+    // The link holds exactly what's shown.
+    const url = await sent();
+    assert.strictEqual(url.origin + url.pathname, "https://claude.ai/new");
+    assert.strictEqual(url.searchParams.get("q"), (await Promise.all(["#askQ", "#askM", "#askT"].map((x) => page.inputValue(x)))).join("\n\n"));
+    assert.ok((await page.inputValue("#askT")).includes("Lab report 1") && (await page.inputValue("#askT")).includes("#add?title="));
+    await page.fill("#askT", "Only this & that");
+    assert.ok((await sent()).searchParams.get("q").endsWith("\n\nOnly this & that"));
+    // A changed message updates that template; Undo, then a new question makes a new one.
+    await page.fill("#askM", "Leave an hour for lunch");
+    await page.click("#askSave");
+    await until("updated", async () => (await kept()).length === 1 && (await kept())[0].m === "Leave an hour for lunch");
+    await until("grey again", () => page.isDisabled("#askSave"));
+    await page.click("#askUndo");
+    await until("undone", async () => !(await kept()).length);
+    await page.fill("#askQ", "מה עם <b>מחר</b>?");
+    await page.click("#askSave");
+    await until("a new template", async () => (await kept()).some((a) => a.q === "מה עם <b>מחר</b>?" && a.m === "Leave an hour for lunch"));
+    // Picking one over a message written here can be undone.
+    await page.fill("#askM", "mine");
+    await page.fill("#askQ", day.slice(0, 4));
+    await page.press("#askQ", "ArrowDown");
+    await page.press("#askQ", "Enter");
+    assert.notStrictEqual(await page.inputValue("#askM"), "mine");
+    await page.click("#askUndo");
+    assert.strictEqual(await page.inputValue("#askM"), "mine");
+    await page.fill("#askQ", "מה עם <b>מחר</b>?");
+    await page.click("#askGone");
+    await until("removed", async () => !(await kept()).length);
+    await page.click("#askCopy");
+    await until("copied or told why not", () => text("#askMsg"));
+    await page.click("#askClose");
+    assert.ok(!(await open()));
+    // From one task, with only that task, and its own templates.
+    await page.click("[data-askt=o1]");
+    const one = await page.inputValue("#askT");
+    assert.ok(one.includes("electricity") && !one.includes("Lab report 1"));
+    await page.click("#askMore");
+    assert.strictEqual(await page.locator("[data-askpick]").count(), 3);
+    await page.click("[data-askpick=split]");
+    await page.click("#askClose");
+    // From Today's bar: typed, and a ready one.
+    await page.fill("#askText", "Is it a busy week?");
+    await page.click("#askBar [type=submit]");
+    assert.strictEqual(await page.inputValue("#askQ"), "Is it a busy week?");
+    await page.click("#askClose");
+    await page.click("[data-askq] >> nth=0");
+    assert.ok((await page.inputValue("#askM")) && (await page.isDisabled("#askSave")));
+    await page.click("#askClose");
+  });
+  it("fills the add form from a link, never adds by itself, and does nothing when that's off", async () => {
+    const link = (q) => at("#add?" + q), n = async () => Object.keys((await data()).items).length, before = await n();
+    await link("title=" + encodeURIComponent("Dentist <img src=x>") + "&date=2027-01-05&time=10:30&category=Health&board=other&tag=Errand&priority=2&note=" + encodeURIComponent("Bring the form") + "&link=https%3A%2F%2Fexample.com");
+    await until("the form", () => page.isVisible(".edf .says"));
+    for (const [k, v] of Object.entries({ title: "Dentist <img src=x>", date: "2027-01-05", time: "10:30", course: "Health", place: "other", note: "Bring the form", url: "https://example.com" })) assert.strictEqual(await page.inputValue("#ed-" + k), v, k);
+    assert.strictEqual(await page.getAttribute(".epr [data-p='2']", "aria-pressed"), "true");
+    assert.ok(!(await page.evaluate(() => location.hash)) && (await n()) === before, "only filled in");
+    // Another link doesn't replace a form that's open.
+    await link("title=Other");
+    await page.waitForTimeout(100);
+    assert.strictEqual(await page.inputValue("#ed-title"), "Dentist <img src=x>");
+    await save();
+    await until("added", async () => (await n()) === before + 1);
+    await until("the form gone", async () => !(await page.locator(".edf").count()));
+    await link("title=X&date=2027-02-31");
+    await until("says what it left out", async () => (await text(".says")).length > 60);
+    assert.strictEqual(await page.inputValue("#ed-date"), "");
+    await page.click("[data-ea=cancel]");
+    await until("the form gone", async () => !(await page.locator(".edf").count()));
+    await at("#settings/features");
+    for (const k of ["asktop", "asktask", "askbar", "addlink"]) await page.click(`[data-feature=${k}]`);
+    await at("");
+    await link("title=Dentist");
+    await until("says links are off", () => page.isVisible("#linkOff"));
+    assert.strictEqual(await page.locator(".edf").count(), 0);
+    await page.click("#linkClose");
+    assert.ok(await page.isHidden("#linkOff"));
   });
   it("repeats a task: a tick moves it on, and undo brings it back", async () => {
     await page.click("[data-ed=o1]");
@@ -1384,7 +1486,7 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
     await at("#settings/features");
     for (const k of ["idleon", "courses", "tracker"]) await flip(k);
     for (const k of ["exams", "lectures", "repeat", "subbar", "subtasks"]) { await flip(k); await flip(k); }
-    await until("all back on", async () => Object.entries((await data()).meta.prefs.features).every(([k, on]) => on || ["tplbar", "tpltype", "tagtype", "boardpage"].includes(k)));
+    await until("all back on", async () => Object.entries((await data()).meta.prefs.features).every(([k, on]) => on || ["tplbar", "tpltype", "tagtype", "boardpage", "asktop", "asktask", "askbar", "addlink"].includes(k)));
     assert.deepStrictEqual((await data()).items, before);
   });
   it("says why it can't connect: no token, a refused one, no network, a wrong or public repo", async () => {
@@ -1512,15 +1614,85 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
     await page.click("#missRemove");
     await until("removed everywhere", () => Object.keys(github.tasks("items")).length === 3);
   });
-  it("saves a copy and opens it again, and refuses another file", async () => {
-    const [file] = await Promise.all([page.waitForEvent("download"), at("#settings/copy").then(() => page.click("#saveCopy"))]);
+  it("exports to every kind of file, and prints", async () => {
+    await at("#settings/copy");
+    const saved = async (press) => {
+      const [file] = await Promise.all([page.waitForEvent("download"), page.click(press)]);
+      return { name: file.suggestedFilename(), text: fs.readFileSync(await file.path(), "utf8") };
+    };
+    const dated = Object.values((await data()).items).filter((i) => i.due).length;
+    await page.click("[data-way=out]");
+    await page.click("[data-xt=calendar]");
+    await page.selectOption("#xWhich", "all");
+    const cal = await saved("#xSave");
+    assert.ok(cal.name.endsWith(".ics") && cal.text.match(/BEGIN:VEVENT/g).length >= dated - 2);
+    await page.click("[data-xt=sheet]");
+    const sheet = await saved("#xSave");
+    assert.ok(sheet.name.endsWith(".csv") && sheet.text.startsWith("\ufeff") && /[א-ת]{3}/.test(sheet.text));
+    await page.click("[data-xt=todoist]");
+    assert.ok((await saved("#xSave")).text.includes('"TYPE","CONTENT"'));
+    await page.click("[data-xt=list]");
+    assert.ok((await saved("#xSave")).text.includes("- [ ] "));
+    await page.evaluate(() => { navigator.clipboard.writeText = async (x) => { window.copied = x; }; window.print = () => { window.printed = document.getElementById("printed").innerText || document.getElementById("printed").textContent; }; });
+    await page.click("#xCopy");
+    await until("copied", () => page.evaluate(() => /☐ /.test(window.copied)));
+    await page.click("[data-xt=print]");
+    await page.click("#xPrint");
+    await until("printed", () => page.evaluate(() => (window.printed || "").length > 40));
+    await page.selectOption("#xWhich", "open");
+    await page.click("[data-xt=full]");
+  });
+  it("saves a full copy and opens it again, and refuses another file", async () => {
+    await at("#settings/copy");
+    const [file] = await Promise.all([page.waitForEvent("download"), page.click("#saveCopy")]);
     const copy = JSON.parse(fs.readFileSync(await file.path(), "utf8"));
     copy.tasks.items.old = { title: "From the copy", tab: "other", type: "task" };
+    await page.click("[data-way=in]");
+    await page.click("[data-xt=full]");
     const open = (body) => page.setInputFiles("#openCopy", { name: "copy.json", mimeType: "application/json", buffer: Buffer.from(body) });
     await open("{}");
     await until("refused", () => page.locator("#copyMsg.bad").count());
     await open(JSON.stringify(copy));
+    await until("asked", () => page.isVisible("#xAdd"));
+    assert.ok(!(await item("old")), "nothing is added before it's asked");
+    assert.strictEqual(await page.locator("[data-xr]").count(), 1);
+    await page.click("#xAdd");
     await until("brought back", async () => (await item("old")) && !(await page.locator("#copyMsg.bad").count()));
+  });
+  it("imports from another app after asking, leaves out what's there, and takes it out again", async () => {
+    await at("#settings/copy");
+    const before = Object.keys((await data()).items).length;
+    await page.click("[data-way=in]");
+    for (const k of ["todoist", "ticktick", "google", "trello", "calendar", "sheet"]) {
+      await page.click(`[data-xt=${k}]`);
+      assert.ok((await page.locator("#xCard ol li").count()) >= 3, k + " has its steps");
+    }
+    const csv = "TYPE,CONTENT,DESCRIPTION,PRIORITY,INDENT,AUTHOR,RESPONSIBLE,DATE,DATE_LANG,TIMEZONE\ntask,<img src=x onerror=alert(1)> @errand,,1,1,,,2027-01-05 10:30,en,\ntask,לשלם ארנונה,,4,1,,,every month starting 2027-01-01,en,\ntask,Call,,4,2,,,,,\ntask,From the copy,,4,1,,,,,\nnote,hi,,,,,,,,\n";
+    await page.setInputFiles("#openCopy", { name: "Home.csv", mimeType: "text/csv", buffer: Buffer.from(csv) });
+    await until("asked", () => page.isVisible("#xAdd"));
+    assert.deepStrictEqual(await page.locator("[data-xr]").evaluateAll((l) => l.map((b) => b.checked)), [true, true, false]);
+    await page.click("#xAll");
+    await page.click("#xAll");
+    assert.strictEqual(await page.isDisabled("#xAdd"), true);
+    await page.click("[data-xr='0']");
+    await page.click("[data-xr='1']");
+    await page.selectOption("#xBoard", "other");
+    await note(page);
+    await page.click("#xAdd");
+    await until("added", async () => Object.keys((await data()).items).length === before + 2);
+    const [[, rent]] = [await itemNamed("לשלם ארנונה")];
+    assert.deepStrictEqual([rent.due, rent.repeat, rent.tab, Object.values(rent.subtasks).map((x) => x.title)], ["2027-01-01", "monthly", "other", ["Call"]]);
+    assert.strictEqual((await itemNamed("<img src=x onerror=alert(1)>"))[1].type, "errand");
+    await page.click("#xUndo");
+    await until("taken out", async () => Object.keys((await data()).items).length === before);
+    // A pasted list, looked at and left.
+    await page.click("[data-xt=list]");
+    await page.fill("#xText", "חלב מחר\n- [ ] Bread");
+    await page.click("#xSee");
+    await until("asked again", () => page.isVisible("#xCancel"));
+    await page.click("#xCancel");
+    await page.click("[data-way=out]");
+    assert.strictEqual(Object.keys((await data()).items).length, before);
   });
   it("shows what each version changed, and undoes one change without the later ones", async () => {
     const sent = async (what, ok) => { await page.evaluate(() => { location.hash = "#settings/sync"; }); await page.click("#ghNow"); await until(what, ok); };

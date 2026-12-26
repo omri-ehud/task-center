@@ -339,10 +339,10 @@
   function checklist(tasks, { md }) {
     const box = (done) => (md ? (done ? "- [x] " : "- [ ] ") : done ? "☑ " : "☐ "), groups = new Map();
     const flat = (s) => s.replace(/\s*[\r\n]+\s*/g, " ");
-    const when = (due) => due.slice(0, 10).split("-").reverse().map(Number).join("/") + (due.includes("T") ? " " + due.slice(11) : "");
+    const dayMonth = (due) => due.slice(0, 10).split("-").reverse().map(Number).join("/") + (due.includes("T") ? " " + due.slice(11) : "");
     for (const t of tasks) groups.set(t.category || "", [...(groups.get(t.category || "") || []), t]);
     return [...groups].sort((a, b) => !!a[0] - !!b[0]).map(([name, its]) => (name ? (md ? "## " + flat(name) : flat(name) + ":") + "\n" : "") +
-      its.map((t) => [box(t.done) + flat(t.title) + (t.due ? " " + when(t.due) : ""), ...(t.subs || []).map((s) => (md ? "  " : "    ") + box(s.done) + flat(s.title))].join("\n")).join("\n")).join("\n\n") + "\n";
+      its.map((t) => [box(t.done) + flat(t.title) + (t.due ? " " + dayMonth(t.due) : ""), ...(t.subs || []).map((s) => (md ? "  " : "    ") + box(s.done) + flat(s.title))].join("\n")).join("\n")).join("\n\n") + "\n";
   }
   function readList(text, now) {
     const tasks = [], ITEM = /^(\s*)(?:[-*+•◦–]\s+|\d{1,3}[.)]\s+)?(?:\[([ xX])\]\s*|([☐☑✓✔✅])\s*)?(.*)$/u;
@@ -388,6 +388,7 @@
     if (end < 0) throw new Error("unknown");
     try {
       for (let n = v.getUint16(end + 10, true), at = v.getUint32(end + 16, true); n > 0; n--) {
+        if (v.getUint32(at, true) !== 0x02014b50) throw new Error("unknown");
         const how = v.getUint16(at + 10, true), size = v.getUint32(at + 20, true), named = v.getUint16(at + 28, true), from = v.getUint32(at + 42, true);
         const name = new TextDecoder().decode(bytes.subarray(at + 46, at + 46 + named));
         at += 46 + named + v.getUint16(at + 30, true) + v.getUint16(at + 32, true);

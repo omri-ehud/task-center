@@ -167,7 +167,7 @@
         text: () => t("These tasks are only on this device. Turn on sync or save a copy in Settings."),
         steps: () => [
           { open: () => visit("#settings/sync"), at: () => $("setup"), text: () => t("Sync keeps a private copy in your own GitHub account. To set it up, press Stop and answer the question here.") },
-          { open: () => visit("#settings/copy"), at: () => $("saveCopy"), text: () => t("Or save a copy to a file now and then, with this button.") },
+          { open: () => visit("#settings/copy"), at: () => $("saveCopy") || document.querySelector("[data-xt=full]"), text: () => t("Or save a copy to a file now and then, with this button.") },
         ],
       },
       {

@@ -1,4 +1,4 @@
-// The Settings page: sync, the boards, looks and backups. app.js starts it.
+// The Settings page: sync, the boards and looks. app.js starts it.
 // What is this device's own (theme, language, the connection) stays in
 // localStorage; the boards and features are the person's, so they
 // sync, in meta/prefs.
@@ -222,7 +222,14 @@
           savePrefs({ features: { ...now, [f.key]: on.checked } });
         });
         name.textContent = f.name;
-        row.append(name, on);
+        const words = document.createElement("span");
+        words.append(name);
+        if (f.note) {
+          const note = document.createElement("small");
+          note.textContent = f.note;
+          words.append(note);
+        }
+        row.append(words, on);
         return row;
       }));
       if (at) box.querySelector(`[data-feature="${at}"]`).focus();
@@ -257,34 +264,6 @@
       if (b) { theme.pick(b.dataset.th); drawThemes(); }
     });
     drawThemes();
-
-    // ---- Backup ----
-    $("saveCopy").addEventListener("click", () => {
-      download("task-center-" + new Date().toLocaleDateString("en-CA") + ".json", "application/json",
-        JSON.stringify({ app: "Task Center", format: 1, saved: new Date().toISOString(), tasks: store.all() }, null, 1));
-    });
-    // A copy adds to what's here, and what's here wins, so opening an old
-    // copy never undoes newer work.
-    $("openCopy").addEventListener("change", async (e) => {
-      const file = e.target.files[0];
-      e.target.value = "";
-      if (!file) return;
-      try {
-        const got = JSON.parse(await file.text());
-        if (got.app !== "Task Center" || !got.tasks) throw new Error("not a copy");
-        const from = tidy(got.tasks), was = store.all(), next = {};
-        let added = 0;
-        for (const c of Object.keys(from)) {
-          next[c] = { ...from[c], ...(was[c] || {}) };
-          added += c === "items" ? Object.keys(next[c]).length - Object.keys(was[c] || {}).length : 0;
-        }
-        store.replace(next);
-        sync.now();
-        say("copyMsg", i18n.tn(added, "Brought back {n} task.", "Brought back {n} tasks."));
-      } catch (err) {
-        say("copyMsg", t("That file isn't a Task Center copy, so nothing was changed."), true);
-      }
-    });
 
     $("version").textContent = t("Version {v}", { v: version });
 
