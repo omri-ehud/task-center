@@ -147,9 +147,9 @@ it first. `copied` is `{ <board>: the day its names were copied here }`, only
 for the list in the board's settings. Taking a name off a list never changes
 a task.
 
-A board's gray rows are what's done (ticked or submitted on Moodle) and what
-can't be done yet (`opens` is ahead, or `waitingFor`). The checkbox that hides
-them shows only on a board with at least one, and the boards it's ticked on are
+A board's gray rows are what can't be done yet (`opens` is ahead, or
+`waitingFor`). The checkbox that hides them leaves what's done in the list. It
+shows only on a board with at least one, and the boards it's ticked on are
 this device's own (`task-center-hide-gray` in localStorage), like the sort.
 
 A task turned into an exam has `was`, the fields to go back to. On a Moodle

@@ -577,8 +577,8 @@
       find
         ? [i.title, i.course, i.note, ...tagsOf(i).map(tagN), ...(isOn("subtasks") ? subsOf(i).map((s) => s.title) : [])].join(" ").toLowerCase().includes(find)
         : inTabF(i) && (fType === "all" || kindsOf(i).includes(fType)) && (fCourse === "all" || i.course === fCourse) && isFor(i);
-    // The rows a board draws in gray: done, or not to be done yet. Prep without a date and finished prep aren't in its list.
-    const isGray = (i) => !isExam(i) && !(isPrep(i) && (isDone(i) || !i.due)) && (isDone(i) || notOpen(i));
+    // The rows a board draws in gray because they can't be ticked yet. What's done isn't one. Prep without a date isn't in its list.
+    const isGray = (i) => notOpen(i) && !isExam(i) && !(isPrep(i) && !i.due);
     // The boards whose gray rows are hidden, on this device, like the sort.
     const GRAYKEY = "task-center-hide-gray";
     let noGray = [];
@@ -597,17 +597,16 @@
         .map((c) => `<h3 dir="auto">${esc(c)}<small>${by[c].length}</small></h3>${by[c].map(row).join("")}`)
         .join("")}</section>`;
     }
-    // With the gray rows hidden, a heading still counts what's done.
-    function catSecs(open, all, hides) {
+    function catSecs(open, vis) {
       const by = {};
       for (const i of open) (by[catOf(i)] = by[catOf(i)] || []).push(i);
-      const dd = all.filter((i) => isRep(i) && isDone(i)).sort(cmpS);
+      const dd = vis.filter((i) => isRep(i) && isDone(i)).sort(cmpS);
       return catKeys()
         .map((c) => {
           const o = by[c] || [],
             d = dd.filter((i) => catOf(i) === c);
-          if (!o.length && (hides || !d.length)) return "";
-          return `<section class="gcat"><h2><span dir="auto">${esc(catN(c))}</span><small>${c === "daily" ? i18n.t("{a} of {b} done", { a: d.length, b: all.filter((i) => catOf(i) === c).length }) : o.length + (d.length ? ", " + i18n.t("{n} done this week", { n: d.length }) : "")}</small></h2>${o.map(row).join("")}${hides ? "" : d.map(row).join("")}</section>`;
+          if (!o.length && !d.length) return "";
+          return `<section class="gcat"><h2><span dir="auto">${esc(catN(c))}</span><small>${c === "daily" ? i18n.t("{a} of {b} done", { a: d.length, b: o.length + d.length }) : o.length + (d.length ? ", " + i18n.t("{n} done this week", { n: d.length }) : "")}</small></h2>${o.map(row).join("")}${d.map(row).join("")}</section>`;
         })
         .join("");
     }
@@ -721,7 +720,7 @@
           : tab === "today"
             ? todaySecs(open, vis)
             : tab === "idleon"
-              ? catSecs(open, found, hides)
+              ? catSecs(open, vis)
               : sA !== "date"
                 ? byG
                 : sec("over", i18n.t("Overdue")) +
@@ -731,7 +730,7 @@
                   sec("none", i18n.t("No date")) +
                   miscSec(ms) +
                   studySec(st)) ||
-          (exams.length ? "" : `<p class="empty">${hides ? i18n.t("The tasks here are grayed out, so they’re hidden. Untick “Hide grayed out tasks” to see them.") : tab === "other" ? i18n.t("No other tasks yet. Use “Add task” to add one.") : tab === "idleon" ? i18n.t("No open Idleon tasks. Use “Add task” to add one.") : tab === "today" ? i18n.t("Nothing due today or tomorrow.") : i18n.t("Nothing open here.")}</p>`)) +
+          (exams.length ? "" : `<p class="empty">${hides ? i18n.t("The tasks here can’t be done yet, so they’re hidden. Untick “Hide tasks you can’t do yet” to see them.") : tab === "other" ? i18n.t("No other tasks yet. Use “Add task” to add one.") : tab === "idleon" ? i18n.t("No open Idleon tasks. Use “Add task” to add one.") : tab === "today" ? i18n.t("Nothing due today or tomorrow.") : i18n.t("Nothing open here.")}</p>`)) +
         (withExams ? exSec(exams) : "") +
         (done.length
           ? `<details${wasOpen ? " open" : ""}><summary>${i18n.t("Done")} (${done.length})</summary>${done.map(row).join("")}</details>`

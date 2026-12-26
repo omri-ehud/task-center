@@ -1,4 +1,8 @@
 {
+ "The checkbox that hides grayed out tasks hides only the ones that can't be done yet: not open, or waiting for something. Completed tasks stay, and it's now called \"Hide tasks you can't do yet\".": {
+  "en": "Hiding grayed out tasks now leaves completed ones in the list.",
+  "he": "הסתרת המשימות האפורות משאירה עכשיו ברשימה את המשימות שהושלמו."
+ },
  "A checkbox among a board's filters hides grayed out tasks: done, submitted, or not open yet. It shows when the board has at least one, and each board remembers its own choice.": {
   "en": "Hide a board's grayed out tasks with a checkbox among its filters.",
   "he": "אפשר להסתיר את המשימות האפורות בלוח עם תיבת סימון ליד המסננים."
