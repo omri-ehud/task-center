@@ -713,7 +713,7 @@ async function release(browser) {
     try { await run(); console.log("  ok - release: " + what); }
     catch (e) { bad++; console.log("  FAIL - release: " + what + "\n    " + String(e.message).split("\n").slice(0, 4).join("\n    ")); }
   };
-  const shown = (v) => page.waitForFunction((x) => document.getElementById("version").textContent.includes(x), v);
+  const shown = (v) => page.waitForFunction((x) => { const el = document.getElementById("version"); return el && el.textContent.includes(x); }, v);
   await check("the first visit says nothing about a new version", async () => {
     await page.goto("http://127.0.0.1:" + server.address().port + "/");
     await page.waitForFunction(() => navigator.serviceWorker.controller);
@@ -751,6 +751,73 @@ async function release(browser) {
   return bad;
 }
 
+// A reload never shows a page that isn't finished: no white in the dark theme,
+// no missing tasks, no English before the Hebrew. It films the reload, with
+// each script held back long enough for a half-made page to be painted, and
+// every frame has to look like the page before the reload.
+async function reload(browser, base) {
+  let bad = 0;
+  for (const c of [
+    { what: "dark, as the computer is", scheme: "dark", wait: { "app.js": 500 } },
+    { what: "dark picked on a light computer", scheme: "light", theme: "dark", wait: { "app.js": 500 } },
+    { what: "light", scheme: "light", wait: { "tasks.js": 500 } },
+    { what: "Hebrew, its words last", scheme: "dark", lang: "he", wait: { "he.js": 900 } },
+  ]) {
+    const context = await browser.newContext({ viewport: { width: 1280, height: 860 }, colorScheme: c.scheme, locale: "en-GB", serviceWorkers: "block" });
+    try {
+      let slow = false, held = 0;
+      await context.route("**/*.js?*", async (route) => {
+        const ms = slow && c.wait[new URL(route.request().url()).pathname.split("/").pop()];
+        if (ms) { held++; await new Promise((done) => setTimeout(done, ms)); }
+        await route.continue();
+      });
+      const page = await context.newPage();
+      page.setDefaultTimeout(10000);
+      await page.addInitScript(([code, theme, lang]) => {
+        if (localStorage.getItem("task-center.data")) return;
+        if (theme) localStorage.setItem("task-center.theme", theme);
+        if (lang) localStorage.setItem("task-center.lang", lang);
+        (0, Function)(code)();
+        localStorage.setItem("task-center.data", JSON.stringify(window.TaskSample));
+      }, [SAMPLE, c.theme, c.lang]);
+      await page.goto(base);
+      await page.waitForSelector("#list .row");
+      await page.evaluate(() => document.fonts.ready);
+      const film = [], cdp = await context.newCDPSession(page);
+      cdp.on("Page.screencastFrame", (f) => {
+        film.push({ at: f.metadata.timestamp * 1000, png: f.data });
+        cdp.send("Page.screencastFrameAck", { sessionId: f.sessionId }).catch(() => { /* the film ended */ });
+      });
+      await cdp.send("Page.startScreencast", { format: "png" });
+      await page.waitForTimeout(300);
+      const before = PNG.sync.read(Buffer.from(film[film.length - 1].png, "base64"));
+      slow = true;
+      const start = Date.now();
+      await page.reload();
+      await page.waitForSelector("#list .row");
+      await page.waitForTimeout(300);
+      await cdp.send("Page.stopScreencast");
+      const after = film.filter((f) => f.at > start);
+      assert.ok(held && after.length, "nothing was held back or filmed");
+      after.forEach((f, n) => {
+        if (process.env.PICTURES) fs.writeFileSync(path.join(process.env.PICTURES, `reload-${c.scheme}${c.theme || ""}${c.lang || ""}-${n}.png`), Buffer.from(f.png, "base64"));
+        const now = PNG.sync.read(Buffer.from(f.png, "base64"));
+        let off = 0;
+        for (let i = 0; i < now.data.length; i += 4) if (Math.abs(now.data[i] - before.data[i]) > 40) off++;
+        // A font arriving a moment later moves a few letters; a missing list or theme is far more.
+        const share = off / (now.data.length / 4);
+        assert.ok(share < 0.02, `${Math.round(f.at - start)} ms after the reload, ${(share * 100).toFixed(1)}% of the page looked different`);
+      });
+      console.log("  ok - reload: " + c.what);
+    } catch (e) {
+      bad++;
+      console.log("  FAIL - reload: " + c.what + "\n    " + String(e.message).split("\n")[0]);
+    }
+    await context.close();
+  }
+  return bad;
+}
+
 (async () => {
   const server = http.createServer((q, r) => {
     const f = path.join(ROOT, decodeURIComponent(q.url.split("?")[0]).replace(/\/$/, "/index.html"));
@@ -765,6 +832,7 @@ async function release(browser) {
     wanted("computer") && tour(browser, base, { name: "computer", viewport: { width: 1280, height: 860 }, lang: "", scheme: "dark" }),
     wanted("phone") && tour(browser, base, { name: "phone", viewport: { width: 390, height: 844 }, lang: "he", scheme: "light", touch: true }),
     wanted("release") && release(browser),
+    wanted("reload") && reload(browser, base),
   ]);
   await browser.close();
   server.close();
