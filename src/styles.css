@@ -3507,6 +3507,9 @@ html.held {
 #settings .setp > .wrap > .card > :first-child {
   margin-top: 0;
 }
+.setp .card + .card {
+  margin-top: 16px;
+}
 .setp .swl + .swl {
   border-top: 1px solid var(--line);
 }

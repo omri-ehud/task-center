@@ -125,6 +125,9 @@
   "en": "Fewer pages: Earlier versions and Reporting and Debugging open inside Settings, and Show Get started is in Help.",
   "he": "פחות דפים: ״גרסאות קודמות״ ו״דיווח וניפוי תקלות״ נפתחים בתוך ההגדרות, והצעדים הראשונים עברו לעזרה."
  },
+ "Earlier versions moved into Sync, in Settings, under \"Recovery\". \"Sync between devices\" is now just \"Sync\".": {
+  "he": "הגרסאות הקודמות עברו לתוך הסנכרון שבהגדרות, תחת ״שחזור״. ״סנכרון בין מכשירים״ נקרא עכשיו ״סנכרון״."
+ },
  "Earlier versions, in Settings: every change to your tasks, newest first, each with Undo. Search them, or open Advanced Filter for a board, type, course or day, or go back to before a whole day. It needs sync.": {
   "en": "Earlier versions: every change to your tasks, in Settings, each with Undo. It needs sync.",
   "he": "גרסאות קודמות: כל שינוי במשימות, בהגדרות, עם אפשרות ביטול. צריך סנכרון."

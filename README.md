@@ -48,7 +48,7 @@ two GitHub addresses and the fallback in `tools/desktop-files.js`.
 
 ## Sync your tasks
 
-In the app, Settings → Sync between devices has the steps: make a private
+In the app, Settings → Sync has the steps: make a private
 repo, make a token that can reach only that repo, paste it in. Another
 device joins by scanning a QR code there.
 
