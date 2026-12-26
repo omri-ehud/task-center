@@ -25,3 +25,22 @@ jobs:
         with:
           node-version: 22
       - run: node test/run-all.js
+
+  # The whole app used in a real browser (test/browser.js). Its tools go in a
+  # folder outside the repo, so the app still depends on nothing.
+  browser:
+    name: Browser
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      NODE_PATH: ${{ github.workspace }}/../browser-tools/node_modules
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --prefix ../browser-tools --ignore-scripts --no-audit --no-fund playwright@1.63.0 jsqr@1.4.0 pngjs@7.0.0
+      - run: node ../browser-tools/node_modules/playwright/cli.js install --with-deps chromium
+      - run: node test/browser.js

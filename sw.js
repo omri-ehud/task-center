@@ -6,11 +6,12 @@
 //
 // CACHE goes up with every release (tools/release.js). A file added to or
 // removed from the app goes in or out of ASSETS (test/app.test.js checks).
-const CACHE = "task-center-v2";
+const CACHE = "task-center-v3";
 const ASSETS = [
   "./", "./index.html", "./manifest.json", "./icon.svg",
-  "./src/styles.css", "./src/dom.js", "./src/merge.js", "./src/store.js", "./src/sync.js", "./src/tasks.js", "./src/settings.js", "./src/app.js",
+  "./src/styles.css", "./src/dom.js", "./src/merge.js", "./src/store.js", "./src/sync.js", "./src/tasks.js", "./src/scan.js", "./src/settings.js", "./src/app.js",
   "./src/vendor/fonts/inter-latin-wght-normal.woff2", "./src/vendor/fonts/inter-tight-latin-wght-normal.woff2", "./src/vendor/fonts/rubik-hebrew-wght-normal.woff2",
+  "./src/vendor/jsqr/jsQR.js",
   "./assets/icon-180.png", "./assets/icon-192.png", "./assets/icon-512.png",
   "./src/lang/he.js",
   "./src/keel/errlog.js", "./src/keel/platform.js", "./src/keel/i18n.js", "./src/keel/releases.js", "./src/keel/update.js", "./src/keel/motion.js", "./src/keel/github.js", "./src/keel/syncguard.js", "./src/keel/qr.js", "./src/keel/sw-preview.js",
