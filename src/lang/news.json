@@ -329,5 +329,14 @@
  "A board's window says so when its tasks would show only in a search, because it's out of the bar and out of Today and Week.": {
   "en": "A board's window tells you when its tasks would show only in a search.",
   "he": "החלון של לוח אומר מתי המשימות שלו יופיעו רק בחיפוש."
+ },
+ "Credits says that Keel and Waypage are danielnoam's work, used with permission.": {
+  "he": "בקרדיטים כתוב שהאפליקציות Keel ו-Waypage הן עבודה של danielnoam, והשימוש בהן ברשות."
+ },
+ "Your privacy says that some pages on the app's address, such as Waypage, are other people's code.": {
+  "he": "בעמוד הפרטיות כתוב שחלק מהדפים בכתובת של האפליקציה, כמו Waypage, הם קוד של אנשים אחרים."
+ },
+ "Debate is no longer a ready-made tag. Anyone who wants it can add it as a tag of their own.": {
+  "he": "דיבייט כבר לא תגית מוכנה מראש. מי שרוצה אותה יכול להוסיף אותה כתגית משלו."
  }
 }

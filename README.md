@@ -8,7 +8,7 @@ Plain HTML, CSS and JS with **no build step and no dependencies**, served
 as static files. The same files ship as the web app (GitHub Pages), the
 Android and iOS apps (Capacitor) and the Windows and Linux app (Tauri).
 Started from keel's template; the files `keel.lock.json` lists come from
-keel.
+keel (Credits, below).
 
 ## Run it
 
@@ -74,3 +74,14 @@ token and repo, and sees only the boards they're on.
 - Group boards, shared with other people: who a task is for, who did what
 - Works offline and syncs later; two devices' changes are merged
 - Save a copy of your tasks and open it again
+
+## Credits
+
+- **[Keel](https://github.com/danielnoam/keel)** by
+  [danielnoam](https://github.com/danielnoam): the code under the app and the
+  template it started from, used with permission. Our copy is
+  [a fork](https://github.com/omri-ehud/keel).
+- **[Waypage](https://github.com/danielnoam/waypage)** by danielnoam: the model
+  for Settings and About, used with permission.
+
+The fonts, jsQR and the services are in the app, under Settings, About, Credits.
