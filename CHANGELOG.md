@@ -4,10 +4,23 @@ Every release of Task Center, newest first, in words a person using it would
 use. Written only by `node tools/release.js x.y.z`, from the notes in
 `changes/`.
 
-## [0.26.0] - 2026-12-26
+## [0.27.0] - 2026-12-26
 
 ### Changed
 - Earlier versions moved into Sync, in Settings, under "Recovery". "Sync between devices" is now just "Sync".
+
+## [0.26.0] - 2026-12-26
+
+### Added
+- Credits, in Settings under About: the code, fonts and services the app is built with.
+
+### Changed
+- In Settings, Your privacy is inside About now, and About comes before Help.
+
+## [0.24.1] - 2026-12-26
+
+### Fixed
+- On a phone, a drop-down in the task form could close by itself right after it opened.
 
 ## [0.24.0] - 2026-12-26
 
