@@ -1261,7 +1261,9 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch }) {
     assert.ok(await page.isHidden("#repWarn") && !(await page.evaluate(() => window.opened)));
     await page.click("#repPost");
     await page.click("#repWith");
-    assert.match(new URL(await page.evaluate(() => window.opened)).searchParams.get("body"), /opened the app/);
+    await until("told to paste it", () => text("#repMsg"));
+    assert.match(await page.evaluate(() => navigator.clipboard.readText()), /^<!-- task-center-log -->\n```\nActivity, newest first[\s\S]*opened the app[\s\S]*```$/);
+    assert.ok(!/opened the app/.test(new URL(await page.evaluate(() => window.opened)).searchParams.get("body")), "the log is in the issue's own text");
     await page.click("#repPost");
     await page.click("#repWithout");
     const url = new URL(await page.evaluate(() => window.opened));

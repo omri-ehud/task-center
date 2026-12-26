@@ -1,7 +1,7 @@
 // The activity log a report carries (src/activity.js): `node test/activity.test.js`.
 const assert = require("assert");
 global.window = { TaskCenter: { merge: require("../src/merge.js") } };
-const { createActivity, withActivity } = require("../src/activity.js");
+const { createActivity, withActivity, splitLog, asComment, holdsLog } = require("../src/activity.js");
 
 let passed = 0;
 function test(name, fn) {
@@ -49,6 +49,14 @@ test("leaving the log out of a report takes only its own lines", () => {
   assert.strictEqual(withActivity(full, ""), text);
   assert.strictEqual(withActivity(full, log), full);
   assert.strictEqual(withActivity(full + "\nand this", ""), text + "\n\nand this");
+});
+
+test("a log is found in its comment, quoted, or pasted without its mark, and not where it's only mentioned", () => {
+  const { log } = splitLog(withActivity("What happened: x", "12-29 05:01 opened the app, 1.0.0"));
+  const comment = asComment(log);
+  assert.ok(comment.includes("opened the app") && holdsLog(comment));
+  assert.ok(holdsLog(log.replace(/\n/g, "\r\n")) && holdsLog("> " + log));
+  assert.ok(!holdsLog("The heading Activity, newest first (UTC): is odd") && !holdsLog(""));
 });
 
 console.log(passed + " passed");

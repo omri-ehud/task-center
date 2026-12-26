@@ -8,9 +8,13 @@
 //   log.asText()             the lines for a report, newest first
 //   withActivity(text, log)  a report with these lines at its end, or
 //                            without any when `log` is ""
+//   splitLog(text)           the report's two parts, { rest, log }
+//   asComment(log)           the log as a comment for a GitHub issue
+//   holdsLog(text)           whether an issue or a comment has a log in it
 (function () {
   const KEY = "task-center.activity", KEEP = 300, DAYS = 3;
   const HEAD = "Activity, newest first (UTC):";
+  const MARK = "<!-- task-center-log -->";
   const LINE = /^\d\d-\d\d \d\d:\d\d /;
   const PAGES = ["settings", "history", "report", "tracker", "exam"];
 
@@ -68,21 +72,28 @@
     return { asText: () => recent().reverse().map((x) => stamp(x.at) + " " + x.what + (x.n > 1 ? " ×" + x.n : "")).join("\n") };
   }
 
-  // Only the log's own lines go: what the person typed around them stays.
-  function withActivity(text, log) {
+  // A report without its log, and the log on its own ("" when there's none).
+  // Only the log's own lines count: what the person typed around them stays.
+  function splitLog(text) {
     const lines = text.split("\n"), at = lines.indexOf(HEAD);
-    if (at >= 0) {
-      let end = at + 1;
-      while (end < lines.length && (!lines[end] || LINE.test(lines[end]))) end++;
-      lines.splice(at, end - at);
-    }
-    const rest = at >= 0 ? lines.join("\n").replace(/\n+$/, "") : text;
+    if (at < 0) return { rest: text, log: "" };
+    let end = at + 1;
+    while (end < lines.length && (!lines[end] || LINE.test(lines[end]))) end++;
+    const log = lines.splice(at, end - at).join("\n").trimEnd();
+    return { rest: lines.join("\n").replace(/\n+$/, ""), log };
+  }
+  function withActivity(text, log) {
+    const { rest } = splitLog(text);
     return log ? rest.replace(/\n+$/, "") + "\n\n" + HEAD + "\n\n" + log : rest;
   }
+  // The comment that holds a log on GitHub. tools/delete-logs.js finds it
+  // again by MARK, which GitHub doesn't show, or by the log's first line.
+  const asComment = (log) => MARK + "\n```\n" + log + "\n```";
+  const holdsLog = (text) => text.includes(MARK) || text.split(/\r?\n/).some((l) => l.replace(/^[>\s]+/, "").trim() === HEAD);
 
   if (typeof window !== "undefined") {
     window.TaskCenter = window.TaskCenter || {};
-    Object.assign(window.TaskCenter, { createActivity, withActivity });
+    Object.assign(window.TaskCenter, { createActivity, withActivity, splitLog, asComment, holdsLog });
   }
-  if (typeof module !== "undefined" && module.exports) module.exports = { createActivity, withActivity };
+  if (typeof module !== "undefined" && module.exports) module.exports = { createActivity, withActivity, splitLog, asComment, holdsLog };
 })();

@@ -9,7 +9,7 @@
   const START = "Task Center "; // the line the app's own part starts with
 
   // Where Post on GitHub goes: the person's words first, then the app's part
-  // as it is. What doesn't fit is left out from the end, the oldest activity first (`cut`).
+  // as it is. What doesn't fit is left out from the end, the oldest errors first (`cut`).
   function issueUrl(text) {
     const lines = text.trim().split("\n");
     const at = lines.findIndex((l) => l.startsWith(START));
@@ -29,7 +29,7 @@
 
   function startReport({ i18n, store, sync, activity, version }) {
     const { t } = i18n;
-    const { $, say, download } = window.TaskCenter.dom, { withActivity } = window.TaskCenter;
+    const { $, say, download } = window.TaskCenter.dom, { withActivity, splitLog, asComment } = window.TaskCenter;
     const { errlog, platform } = window.Keel;
     let touched = false;
     const logged = (text) => withActivity(text, $("repLog").checked ? activity.asText() : "");
@@ -75,24 +75,29 @@
       download(name, type, text);
       say("repMsg", t("Report downloaded"));
     });
-    // A post is public, so the log goes with it only once the person has
-    // been told what that means and agreed, every time.
+    // A post is public, so the log goes only once the person has been told
+    // what that means and agreed, every time. It goes as a comment of its
+    // own, which they paste: a comment can be deleted for good when the issue
+    // is closed (tools/delete-logs.js), while an issue's old text stays.
     const warn = (on) => { $("repWarn").hidden = !on; };
-    const hasLog = () => withActivity($("repText").value, "") !== $("repText").value;
-    function post(text) {
+    function post() {
       warn(false);
-      const { url, cut } = issueUrl(text);
+      const { url, cut } = issueUrl(splitLog($("repText").value).rest);
       window.open(url, "_blank", "noopener");
-      say("repMsg", cut ? t("The report is too long for GitHub's page, so its end was left out.") : "");
+      return cut ? t("The report is too long for GitHub's page, so its end was left out.") : "";
     }
     $("repPost").addEventListener("click", () => {
-      if (!hasLog()) return post($("repText").value);
       say("repMsg", "");
+      if (!splitLog($("repText").value).log) return say("repMsg", post());
       warn(true);
       $("repCancel").focus();
     });
-    $("repWith").addEventListener("click", () => post($("repText").value));
-    $("repWithout").addEventListener("click", () => post(withActivity($("repText").value, "")));
+    $("repWith").addEventListener("click", async () => {
+      try { await navigator.clipboard.writeText(asComment(splitLog($("repText").value).log)); }
+      catch (e) { return say("repMsg", t("The log couldn't be copied, so nothing was posted. Post without it, or download the report."), true); }
+      say("repMsg", [t("Your log is copied. On GitHub, press Create, then paste it as a comment and send it."), post()].join(" ").trim());
+    });
+    $("repWithout").addEventListener("click", () => say("repMsg", post()));
     $("repCancel").addEventListener("click", () => { warn(false); $("repPost").focus(); });
     window.addEventListener("hashchange", openReport);
     openReport();

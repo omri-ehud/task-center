@@ -63,7 +63,7 @@ package.json         the native builds' tools only (Capacitor, Tauri)
 capacitor.config.json  the phone apps: id, name, colours
 src-tauri/           the desktop app: one window on the same files, single instance, updater
 assets/logo.svg      the phone apps' icon and splash (@capacitor/assets)
-.github/workflows/   tests, Pages, android, ios, desktop, test-builds
+.github/workflows/   tests, Pages, android, ios, desktop, test-builds, delete-logs
 ```
 
 android/, ios/, www/ and www-desktop/ are made in CI, never committed.
@@ -175,7 +175,9 @@ adds a line here.
   activity.js's log says which kinds of things and fields changed, and when,
   but no task's words, so it shows when the person used the app. Post on
   GitHub asks each time before it publishes the log, and can post without
-  it. Sharing or downloading keeps the report private.
+  it. It goes as a comment of its own, which delete-logs.yml deletes when the
+  issue is closed or after 30 days. Emails already sent and copies people
+  made can't be taken back. Sharing or downloading keeps the report private.
 - **Removed tasks stay in the data repo's history.** So does every older
   version of a task.
 - **Two devices changing the same field**: the one that syncs last wins it.

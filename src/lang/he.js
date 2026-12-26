@@ -83,6 +83,8 @@ Keel.i18n.strings("he", {
   "Post on GitHub opens a public page with the report filled in, and you press Create there. To send the report privately, download or share it.": "הכפתור ״פרסום ב־GitHub״ פותח דף ציבורי עם הדיווח מוכן, ושם לוחצים על Create. כדי לשלוח את הדיווח באופן פרטי אפשר להוריד או לשתף אותו.",
   "Publish your activity log?": "לפרסם את יומן הפעילות?",
   "Anyone on the internet will be able to read it, and see when you used the app over the last three days. Deleting it later doesn't remove copies in emails or that other people made.": "כל אחד באינטרנט יוכל לקרוא אותו ולראות מתי השתמשת באפליקציה בשלושת הימים האחרונים. מחיקה בהמשך לא מסירה עותקים שנשלחו במייל או שאנשים אחרים שמרו.",
+  "Your log is copied. On GitHub, press Create, then paste it as a comment and send it.": "היומן הועתק. ב־GitHub לוחצים על Create, ואז מדביקים אותו כתגובה ושולחים.",
+  "The log couldn't be copied, so nothing was posted. Post without it, or download the report.": "לא הצלחנו להעתיק את היומן, ולכן שום דבר לא פורסם. אפשר לפרסם בלעדיו או להוריד את הדיווח.",
   "Publish with the log": "לפרסם עם היומן",
   "Post without the log": "לפרסם בלי היומן",
   "Share report": "שיתוף הדיווח",
