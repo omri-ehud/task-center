@@ -31,14 +31,16 @@ src/history.js       the Earlier versions page: what each sync changed, and putt
 src/activity.js      what the app did in the last three days, for that report; never a task's words
 src/report.js        the Reporting and Debugging page: this device's errors in a box to copy or post
 src/welcome.js       the welcome page and the Get started card, for a device with no tasks yet
-src/news.js          What's new: the card on Today after an update, and every version in Settings
+src/news.js          the card on Today after an update, and the Changelog in About
+src/builds.js        About's test builds and the Unreleased switch: lists them, makes the copy, opens one
+src/testrun.js, testrun.css  inside an open build: keeps it to the copy, and the bar with Go back
 src/scan.js          reads the setup QR code with the camera, on the device
 src/vendor/jsqr/     jsQR 1.4.0, the QR reader scan.js loads, with its licence
 src/vendor/fonts/    Inter, Inter Tight and Rubik (Hebrew), with their licences
 src/keel/github.js, syncguard.js, qr.js  the GitHub calls, the checks before a sync, the setup QR (from keel)
 src/styles.css       the tokens per theme ([data-theme]), then the styles
 src/lang/he.js       the Hebrew words, keyed by the English in t() (loaded only in Hebrew)
-src/lang/news.json   what each changelog line says in What's new: Hebrew, and shorter English
+src/lang/news.json   what each changelog line says in the app: Hebrew, and shorter English
 src/keel/changelog.js  reads CHANGELOG.md (from keel)
 src/keel/errlog.js   the errors this device hit (from keel, loaded first)
 src/keel/platform.js where it runs: browser, phone or desktop (from keel)
@@ -199,6 +201,23 @@ localStorage). Opening What's new or closing the card marks it seen, so a few
 updates in one day make one card. It lists nothing newer than the version
 that runs.
 
+## Trying a build
+
+About opens two kinds: an open pull request of this repo with the label
+`test build`, and main's newest commit when `changes/` has notes no release
+took (the Unreleased switch). keel's releases.js notes the commit in a cache
+and sw-preview.js serves its files from raw.githubusercontent.com, on that
+device only, until Go back.
+
+The build shares the app's address, so its storage would be the real one.
+builds.js first copies the tasks and settings to keys that start with
+`testing:`, without the sync token. sw.js puts testrun.js, always the
+release's own, ahead of the build's scripts: there localStorage reads and
+writes only the copy, a token can't be stored, and `fetch` refuses to write
+to GitHub. builds.js opens nothing unless the running service worker says it
+does this. Go back drops the copy. A newer commit is offered on the bar and
+keeps the copy; a merged or closed pull request says it's finished.
+
 ## Trade-offs
 
 What the app gives up on purpose, said plainly. A change that adds one
@@ -225,6 +244,11 @@ adds a line here.
   it. It goes as a comment of its own, which delete-logs.yml deletes when the
   issue is closed or after 30 days. Emails already sent and copies people
   made can't be taken back. Sharing or downloading keeps the report private.
+- **A test build is trusted code.** testrun.js stops mistakes, not an attack:
+  code that means to can still reach the real storage at the same address. So
+  only branches of this repo with the label are listed, never a fork's. Its
+  list and files are asked of GitHub without a token, only when About's pages
+  are used or a build is open.
 - **Removed tasks stay in the data repo's history.** So does every older
   version of a task.
 - **Two devices changing the same field**: the one that syncs last wins it.

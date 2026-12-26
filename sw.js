@@ -9,7 +9,7 @@
 const CACHE = "task-center-v20";
 const ASSETS = [
   "./", "./index.html", "./manifest.json", "./icon.svg",
-  "./src/styles.css", "./src/start.js", "./src/dom.js", "./src/merge.js", "./src/store.js", "./src/sync.js", "./src/repeat.js", "./src/week.js", "./src/quickadd.js", "./src/templates.js", "./src/tags.js", "./src/boards.js", "./src/tasks.js", "./src/scan.js", "./src/settings.js", "./src/setmenu.js", "./src/history.js", "./src/activity.js", "./src/report.js", "./src/welcome.js", "./src/guide.js", "./src/hints.js", "./src/news.js", "./src/app.js",
+  "./src/styles.css", "./src/start.js", "./src/dom.js", "./src/merge.js", "./src/store.js", "./src/sync.js", "./src/repeat.js", "./src/week.js", "./src/quickadd.js", "./src/templates.js", "./src/tags.js", "./src/boards.js", "./src/tasks.js", "./src/scan.js", "./src/settings.js", "./src/setmenu.js", "./src/history.js", "./src/activity.js", "./src/report.js", "./src/welcome.js", "./src/guide.js", "./src/hints.js", "./src/news.js", "./src/builds.js", "./src/testrun.js", "./src/testrun.css", "./src/app.js",
   "./src/vendor/fonts/inter-latin-wght-normal.woff2", "./src/vendor/fonts/inter-tight-latin-wght-normal.woff2", "./src/vendor/fonts/rubik-hebrew-wght-normal.woff2",
   "./src/vendor/jsqr/jsQR.js",
   "./assets/icon-180.png", "./assets/icon-192.png", "./assets/icon-512.png",
@@ -43,12 +43,27 @@ const NOTE_MS = 60;
 self.addEventListener("fetch", (e) => {
   const url = new URL(e.request.url);
   if (e.request.method !== "GET" || url.origin !== self.location.origin) return;
-  const page = preview.respond(e, fromRelease);
+  // testrun.js keeps a test build to its copy of the tasks, so the build never brings its own.
+  const page = /\/src\/testrun\.(js|css)$/.test(url.pathname) ? fromRelease(e)
+    : preview.respond(e, fromRelease).then((res) => (e.request.mode === "navigate" ? guarded(res) : res));
   // The answer comes from the cache so fast that a slow computer never got
   // to show "New data loading…" (app.js) before the old page froze.
   const noted = e.request.isReloadNavigation ? new Promise((done) => setTimeout(done, NOTE_MS)) : null;
   e.respondWith(noted ? noted.then(() => page) : page);
 });
+
+self.addEventListener("message", (e) => { if (e.data === "guards builds?") e.ports[0].postMessage(true); });
+
+// A test build's page with testrun.js first in it: before any script of the
+// build, and again where the body starts, for its bar.
+async function guarded(res) {
+  if (!res.ok || res.redirected || !/text\/html/.test(res.headers.get("Content-Type") || "")) return res;
+  const html = await res.clone().text();
+  if (!html.includes("keel-preview-bar")) return res;
+  const run = '<script src="src/testrun.js"></script>';
+  const page = html.replace(/<head[^>]*>/i, (m) => m + '<meta charset="utf-8" /><link rel="stylesheet" href="src/testrun.css" />' + run).replace(/<body[^>]*>/i, (m) => m + run);
+  return new Response(page, { headers: { "Content-Type": "text/html; charset=utf-8" } });
+}
 
 function fromRelease(e) {
   return caches.open(CACHE).then((cache) =>

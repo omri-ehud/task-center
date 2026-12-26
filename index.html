@@ -6,6 +6,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="color-scheme" content="light dark" />
     <meta name="theme-color" content="#00463c" />
+    <meta name="keel-repo" content="omri-ehud/task-center" />
     <title>Task Center</title>
     <link rel="manifest" href="manifest.json" />
     <link rel="icon" href="icon.svg" type="image/svg+xml" />
@@ -494,11 +495,48 @@
               <p class="hint" data-t>Post on GitHub opens a public page with the report filled in, and you press Create there. To send the report privately, download or share it.</p>
             </div>
           </section>
-          <section class="setp" data-part="news" hidden>
+          <section class="setp" data-part="about" hidden>
             <div class="thead">
               <div class="wrap">
                 <a class="back" href="#settings"><span aria-hidden="true" class="arr">←</span>&nbsp;<span data-t>Settings</span></a>
-                <h2 tabindex="-1" data-t>What's new</h2>
+                <h2 tabindex="-1" data-t>About</h2>
+              </div>
+            </div>
+            <div class="wrap">
+              <div class="card setrows">
+                <p class="setrow"><b id="version"></b></p>
+                <label class="swl"
+                  ><b><span data-t>Unreleased builds</span><small data-t>Every change once it's merged, before it's a release. This device only.</small></b
+                  ><input type="checkbox" class="sw" id="unrel"
+                /></label>
+                <p class="msg" id="unrelMsg" role="status"></p>
+                <a class="setrow" href="#settings/tests"><b><span data-t>Test builds</span><small data-t>Try a change before it's merged</small></b><svg class="ic arr" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg></a>
+                <a class="setrow" href="#settings/news"><b><span data-t>Changelog</span><small data-t>What each version changed</small></b><svg class="ic arr" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg></a>
+                <a class="setrow" href="https://github.com/omri-ehud/task-center" target="_blank" rel="noopener"><b><span data-t>Source code</span><small data-t>Free, with no ads, and open for anyone to read</small></b><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 16L17 7M9 7h8v8" /></svg></a>
+              </div>
+            </div>
+          </section>
+          <section class="setp" data-part="tests" hidden>
+            <div class="thead">
+              <div class="wrap">
+                <a class="back" href="#settings/about"><span aria-hidden="true" class="arr">←</span>&nbsp;<span data-t>About</span></a>
+                <h2 tabindex="-1" data-t>Test builds</h2>
+              </div>
+            </div>
+            <div class="wrap">
+              <div class="card">
+                <p class="hint" data-t>A build opens on a copy of your tasks with sync off, so nothing you do there changes your real tasks. Go back, at the top, closes it and drops the copy.</p>
+                <ul class="builds" id="testList"></ul>
+                <p class="msg" id="testMsg" role="status"></p>
+                <div class="eq"><button class="act" type="button" id="testAgain" data-t>Look again</button></div>
+              </div>
+            </div>
+          </section>
+          <section class="setp" data-part="news" hidden>
+            <div class="thead">
+              <div class="wrap">
+                <a class="back" href="#settings/about"><span aria-hidden="true" class="arr">←</span>&nbsp;<span data-t>About</span></a>
+                <h2 tabindex="-1" data-t>Changelog</h2>
               </div>
             </div>
             <div class="wrap">
@@ -509,8 +547,6 @@
                   <div class="eq"><button class="act" type="button" id="newsAgain" data-t>Try again</button></div>
                 </div>
                 <div class="eq"><button class="act" type="button" id="newsMore" hidden data-t>Older versions</button></div>
-                <p class="hint newsfree" id="version"></p>
-                <p class="hint" data-t>Task Center is free, with no ads. Its code is open for anyone to read.</p>
               </div>
             </div>
           </section>
@@ -606,6 +642,7 @@
     <script src="src/guide.js?v=0.17.0"></script>
     <script src="src/hints.js?v=0.17.0"></script>
     <script src="src/news.js?v=0.17.0"></script>
+    <script src="src/builds.js?v=0.17.0"></script>
     <script src="src/history.js?v=0.17.0"></script>
     <script src="src/activity.js?v=0.17.0"></script>
     <script src="src/report.js?v=0.17.0"></script>

@@ -12,10 +12,10 @@
 (function () {
   const KEY = "task-center.news", PAGE = "#settings/news", STEP = 5;
 
-  function startNews({ i18n, motion, store, locale, version }) {
+  function startNews({ i18n, motion, store, builds, locale, version }) {
     const { t, tn } = i18n;
     const { $ } = window.TaskCenter.dom;
-    const { load, between, newer } = window.Keel.changelog;
+    const { load, parse, between, newer } = window.Keel.changelog;
     const HEADS = { Added: () => t("New"), Changed: () => t("Better"), Fixed: () => t("Fixed"), Removed: () => t("Taken out") };
 
     let seen = null;
@@ -31,13 +31,20 @@
 
     const wording = () => fetch("src/lang/news.json?v=" + version).then((r) => (r.ok ? r.json() : {})).catch(() => ({}));
     let got = null;
-    const news = () => (got = got || Promise.all([load("CHANGELOG.md?v=" + version), wording()]).then(([entries, say]) => {
+    const news = () => (got = got || Promise.all([load("CHANGELOG.md?v=" + version), wording(), builds ? builds.notes() : []]).then(([entries, say, notes]) => {
       if (!entries) { got = null; return null; }
-      return between(entries, "0.0.0", version).map((e) => ({
+      return [...waiting(notes), ...between(entries, "0.0.0", version)].map((e) => ({
         ...e,
         sections: e.sections.map((s) => ({ ...s, items: s.items.map((line) => split((say[line] || {})[i18n.lang] || line)) })),
       }));
     }));
+    // What a test build has that no release does, each heading once.
+    function waiting(notes) {
+      const [entry] = parse("## [Unreleased]\n" + notes.join("\n"));
+      if (!entry) return [];
+      const heads = [...new Set(entry.sections.map((s) => s.title))];
+      return [{ ...entry, sections: heads.map((title) => ({ title, items: entry.sections.filter((s) => s.title === title).flatMap((s) => s.items) })) }];
+    }
     function split(line) {
       const at = line.indexOf(": ");
       return at > 0 && at <= 40 ? { title: line.slice(0, at), text: line[at + 2].toLocaleUpperCase() + line.slice(at + 3) } : { title: "", text: line };
@@ -49,7 +56,7 @@
       $("newsName").textContent = t("Updated to {v}", { v: version });
       card.hidden = false;
       news().then((all) => {
-        const lines = (all || []).filter((e, n) => (seen ? newer(e.version, seen) : n === 0)).flatMap((e) => e.sections.flatMap((s) => s.items));
+        const lines = (all || []).filter((e) => e.version !== "Unreleased").filter((e, n) => (seen ? newer(e.version, seen) : n === 0)).flatMap((e) => e.sections.flatMap((s) => s.items));
         const first = lines.find((l) => l.title);
         if (!first) $("newsLine").textContent = t("See what changed");
         else $("newsLine").textContent = lines.length > 1 ? tn(lines.length - 1, "{first}, and {n} more change", "{first}, and {n} more changes", { first: first.title }) : first.title;
@@ -75,10 +82,11 @@
       $("newsMore").hidden = !all || all.length <= shown;
       $("newsList").replaceChildren(...(all || []).slice(0, shown).map((e) => {
         const box = document.createElement("section");
-        const head = addText(box, "h3", t("Version {v}", { v: e.version }));
-        const day = new Date(e.date + "T12:00").toLocaleDateString(locale, { day: "numeric", month: "short" });
+        const fresh = e.version === "Unreleased";
+        const head = addText(box, "h3", fresh ? t("Not released yet") : t("Version {v}", { v: e.version }));
+        const day = fresh ? "" : new Date(e.date + "T12:00").toLocaleDateString(locale, { day: "numeric", month: "short" });
         head.append(" ");
-        addText(head, "small", e.version === version ? t("{day}, the one you have", { day }) : day);
+        addText(head, "small", fresh ? t("In the build you opened") : e.version === version ? t("{day}, the one you have", { day }) : day);
         for (const s of e.sections) {
           addText(box, "h4", (HEADS[s.title] || (() => s.title))());
           const ul = addText(box, "ul", "");

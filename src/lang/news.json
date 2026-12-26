@@ -45,6 +45,10 @@
   "en": "Boards: add your own from the plus on the bar, with a name, an icon and its own settings.",
   "he": "לוחות: מוסיפים לוח משלך בכפתור הפלוס שבסרגל, עם שם, סמל והגדרות משלו."
  },
+ "Changelog, in Settings under About: every version and what it changed, in English and Hebrew. After an update, a card on Today says what's new.": {
+  "en": "Changelog: every version and what it changed, in Settings under About. A card on Today says what's new.",
+  "he": "יומן שינויים: כל הגרסאות ומה השתנה בהן, בהגדרות תחת ״על האפליקציה״. אחרי עדכון, כרטיס בלוח ״היום״ מספר מה חדש."
+ },
  "Download report saves the report as a text file, in place of Copy report. Start over is gone: empty the box and open the page again for a fresh report.": {
   "en": "Download report: it saves a text file, in place of Copy report.",
   "he": "הורדת דיווח: הוא נשמר כקובץ טקסט, במקום העתקה."
@@ -157,6 +161,10 @@
   "en": "Ten more themes: pick one for when your device is light and one for when it's dark, or one for always.",
   "he": "עוד עשר ערכות צבעים: אפשר לבחור אחת למצב בהיר ואחת למצב כהה, או אחת לתמיד."
  },
+ "Test builds and unreleased builds, in the same place: try a change before it's released, on a copy of your tasks with sync off.": {
+  "en": "Test builds: try a change before it's released, on a copy of your tasks with sync off.",
+  "he": "גרסאות בדיקה: מנסים שינוי עוד לפני שיצא, על עותק של המשימות ובלי סנכרון."
+ },
  "The Get started card asks if you want your tasks on your other devices before it shows how to set that up.": {
   "en": "Get started: it asks if you want your tasks on other devices before it shows how.",
   "he": "הצעדים הראשונים: קודם שואלים אם רוצים את המשימות במכשירים נוספים, ורק אז מראים איך."
@@ -193,9 +201,6 @@
  "Types are now called tags, and courses are called categories, except on a courses board.": {
   "en": "New names: types are now tags, and courses are categories, except on a courses board.",
   "he": "שמות חדשים: סוגים נקראים עכשיו תגיות, וקורסים נקראים קטגוריות, חוץ מאשר בלוח קורסים."
- },
- "What's new: after an update, a card on Today says what changed. Settings lists every version, in English and Hebrew.": {
-  "he": "מה חדש: אחרי עדכון, כרטיס בלוח ״היום״ מספר מה השתנה. בהגדרות יש רשימה של כל הגרסאות, בעברית ובאנגלית."
  },
  "While the app reloads, a small \"New data loading…\" shows on the side of the screen.": {
   "he": "בזמן טעינה מחדש מופיע בצד המסך ״נתונים חדשים נטענים…״."

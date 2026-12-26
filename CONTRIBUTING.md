@@ -80,7 +80,7 @@ choose from, and nothing is built until one is picked.
   README; `node tools/note.js fixed "..."` writes it). Only a release
   writes CHANGELOG.md.
 - Each line of the note also goes in `src/lang/news.json`, the words of the
-  app's What's new, with its Hebrew as `he` and, where the line is long, a
+  app's Changelog, with its Hebrew as `he` and, where the line is long, a
   shorter `en` ("Title: one sentence"). `test/news.test.js` fails without it.
   Keep the file's order, so two branches rarely touch the same place.
 - A "no" becomes an entry in DROPPED.md with the reason.
@@ -107,6 +107,9 @@ choose from, and nothing is built until one is picked.
   offers them. Hidden, not private: the repo is public. They keep the last
   release's version, so they install over it and the next release
   installs over them.
+- A pull request labelled `test build` is listed in the app under Settings,
+  About, Test builds, and opens there in the browser. Add it when a change is
+  ready for Omri to try. It must be a branch of this repo.
 - A pull request labelled `test` (or `test-android`, `test-ios`,
   `test-desktop`, `test-linux`) gets a test build on the pre-release
   `test-<branch>`; the label coming off or the PR closing removes it.
