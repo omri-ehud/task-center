@@ -4,6 +4,7 @@ Keel.i18n.strings("he", {
   "Tasks are kept on this device only": "המשימות נשמרות רק במכשיר הזה",
   "A new version is ready.": "יש גרסה חדשה.",
   "Reload": "טעינה מחדש",
+  "New data loading…": "נתונים חדשים נטענים…",
   "Syncing…": "מסנכרנים…",
   "Synced across your devices": "מסונכרן בין המכשירים",
   "Offline, so changes are saved here and sync later": "אין חיבור, השינויים נשמרים כאן ויסונכרנו אחר כך",

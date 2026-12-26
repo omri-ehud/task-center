@@ -39,10 +39,15 @@ importScripts("src/keel/sw-preview.js");
 const PREVIEW = "TaskCenter".toLowerCase() + "-preview";
 const preview = self.KeelPreview.create(PREVIEW);
 
+const NOTE_MS = 60;
 self.addEventListener("fetch", (e) => {
   const url = new URL(e.request.url);
   if (e.request.method !== "GET" || url.origin !== self.location.origin) return;
-  e.respondWith(preview.respond(e, fromRelease));
+  const page = preview.respond(e, fromRelease);
+  // The answer comes from the cache so fast that a slow computer never got
+  // to show "New data loading…" (app.js) before the old page froze.
+  const noted = e.request.isReloadNavigation ? new Promise((done) => setTimeout(done, NOTE_MS)) : null;
+  e.respondWith(noted ? noted.then(() => page) : page);
 });
 
 function fromRelease(e) {
