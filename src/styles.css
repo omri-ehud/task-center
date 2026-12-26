@@ -1435,13 +1435,9 @@ button.tbtn {
 [data-tab="week"] #courses,
 [data-tab="find"] #courses,
 [data-tab="find"] #people,
-[data-tab="today"] .srt label,
-[data-tab="week"] .srt label,
 [data-tab="boards"] .srt label {
   display: none;
 }
-[data-tab="today"] #sortDef,
-[data-tab="week"] #sortDef,
 [data-tab="boards"] #sortDef {
   display: none;
 }
@@ -1500,8 +1496,6 @@ button.tbtn {
     display: inline-block;
     min-height: 44px;
   }
-  [data-tab="today"] #filt,
-  [data-tab="week"] #filt,
   [data-tab="boards"] #filt,
   [data-tab="find"] #filt {
     display: none;

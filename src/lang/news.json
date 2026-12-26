@@ -1,4 +1,11 @@
 {
+ "Today and Week have the filter row too: sorting orders the tasks inside each section or day, and Week can hide the ones you can't do yet.": {
+  "en": "Sort tasks on Today and Week, and hide the ones you can't do yet on Week.",
+  "he": "אפשר למיין משימות גם בהיום ובשבוע, ובשבוע גם להסתיר את מה שעוד אי אפשר לעשות."
+ },
+ "Add task on Today starts with today's date.": {
+  "he": "הוספת משימה מתוך היום מתחילה עם התאריך של היום."
+ },
  "In the Settings window, a page inside a part, such as the Changelog, Credits or Your privacy, has an arrow at the top that goes back to where you opened it. The browser's Back does the same.": {
   "en": "Back arrow: pages in Settings, like Changelog and Credits, take you back to where you opened them.",
   "he": "חץ חזרה: מדפים בהגדרות, כמו יומן השינויים והקרדיטים, חוזרים למקום שממנו נפתחו."

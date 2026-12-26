@@ -4,6 +4,14 @@ Every release of Task Center, newest first, in words a person using it would
 use. Written only by `node tools/release.js x.y.z`, from the notes in
 `changes/`.
 
+## [0.36.0] - 2026-12-26
+
+### Added
+- Today and Week have the filter row too: sorting orders the tasks inside each section or day, and Week can hide the ones you can't do yet.
+
+### Changed
+- Add task on Today starts with today's date.
+
 ## [0.35.0] - 2026-12-26
 
 ### Added
