@@ -91,6 +91,7 @@
         .filter((k) => (all ? tabOn(k) : !tabHidden(k)))
         .map((k) => ({ key: k, name: tabName(k), was: TABS[k], hidden: tabHidden(k) }));
     const tabOf = (i) => (i.tab === "other" || i.tab === "idleon" ? i.tab : "university");
+    const EXAMTAB = "university"; // where exams show, and where a new one goes
     const isMisc = (i) => tabOf(i) === "university" && i.category === "misc" && !STUDY[i.type]; // a lecture never shows under Misc
     const SRC = {
       page: [i18n.t("added by you"), "chat"],
@@ -478,7 +479,7 @@
           )
           .join("");
       }
-      const withExams = tab === "university" && !find && sA === "date",
+      const withExams = tab === EXAMTAB && !find && sA === "date",
         exams = withExams ? vis.filter(isExam) : [];
       $("list").innerHTML =
         ((find
@@ -1225,7 +1226,7 @@ ${k === "weekly" ? edF("scope", i18n.t("Apply changes to"), edS("scope", "week",
         start = vals(
           {
             type,
-            tab: exam ? "university" : tab === "today" ? "other" : tab,
+            tab: exam ? EXAMTAB : tab === "today" ? "other" : tab,
             category: !exam && tab === "university" ? "misc" : undefined,
           },
           kind,
