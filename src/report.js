@@ -1,8 +1,8 @@
 // The "Reporting and Debugging" page (#report, opened from Settings), on
 // window.TaskCenter.startReport. It writes what the app knows about a
 // problem into one box: the version, the device, the errors keel's
-// errlog.js kept and, unless its box is unticked, activity.js's log. Nothing leaves the device until the person copies it or
-// posts it, and they can change every word of it first.
+// errlog.js kept and, unless its box is unticked, activity.js's log. Nothing leaves the device until the person downloads it
+// or posts it, and they can change every word of it first.
 (function () {
   const ISSUES = "https://github.com/omri-ehud/task-center/issues/new";
   const MAX = 6000; // GitHub refuses an address much longer than this
@@ -29,7 +29,7 @@
 
   function startReport({ i18n, store, sync, activity, version }) {
     const { t } = i18n;
-    const { $, say } = window.TaskCenter.dom, { withActivity } = window.TaskCenter;
+    const { $, say, download } = window.TaskCenter.dom, { withActivity } = window.TaskCenter;
     const { errlog, platform } = window.Keel;
     let touched = false;
     const logged = (text) => withActivity(text, $("repLog").checked ? activity.asText() : "");
@@ -57,21 +57,17 @@
       const text = await compose();
       if (!touched) $("repText").value = text;
     }
-    $("repText").addEventListener("input", () => { touched = true; });
+    // What was typed stays until the app is opened again, or the box is emptied.
+    $("repText").addEventListener("input", () => { touched = !!$("repText").value.trim(); });
     $("repLog").addEventListener("change", () => { $("repText").value = logged($("repText").value); });
-    $("repCopy").addEventListener("click", async () => {
-      try { await navigator.clipboard.writeText($("repText").value); say("repMsg", t("Copied")); }
-      catch (e) { $("repText").select(); say("repMsg", t("Copy the selected text")); }
+    $("repSave").addEventListener("click", () => {
+      download("task-center-report-" + new Date().toLocaleDateString("en-CA") + ".txt", "text/plain", $("repText").value);
+      say("repMsg", t("Report downloaded"));
     });
     $("repPost").addEventListener("click", () => {
       const { url, cut } = issueUrl($("repText").value);
       window.open(url, "_blank", "noopener");
-      say("repMsg", cut ? t("The report is too long for GitHub's page, so its end was left out. Copy it to send all of it.") : "");
-    });
-    $("repReset").addEventListener("click", async () => {
-      $("repText").value = await compose();
-      touched = false;
-      say("repMsg", t("Report written again"));
+      say("repMsg", cut ? t("The report is too long for GitHub's page, so its end was left out. Download it to send all of it.") : "");
     });
     window.addEventListener("hashchange", openReport);
     openReport();

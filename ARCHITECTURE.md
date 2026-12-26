@@ -12,16 +12,17 @@ icon.svg             the app icon
 sw.js                the web copy's service worker: offline, test builds (keel's sw-preview.js)
 src/start.js         in the head, before the first paint: the theme, the language and its words
 src/app.js           starts everything; APP_VERSION, updates, asking the browser to keep the data
-src/dom.js           two helpers every page uses
+src/dom.js           the helpers the pages share
 src/merge.js         three-way merge of two devices' tasks
 src/store.js         the tasks on this device (localStorage)
 src/sync.js          this device and the private repo kept the same
 src/repeat.js        a repeating task's next date
-src/week.js          the Week tab: seven days, a list of every day, or a month
+src/week.js          the Week view: seven days, a list of every day, or a month
 src/quickadd.js      finds the day and time in a typed line, English or Hebrew
 src/templates.js     task templates: their icons, tiles, chips and suggestions
+src/boards.js        which boards there are, their settings window, list and tiles
 src/tasks.js         the lists, exam pages, tracker, and the add and edit form
-src/settings.js      sync setup a page at a time, tabs, looks, backup
+src/settings.js      sync setup a page at a time, boards, features, looks, backup
 src/history.js       the Earlier versions page: what each sync changed, and putting it back
 src/activity.js      what the app did in the last three days, for that report; never a task's words
 src/report.js        the Reporting and Debugging page: this device's errors in a box to copy or post
@@ -85,10 +86,23 @@ exactly the head it read. If another device got there first, it starts
 over. It runs 2 s after an edit, when the app comes back into view, and
 once a minute while it's open.
 
-The person's own choices are in `meta/prefs`: `tabs` (names, which show)
+The person's own choices are in `meta/prefs`: `tabs` (the boards)
 and `features` (`{ idleon: false }` is off). tasks.js keeps every stored
 task in `stored` and draws only `items`, the ones whose feature is on, so
 a switch hides tasks and never changes them.
+
+A task's board is its `tab`. `university`, `idleon` and `other` are built in,
+because the Claude skills write to them; one a person adds has a key that
+starts with b. `meta/prefs.tabs` keeps only what differs from the built-in
+ones: `name`, `icon`, `courses` (it has exams and lectures), `hidden` (not in
+the bar), `away` (not in Today and Week), `made`, `removed`. A removed
+built-in board comes back when a task turns up in it, and a task whose board
+was removed on another device shows on Other tasks. `today` and `week` are
+views, not boards, so no task has them as its `tab`.
+
+A task turned into an exam has `was`, the fields to go back to. On a Moodle
+task the exam's `type`, `sittings` and `was` are all in its `mine`, so
+Moodle's own deadline stays. Its sittings stay when it's turned back.
 
 A repeating task has `repeat` (daily, weekly, 2weeks, monthly, yearly)
 and a `due`. Ticking it writes no tick: it moves `due` to the next date,
@@ -123,7 +137,9 @@ typed on the tracker) aren't listed.
 sw.js serves the files it stored, so opening the app after a release still
 runs the old one while the new files are fetched. When the new service
 worker takes over, `watchVersion` in app.js shows the update bar with
-Reload. It follows `CACHE` in sw.js, which only a release changes, so a
+Reload, or loads the page again by itself if it was opened under 15 seconds
+ago and nothing was touched. An open app looks for a release every five
+minutes while it's on screen, and on coming back to it. It follows `CACHE` in sw.js, which only a release changes, so a
 merge without a version bump isn't announced.
 
 ## Trade-offs

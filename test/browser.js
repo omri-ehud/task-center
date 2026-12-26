@@ -36,12 +36,12 @@ const SAMPLE = fs.readFileSync(path.join(__dirname, "fixtures", "sample-tasks.js
 function watchControls() {
   const name = (el) => {
     if (el.closest("#update")) return null;
-    for (const k of ["ea", "s", "sf", "k", "restore", "q", "wk", "wl", "setup"]) if (el.dataset[k]) return k + "=" + el.dataset[k];
+    for (const k of ["ea", "s", "sf", "k", "restore", "q", "wk", "wl", "setup", "bd", "bp"]) if (el.dataset[k]) return k + "=" + el.dataset[k];
     for (const k of ["ask", "do", "cancel"]) if (el.dataset[k]) return k + "=" + el.dataset[k].split(":")[0];
-    for (const k of ["ed", "p", "id", "pe", "score", "tab", "unskip", "rmprep", "undo", "before", "feature", "subs", "sub", "day", "ic", "tpl", "tpled", "tplnew", "tplmode"]) if (el.dataset[k] !== undefined) return k;
+    for (const k of ["ed", "p", "id", "pe", "score", "tab", "unskip", "rmprep", "undo", "before", "feature", "subs", "sub", "day", "ic", "tpl", "tpled", "tplnew", "tplmode", "board"]) if (el.dataset[k] !== undefined) return k;
     if (el.id) return "#" + el.id;
-    if (el.closest(".tabpref")) return "tabpref " + el.type;
     if (el.closest(".edf") && el.type === "submit") return "save task";
+    if (el.closest("#boardBox") && el.type === "submit") return "save board";
     if (el.closest("form")) return "submit " + el.closest("form").id;
     return el.outerHTML.slice(0, 80);
   };
@@ -375,9 +375,10 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch }) {
     await until("all gone", async () => !(await item("a3")).mine);
     await page.click("#addTask");
     await add("First step");
-    await page.selectOption("#ed-type", "exam");
+    await page.selectOption("#ed-place", "misc");
+    await page.click("#ed-exam");
     assert.strictEqual(await page.locator("[data-sf]").count(), 0);
-    await page.selectOption("#ed-type", "task");
+    await page.click("#ed-exam");
     assert.strictEqual(await page.inputValue("[data-sf=title]"), "First step");
     await page.fill("#ed-title", "A task with a step");
     await save();
@@ -629,9 +630,9 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch }) {
     await page.click("#addTask");
     await page.fill("#ed-title", "Chemistry");
     await page.fill("#ed-date", "2027-02-01");
-    await page.selectOption("#ed-type", "exam");
+    await page.click("#ed-exam");
     assert.deepStrictEqual([await page.inputValue("#ed-title"), await page.inputValue(".esit [data-s=date]")], ["Chemistry", "2027-02-01"]);
-    await page.selectOption("#ed-type", "task");
+    await page.click("#ed-exam");
     assert.strictEqual(await page.inputValue("#ed-date"), "2027-02-01");
     await page.click("[data-ea=cancel]");
     await until("the form gone", async () => !(await page.locator(".edf").count()));
@@ -693,13 +694,126 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch }) {
     await page.click("[data-do=untick-all]");
     await until("no ticks", async () => !Object.keys((await data()).ticks).length);
   });
-  it("renames and hides tabs, and changes the theme", async () => {
+  it("turns a task into an exam and back, for a Moodle task and one of the person's own", async () => {
+    await at("");
+    await tab("university");
+    const was = await item("a3");
+    await page.click("[data-ed=a3]");
+    await page.click("#ed-exam");
+    await until("an exam", async () => ((await item("a3")).mine || {}).type === "exam" && (await page.isChecked("#ed-exam")));
+    const x = await item("a3");
+    assert.deepStrictEqual([x.type, x.due, x.mine.sittings[0].date], [was.type, was.due, (was.mine || {}).due || was.due]);
+    assert.ok(await page.locator(".excard[href='#exam/a3']").count());
+    await page.fill(".esit [data-s=room]", "Hall 2");
+    await page.click("#ed-exam");
+    await until("a task again", async () => !(await item("a3")).mine.type && !(await page.isChecked("#ed-exam")));
+    assert.strictEqual((await item("a3")).mine.sittings[0].room, "Hall 2");
+    assert.strictEqual((await item("a3")).due, was.due);
+    await page.click("[data-ea=cancel]");
+    await until("the form gone", async () => !(await page.locator(".edf").count()));
+    await page.click("#addTask");
+    await page.fill("#ed-title", "Essay on Rome");
+    await page.fill("#ed-date", "2027-01-20");
+    await save();
+    await until("the essay", () => itemNamed("Essay on Rome"));
+    const [id, essay] = await itemNamed("Essay on Rome");
+    await page.click(`[data-ed=${id}]`);
+    await page.click("#ed-exam");
+    await until("an exam", async () => (await item(id)).type === "exam");
+    assert.strictEqual((await item(id)).course, "Essay on Rome");
+    await page.click("#undoBtn");
+    await until("undone", async () => (await item(id)).type === "task");
+    assert.deepStrictEqual(await item(id), essay);
+  });
+  it("adds, sets up and removes boards", async () => {
+    const boards = async () => ((await data()).meta.prefs || {}).tabs || {};
+    const named = async (n) => Object.entries(await boards()).find(([, b]) => b.name === n);
+    const wait = (what, ok) => until(what, ok);
+    await page.click(".addb");
+    await page.click("#boardBox [type=submit]");
+    assert.ok(await text("#bd-err"));
+    await page.click("[data-bd=close]");
+    await page.click(".addb");
+    await page.fill("#bd-name", "Evening class");
+    await page.click("#boardBox [data-ic=music]");
+    await page.click("#bd-courses");
+    await page.click("#boardBox [type=submit]");
+    await wait("the board", () => named("Evening class"));
+    const [key, made] = await named("Evening class");
+    assert.deepStrictEqual([made.icon, made.courses, made.made], ["music", true, true]);
+    await wait("it opens", () => page.locator(`.tab[data-tab=${key}][aria-selected=true]`).count());
+    // An exam can go to either courses board, and a task added here starts here.
+    await page.click("#addExam");
+    assert.strictEqual(await page.inputValue("#ed-place"), key);
+    await page.fill("#ed-title", "Grade 5 piano");
+    await page.fill(".esit [data-s=date]", "2027-03-01");
+    await save();
+    await wait("the exam", () => itemNamed("Grade 5 piano"));
+    await wait("the form gone", async () => !(await page.locator(".edf").count()));
+    await page.click("#addTask");
+    await page.fill("#ed-title", "Practise scales");
+    await page.fill("#ed-date", "2026-12-29");
+    await save();
+    await wait("the task", () => itemNamed("Practise scales"));
+    const [tid, t] = await itemNamed("Practise scales");
+    assert.strictEqual(t.tab, key);
+    await tab("today");
+    assert.ok(await page.locator(`#list [data-id=${tid}]`).count());
+    // Left out of Today and Week.
+    await tab(key);
+    await page.click("#boardSet");
+    await page.click("#bd-in");
+    await page.click("#boardBox [type=submit]");
+    await wait("saved", async () => (await named("Evening class"))[1].away);
+    await tab("today");
+    assert.strictEqual(await page.locator(`#list [data-id=${tid}]`).count(), 0);
+    // Removing it moves its tasks or deletes them, and either can be undone.
+    const before = await data();
+    const remove = async () => { await tab(key); await page.click("#boardSet"); await page.click("[data-bd=ask]"); };
+    const undo = async () => { await page.click("#undoBtn"); await wait("undone", async () => JSON.stringify((await data()).items[tid]) === JSON.stringify(before.items[tid]) && !!(await named("Evening class"))); };
+    await remove();
+    await page.click("[data-bd=back]");
+    await page.click("[data-bd=ask]");
+    await page.selectOption("#bd-to", "other");
+    await page.click("[data-bd=move]");
+    await wait("moved", async () => (await item(tid)).tab === "other" && !(await named("Evening class")));
+    await undo();
+    await remove();
+    await page.click("[data-bd=drop]");
+    await wait("deleted", async () => !(await item(tid)) && (await data()).skipped[tid]);
+    await undo();
+    assert.deepStrictEqual((await data()).items, before.items);
+    assert.deepStrictEqual((await data()).skipped, before.skipped);
+  });
+  it("suggests one page for five boards, opens a board from its tile, and renames and hides from Settings", async () => {
+    await page.click(".addb");
+    await page.fill("#bd-name", "Health");
+    await page.click("#boardBox [type=submit]");
+    await until("the tip", () => page.isVisible("[data-bp=yes]"));
+    await page.click("[data-bp=no]");
+    await until("no tip", async () => !(await page.locator(".btip").count()));
+    await page.evaluate(() => { const d = JSON.parse(localStorage["task-center.data"]); delete d.meta.prefs.features.boardpage; localStorage["task-center.data"] = JSON.stringify(d); });
+    await page.reload();
+    await page.click("[data-bp=yes]");
+    await until("the tiles", async () => (await page.locator(".btile").count()) === 6);
+    assert.strictEqual(await page.locator("#tabs button").count(), 3);
+    await page.click(".btile[data-tab=other]");
+    await until("the board", () => page.isVisible("#boardSet"));
+    await page.click(".toboards");
     await at("#settings");
-    const row = page.locator(".tabpref").nth(3);
-    await row.locator("input[type=text]").fill("Home");
-    await row.locator("input[type=text]").blur();
-    await page.locator(".tabpref").nth(2).locator("input[type=checkbox]").uncheck();
-    await until("the tabs", async () => (await page.locator("#tabs .tab").count()) === 4 && /Home/.test(await page.locator("#tabs").textContent()));
+    await page.click("[data-feature=boardpage]");
+    await page.click("#boardList [data-board=other]");
+    await page.fill("#bd-name", "Home");
+    await page.click("#boardBox [type=submit]");
+    await until("closed", async () => !(await page.isVisible("#boardBox")));
+    await page.click("#boardList [data-board=idleon]");
+    await page.click("#bd-show");
+    await page.click("#boardBox [type=submit]");
+    await until("the bar", async () => !(await page.locator("#tabs [data-tab=idleon]").count()) && /Home/.test(await page.locator("#tabs").textContent()));
+    await page.click("#boardList [data-board=idleon]");
+    await page.click("#bd-show");
+    await page.click("#boardBox [type=submit]");
+    await until("back", async () => page.locator("#tabs [data-tab=idleon]").count());
     await page.selectOption("#setTheme", scheme === "dark" ? "light" : "dark");
     assert.strictEqual(await page.evaluate(() => document.documentElement.dataset.theme), scheme === "dark" ? "light" : "dark");
     await page.selectOption("#setTheme", "");
@@ -737,15 +851,16 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch }) {
     assert.strictEqual(await page.locator("#list .row").count(), 0);
     await page.fill("#find", "");
     await page.click("#addTask");
-    assert.deepStrictEqual(await page.locator("#ed-place option").evaluateAll((o) => o.map((x) => x.value)), ["other"]);
-    assert.strictEqual(await page.locator("#ed-type option[value=exam]").count(), 0);
+    const places = await page.locator("#ed-place option").evaluateAll((o) => o.map((x) => x.value));
+    assert.ok(places.includes("other") && !["university", "misc", "idleon"].some((k) => places.includes(k)), String(places));
+    assert.strictEqual(await page.isVisible("#ed-exam"), false);
     await page.click("[data-ea=cancel]");
     await at("#tracker");
     assert.ok(!(await page.isVisible("#tracker")));
     await at("#settings");
     for (const k of ["idleon", "courses", "tracker"]) await flip(k);
     for (const k of ["exams", "lectures", "repeat", "subbar", "subtasks"]) { await flip(k); await flip(k); }
-    await until("all back on", async () => Object.entries((await data()).meta.prefs.features).every(([k, on]) => on || ["tplbar", "tpltype"].includes(k)));
+    await until("all back on", async () => Object.entries((await data()).meta.prefs.features).every(([k, on]) => on || ["tplbar", "tpltype", "boardpage"].includes(k)));
     assert.deepStrictEqual((await data()).items, before);
   });
   it("says why it can't connect: no token, a refused one, no network, a wrong or public repo", async () => {
@@ -1013,7 +1128,7 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch }) {
     await page.click("#ghNow");
     await until("synced", async () => / ok/.test(await mode()));
   });
-  it("writes a problem report that can be edited, copied and posted, with no token in it", async () => {
+  it("writes a problem report that can be edited, downloaded and posted, with no token in it", async () => {
     await page.evaluate((k) => window.Keel.errlog.note("test", "It broke with " + k), TOKEN);
     await page.click("a[href='#report']");
     const box = () => page.inputValue("#repText");
@@ -1032,17 +1147,19 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch }) {
     assert.ok(!/Activity|opened the app/.test(await box()) && /הכפתור/.test(await box()) && /It broke/.test(await box()));
     await page.check("#repLog");
     assert.match(await box(), /הכפתור[\s\S]*It broke[\s\S]*opened the app/);
-    await page.click("#repCopy");
-    await until("copied", () => text("#repMsg"));
-    assert.strictEqual(await page.evaluate(() => navigator.clipboard.readText()), await box());
+    const [file] = await Promise.all([page.waitForEvent("download"), page.click("#repSave")]);
+    assert.match(file.suggestedFilename(), /^task-center-report-\d{4}-\d\d-\d\d\.txt$/);
+    assert.strictEqual(fs.readFileSync(await file.path(), "utf8"), await box());
     await page.evaluate(() => { window.open = (url) => { window.opened = url; }; });
     await page.click("#repPost");
     const url = new URL(await page.evaluate(() => window.opened));
     assert.strictEqual(url.origin + url.pathname, "https://github.com/omri-ehud/task-center/issues/new");
     assert.strictEqual(url.searchParams.get("title"), "הכפתור לא עובד");
     assert.match(url.searchParams.get("body"), /```\nTask Center [\s\S]*It broke/);
-    await page.click("#repReset");
-    await until("written again", async () => !/הכפתור/.test(await box()));
+    await page.fill("#repText", "");
+    await at("#settings");
+    await at("#report");
+    await until("an emptied report written again", async () => /What happened: \n[\s\S]*It broke/.test(await box()));
     await page.click("#report .back");
     await until("Settings again", () => page.isVisible("#settings"));
   });
@@ -1087,9 +1204,10 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch }) {
 // A release lands while the app is in use. The server says to keep files for
 // ten minutes, as GitHub Pages does, and turns the service worker on, which
 // the app does only over https.
-async function release(browser) {
-  let version = "1.0.0";
-  const server = http.createServer((q, r) => {
+async function newRelease(browser) {
+  let version = "1.0.0", hold = null, release = null;
+  const server = http.createServer(async (q, r) => {
+    if (hold && q.url.startsWith("/sw.js")) await hold;
     const f = path.join(ROOT, decodeURIComponent(q.url.split("?")[0]).replace(/\/$/, "/index.html"));
     fs.readFile(f, (e, body) => {
       r.writeHead(e ? 404 : 200, { "content-type": TYPES[path.extname(f)] || "text/plain", "cache-control": "max-age=600" });
@@ -1109,16 +1227,20 @@ async function release(browser) {
     catch (e) { bad++; console.log("  FAIL - release: " + what + "\n    " + String(e.message).split("\n").slice(0, 4).join("\n    ")); }
   };
   const shown = (v) => page.waitForFunction((x) => { const el = document.getElementById("version"); return el && el.textContent.includes(x); }, v);
+  // The app's own clock, moved on so its timers fire.
+  const later = (minutes) => page.clock.fastForward(minutes * 60000);
+  const url = "http://127.0.0.1:" + server.address().port + "/";
+  await page.clock.install();
   await check("the first visit says nothing about a new version", async () => {
-    await page.goto("http://127.0.0.1:" + server.address().port + "/");
+    await page.goto(url);
     await page.waitForFunction(() => navigator.serviceWorker.controller);
     await shown("1.0.0");
     assert.ok(await page.isHidden("#update"));
     await page.click("#wStart");
   });
-  await check("opening the app after a release offers it, and Reload brings it", async () => {
+  await check("a release that comes while the app stays open is offered, and Reload brings it", async () => {
     version = "1.1.0";
-    await page.reload();
+    await later(6);
     await page.waitForSelector("#update:not([hidden])");
     await shown("1.0.0");
     if (process.env.PICTURES) await page.screenshot({ path: path.join(process.env.PICTURES, "release.png") });
@@ -1146,17 +1268,47 @@ async function release(browser) {
     }
     await cdp.send("Emulation.setCPUThrottlingRate", { rate: 1 });
   });
-  await check("an app left open finds it on coming back, and Not now closes the bar", async () => {
+  await check("coming back to the app finds a release, and Not now closes the bar", async () => {
     version = "1.2.0";
-    await page.evaluate(() => {
-      const later = Date.now() + 2 * 3600000;
-      Date.now = () => later;
-      document.dispatchEvent(new Event("visibilitychange"));
-    });
+    await page.click("#addTask");
+    await page.click("[data-ea=cancel]");
+    await page.evaluate(() => { const now = Date.now() + 2 * 60000; Date.now = () => now; window.dispatchEvent(new Event("focus")); });
     await page.click("#updateClose");
     assert.ok(await page.isHidden("#update"));
     await page.reload();
     await shown("1.2.0");
+  });
+  await check("opening the app after a release brings it by itself when nothing was touched", async () => {
+    version = "1.3.0";
+    await page.reload();
+    await shown("1.3.0");
+    assert.ok(await page.isHidden("#update"));
+  });
+  await check("a page in use isn't loaded again by itself", async () => {
+    version = "1.4.0";
+    hold = new Promise((go) => { release = go; });
+    await page.reload();
+    await shown("1.3.0");
+    await page.click("#addTask");
+    await page.fill("#ed-title", "Half written");
+    release();
+    await page.waitForFunction(() => !document.getElementById("update").hidden);
+    assert.strictEqual(await page.inputValue("#ed-title"), "Half written");
+    await shown("1.3.0");
+    hold = null;
+  });
+  await check("the add form opened from the icon's shortcut stays open", async () => {
+    await page.reload();
+    await shown("1.4.0");
+    version = "1.5.0";
+    hold = new Promise((go) => { release = go; });
+    await page.goto("about:blank");
+    await page.goto(url + "#add");
+    await page.waitForSelector(".edf");
+    release();
+    await page.waitForFunction(() => !document.getElementById("update").hidden);
+    assert.ok(await page.isVisible(".edf"));
+    await shown("1.4.0");
   });
   await context.close();
   server.close();
@@ -1271,7 +1423,7 @@ async function reload(browser, base) {
   const bad = await Promise.all([
     wanted("computer") && tour(browser, base, { name: "computer", viewport: { width: 1280, height: 860 }, lang: "", scheme: "dark" }),
     wanted("phone") && tour(browser, base, { name: "phone", viewport: { width: 390, height: 844 }, lang: "he", scheme: "light", touch: true }),
-    wanted("release") && release(browser),
+    wanted("release") && newRelease(browser),
     wanted("reload") && reload(browser, base),
   ]);
   await browser.close();

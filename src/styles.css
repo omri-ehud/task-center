@@ -1213,15 +1213,19 @@ button.tbtn {
 [data-tab="today"] #types,
 [data-tab="today"] #courses,
 [data-tab="week"] #types,
+[data-tab="boards"] #types,
+[data-tab="boards"] #courses,
 [data-tab="find"] #types,
 [data-tab="week"] #courses,
 [data-tab="find"] #courses,
 [data-tab="today"] .srt label,
-[data-tab="week"] .srt label {
+[data-tab="week"] .srt label,
+[data-tab="boards"] .srt label {
   display: none;
 }
 [data-tab="today"] #sortDef,
-[data-tab="week"] #sortDef {
+[data-tab="week"] #sortDef,
+[data-tab="boards"] #sortDef {
   display: none;
 }
 #filt {
@@ -1270,6 +1274,7 @@ button.tbtn {
   }
   [data-tab="today"] #filt,
   [data-tab="week"] #filt,
+  [data-tab="boards"] #filt,
   [data-tab="find"] #filt {
     display: none;
   }
@@ -1511,8 +1516,9 @@ a.act {
 }
 .stack input,
 .stack select,
+#boardBox input[type="text"],
+#boardBox select,
 .stack textarea,
-.tabpref input[type="text"],
 #shareLink {
   font: inherit;
   font-size: 16px;
@@ -1661,14 +1667,14 @@ a.act {
   flex: 1 1 180px;
   width: auto;
 }
-.tabpref {
+.pref {
   display: grid;
   min-height: 44px;
   grid-template-columns: 44px minmax(0, 1fr);
   align-items: center;
   padding: 4px 0;
 }
-.tabpref input[type="checkbox"] {
+.pref input {
   width: 24px;
   height: 24px;
   margin: 0;
@@ -2320,5 +2326,250 @@ body:not([data-tab="today"]) .start {
     overflow: hidden;
     white-space: nowrap;
     text-overflow: ellipsis;
+  }
+}
+
+/* Boards: the plus and the many on the bar, the window, Settings' list and the page of tiles */
+.tabs {
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.tab,
+.addb {
+  flex: none;
+}
+.addb {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 44px;
+  padding: 6px 16px;
+  border: 1px dashed var(--field);
+  border-radius: 999px;
+  background: none;
+  color: var(--mut);
+  font-size: 15px;
+  font-weight: 600;
+}
+.addb .ti {
+  display: inline-flex;
+  font-size: 18px;
+}
+button.tbtn {
+  background: none;
+  font-family: inherit;
+  cursor: pointer;
+}
+.stats:empty {
+  display: none;
+}
+.swl {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 48px;
+  padding: 8px 0;
+  cursor: pointer;
+}
+.swl[hidden] {
+  display: none;
+}
+.swl b {
+  display: block;
+  font-size: 15px;
+  color: var(--ink);
+}
+.swl small {
+  color: var(--mut);
+  font-size: 13px;
+}
+input.sw {
+  appearance: none;
+  position: relative;
+  flex: none;
+  width: 50px;
+  height: 30px;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 15px;
+  background: var(--field);
+  cursor: pointer;
+}
+input.sw::after {
+  content: "";
+  position: absolute;
+  inset-block-start: 3px;
+  inset-inline-start: 3px;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: #ffffff;
+}
+input.sw:checked {
+  background: var(--ok);
+}
+input.sw:checked::after {
+  inset-inline-start: 23px;
+}
+#boardBox {
+  width: min(480px, 100% - 32px);
+  max-height: 90dvh;
+  overflow: auto;
+  padding: 22px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--bg);
+  color: var(--ink);
+}
+#boardBox::backdrop {
+  background: #001e1999;
+}
+#hdr .wrap {
+  display: flow-root;
+}
+#boardBox h2 {
+  outline: 0;
+  margin-bottom: 14px;
+}
+#boardBox .ef {
+  margin-bottom: 12px;
+}
+#boardBox .eq {
+  margin-top: 14px;
+}
+.bico {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: var(--lime);
+  color: #00463c;
+  font-size: 19px;
+}
+.brow {
+  display: grid;
+  grid-template-columns: 36px minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: center;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line);
+}
+.brow b,
+.brow small {
+  display: block;
+}
+.brow small {
+  color: var(--mut);
+  font-size: 13px;
+}
+#boardList > .act {
+  margin-top: 14px;
+}
+.btiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 12px;
+  margin-top: 16px;
+}
+.btile {
+  display: grid;
+  justify-items: start;
+  align-content: start;
+  gap: 6px;
+  min-height: 128px;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--card);
+  color: var(--ink);
+  text-align: start;
+}
+.btile b {
+  font: 700 18px/1.2 "Inter Tight", sans-serif;
+  overflow-wrap: anywhere;
+}
+.btile small {
+  color: var(--mut);
+  font-size: 14px;
+}
+.btile em {
+  color: var(--late);
+  font-style: normal;
+  font-weight: 600;
+}
+.btile.new {
+  border: 1px dashed var(--field);
+  background: none;
+}
+.btip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 20px;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 16px;
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: var(--card);
+  border: 1px solid var(--line);
+}
+.btip p {
+  margin: 2px 0 0;
+  color: var(--mut);
+  font-size: 14px;
+  max-width: 60ch;
+}
+.btip .act,
+.toboards {
+  min-height: 44px;
+}
+.toboards {
+  margin-top: 14px;
+}
+@media (max-width: 700px) {
+  .tab,
+  .tab[aria-selected="true"],
+  .addb {
+    flex: 1 0 auto;
+    min-width: 56px;
+  }
+  .tn {
+    max-width: 96px;
+    padding: 0 3px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .addb {
+    flex-direction: column;
+    justify-content: center;
+    gap: 3px;
+    min-height: 54px;
+    padding: 0;
+    border: 0;
+    font-size: 12px;
+  }
+  .addb .ti {
+    width: 50px;
+    height: 28px;
+    border: 1px dashed var(--field);
+    border-radius: 14px;
+    align-items: center;
+    justify-content: center;
+  }
+  /* The board's button takes the tracker's place, which is still on Today. */
+  #boardSet:not([hidden]) + #openTracker {
+    display: none;
+  }
+  #boardBox {
+    width: 100%;
+    max-width: none;
+    margin: auto 0 0;
+    border: 0;
+    border-radius: 18px 18px 0 0;
+    padding-bottom: calc(22px + env(safe-area-inset-bottom, 0px));
   }
 }
