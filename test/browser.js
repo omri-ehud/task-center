@@ -954,20 +954,8 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
     await until("removed", async () => !(await item(id)));
     await until("the main page", () => page.isVisible("#list"));
   });
-  it("uses the tracker: exam dates, removing, un-skipping and unticking", async () => {
+  it("uses the tracker: removing, un-skipping and unticking", async () => {
     await at("#tracker");
-    await page.selectOption("#exCourse", { index: 1 });
-    await page.selectOption("#exWhich", { index: 1 });
-    await page.fill("#exDate", "2027-02-20");
-    await page.fill("#exTime", "09:30");
-    await page.click("#exForm button");
-    await until("the exam date", async () => Object.values((await data()).exams).some((e) => e.start === "2027-02-20T09:30"));
-    await page.click("[data-ask^='ex:']");
-    await note(page);
-    await page.click("[data-cancel^='ex:']");
-    await page.click("[data-ask^='ex:']");
-    await page.click("[data-do^='ex:']");
-    await until("no exam date", async () => !Object.keys((await data()).exams).length);
     await page.click("[data-unskip=s1]");
     await until("un-skipped", async () => !(await data()).skipped.s1);
     await page.click("[data-ask='rm:a5']");

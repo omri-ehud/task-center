@@ -1085,29 +1085,6 @@ a.excard {
 .kv dd {
   margin: 0;
 }
-form.exam {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
-  gap: 10px;
-  margin-top: 10px;
-}
-form.exam label {
-  display: grid;
-  gap: 4px;
-  font-size: 13px;
-  color: var(--mut);
-}
-form.exam input,
-form.exam select {
-  font: inherit;
-  font-size: 16px;
-  min-height: 44px;
-  padding: 6px 10px;
-  border-radius: 8px;
-  border: 1px solid var(--field);
-  background: var(--bg);
-  color: var(--ink);
-}
 .msg {
   font-size: 14px;
   min-height: 1.4em;
@@ -1986,9 +1963,6 @@ a.act {
 }
 #untickBox {
   margin-top: 14px;
-}
-#exForm .act {
-  align-self: end;
 }
 #exPen {
   float: none;
