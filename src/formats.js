@@ -77,7 +77,7 @@
       else for (const [k, d] of [["DTSTART", at], ["DTEND", new Date(+at + HALF_HOUR)]]) lines.push(t.repeat && zone ? `${k};TZID=${zone}:${wall(d)}` : `${k}:${utc(d)}`); // a repeat keeps its hour when the clocks change
       if (t.repeat) lines.push("RRULE:" + ruleOf(t));
       prop("SUMMARY", t.title);
-      prop("DESCRIPTION", [t.category, t.note, ...(t.subs || []).map((s) => "- " + s.title), t.url].filter(Boolean).join("\n"));
+      prop("DESCRIPTION", [t.category, t.note, ...(t.subs || []).map((s) => "- " + s.title), t.url, t.id && "task-center taskcenter:" + t.id].filter(Boolean).join("\n"));
       if (/^https:\/\/\S+$/.test(t.url || "")) lines.push("URL:" + t.url);
       lines.push("END:VEVENT");
     });
@@ -122,7 +122,7 @@
         const due = icsWhen(t.DUE || t.DTSTART || { value: "" }), rule = v("RRULE"), repeat = rule && due ? repeatOf(rule, due) : "";
         if (rule && !repeat) lost("repeats");
         tasks.push({
-          id: v("UID").replace(/@task-center$/, ""), title: v("SUMMARY"), due, repeat, note: [v("LOCATION"), v("DESCRIPTION")].filter(Boolean).join("\n"),
+          id: v("UID").replace(/@task-center$/, ""), title: v("SUMMARY"), due, repeat, note: [v("LOCATION"), v("DESCRIPTION").replace(/\n?task-center taskcenter:\S+$/, "")].filter(Boolean).join("\n"),
           url: v("URL"), category: v("CATEGORIES"), prio: +v("PRIORITY") ? Math.ceil(+v("PRIORITY") / 2) : 0, done: /^COMPLETED$/i.test(v("STATUS")),
         });
       } else if (now && !inside && !now[key]) now[key] = { value, args: Object.fromEntries(m[2].split(";").slice(1).map((a) => [a.slice(0, a.indexOf("=")).toUpperCase(), a.slice(a.indexOf("=") + 1)])) };

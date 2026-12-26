@@ -62,19 +62,19 @@
         t("Open the board in a browser."), t("Open the board's menu, then \"Print, Export, and Share\", then the JSON export."),
         t("If a page full of text opens, save that page as a file."), here,
       ]]], loses: t("Each Trello list becomes a category. Comments and files stay in Trello.") },
-      calendar: { icon: "calendar", name: t("Calendar"), note: t("Moodle or any .ics file"), steps: [
+      calendar: { icon: "calendar", name: t("Calendar"), head: t("Import a calendar"), note: t("Moodle or any .ics file"), steps: [
         [t("From Moodle"), [t("Open the calendar in Moodle and press \"Export calendar\" at the bottom."), t("Pick which events and how far ahead, then press \"Export\"."), here]],
         [t("From Google Calendar"), [t("Open Google Calendar on a computer."), t("Point at the calendar's name, press the three dots, then \"Settings and sharing\"."), t("Press \"Export calendar\"."), here]],
       ], loses: t("Events that have passed start unticked.") },
-      sheet: { icon: "sheet", name: t("Spreadsheet"), note: t("Excel, Google Sheets or Notion"), steps: [
+      sheet: { icon: "sheet", name: t("Spreadsheet"), head: t("Import a spreadsheet"), note: t("Excel, Google Sheets or Notion"), steps: [
         [t("From Google Sheets"), [t("Press \"File\", then \"Download\", then \"Comma Separated Values (.csv)\"."), here]],
         [t("From Excel"), [t("Press \"File\", then \"Save As\", and pick \"CSV UTF-8 (Comma delimited)\"."), here]],
         [t("From Notion"), [t("Open the database, press the three dots at the top, then \"Export\"."), t("Pick \"Markdown & CSV\", then press \"Export\"."), t("Press Choose the file, and pick the .zip as it is.")]],
       ], loses: t("The first row has to name the columns. Title is a must. Date, Time, Category, Tags, Priority, Note and Link are read too.") },
-      list: { icon: "paste", name: t("Pasted list"), note: t("Microsoft To Do, notes, WhatsApp"), steps: [["", [
+      list: { icon: "paste", name: t("Pasted list"), head: t("Import a pasted list"), note: t("Microsoft To Do, notes, WhatsApp"), steps: [["", [
         t("Copy the tasks in the other app. Microsoft To Do has no file for other apps, so copying is the way."), t("Paste them below, one on each line."), t("Press See the tasks."),
       ]]], loses: t("A day or time in a line is read, like \"Dentist Tuesday 10:30\". A line that starts with spaces is a subtask.") },
-      full: { icon: "full", name: t("Full copy"), note: t("Saved from this app"), steps: [["", [
+      full: { icon: "full", name: t("Full copy"), head: t("Open a full copy"), note: t("Saved from this app"), steps: [["", [
         t("On the other device, open Settings, then Export and Import."), t("Under Export, pick Full copy and press Save a copy."), t("Send the file to this device, then press Choose the file."),
       ]]], loses: t("Adds what's missing here. It never replaces a task you already have.") },
     };
@@ -286,8 +286,7 @@
       const h = head(tn(f.rows.length, "{n} task in {app}", "{n} tasks in {app}", { app: bdi(app) }));
       const list = el("div", "xlist");
       list.append(...f.rows.map((r, n) => {
-        const l = el("label", "swl"), words = el("span"), b = el("b", "", r.title), box = el("input", "xk");
-        b.dir = "auto";
+        const l = el("label", "swl"), words = el("span"), b = el("b", "", bdi(r.title)), box = el("input", "xk");
         words.append(b, el("small", "", r.line));
         Object.assign(box, { type: "checkbox", checked: r.on });
         box.dataset.xr = n;

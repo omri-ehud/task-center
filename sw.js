@@ -7,15 +7,15 @@
 //
 // CACHE goes up with every release (tools/release.js). A file added to or
 // removed from the app goes in or out of ASSETS (test/app.test.js checks).
-const CACHE = "task-center-v22";
+const CACHE = "task-center-v24";
 const ASSETS = [
   "./", "./index.html", "./manifest.json", "./icon.svg",
-  "./src/styles.css", "./src/start.js", "./src/dom.js", "./src/merge.js", "./src/store.js", "./src/sync.js", "./src/repeat.js", "./src/week.js", "./src/quickadd.js", "./src/addlink.js", "./src/askclaude.js", "./src/templates.js", "./src/tags.js", "./src/boards.js", "./src/tasks.js", "./src/scan.js", "./src/formats.js", "./src/transfer.js", "./src/settings.js", "./src/setmenu.js", "./src/history.js", "./src/activity.js", "./src/report.js", "./src/welcome.js", "./src/guide.js", "./src/hints.js", "./src/app.js",
+  "./src/styles.css", "./src/start.js", "./src/dom.js", "./src/merge.js", "./src/store.js", "./src/sync.js", "./src/repeat.js", "./src/week.js", "./src/quickadd.js", "./src/addlink.js", "./src/askclaude.js", "./src/templates.js", "./src/tags.js", "./src/boards.js", "./src/moves.js", "./src/menu.js", "./src/tasks.js", "./src/scan.js", "./src/formats.js", "./src/transfer.js", "./src/settings.js", "./src/setmenu.js", "./src/history.js", "./src/activity.js", "./src/report.js", "./src/welcome.js", "./src/guide.js", "./src/hints.js", "./src/app.js",
   "./src/vendor/fonts/inter-latin-wght-normal.woff2", "./src/vendor/fonts/inter-tight-latin-wght-normal.woff2", "./src/vendor/fonts/rubik-hebrew-wght-normal.woff2",
   "./src/vendor/jsqr/jsQR.js",
   "./assets/icon-180.png", "./assets/icon-192.png", "./assets/icon-512.png",
   "./src/lang/he.js",
-  "./src/keel/errlog.js", "./src/keel/platform.js", "./src/keel/i18n.js", "./src/keel/releases.js", "./src/keel/update.js", "./src/keel/motion.js", "./src/keel/github.js", "./src/keel/syncguard.js", "./src/keel/qr.js", "./src/keel/sw-preview.js",
+  "./src/keel/errlog.js", "./src/keel/platform.js", "./src/keel/i18n.js", "./src/keel/releases.js", "./src/keel/update.js", "./src/keel/motion.js", "./src/keel/place.js", "./src/keel/github.js", "./src/keel/syncguard.js", "./src/keel/qr.js", "./src/keel/sw-preview.js",
 ];
 
 // "reload" goes past the browser's own cache, which GitHub Pages lets keep a

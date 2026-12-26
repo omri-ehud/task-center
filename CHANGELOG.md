@@ -4,6 +4,22 @@ Every release of Task Center, newest first, in words a person using it would
 use. Written only by `node tools/release.js x.y.z`, from the notes in
 `changes/`.
 
+## [0.19.0] - 2026-12-26
+
+### Added
+- Tasks glide to their new place when you add, tick, sort or filter, new ones grow in, and ticked ones slide away. Ticking never waits for it.
+- Drop-downs open the app's own menu, which grows from its button and stays clear of the screen's edges and the phone's bars.
+- Buttons sink a little when pressed.
+- With a mouse, scroll or drag the board bar and the templates row sideways.
+
+### Fixed
+- The boards window closes with a move, as it opens, instead of vanishing.
+
+## [0.18.1] - 2026-12-26
+
+### Changed
+- Things you can improve, in Settings under Hints, is a table now: the suggestion and why, where in the app it is, Proceed and remove.
+
 ## [0.18.0] - 2026-12-26
 
 ### Added
