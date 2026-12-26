@@ -15,12 +15,13 @@
   function startNews({ i18n, motion, store, locale, version }) {
     const { t, tn } = i18n;
     const { $ } = window.TaskCenter.dom;
-    const { load, between } = window.Keel.changelog;
+    const { load, between, newer } = window.Keel.changelog;
     const HEADS = { Added: () => t("New"), Changed: () => t("Better"), Fixed: () => t("Fixed"), Removed: () => t("Taken out") };
 
     let seen = null;
     try { seen = localStorage.getItem(KEY); } catch (e) { seen = version; /* private window: no card */ }
     function markSeen() {
+      if (seen && !newer(version, seen)) return;
       seen = version;
       try { localStorage.setItem(KEY, version); } catch (e) { /* private window */ }
     }
@@ -44,11 +45,11 @@
 
     // ---- The card ----
     const card = $("news");
-    if (seen !== version) {
+    if (!seen || newer(version, seen)) {
       $("newsName").textContent = t("Updated to {v}", { v: version });
       card.hidden = false;
       news().then((all) => {
-        const lines = (all || []).filter((e, n) => (seen ? window.Keel.changelog.newer(e.version, seen) : n === 0)).flatMap((e) => e.sections.flatMap((s) => s.items));
+        const lines = (all || []).filter((e, n) => (seen ? newer(e.version, seen) : n === 0)).flatMap((e) => e.sections.flatMap((s) => s.items));
         const first = lines.find((l) => l.title);
         if (!first) $("newsLine").textContent = t("See what changed");
         else $("newsLine").textContent = lines.length > 1 ? tn(lines.length - 1, "{first}, and {n} more change", "{first}, and {n} more changes", { first: first.title }) : first.title;
