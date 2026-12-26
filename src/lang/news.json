@@ -1,4 +1,12 @@
 {
+ "Press a task to edit it, in a window over the page. The pencil button is a switch in Settings, off at first": {
+  "en": "Press a task to edit it, in a window over the page. The pencil button is now a switch in Settings.",
+  "he": "לחיצה על משימה פותחת אותה לעריכה בחלון מעל הדף. כפתור העיפרון הוא עכשיו מתג בהגדרות."
+ },
+ "A board lists the boards it shares names with, and each can be changed or removed": {
+  "en": "A board's settings list the boards it shares names with. Press one to change or remove it.",
+  "he": "בהגדרות של לוח מופיעים הלוחות שחולקים איתו שמות. לחיצה על לוח משנה או מסירה אותו."
+ },
  "Tasks glide to their new place when you add, tick, sort or filter, new ones grow in, and ticked ones slide away. Ticking never waits for it.": {
   "en": "Smooth motion: tasks glide to their new place, new ones grow in, and ticked ones slide away.",
   "he": "תנועה חלקה: משימות מחליקות למקום החדש, חדשות נפתחות ומסומנות זזות הצידה."
