@@ -36,9 +36,9 @@ const SAMPLE = fs.readFileSync(path.join(__dirname, "fixtures", "sample-tasks.js
 function watchControls() {
   const name = (el) => {
     if (el.closest("#update")) return null;
-    for (const k of ["ea", "s", "k", "restore", "q"]) if (el.dataset[k]) return k + "=" + el.dataset[k];
+    for (const k of ["ea", "s", "sf", "k", "restore", "q", "wk", "wl"]) if (el.dataset[k]) return k + "=" + el.dataset[k];
     for (const k of ["ask", "do", "cancel"]) if (el.dataset[k]) return k + "=" + el.dataset[k].split(":")[0];
-    for (const k of ["ed", "p", "id", "pe", "score", "tab", "unskip", "rmprep", "undo", "before", "feature"]) if (el.dataset[k] !== undefined) return k;
+    for (const k of ["ed", "p", "id", "pe", "score", "tab", "unskip", "rmprep", "undo", "before", "feature", "subs", "sub", "day"]) if (el.dataset[k] !== undefined) return k;
     if (el.id) return "#" + el.id;
     if (el.closest(".tabpref")) return "tabpref " + el.type;
     if (el.closest(".edf") && el.type === "submit") return "save task";
@@ -70,10 +70,10 @@ function filmOf(pictures) {
 
 async function tour(browser, base, { name, viewport, lang, scheme, touch }) {
   const github = hub(), CLOCK = Date.now(), seen = new Set(), used = new Set(), problems = [];
-  let step = "";
+  let step = "", fresh;
   github.now = () => new Date(NOW.getTime() + Date.now() - CLOCK); // the pages' day
 
-  async function device(size, seed, on = browser) {
+  async function device(size, seed, on = browser, more = true) {
     const context = await on.newContext({ viewport: size, colorScheme: scheme, hasTouch: touch, timezoneId: "Asia/Jerusalem", locale: "en-GB", reducedMotion: "reduce", serviceWorkers: "block" });
     const headers = { "access-control-allow-origin": "*", "access-control-allow-headers": "*", "access-control-allow-methods": "*" };
     await context.route("https://api.github.com/**", async (route) => {
@@ -97,13 +97,14 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch }) {
       navigator.storage.persisted = async () => !!localStorage.getItem("kept");
       navigator.storage.persist = async () => { localStorage.setItem("kept", 1 + Number(localStorage.getItem("kept"))); return true; };
     });
-    await page.addInitScript(([code, l]) => {
+    await page.addInitScript(([code, l, rest]) => {
       if (localStorage.getItem("seeded")) return;
       localStorage.setItem("seeded", "1");
       if (l) localStorage.setItem("task-center.lang", l);
       if (!code) return;
       (0, Function)(code)();
       const s = window.TaskSample;
+      if (!rest) return localStorage.setItem("task-center.data", JSON.stringify(s));
       // What the sample doesn't have: a weekly task, calendar events, and the tracker's other lists.
       s.items.w1 = { course: "Physics", type: "assignment", title: "Weekly podcast", due: "2026-12-31T20:00", weeklyFor: "podcast", source: "moodle" };
       s.items.a3.eventId = "abc";
@@ -112,7 +113,7 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch }) {
       s.skipped.s1 = { type: "quiz", title: "Skipped quiz", course: "Physics" };
       s.past.z1 = { type: "quiz", title: "Old quiz", course: "Physics", status: "missed" };
       localStorage.setItem("task-center.data", JSON.stringify(s));
-    }, [seed, lang]);
+    }, [seed, lang, more]);
     return page;
   }
   const page = await device(viewport, SAMPLE);
@@ -139,6 +140,47 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch }) {
   it("opens in its language, with today's tasks", async () => {
     assert.strictEqual(await page.evaluate(() => document.documentElement.dir), lang === "he" ? "rtl" : "ltr");
     await until("rows", async () => (await page.locator("#list .row").count()) > 3);
+  });
+  it("welcomes a new person once, and ticks off the first steps", async () => {
+    const start = async (p) => p.evaluate(() => JSON.parse(localStorage.getItem("task-center.start") || "null"));
+    assert.ok(!(await page.isVisible("#welcome")), "someone with tasks was welcomed");
+    fresh = await device(viewport, "");
+    await fresh.goto(base);
+    await until("the welcome page", () => fresh.isVisible("#welcome"));
+    await note(fresh);
+    if (process.env.PICTURES) await fresh.screenshot({ path: path.join(process.env.PICTURES, name + "-welcome.png") });
+    const dir = () => fresh.evaluate(() => document.documentElement.dir);
+    for (const want of lang === "he" ? ["ltr", "rtl"] : ["rtl", "ltr"]) {
+      await fresh.click("#wLang");
+      await until("the other language", async () => (await dir()) === want && (await fresh.isVisible("#wLang")));
+    }
+    await fresh.click("#wStart");
+    await until("the page gone", async () => !(await fresh.isVisible("#welcome")));
+    await note(fresh);
+    if (process.env.PICTURES) await fresh.screenshot({ path: path.join(process.env.PICTURES, name + "-started.png") });
+    await fresh.click("#start-add");
+    await fresh.fill("#ed-title", "First one");
+    await fresh.click(".edf [type=submit]");
+    await until("the first step ticked", async () => (await fresh.locator("#startSteps .done").count()) === 1);
+    await until("the form gone", async () => !(await fresh.locator(".edf").count()));
+    if (process.env.PICTURES) await fresh.screenshot({ path: path.join(process.env.PICTURES, name + "-first.png") });
+    await fresh.click("#start-sync");
+    await until("the sync setup", () => fresh.isVisible("#ghForm"));
+    await at("", fresh);
+    await fresh.click("#startHide");
+    await until("hidden", async () => !(await fresh.isVisible("#start")) && !(await start(fresh)).on);
+    await fresh.reload();
+    await until("the task", () => fresh.locator("#tabs .tab").first().isVisible());
+    assert.ok(!(await fresh.isVisible("#welcome")) && !(await fresh.isVisible("#start")));
+    await at("#settings", fresh);
+    await fresh.click("#startShow");
+    await until("shown again", () => fresh.isVisible("#start"));
+    const second = await device(viewport, "");
+    await second.goto(base);
+    await second.click("#wConnect");
+    await until("the connect screen", () => second.isVisible("#scanBox"));
+    await second.context().close();
+    await fresh.context().close();
   });
   it("ticks a task, keeps it after a reload, and unticks it", async () => {
     const kept = () => page.evaluate(() => localStorage.getItem("kept"));
@@ -236,6 +278,63 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch }) {
     await save();
     await until("no repeat", async () => !(await item("o1")).repeat);
   });
+  it("splits a task into subtasks, ticks them, and starts them over when it repeats", async () => {
+    const subs = async (id) => { const i = await item(id); return Object.values((i.mine || i).subtasks || {}).sort((a, b) => a.n - b.n); };
+    const fold = (id) => page.click(`[data-subs=${id}]`);
+    const add = async (...titles) => {
+      await page.click("[data-ea=addsub]");
+      for (const t of titles) { await page.keyboard.type(t); await page.keyboard.press("Enter"); }
+    };
+    await page.click("[data-ed=o1]");
+    await add("Find the bill", "שיחה עם חברת החשמל בנוגע לחיוב הכפול מהחודש שעבר", "Keep the receipt");
+    await page.selectOption("#ed-repeat", "monthly");
+    await save();
+    await until("three subtasks", async () => (await subs("o1")).length === 3);
+    assert.strictEqual(await page.locator("[data-sub]").count(), 0);
+    await fold("o1");
+    await page.locator("[data-sub]").nth(1).click();
+    await until("one done", async () => (await subs("o1")).filter((s) => s.done).length === 1);
+    assert.ok(/1.*3/.test(await text("[data-subs=o1]")));
+    assert.strictEqual(await page.locator(".subbar i").evaluate((b) => b.style.width), "33%");
+    assert.ok(await page.locator("[data-sub]").nth(1).evaluate((c) => c.checked && c === document.activeElement));
+    await page.click("input[data-id=o1]");
+    await until("a fresh start", async () => (await subs("o1")).every((s) => !s.done));
+    await undo();
+    await until("the tick back", async () => (await subs("o1"))[1].done);
+    await page.fill("#find", "receipt");
+    assert.strictEqual(await page.locator("#list .row").count(), 1);
+    await page.fill("#find", "");
+    await page.click("[data-ed=o1]");
+    await page.locator("[data-sf=title]").first().fill("Find the paper bill");
+    await page.locator("[data-ea=rmsub]").nth(2).click();
+    await page.selectOption("#ed-repeat", "");
+    await save();
+    await until("two left", async () => (await subs("o1")).length === 2);
+    assert.deepStrictEqual((await subs("o1")).map((s) => [s.title === "Find the paper bill", !!s.done]), [[true, false], [false, true]]);
+    await fold("o1");
+    assert.strictEqual(await page.locator("[data-sub]").count(), 0);
+    // A Moodle task's go beside its other edits, and a new task's survive a look at the exam form.
+    await tab("university");
+    await page.click("[data-ed=a3]");
+    await add("Draw the graph");
+    await save();
+    await until("kept in mine", async () => (await item("a3")).mine.subtasks);
+    await page.click("[data-ed=a3]");
+    await page.click("[data-ea=rmsub]");
+    await save();
+    await until("all gone", async () => !(await item("a3")).mine);
+    await page.click("#addTask");
+    await add("First step");
+    await page.selectOption("#ed-type", "exam");
+    assert.strictEqual(await page.locator("[data-sf]").count(), 0);
+    await page.selectOption("#ed-type", "task");
+    assert.strictEqual(await page.inputValue("[data-sf=title]"), "First step");
+    await page.fill("#ed-title", "A task with a step");
+    await save();
+    await until("saved with it", async () => Object.values((await data()).items).some((i) => i.title === "A task with a step" && Object.values(i.subtasks)[0].title === "First step"));
+    await undo();
+    await tab("today");
+  });
   it("keeps Moodle's own fields under an edit, and restores each", async () => {
     await tab("university");
     await page.click("[data-ed=a4]");
@@ -298,6 +397,41 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch }) {
     assert.strictEqual(await page.inputValue("#sortA"), "course");
     await page.click("#sortDef");
     assert.strictEqual(await page.inputValue("#sortA"), "date");
+  });
+  it("shows the week in its three layouts, and moves through it", async () => {
+    const day = (d) => page.click(`[data-day="${d}"]`), under = () => page.locator(".wd .row").count();
+    const has = (id) => page.locator(`.wd input[data-id=${id}]`).count();
+    await tab("week");
+    assert.strictEqual(await page.locator(".sd").count(), 7);
+    assert.ok(await has("o1")); // today's
+    await day("2026-12-31");
+    assert.ok((await has("o3")) && !(await has("o1")));
+    await page.click("#addTask"); // on the day being looked at
+    assert.strictEqual(await page.inputValue("#ed-date"), "2026-12-31");
+    await page.click("[data-ea=cancel]");
+    await until("the form gone", async () => !(await page.locator(".edf").count()));
+    await page.click("[data-wk='1']");
+    await day("2027-01-06");
+    assert.ok(await has("o2"));
+    await day("2027-01-08"); // the weekly boss again, not to tick yet
+    assert.ok((await under()) && !(await has("i4")));
+    await note(page);
+    await page.click("[data-wl=list]");
+    assert.strictEqual(await page.locator(".wd").count(), 7);
+    await page.click(".wd [data-ed=o2]");
+    assert.ok((await page.locator(".edf").boundingBox()).width > 300);
+    await page.click("[data-ea=cancel]");
+    await page.click("[data-wl=month]");
+    assert.match(await text(".wstep b"), /2027/);
+    await day("2027-02-02"); // in the last row of January, and it opens February
+    assert.ok(await page.locator(".wd .excard").count()); // an exam's first sitting
+    await page.click("[data-wk='-1']");
+    await page.click("[data-wk='1']");
+    await page.click("[data-wk='0']");
+    assert.match(await text(".wstep b"), /2026/);
+    await page.reload();
+    assert.ok(await page.locator(".mc").count());
+    await page.click("[data-wl=days]");
   });
   it("shows the Idleon tab in its sections, and a daily tick", async () => {
     await tab("idleon");
@@ -428,14 +562,32 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch }) {
   });
   it("renames and hides tabs, and changes the theme", async () => {
     await at("#settings");
-    const row = page.locator(".tabpref").nth(2);
+    const row = page.locator(".tabpref").nth(3);
     await row.locator("input[type=text]").fill("Home");
     await row.locator("input[type=text]").blur();
-    await page.locator(".tabpref").nth(1).locator("input[type=checkbox]").uncheck();
-    await until("the tabs", async () => (await page.locator("#tabs .tab").count()) === 3 && /Home/.test(await page.locator("#tabs").textContent()));
+    await page.locator(".tabpref").nth(2).locator("input[type=checkbox]").uncheck();
+    await until("the tabs", async () => (await page.locator("#tabs .tab").count()) === 4 && /Home/.test(await page.locator("#tabs").textContent()));
     await page.selectOption("#setTheme", scheme === "dark" ? "light" : "dark");
     assert.strictEqual(await page.evaluate(() => document.documentElement.dataset.theme), scheme === "dark" ? "light" : "dark");
     await page.selectOption("#setTheme", "");
+  });
+  it("keeps the skills' parts away from someone without them", async () => {
+    assert.ok(await page.evaluate(() => !document.getElementById("openTracker").hidden));
+    const plain = await device(viewport, `window.TaskSample = { items: { x1: { tab: "university", type: "exam", source: "page", title: "Biology", course: "Biology", sittings: [{ moed: "א", date: "2027-02-03" }] }, t1: { tab: "other", type: "task", source: "page", title: "Buy paper", due: "2026-12-29" } }, ticks: {}, meta: {}, awaiting: {}, skipped: {}, past: {}, exams: {} };`, browser, false);
+    await plain.goto(base);
+    await until("the task", () => plain.locator("#list .row").count());
+    assert.ok(!(await plain.isVisible("#openTracker")) && !(await plain.locator("#list .src").count()));
+    if (process.env.PICTURES) await plain.screenshot({ path: path.join(process.env.PICTURES, name + "-plain.png") });
+    await at("#exam/x1", plain);
+    await until("the exam", async () => (await text("#exTitle", plain)) === "Biology");
+    assert.strictEqual(await plain.locator("#exRest .xsec").count(), 0);
+    if (process.env.PICTURES) await plain.screenshot({ path: path.join(process.env.PICTURES, name + "-plain-exam.png") });
+    await at("#settings", plain);
+    assert.ok(!(await plain.isChecked("[data-feature=tracker]")));
+    await plain.click("[data-feature=tracker]");
+    await at("", plain);
+    await until("the tracker button", () => plain.isVisible("#openTracker"));
+    await plain.context().close();
   });
   it("switches features off and on, hiding their tasks and keeping them", async () => {
     const flip = (k) => page.click(`[data-feature=${k}]`);
@@ -459,7 +611,7 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch }) {
     assert.ok(!(await page.isVisible("#tracker")));
     await at("#settings");
     for (const k of ["idleon", "courses", "tracker"]) await flip(k);
-    for (const k of ["exams", "lectures", "repeat"]) { await flip(k); await flip(k); }
+    for (const k of ["exams", "lectures", "repeat", "subbar", "subtasks"]) { await flip(k); await flip(k); }
     await until("all back on", async () => Object.values((await data()).meta.prefs.features).every(Boolean));
     assert.deepStrictEqual((await data()).items, before);
   });
@@ -815,6 +967,7 @@ async function release(browser) {
     await page.waitForFunction(() => navigator.serviceWorker.controller);
     await shown("1.0.0");
     assert.ok(await page.isHidden("#update"));
+    await page.click("#wStart");
   });
   await check("opening the app after a release offers it, and Reload brings it", async () => {
     version = "1.1.0";

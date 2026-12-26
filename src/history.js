@@ -144,7 +144,7 @@
       li.append(who, b);
       return li;
     }
-    function draw() {
+    function drawChanges() {
       fillFilters();
       const w = wanted(), list = rows.filter((r) => matches(r, w)), out = [];
       const groups = new Map();
@@ -210,14 +210,14 @@
         for (let n = 0; n < TURNS; n++) {
           await readPage(mine);
           if (mine !== turn) return;
-          if (!more || !narrowed() || draw() >= ENOUGH) break;
+          if (!more || !narrowed() || drawChanges() >= ENOUGH) break;
         }
         busy = false;
-        draw();
+        drawChanges();
       } catch (e) {
         if (mine !== turn) return;
         busy = false;
-        draw();
+        drawChanges();
         failed(e);
       }
     }
@@ -287,7 +287,7 @@
       $("hisFilt").setAttribute("aria-expanded", on);
       if (on) $("hisFind").focus();
     });
-    const filtered = () => { if (draw() < ENOUGH && more && narrowed() && !busy) look(); };
+    const filtered = () => { if (drawChanges() < ENOUGH && more && narrowed() && !busy) look(); };
     let typing = 0;
     $("hisFind").addEventListener("input", () => { clearTimeout(typing); typing = setTimeout(filtered, 250); });
     for (const id of ["hisBoard", "hisType", "hisCourse"]) $(id).addEventListener("change", filtered);
@@ -295,7 +295,7 @@
     $("hisClear").addEventListener("click", () => {
       const day = $("hisDay").value;
       for (const id of ["hisFind", "hisBoard", "hisType", "hisCourse", "hisDay"]) $(id).value = "";
-      if (day) restart(); else draw();
+      if (day) restart(); else drawChanges();
     });
     $("hisMore").addEventListener("click", look);
     window.addEventListener("hashchange", openHistory);
