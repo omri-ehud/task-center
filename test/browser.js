@@ -39,6 +39,22 @@ const BROWSER = process.env.BROWSER || "chromium";
 const adb = (...args) => execFileSync("adb", args, { encoding: "utf8" });
 // Lets the Android phone open a server on this computer as its own.
 const reach = (server) => adb("reverse", "tcp:" + server.address().port, "tcp:" + server.address().port);
+// A Chrome with nothing kept from before. It would ask to send notifications,
+// and a question in front of the page stops the page.
+const cleanChrome = () => {
+  adb("shell", "pm", "clear", "com.android.chrome");
+  adb("shell", "pm", "grant", "com.android.chrome", "android.permission.POST_NOTIFICATIONS");
+};
+// What the phone's screen shows when a step fails: a system window can cover the page.
+const inFront = () => {
+  if (BROWSER !== "android") return "";
+  try {
+    const focus = (/mCurrentFocus=.*/.exec(adb("shell", "dumpsys", "window")) || [""])[0];
+    adb("shell", "uiautomator", "dump", "/sdcard/screen.xml");
+    const words = [...adb("shell", "cat", "/sdcard/screen.xml").matchAll(/ text="([^"]+)"/g)].map((m) => m[1]).slice(0, 12);
+    return "\n    On the screen: " + focus + " " + words.join(" | ");
+  } catch (e) { return "\n    The phone didn't say what it showed: " + e.message.split("\n")[0]; }
+};
 const NOW = new Date("2026-12-29T07:10:00Z");
 const SAMPLE = fs.readFileSync(path.join(__dirname, "fixtures", "sample-tasks.js"), "utf8");
 
@@ -810,7 +826,7 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
       console.log("  ok - " + name + ": " + what);
     } catch (e) {
       failed++;
-      console.log("  FAIL - " + name + ": " + what + "\n    " + String(e.message).split("\n").slice(0, 4).join("\n    "));
+      console.log("  FAIL - " + name + ": " + what + "\n    " + String(e.message).split("\n").slice(0, 4).join("\n    ") + inFront());
     }
     if (process.env.PICTURES) await snap(page, { path: path.join(process.env.PICTURES, name + "-" + String(n + 1).padStart(2, "0") + ".png") });
   }
@@ -845,7 +861,7 @@ async function release(browser, android) {
   page.setDefaultTimeout(10000);
   const check = async (what, run) => {
     try { await run(); console.log("  ok - release: " + what); }
-    catch (e) { bad++; console.log("  FAIL - release: " + what + "\n    " + String(e.message).split("\n").slice(0, 4).join("\n    ")); }
+    catch (e) { bad++; console.log("  FAIL - release: " + what + "\n    " + String(e.message).split("\n").slice(0, 4).join("\n    ") + inFront()); }
   };
   const shown = (v) => page.waitForFunction((x) => { const el = document.getElementById("version"); return el && el.textContent.includes(x); }, v);
   await check("the first visit says nothing about a new version", async () => {
@@ -999,15 +1015,14 @@ async function reload(browser, base) {
   if (BROWSER === "android") {
     // One phone, so one after the other.
     const [android] = await _android.devices();
-    const clean = () => adb("shell", "pm", "clear", "com.android.chrome");
     reach(server);
     bad = [];
     for (const how of [{ name: "phone", lang: "he", scheme: "light" }, { name: "phone-english", lang: "", scheme: "dark" }]) {
       if (!wanted(how.name)) continue;
-      clean();
+      cleanChrome();
       bad.push(await tour(browser, base, { ...how, viewport: null, touch: true, android }));
     }
-    clean();
+    cleanChrome();
     if (wanted("release")) bad.push(await release(browser, android));
     await android.close();
   } else {
