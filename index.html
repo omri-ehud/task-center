@@ -148,36 +148,71 @@
           <p class="sync" id="syncNow" role="status"></p>
           <div id="syncOff">
             <p data-t>Your tasks sync through a private repo in your own GitHub account. Nobody else can read it, and it costs nothing.</p>
-            <div id="scanBox">
-              <h3 data-t>Already connected on another device?</h3>
-              <p class="hint" data-t>There, open Settings and press Add another device. Then scan the code it shows.</p>
-              <button class="act go" type="button" id="scanGo" data-t>Scan the code</button>
-              <div id="scanView" hidden>
-                <video id="scanVideo" class="scan" playsinline muted aria-label="Camera" data-t-attr="aria-label"></video>
-                <button class="act" type="button" id="scanStop" data-t>Stop the camera</button>
+            <div id="setup" class="setup">
+              <div data-page="ask">
+                <h3 tabindex="-1" data-t>Do you already use Task Center on another device?</h3>
+                <button class="choice" type="button" data-setup="scan"
+                  ><b data-t>Yes, connect this one to it</b><span data-t>Scan a code from the other device</span></button
+                ><button class="choice" type="button" data-setup="1"
+                  ><b data-t>No, this is my first</b><span data-t>Set up a private place in your own GitHub account, for free</span></button>
               </div>
-              <p class="msg" id="scanMsg" role="status"></p>
-              <p class="hint" data-t>Your phone's own camera app works too. If it opens the link in another browser, scan with the button here instead.</p>
+              <div class="bars" id="setupBars" role="img" hidden><i></i><i></i><i></i></div>
+              <div data-page="1" hidden>
+                <h3 tabindex="-1" data-t>1. Create a private place for your tasks</h3>
+                <p data-t>GitHub opens with everything filled in. Press Create repository, then come back here.</p>
+                <a class="act go" id="repoPage" target="_blank" rel="noopener" data-t>Open GitHub</a>
+                <p class="hint" data-t>No GitHub account yet? Make a free one there first, then press Open GitHub again.</p>
+                <div class="eq">
+                  <button class="act" type="button" data-setup="ask" data-t>Back</button
+                  ><button class="act" type="button" data-setup="2" data-t>I made it, next</button>
+                </div>
+              </div>
+              <div data-page="2" hidden>
+                <h3 tabindex="-1" data-t>2. Let Task Center use it</h3>
+                <p data-t>GitHub opens the page for a token, a key that opens only this place. Choose:</p>
+                <dl class="pick">
+                  <div><dt lang="en">Repository access</dt><dd lang="en">Only select repositories</dd></div>
+                  <div><dt lang="en">Select repositories</dt><dd lang="en">task-center-data</dd></div>
+                  <div><dt lang="en">Permissions</dt><dd data-t>Filled in for you</dd></div>
+                </dl>
+                <p data-t>Then press Generate token and copy it. GitHub shows it only once.</p>
+                <a class="act go" id="tokenPage" target="_blank" rel="noopener" data-t>Open GitHub</a>
+                <div class="eq">
+                  <button class="act" type="button" data-setup="1" data-t>Back</button
+                  ><button class="act" type="button" data-setup="3" data-t>I copied it, next</button>
+                </div>
+              </div>
+              <div data-page="3" hidden>
+                <h3 tabindex="-1" data-t>3. Paste the token</h3>
+                <p data-t>It's kept on this device and sent only to GitHub.</p>
+              </div>
+              <div data-page="scan" hidden>
+                <h3 tabindex="-1" data-t>Connect to your other device</h3>
+                <div id="scanBox">
+                  <p data-t>There, open Settings and press Add another device. Then scan the code it shows.</p>
+                  <button class="act go" type="button" id="scanGo" data-t>Scan the code</button>
+                  <div id="scanView" hidden>
+                    <video id="scanVideo" class="scan" playsinline muted aria-label="Camera" data-t-attr="aria-label"></video>
+                    <button class="act" type="button" id="scanStop" data-t>Stop the camera</button>
+                  </div>
+                  <p class="msg" id="scanMsg" role="status"></p>
+                  <p class="hint" data-t>Your phone's own camera app works too. If it opens the link in another browser, scan with the button here instead.</p>
+                </div>
+              </div>
+              <form id="ghForm" class="stack" hidden>
+                <label
+                  ><span id="ghTokenName"></span><input type="password" id="ghToken" autocomplete="off" spellcheck="false" dir="ltr"
+                /></label>
+                <label id="ghRepoBox"
+                  ><span data-t>Repo</span
+                  ><input type="text" id="ghRepo" value="task-center-data" autocomplete="off" autocapitalize="none" spellcheck="false" dir="ltr"
+                /></label>
+                <div class="eq">
+                  <button class="act" type="button" id="setupBack" data-t>Back</button
+                  ><button class="act go" type="submit" id="ghGo" data-t>Connect</button>
+                </div>
+              </form>
             </div>
-            <h3 data-t>First device?</h3>
-            <ol class="steps">
-              <li><a id="repoPage" target="_blank" rel="noopener" data-t>Create the private repo</a></li>
-              <li>
-                <a id="tokenPage" target="_blank" rel="noopener" data-t>Create a token</a>
-                <span data-t>Under Repository access, pick Only select repositories and choose that repo. Then press Generate token and copy it.</span>
-              </li>
-              <li data-t>Paste the token here and press Connect.</li>
-            </ol>
-            <form id="ghForm" class="stack">
-              <label
-                ><span data-t>Token, or a link from another device</span><input type="password" id="ghToken" autocomplete="off" spellcheck="false" dir="ltr"
-              /></label>
-              <label
-                ><span data-t>Repo</span
-                ><input type="text" id="ghRepo" value="task-center-data" autocomplete="off" autocapitalize="none" spellcheck="false" dir="ltr"
-              /></label>
-              <button class="act go" type="submit" id="ghGo" data-t>Connect</button>
-            </form>
             <p class="msg" id="ghMsg" role="status"></p>
           </div>
           <div id="syncOn" hidden>

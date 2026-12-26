@@ -85,8 +85,8 @@
     keepData(store);
     const sync = TC.createSync({ store });
     const tasks = TC.startTasks({ i18n, motion, store });
-    TC.startSettings({ i18n, store, sync, theme, tasks, version: APP_VERSION });
-    TC.startWelcome({ i18n, motion, store, sync });
+    const settings = TC.startSettings({ i18n, motion, store, sync, theme, tasks, version: APP_VERSION });
+    TC.startWelcome({ i18n, motion, store, sync, settings });
     sync.now();
   });
 })();

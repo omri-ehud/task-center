@@ -6,12 +6,13 @@
   const KEY = "task-center.start";
   const TICK = '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.500l4.500 4.500L19 7.500"/></svg>';
 
-  function startWelcome({ i18n, motion, store, sync }) {
+  function startWelcome({ i18n, motion, store, sync, settings }) {
     const { t } = i18n;
     const { $ } = window.TaskCenter.dom;
     const { device, bundled } = window.Keel.platform;
     const page = $("welcome"), card = $("start");
-    // { on: the card shows, installed: it was put on the home screen }, or null before the welcome page was answered.
+    // { on: the card shows, installed: it was put on the home screen, sync: "yes" or "no" once asked },
+    // or null before the welcome page was answered.
     let was = null;
     try { was = JSON.parse(localStorage.getItem(KEY)); } catch (e) { /* unreadable: as if new */ }
     function remember(change) {
@@ -35,6 +36,8 @@
     $("wStart").addEventListener("click", answered);
     $("wConnect").addEventListener("click", () => {
       answered();
+      remember({ sync: "yes" });
+      settings.scanPage();
       location.hash = "#settings";
     });
     const other = i18n.list().find((l) => l.code !== i18n.lang);
@@ -51,7 +54,9 @@
     function steps() {
       const all = [
         { id: "add", name: t("Add your first task"), how: t("With a date or without one."), done: !empty(), go: t("Add task") },
-        { id: "sync", name: t("See your tasks on every device"), how: t("Free, in a private repo in your own GitHub account."), done: mode !== "device", go: t("Set up sync") },
+        was.sync === "yes" || mode !== "device"
+          ? { id: "sync", name: t("See your tasks on every device"), how: t("Free, in a private repo in your own GitHub account."), done: mode !== "device", go: t("Set up sync") }
+          : { id: "yes", name: t("Do you want your tasks on your other devices too?"), how: t("It's free and takes a few minutes. You can also turn it on later in Settings."), go: t("Yes, set it up"), no: t("No, only here") },
         {
           id: "install",
           name: device === "ios" || device === "android" ? t("Put it on your home screen") : t("Install it on this computer"),
@@ -60,7 +65,7 @@
           go: offer && t("Install"),
         },
       ];
-      return device === "ios" ? [all[2], all[0], all[1]] : all;
+      return (device === "ios" ? [all[2], all[0], all[1]] : all).filter((s) => s.id !== "yes" || was.sync !== "no");
     }
     function draw() {
       card.hidden = !(was && was.on);
@@ -86,12 +91,19 @@
           body.append(how);
         }
         if (s === next) {
-          const b = document.createElement("button");
-          b.type = "button";
-          b.className = "act go";
-          b.id = "start-" + s.id;
-          b.textContent = s.go;
-          body.append(b);
+          const row = document.createElement("div");
+          row.className = "eq";
+          const button = (id, text, look) => {
+            const b = document.createElement("button");
+            b.type = "button";
+            b.className = look;
+            b.id = "start-" + id;
+            b.textContent = text;
+            row.append(b);
+          };
+          button(s.id, s.go, "act go");
+          if (s.no) button("no", s.no, "act");
+          body.append(row);
         }
         li.append(mark, body);
         return li;
@@ -99,6 +111,8 @@
     }
     const GO = {
       "start-add": () => $("addTask").click(),
+      "start-yes": () => { remember({ sync: "yes" }); location.hash = "#settings"; },
+      "start-no": () => remember({ sync: "no" }),
       "start-sync": () => { location.hash = "#settings"; },
       "start-install": async () => {
         const o = offer;
@@ -113,7 +127,7 @@
     });
     $("startHide").addEventListener("click", () => motion.dialogOut(card).then(() => remember({ on: false })));
     $("startShow").addEventListener("click", () => {
-      remember({ on: true });
+      remember({ on: true, sync: null });
       location.hash = "";
       document.querySelector(".tab[data-tab=today]").click();
       scrollTo(0, 0);
