@@ -258,7 +258,18 @@
       now = h;
       about = h && (h.when || h.fits)(f);
       if (h) count(h, today);
+      holdPlace(f.form);
       drawTip();
+    }
+    // A page's hint goes while the task form is open, but the page behind the form doesn't move: its room stays.
+    let room = null;
+    function holdPlace(form) {
+      if (!form && room) room = room.remove();
+      if (!form || room || !node.isConnected || node.closest("#edBox, #hintBar") || node.classList.contains("tipb")) return; // these take no room
+      const note = node.querySelector(".tipn"), { margin } = getComputedStyle(note);
+      room = document.createElement("div");
+      Object.assign(room.style, { height: note.getBoundingClientRect().height + "px", margin });
+      node.after(room);
     }
 
     // ---- Drawing it ----

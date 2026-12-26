@@ -7,12 +7,14 @@
 // A board offers its usual ones, the ones its tasks have, and what
 // meta/prefs.tabs.<board> adds: `tags` and `cats`, { <name>: order }, or
 // false for one taken off the list. `share` is another board's key: both then
-// use that board's lists, so a change shows on both.
+// use that board's lists, so a change shows on both, and boards that share
+// with the same one all share together. `copied` is { <board>: the day its
+// names were copied here }, only to show it: the names are the board's own.
 (function () {
 
   // boards() is createBoards' own; usual(board) its usual tags; used(board)
   // { tags, cats }, each { <name>: how many tasks }; fits(tag) if it's not switched off.
-  function createTags({ i18n, esc, label, boards, usual, used, fits }) {
+  function createTags({ i18n, esc, label, boards, usual, used, fits, icon }) {
     // ---- Which names a board offers. `set` is meta/prefs.tabs, saved or about to be. ----
     function owner(k, set) {
       const to = (set[k] || {}).share, b = to && to !== k && boards().get(to);
@@ -59,12 +61,19 @@
       }
       for (const x of rest) if (x !== head) next[x] = { ...next[x], share: head };
     }
+    // `to` and the boards it shares with go on with k's names, which take theirs in.
     function join(next, k, to) {
-      leave(next, k);
-      copy(next, to, k);
-      next[k] = { ...next[k], share: owner(to, next) };
-      delete next[k].tags;
-      delete next[k].cats;
+      const head = owner(k, next), more = group(to, next);
+      for (const what of ["tags", "cats"]) {
+        const has = offered(k, what, next), kept = (next[owner(to, next)] || {})[what] || {};
+        for (const n of Object.keys(kept)) if (kept[n] === false && !has.includes(n)) setName(next, k, what, n, false);
+      }
+      copy(next, k, to);
+      for (const x of more) {
+        next[x] = { ...next[x], share: head };
+        delete next[x].tags;
+        delete next[x].cats;
+      }
     }
     function copy(next, to, from) {
       for (const what of ["tags", "cats"]) {
@@ -78,21 +87,38 @@
     const catWord = (courses) => (courses ? i18n.t("Courses") : i18n.t("Categories"));
     const textIn = (id, what) => `<input type="text" id="${id}" dir="auto" maxlength="30" autocomplete="off" aria-label="${what === "cats" ? (st.courses ? i18n.t("New course") : i18n.t("New category")) : i18n.t("New tag")}">`;
     function start(k, courses) {
-      const g = k ? group(k, boards().raw()).filter((x) => x !== k) : [];
-      st = { k, courses, off: { tags: [], cats: [] }, add: { tags: [], cats: [] }, was: g[0] || "", with: g[0] || "", how: "sync" };
+      // The boards it shares with. `day` is when their names were copied, and `at` the one that's open.
+      const links = k ? group(k, boards().raw()).filter((x) => x !== k).map((key) => ({ key, how: "sync" })) : [];
+      for (const [key, day] of Object.entries((boards().raw()[k] || {}).copied || {})) if (boards().get(key) && !links.some((l) => l.key === key)) links.push({ key, how: "copy", day });
+      st = { k, courses, off: { tags: [], cats: [] }, add: { tags: [], cats: [] }, links, at: "" };
+    }
+    // A board that's kept in sync brings the ones it's in sync with.
+    function linkTo(key) {
+      for (const x of group(key, boards().raw())) if (x !== st.k && !st.links.some((l) => l.key === x)) st.links.push({ key: x, how: "sync" });
+      st.at = key;
+    }
+    function linkRow({ key, how, day }) {
+      const b = boards().get(key), open = st.at === key;
+      const pick = (v, title, hint) => `<label><input type="radio" name="bn-how" id="bn-${v}" value="${v}"${how === v ? " checked" : ""}><b>${title}</b><small>${hint}</small></label>`;
+      const state = how === "sync" ? i18n.t("In sync") : day ? i18n.t("Copied on {d}", { d: new Date(day + "T12:00").toLocaleDateString(i18n.lang === "he" ? "he" : "en-GB", { day: "numeric", month: "short" }) }) : i18n.t("Copied once you save");
+      return `<li><button type="button" class="lkb" data-bd="namelink" data-w="${esc(key)}" aria-expanded="${open}"><span class="bico">${icon(b.icon)}</span><b dir="auto">${esc(b.name)}</b><small>${state}</small>${icon("fold")}</button>${
+        open
+          ? `<div class="taghow">${pick("sync", i18n.t("Keep in sync"), i18n.t("A change shows on both boards"))}${pick("copy", i18n.t("Copy once"), i18n.t("Adds that board's names here, then each is separate"))}</div>
+<div class="eq">${how === "copy" && day ? `<button type="button" class="act" data-bd="nameagain">${i18n.t("Copy again")}</button>` : ""}<button type="button" class="act warn eend" data-bd="namerm" data-w="${esc(key)}">${i18n.t("Remove from the list")}</button></div><p class="hint">${i18n.t("After removing it, both boards keep the names they have.")}</p>`
+          : ""
+      }</li>`;
     }
     const shownNames = (what) => [...new Set([...offered(st.k, what).filter((n) => !st.off[what].includes(n)), ...st.add[what]])];
     function drawNames(box) {
       const names = (what, title, add) =>
         `<div class="ef"><span class="elb">${title}</span><div class="tagsin">${shownNames(what).map((n) => { const t = what === "tags" ? label(n) : n; return `<button type="button" class="tagb" data-bd="nameoff" data-w="${what}" data-n="${esc(n)}" aria-label="${esc(i18n.t("Take {n} off the list", { n: t }))}"><span dir="auto">${esc(t)}</span><span aria-hidden="true">×</span></button>`; }).join("")}${st.adding === what ? `<span class="tagnew">${textIn("bn-text", what)}<button type="button" class="act" data-bd="nameadd" data-w="${what}">${i18n.t("Add")}</button></span>` : `<button type="button" class="tagb new" data-bd="namenew" data-w="${what}">+ ${add}</button>`}</div></div>`;
-      const others = boards().list().filter((b) => b.key !== st.k);
-      const how = (v, title, hint) => `<label><input type="radio" name="bn-how" id="bn-${v}" value="${v}"${st.how === v ? " checked" : ""}><b>${title}</b><small>${hint}</small></label>`;
+      const others = boards().list().filter((b) => b.key !== st.k && !st.links.some((l) => l.key === b.key));
       box.innerHTML =
         names("tags", i18n.t("Tags"), i18n.t("New tag")) +
         names("cats", catWord(st.courses), st.courses ? i18n.t("New course") : i18n.t("New category")) +
         `<p class="hint">${i18n.t("Tasks keep a name that's taken off the list.")}</p>` +
-        (others.length
-          ? `<div class="ef"><label for="bn-with">${i18n.t("Share these names with")}</label><select id="bn-with"><option value="">${i18n.t("No board")}</option>${others.map((b) => `<option value="${esc(b.key)}"${b.key === st.with ? " selected" : ""}>${esc(b.name)}</option>`).join("")}</select>${st.with ? `<div class="taghow">${how("sync", i18n.t("Keep in sync"), i18n.t("A change shows on both boards"))}${how("copy", i18n.t("Copy once"), i18n.t("Adds that board's names here, then each is separate"))}</div>` : ""}<p class="hint">${i18n.t("Only the names are shared, never the tasks.")}</p></div>`
+        (others.length || st.links.length
+          ? `<div class="ef"><label for="bn-with">${i18n.t("Share these names with")}</label>${others.length ? `<select id="bn-with"><option value="">${i18n.t("Add a board")}</option>${others.map((b) => `<option value="${esc(b.key)}">${esc(b.name)}</option>`).join("")}</select>` : ""}${st.links.length ? `<ul class="links">${st.links.map(linkRow).join("")}</ul>` : ""}<p class="hint">${st.links.filter((l) => l.how === "sync").length > 1 ? i18n.t("Boards in sync all share one list.") + " " : ""}${i18n.t("Only the names are shared, never the tasks.")}</p></div>`
           : "");
     }
     function addName(box) {
@@ -107,6 +133,16 @@
     }
     function pressed(box, { bd, w, n }) {
       if (bd === "nameadd") return addName(box);
+      if (bd === "namelink" || bd === "namerm" || bd === "nameagain") {
+        if (bd === "nameagain") delete st.links.find((l) => l.key === st.at).day;
+        else {
+          if (bd === "namerm") st.links = st.links.filter((l) => l.key !== w);
+          st.at = bd === "namerm" || st.at === w ? "" : w;
+        }
+        drawNames(box);
+        (box.querySelector(`[data-bd=namelink][data-w="${CSS.escape(st.at || w)}"]`) || box.querySelector("#bn-with")).focus();
+        return;
+      }
       if (bd === "nameoff") {
         if (!st.add[w].includes(n)) st.off[w].push(n);
         st.add[w] = st.add[w].filter((x) => x !== n);
@@ -115,20 +151,29 @@
       (bd === "namenew" ? box.querySelector("#bn-text") : box.querySelector(`[data-bd=namenew][data-w=${w}]`) || box.querySelector("#bn-text")).focus();
     }
     function fieldChanged(box, f) {
-      if (f.id === "bn-with") st.with = f.value;
-      else if (f.name === "bn-how") st.how = f.value;
+      if (f.id === "bn-with") linkTo(f.value);
+      else if (f.name === "bn-how") st.links.find((l) => l.key === st.at).how = f.value;
       else return;
       drawNames(box);
-      box.querySelector("#" + f.id).focus();
+      (f.name === "bn-how" ? box.querySelector("#" + f.id) : box.querySelector(`[data-bd=namelink][data-w="${CSS.escape(st.at)}"]`)).focus();
     }
     function apply(next, k) {
-      const synced = !!st.with && st.how === "sync" && group(k, next).includes(st.with);
-      if (!synced) leave(next, k); // first, so what's changed here stays off the board it was shared with
+      const sync = st.links.filter((l) => l.how === "sync").map((l) => l.key), was = group(k, next).filter((x) => x !== k), gone = was.filter((x) => !sync.includes(x));
+      // First, so what's changed here stays off the boards it was shared with. The others go on sharing with each other.
+      if (gone.length === was.length) leave(next, k);
+      else for (const x of gone) leave(next, x);
       for (const what of ["tags", "cats"]) {
         for (const n of st.off[what]) setName(next, k, what, n, false);
         for (const n of st.add[what]) setName(next, k, what, n, true);
       }
-      if (st.with && !synced) (st.how === "copy" ? copy : join)(next, k, st.with);
+      for (const x of sync) if (!group(k, next).includes(x)) join(next, k, x);
+      const copied = {};
+      for (const l of st.links.filter((x) => x.how === "copy")) {
+        if (!l.day) copy(next, k, l.key);
+        copied[l.key] = l.day || new Date().toLocaleDateString("en-CA");
+      }
+      next[k] = { ...next[k], copied };
+      if (!Object.keys(copied).length) delete next[k].copied;
     }
 
     // ---- In the task form. `on` is the task's tags; `typing` finds them by typing, for boards with many. ----
