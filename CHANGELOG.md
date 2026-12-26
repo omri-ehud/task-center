@@ -4,6 +4,11 @@ Every release of Task Center, newest first, in words a person using it would
 use. Written only by `node tools/release.js x.y.z`, from the notes in
 `changes/`.
 
+## [0.18.1] - 2026-12-26
+
+### Changed
+- Things you can improve, in Settings under Hints, is a table now: the suggestion and why, where in the app it is, Proceed and remove.
+
 ## [0.18.0] - 2026-12-26
 
 ### Added

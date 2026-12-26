@@ -34,7 +34,7 @@
 
     // What each hint is. fits(f), told tasks.js's facts(), is what the hint is about, such as a task or a board, or nothing when
     // it has nothing to say: the list in Settings shows the ones that fit. when(f) is the same for showing it in the app, where
-    // it isn't just that. at() is what it goes after, and known(f) is true once the person has used what it's about.
+    // it isn't just that. where() is the part of the app it's about, for that list. at() is what it goes after, and known(f) is true once the person has used what it's about.
     // Proceed calls start(x), if there is one, and then guides through steps(x), see guide.js. A tip with nothing to change has
     // no steps. In the add and edit form only the `form` ones show, and there only they do.
     const named = (title) => (i) => bare(i.title) === bare(title);
@@ -49,6 +49,8 @@
       visit("");
       tasks.show(x.tab);
     };
+    // The board a task is on, for the table's Where.
+    const onBoard = (x, f) => (f.boards.find((b) => b.tab === x.tab) || { name: "" }).name;
     // The six a courses board comes with are no reason to suggest anything.
     const manyTags = (f, names) => names.length > TAGS && names.some(f.ownTag);
     const HINTS = [
@@ -56,6 +58,7 @@
         id: "boards", first: true, bar: true,
         fits: (f) => (!f.onePage && f.shown > BOARDS ? { n: f.shown } : null),
         when: (f) => !f.pageSet && f.shown > BOARDS && { n: f.shown },
+        where: () => t("Boards bar"),
         title: () => t("Shorten the board bar"),
         text: (x) => t("You have {n} boards. One page of tiles keeps this bar short.", x),
         start: () => visit("#settings/features"),
@@ -68,6 +71,7 @@
         id: "exam", form: true, first: true, at: () => $("ed-exl"),
         fits: (f) => f.tasks.find((i) => i.canExam && !i.done && EXAM.test(i.title)),
         when: (f) => !field("exam").checked && EXAM.test(f.form.title) && { title: f.form.title },
+        where: onBoard,
         title: (x) => t("Make “{t}” an exam", { t: x.title }),
         text: () => t("Is this an exam? Switch this on for sittings and a prep page."),
         start: toBoard,
@@ -83,6 +87,7 @@
         fits: (f) => f.boards.find((b) => b.shown && manyTags(f, b.tags)),
         // Counted in the form, so ones just added there count too.
         when: (f) => manyTags(f, [...document.querySelectorAll("#ed-tagbox [data-tg]")].map((b) => b.dataset.tg)) && { back: true },
+        where: () => t("Add form"),
         title: () => t("Find tags by typing"),
         text: () => t("That's a lot of tags. You can type to find one instead."),
         start: () => visit("#settings/features"),
@@ -96,6 +101,7 @@
         known: (f) => mine(f).some((i) => i.repeat),
         fits: (f) => f.canRepeat && mine(f).find((i) => !i.done && i.due && mine(f).some((o) => named(i.title)(o) && weekBefore(o.due, i.due.slice(0, 10)))),
         when: (f) => inForm(f) && f.form.date && field("repeat") && !field("repeat").value && mine(f).some((i) => named(f.form.title)(i) && weekBefore(i.due, f.form.date)) && { title: f.form.title },
+        where: onBoard,
         title: (x) => t("Make “{t}” repeat", { t: x.title }),
         text: () => t("Every week? Set it to repeat, and ticking it moves it to the next one."),
         start: toBoard,
@@ -106,6 +112,7 @@
         known: () => !!Object.keys(prefs().templates || {}).length,
         fits: (f) => f.canTile && mine(f).find((i) => mine(f).filter(named(i.title)).length > SAME),
         when: (f) => f.canTile && inForm(f) && mine(f).filter(named(f.form.title)).length >= SAME && { title: f.form.title },
+        where: () => t("Add form"),
         title: (x) => t("Save “{t}” as a template", { t: x.title }),
         text: () => t("You add this often. As a template, it's one tap."),
         start: (x) => { if (x.id) visit(""); },
@@ -121,6 +128,7 @@
         known: (f) => f.tasks.some((i) => i.steps),
         fits: (f) => f.canSplit && f.tasks.find((i) => !i.done && lines(i.note).length >= LINES),
         when: (f) => !!field("subs") && !field("subs").children.length && lines(field("note").value).length >= LINES && { title: f.form.title },
+        where: onBoard,
         title: (x) => t("Split “{t}” into subtasks", { t: x.title }),
         text: () => t("Is this a list of steps? Subtasks give each one its own tick."),
         start: toBoard,
@@ -143,6 +151,7 @@
         id: "date", form: true, at: () => $("eh-title"),
         fits: (f) => mine(f).filter((i) => i.due).length >= DATED,
         when: (f) => f.form.isNew && !f.form.title && mine(f).filter((i) => i.due).length >= DATED,
+        where: () => t("Add form"),
         title: () => t("Type the date in the title"),
         text: (x, listed) => (listed ? t("In a new task, type “Dentist Tuesday 10:30”. The app then offers to set the date.") : t("You can type “Dentist Tuesday 10:30” here. The app then offers to set the date.")),
       },
@@ -150,6 +159,7 @@
         id: "prep", at: () => $("prepForm"),
         fits: (f) => f.exams.find((x) => !x.prep && x.next && x.next - Date.now() < EXAM_SOON * MS),
         when: (f) => !!f.exam && !f.exam.prep && !!f.exam.next && f.exam.next - Date.now() < EXAM_SOON * MS && f.exam,
+        where: () => t("Exam page"),
         title: (x) => t("Plan how to prepare for {t}", { t: x.title }),
         text: () => t("Add prep tasks with dates, and they show on your main list too."),
         start: (x) => visit("#exam/" + encodeURIComponent(x.id)),
@@ -163,6 +173,7 @@
         id: "backup", at: () => $("sync"),
         known: () => mode !== "device",
         fits: (f) => f.tasks.length >= UNSYNCED,
+        where: () => t("Settings"),
         title: () => t("Back up your tasks"),
         text: () => t("These tasks are only on this device. Turn on sync or save a copy in Settings."),
         steps: () => [
@@ -174,6 +185,7 @@
         id: "week", bar: true,
         known: (f) => f.tab === "week",
         fits: (f) => f.canWeek && f.busiest.n >= DAY_LOAD && f.busiest,
+        where: () => t("Week"),
         title: () => t("See your whole week"),
         text: (x) => t("{day} has {n} tasks. See the whole week.", { day: x.day.toLocaleDateString(tasks.locale, { weekday: "long" }), n: x.n }),
         start: () => { visit(""); tasks.show("week"); },
@@ -186,6 +198,7 @@
         known: (f) => f.sorted,
         fits: (f) => f.boards.find((b) => b.open > TASKS),
         when: (f) => f.boards.find((b) => b.tab === f.tab && b.open > TASKS),
+        where: (x) => x.name,
         title: (x) => t("Sort {b}", { b: x.name }),
         text: () => t("Long list? You can sort it, by priority for example."),
         start: (x) => { visit(""); tasks.show(x.tab); },
@@ -198,6 +211,7 @@
         id: "quiet", at: () => document.querySelector("#list > .empty"),
         fits: (f) => f.boards.find(unused),
         when: (f) => f.boards.find((b) => b.tab === f.tab && unused(b)),
+        where: () => t("Boards bar"),
         title: (x) => t("Hide {b} from the bar", { b: x.name }),
         text: () => t("Not using this board? You can hide it from the bar."),
         start: (x) => { visit(""); tasks.show(x.tab); },
@@ -342,32 +356,34 @@
     function drawList(f) {
       if ($("hintName").closest("section").hidden) return;
       const gone = set().removed || {}, fit = HINTS.map((h) => ({ h, x: !gone[h.id] && !(own.known || {})[h.id] && h.fits(f) })).filter(({ x }) => x);
-      const rows = fit.map(({ h, x }) => ({ h, x, title: h.title(x), text: h.text(x, true) }));
+      const rows = fit.map(({ h, x }) => ({ h, x, title: h.title(x), text: h.text(x, true), where: h.where(x, f) }));
       $("hintsBack").disabled = ![gone, set().closed, own.seen, own.known].some((o) => o && Object.keys(o).length);
-      const is = JSON.stringify(rows.map((r) => [r.title, r.text]));
+      const is = JSON.stringify(rows.map((r) => [r.title, r.text, r.where]));
       if (is === listed) return;
       listed = is;
       $("hintNone").hidden = !!rows.length;
-      $("hintList").replaceChildren(...rows.map(({ h, x, title, text }) => {
-        const li = document.createElement("li");
-        li.innerHTML = `<b dir="auto"></b><p dir="auto"></p><button type="button" class="tipx" data-hintrm="${h.id}">${hintIcon("close")}</button>${h.steps ? `<button type="button" class="act go" data-hintgo="${h.id}">${t("Proceed")}</button>` : ""}`;
-        li.querySelector("b").textContent = title;
-        li.querySelector("p").textContent = text;
-        li.querySelector(".tipx").setAttribute("aria-label", t("Remove “{t}” from the list", { t: title }));
-        li.querySelector(".tipx").addEventListener("click", async () => {
+      $("hintTable").hidden = !rows.length;
+      $("hintList").replaceChildren(...rows.map(({ h, x, title, text, where }) => {
+        const tr = document.createElement("tr");
+        tr.innerHTML = `<th scope="row"><b dir="auto"></b><small dir="auto"></small></th><td class="wh" dir="auto"></td><td class="bt">${h.steps ? `<button type="button" class="act go" data-hintgo="${h.id}">${t("Proceed")}</button>` : ""}</td><td class="bt"><button type="button" class="tipx" data-hintrm="${h.id}">${hintIcon("close")}</button></td>`;
+        tr.querySelector("b").textContent = title;
+        tr.querySelector("small").textContent = text;
+        tr.querySelector(".wh").textContent = where;
+        tr.querySelector(".tipx").setAttribute("aria-label", t("Remove “{t}” from the list", { t: title }));
+        tr.querySelector(".tipx").addEventListener("click", async () => {
           await saveSet({ removed: { ...set().removed, [h.id]: isoDay(new Date()) } });
-          $("hintList").querySelector("button")?.focus();
+          ($("hintList").querySelector("button") || $("hintsBack")).focus();
           tasks.toast(t("Removed"), async () => {
             const { [h.id]: day, ...rest } = set().removed || {};
             await saveSet({ removed: rest });
           });
         });
-        if (h.steps) li.querySelector(".act").addEventListener("click", () => {
+        if (h.steps) tr.querySelector(".act").addEventListener("click", () => {
           if (!tasks.facts().form) return proceed(h, x);
           location.hash = "";
           tasks.toast(t("Save or cancel this one first."));
         });
-        return li;
+        return tr;
       }));
     }
     $("hintsOn").addEventListener("change", (e) => saveSet({ off: !e.target.checked }));
