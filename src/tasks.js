@@ -134,6 +134,7 @@
     };
     let ed = null,
       stale = false,
+      loaded = false, // the tasks are in, so a tab with none is really empty
       tickDocs = {};
     // An item as shown: Moodle's (or the weekly task's) stored fields with the person's own edits on top. _raw keeps the stored fields.
     function eff(r) {
@@ -405,7 +406,7 @@
     function render() {
       clock();
       items.forEach(roll);
-      if (tabHidden(tab)) tab = "today";
+      if (loaded && tabHidden(tab)) tab = "today";
       document.body.dataset.tab = find ? "find" : tab;
       const vis = items.filter(passes);
       const open = vis.filter((i) => !isDone(i) && !isExam(i) && !(isPrep(i) && !i.due)).sort(cmpS);
@@ -1600,6 +1601,7 @@ ${k === "weekly" ? edF("scope", i18n.t("Apply changes to"), edS("scope", "week",
     // What the store holds, and again on every change, from here or from another device.
     db.collection("items").onSnapshot((snap) => {
       items = snap.docs.map((d) => eff({ ...d.data(), id: d.id }));
+      loaded = true;
       calm(paint)();
     });
     db.doc("meta/run").onSnapshot((sn) => {
