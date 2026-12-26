@@ -209,7 +209,8 @@
       }));
       if (at) box.querySelector(`[data-feature="${at}"]`).focus();
     }
-    store.doc("meta/prefs").onSnapshot(drawFeatures);
+    for (const id of ["prefs", "run"]) store.doc("meta/" + id).onSnapshot(drawFeatures);
+    store.collection("items").onSnapshot(drawFeatures);
 
     // ---- Looks ----
     $("setLang").replaceChildren(new Option(t("Same as this device"), ""), ...i18n.list().map((l) => new Option(l.name, l.code)));

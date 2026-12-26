@@ -72,7 +72,7 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch }) {
   const github = hub(), seen = new Set(), used = new Set(), problems = [];
   let step = "";
 
-  async function device(size, seed, on = browser) {
+  async function device(size, seed, on = browser, more = true) {
     const context = await on.newContext({ viewport: size, colorScheme: scheme, hasTouch: touch, timezoneId: "Asia/Jerusalem", locale: "en-GB", reducedMotion: "reduce", serviceWorkers: "block" });
     const headers = { "access-control-allow-origin": "*", "access-control-allow-headers": "*", "access-control-allow-methods": "*" };
     await context.route("https://api.github.com/**", async (route) => {
@@ -91,13 +91,14 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch }) {
     page.on("console", (m) => { if (["error", "warning"].includes(m.type()) && !/Failed to load resource/.test(m.text())) problems.push(step + ": " + m.text()); });
     await page.exposeFunction("usedControl", (c) => { used.add(c); });
     await page.addInitScript(watchControls);
-    await page.addInitScript(([code, l]) => {
+    await page.addInitScript(([code, l, rest]) => {
       if (localStorage.getItem("seeded")) return;
       localStorage.setItem("seeded", "1");
       if (l) localStorage.setItem("task-center.lang", l);
       if (!code) return;
       (0, Function)(code)();
       const s = window.TaskSample;
+      if (!rest) return localStorage.setItem("task-center.data", JSON.stringify(s));
       // What the sample doesn't have: a weekly task, calendar events, and the tracker's other lists.
       s.items.w1 = { course: "Physics", type: "assignment", title: "Weekly podcast", due: "2026-12-31T20:00", weeklyFor: "podcast", source: "moodle" };
       s.items.a3.eventId = "abc";
@@ -106,7 +107,7 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch }) {
       s.skipped.s1 = { type: "quiz", title: "Skipped quiz", course: "Physics" };
       s.past.z1 = { type: "quiz", title: "Old quiz", course: "Physics", status: "missed" };
       localStorage.setItem("task-center.data", JSON.stringify(s));
-    }, [seed, lang]);
+    }, [seed, lang, more]);
     return page;
   }
   const page = await device(viewport, SAMPLE);
@@ -426,6 +427,24 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch }) {
     await page.selectOption("#setTheme", scheme === "dark" ? "light" : "dark");
     assert.strictEqual(await page.evaluate(() => document.documentElement.dataset.theme), scheme === "dark" ? "light" : "dark");
     await page.selectOption("#setTheme", "");
+  });
+  it("keeps the skills' parts away from someone without them", async () => {
+    assert.ok(await page.evaluate(() => !document.getElementById("openTracker").hidden));
+    const plain = await device(viewport, `window.TaskSample = { items: { x1: { tab: "university", type: "exam", source: "page", title: "Biology", course: "Biology", sittings: [{ moed: "א", date: "2027-02-03" }] }, t1: { tab: "other", type: "task", source: "page", title: "Buy paper", due: "2026-12-29" } }, ticks: {}, meta: {}, awaiting: {}, skipped: {}, past: {}, exams: {} };`, browser, false);
+    await plain.goto(base);
+    await until("the task", () => plain.locator("#list .row").count());
+    assert.ok(!(await plain.isVisible("#openTracker")) && !(await plain.locator("#list .src").count()));
+    if (process.env.PICTURES) await plain.screenshot({ path: path.join(process.env.PICTURES, name + "-plain.png") });
+    await at("#exam/x1", plain);
+    await until("the exam", async () => (await text("#exTitle", plain)) === "Biology");
+    assert.strictEqual(await plain.locator("#exRest .xsec").count(), 0);
+    if (process.env.PICTURES) await plain.screenshot({ path: path.join(process.env.PICTURES, name + "-plain-exam.png") });
+    await at("#settings", plain);
+    assert.ok(!(await plain.isChecked("[data-feature=tracker]")));
+    await plain.click("[data-feature=tracker]");
+    await at("", plain);
+    await until("the tracker button", () => plain.isVisible("#openTracker"));
+    await plain.context().close();
   });
   it("switches features off and on, hiding their tasks and keeping them", async () => {
     const flip = (k) => page.click(`[data-feature=${k}]`);
