@@ -20,6 +20,7 @@ src/repeat.js        a repeating task's next date
 src/week.js          the Week view: seven days, a list of every day, or a month
 src/quickadd.js      finds the day and time in a typed line, English or Hebrew
 src/templates.js     task templates: their icons, tiles, chips and suggestions
+src/tags.js          tag and category names per board, sharing them, and picking tags
 src/boards.js        which boards there are, their settings window, list and tiles
 src/tasks.js         the lists, exam pages, tracker, and the add and edit form
 src/settings.js      sync setup a page at a time, boards, features, looks, backup
@@ -98,6 +99,15 @@ the bar), `away` (not in Today and Week), `made`, `removed`. A removed
 built-in board comes back when a task turns up in it, and a task whose board
 was removed on another device shows on Other tasks. `today` and `week` are
 views, not boards, so no task has them as its `tab`.
+
+A task's tags are `tags`, a list of names, and its category is `course`,
+because the skills write that field. `type` is still kept: it's the first tag
+the skills know, or the one it was, and a task without `tags` shows its type
+as its only tag. A board's names are in `meta/prefs.tabs.<board>`, as `tags`
+and `cats`: `{ <name>: its order, or false when taken off the list }`. Names
+its tasks use are offered too, without being stored. `share` is the key of the
+board whose names this one uses, so names kept in sync are stored once. A
+copy leaves no link. Taking a name off a list never changes a task.
 
 A task turned into an exam has `was`, the fields to go back to. On a Moodle
 task the exam's `type`, `sittings` and `was` are all in its `mine`, so
