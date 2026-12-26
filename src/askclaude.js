@@ -34,7 +34,7 @@
         .map(([id, a]) => ({ ...a, m: a.m || "", id }))
         .sort((a, b) => a.n - b.n || a.id.localeCompare(b.id));
     const matching = (typed) => { const q = plainQ(typed); return asks(now.id).filter((a) => (" " + plainQ(a.q)).includes(" " + q)); };
-    const current = () => asks(now.id).find((a) => plainQ(a.q) === plainQ($("askQ").value));
+    const fitted = () => asks(now.id).find((a) => plainQ(a.q) === plainQ($("askQ").value));
 
     // ---- The window ----
     const askHtml = () => `<form novalidate><h2 tabindex="-1">${now.id ? t("Ask Claude about this task") : t("Ask Claude")}</h2>
@@ -47,7 +47,7 @@
 <div class="eq"><a class="act go" id="askGo" target="_blank" rel="noopener noreferrer">${t("Open Claude")}</a><button type="button" class="act" id="askCopy">${t("Copy")}</button><button type="button" class="act" id="askClose">${t("Cancel")}</button><button type="button" class="act eend" id="askSave" aria-label="${t("Save as a template")}" title="${t("Save as a template")}">${t("Save")}</button></div></form>`;
     const whole = () => ["askQ", "askM", "askT"].map((id) => $(id).value.trim()).filter(Boolean).join("\n\n");
     function drawAsk() {
-      const q = $("askQ"), a = current(), link = CLAUDE + encodeURIComponent(whole()), long = link.length > SAFE;
+      const q = $("askQ"), a = fitted(), link = CLAUDE + encodeURIComponent(whole()), long = link.length > SAFE;
       $("askSave").disabled = !q.value.trim() || (!!a && a.m === $("askM").value.trim());
       $("askGone").hidden = !a;
       $("askGo").href = link;
@@ -58,7 +58,7 @@
     // ---- The list under the question ----
     const shows = () => !$("askList").hidden;
     function showList(on) {
-      const q = $("askQ").value, fits = matching(current() ? "" : q);
+      const q = $("askQ").value, fits = matching(fitted() ? "" : q);
       $("askList").innerHTML = fits.length
         ? fits.map((a, n) => `<div role="option" id="askO${n}" data-askpick="${esc(a.id)}" aria-selected="false" dir="auto">${esc(a.q)}</div>`).join("")
         : `<p class="hint" role="status">${q.trim() ? t("No template fits. Save makes a new one from this question.") : t("No templates yet. Save makes one from your question.")}</p>`;
@@ -113,7 +113,7 @@
       else box.querySelector("h2").focus();
     }
     function typed() {
-      const a = current();
+      const a = fitted();
       // The template's message comes with its question, unless one was written here.
       if (a && $("askM").value === now.filled) $("askM").value = now.filled = a.m;
       drawAsk();
@@ -136,12 +136,12 @@
       } catch (e) { told(t("That didn't save. Try again."), null, true); }
     }
     function saveAsk() {
-      const was = current(), a = { q: $("askQ").value.trim(), m: $("askM").value.trim(), n: was ? was.n : Math.max(0, ...Object.values(saved).map((x) => (x && x.n) || 0)) + 1 };
+      const was = fitted(), a = { q: $("askQ").value.trim(), m: $("askM").value.trim(), n: was ? was.n : Math.max(0, ...Object.values(saved).map((x) => (x && x.n) || 0)) + 1 };
       if (now.id) a.one = true;
       now.filled = $("askM").value;
       return changeAsk(was ? was.id : "a" + Date.now().toString(36), a, was ? t("Template updated") : t("Template saved"));
     }
-    const removeAsk = () => { const { id } = current(); return changeAsk(id, OURS[id] && { gone: true }, t("Template removed")); };
+    const removeAsk = () => { const { id } = fitted(); return changeAsk(id, OURS[id] && { gone: true }, t("Template removed")); };
 
     async function copyAsk() {
       try { await navigator.clipboard.writeText(whole()); told(t("Copied")); }

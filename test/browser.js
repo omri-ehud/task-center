@@ -38,7 +38,7 @@ function watchControls() {
     if (el.closest("#update")) return null;
     for (const k of ["ea", "s", "sf", "k", "restore", "q", "wk", "wl", "setup", "bd"]) if (el.dataset[k]) return k + "=" + el.dataset[k];
     for (const k of ["ask", "do", "cancel"]) if (el.dataset[k]) return k + "=" + el.dataset[k].split(":")[0];
-    for (const k of ["ed", "p", "id", "pe", "score", "tab", "unskip", "rmprep", "undo", "before", "feature", "subs", "sub", "day", "ic", "tpl", "tpled", "tplnew", "tplmode", "board", "tg", "tgnew", "tgadd", "hintgo", "hintrm", "askt", "askq"]) if (el.dataset[k] !== undefined) return k;
+    for (const k of ["ed", "p", "id", "pe", "score", "tab", "unskip", "rmprep", "undo", "before", "feature", "subs", "sub", "day", "ic", "tpl", "tpled", "tplnew", "tplmode", "board", "tg", "tgnew", "tgadd", "hintgo", "th", "hintrm", "askt", "askq"]) if (el.dataset[k] !== undefined) return k;
     if (el.id) return "#" + el.id;
     if (el.closest(".edf") && el.type === "submit") return "save task";
     if (el.closest("#boardBox") && el.type === "submit") return "save board";
@@ -935,9 +935,34 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch }) {
     await page.click("#bd-show");
     await page.click("#boardBox [type=submit]");
     await until("back", async () => page.locator("#tabs [data-tab=idleon]").count());
-    await page.selectOption("#setTheme", scheme === "dark" ? "light" : "dark");
-    assert.strictEqual(await page.evaluate(() => document.documentElement.dataset.theme), scheme === "dark" ? "light" : "dark");
-    await page.selectOption("#setTheme", "");
+    // Themes: one for a light device and one for a dark one, or one for always.
+    const looks = () => page.evaluate(() => ({
+      theme: document.documentElement.dataset.theme,
+      bar: document.querySelector('meta[name="theme-color"]').content,
+      head: getComputedStyle(document.documentElement).getPropertyValue("--head").trim(),
+      on: [...document.querySelectorAll("#themes [aria-pressed=true]")].map((b) => b.dataset.th).join(),
+    }));
+    const other = scheme === "dark" ? "light" : "dark", names = await page.evaluate(() => window.TaskCenter.theme.THEMES);
+    for (const n of names[other]) await page.click(`#themes [data-th=${n}]`);
+    assert.strictEqual((await looks()).theme, scheme, "the other half's themes don't show yet");
+    for (const n of names[scheme]) {
+      await page.click(`#themes [data-th=${n}]`);
+      const l = await looks();
+      assert.deepStrictEqual([l.theme, l.bar], [n, l.head]);
+    }
+    const mine = names[scheme].at(-1), theirs = names[other].at(-1);
+    assert.strictEqual((await looks()).on, scheme === "dark" ? `${theirs},${mine}` : `${mine},${theirs}`);
+    await page.emulateMedia({ colorScheme: other });
+    await until("the other theme", async () => (await looks()).theme === theirs);
+    await page.click("#themeAuto");
+    await page.emulateMedia({ colorScheme: scheme });
+    assert.deepStrictEqual([(await looks()).theme, (await looks()).on], [theirs, theirs], "one theme for always");
+    await page.click(`#themes [data-th=${mine}]`);
+    assert.deepStrictEqual([(await looks()).theme, (await looks()).on], [mine, mine]);
+    await page.click("#themeAuto");
+    await page.click(`#themes [data-th=${other}]`);
+    await page.click(`#themes [data-th=${scheme}]`);
+    assert.strictEqual((await looks()).theme, scheme);
   });
   const T = (title, more) => ({ tab: "other", type: "task", source: "page", title, ...more });
   const many = (n, f) => Object.fromEntries(Array.from({ length: n }, (_, k) => ["t" + k, f(k)]));
@@ -1740,6 +1765,7 @@ async function reload(browser, base) {
   for (const c of [
     { what: "dark, as the computer is", scheme: "dark", wait: { "app.js": 500 } },
     { what: "dark picked on a light computer", scheme: "light", theme: "dark", wait: { "app.js": 500 } },
+    { what: "a theme of the dark half", scheme: "dark", dark: "arcade", wait: { "app.js": 500 } },
     { what: "light", scheme: "light", wait: { "tasks.js": 500 } },
     { what: "Hebrew, its words last", scheme: "dark", lang: "he", wait: { "he.js": 900 } },
   ]) {
@@ -1757,13 +1783,14 @@ async function reload(browser, base) {
       });
       const page = await context.newPage();
       page.setDefaultTimeout(10000);
-      await page.addInitScript(([code, theme, lang]) => {
+      await page.addInitScript(([code, theme, lang, dark]) => {
         if (localStorage.getItem("task-center.data")) return;
         if (theme) localStorage.setItem("task-center.theme", theme);
+        if (dark) localStorage.setItem("task-center.theme.dark", dark);
         if (lang) localStorage.setItem("task-center.lang", lang);
         (0, Function)(code)();
         localStorage.setItem("task-center.data", JSON.stringify(window.TaskSample));
-      }, [SAMPLE, c.theme, c.lang]);
+      }, [SAMPLE, c.theme, c.lang, c.dark]);
       // What each frame is about to show. The browser runs this only for frames it paints.
       await page.addInitScript(() => {
         const text = (id) => (document.getElementById(id) || {}).textContent;
@@ -1809,7 +1836,7 @@ async function reload(browser, base) {
       assert.ok(note && /[֐-׿]/.test(note) === (c.lang === "he"), "the old page didn't say it's loading: " + note);
       assert.ok(await page.isHidden("#loading"), "the new page still says it's loading");
       after.forEach((f, n) => {
-        if (process.env.PICTURES) fs.writeFileSync(path.join(process.env.PICTURES, `reload-${c.scheme}${c.theme || ""}${c.lang || ""}-${n}.png`), Buffer.from(f.png, "base64"));
+        if (process.env.PICTURES) fs.writeFileSync(path.join(process.env.PICTURES, `reload-${c.scheme}${c.theme || c.dark || ""}${c.lang || ""}-${n}.png`), Buffer.from(f.png, "base64"));
         const now = PNG.sync.read(Buffer.from(f.png, "base64"));
         let off = 0;
         for (let i = 0; i < now.data.length; i += 4) if (Math.abs(now.data[i] - before.data[i]) > 40) off++;

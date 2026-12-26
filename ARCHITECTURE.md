@@ -36,7 +36,7 @@ src/scan.js          reads the setup QR code with the camera, on the device
 src/vendor/jsqr/     jsQR 1.4.0, the QR reader scan.js loads, with its licence
 src/vendor/fonts/    Inter, Inter Tight and Rubik (Hebrew), with their licences
 src/keel/github.js, syncguard.js, qr.js  the GitHub calls, the checks before a sync, the setup QR (from keel)
-src/styles.css       the tokens per theme, then the styles
+src/styles.css       the tokens per theme ([data-theme]), then the styles
 src/lang/he.js       the Hebrew words, keyed by the English in t() (loaded only in Hebrew)
 src/keel/errlog.js   the errors this device hit (from keel, loaded first)
 src/keel/platform.js where it runs: browser, phone or desktop (from keel)
@@ -142,6 +142,20 @@ tasks.js. What the person did with them is in `meta/prefs.hints`: `off`, `look`
 (`bulb`, or the note), `closed` (they don't pop up again) and `removed` (not in
 the list either), so it follows them between devices. How many days each has
 shown is only this device's (`task-center.hints` in localStorage).
+
+## Themes
+
+The names are in `THEMES` in start.js, a light half and a dark half; the
+words are in settings.js and the colours in styles.css. This device keeps
+one of each half (`task-center.theme.light` and `.dark`) and follows the
+system between them. `task-center.theme` is set only when one theme is on
+for always. They don't sync.
+
+The page's head has its own tokens (`--head`, `--on-head`, `--soft`, and
+`--hot` for the overdue count), apart from filled controls (`--g`, `--on-g`)
+and highlights (`--lime`, `--on-lime`). Some themes have dark text on `--g`,
+so text on a colour always uses that colour's own `--on-` token. start.js
+also gives `theme-color` the head's colour, for an installed app's bar.
 
 ## The Claude skills
 
