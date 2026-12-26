@@ -498,7 +498,7 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
     await until("the edit undone", async () => (await item("o1")).title !== "Pay the bill");
     // A press anywhere on the row opens it, over the page and with nothing under it in reach. What does something else doesn't.
     const open = () => page.locator(".edf").count(), row = page.locator("#list .row:has([data-id=o1])"), shut = () => until("the form gone", async () => !(await open()));
-    await row.locator(".due").click({ trial: true }); // brings it into view
+    await row.evaluate((el) => el.scrollIntoView({ block: "center", behavior: "instant" }));
     const before = (await row.boundingBox()).y;
     await row.locator(".due").click();
     assert.strictEqual(await page.inputValue("#ed-title"), (await item("o1")).title);
