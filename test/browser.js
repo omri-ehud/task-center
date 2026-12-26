@@ -169,7 +169,7 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
   if (android) it("keeps the field being typed in above the on-screen keyboard", async () => {
     await page.click("#addTask");
     await until("the keyboard", () => /mInputShown=true/.test(adb("shell", "dumpsys", "input_method")));
-    await page.waitForTimeout(1000);
+    await until("the page making room", () => page.evaluate(() => window.visualViewport.height < screen.height * 0.7));
     const seen = (sel) => page.evaluate((q) => {
       const box = document.querySelector(q).getBoundingClientRect(), v = window.visualViewport;
       return box.top >= v.offsetTop && box.bottom <= v.offsetTop + v.height + 1;
@@ -752,7 +752,7 @@ async function release(browser, android) {
   page.setDefaultTimeout(10000);
   const check = async (what, run) => {
     try { await run(); console.log("  ok - release: " + what); }
-    catch (e) { bad++; console.log("  FAIL - release: " + what + "\n    " + String(e.message).split("\n").slice(0, 4).join("\n    ")); }
+    catch (e) { bad++; console.log("  DEBUG passed? " + JSON.stringify(await page.evaluate(async () => ({ shown: document.getElementById("version").textContent, bar: document.getElementById("update").hidden, ctl: !!navigator.serviceWorker.controller, state: navigator.serviceWorker.controller && navigator.serviceWorker.controller.state, caches: await caches.keys(), page: (await (await caches.match("./index.html")).text()).match(/v=[0-9.]+/)[0], scripts: document.querySelector("script[src*=app]").src, nav: performance.getEntriesByType("navigation").map((n) => [n.type, n.workerStart, n.transferSize]), from: performance.getEntriesByType("resource").filter((r) => /app.js/.test(r.name)).map((r) => [r.name, r.workerStart, r.transferSize]) })).catch((x) => x.message))); console.log("  FAIL - release: " + what + "\n    " + String(e.message).split("\n").slice(0, 4).join("\n    ")); }
   };
   const shown = (v) => page.waitForFunction((x) => document.getElementById("version").textContent.includes(x), v);
   await check("the first visit says nothing about a new version", async () => {
