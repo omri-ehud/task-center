@@ -4,6 +4,11 @@ Every release of Task Center, newest first, in words a person using it would
 use. Written only by `node tools/release.js x.y.z`, from the notes in
 `changes/`.
 
+## [0.17.1] - 2026-12-26
+
+### Fixed
+- Right after an update, the app could load a mix of the old and new versions. Now the new one waits for Reload, or loads by itself when the app was just opened.
+
 ## [0.17.0] - 2026-12-26
 
 ### Added
