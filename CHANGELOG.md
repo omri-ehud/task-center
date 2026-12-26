@@ -4,6 +4,22 @@ Every release of Task Center, newest first, in words a person using it would
 use. Written only by `node tools/release.js x.y.z`, from the notes in
 `changes/`.
 
+## [0.33.2] - 2026-12-26
+
+### Fixed
+- The checkbox that hides grayed out tasks hides only the ones that can't be done yet: not open, or waiting for something. Completed tasks stay, and it's now called "Hide tasks you can't do yet".
+
+## [0.33.1] - 2026-12-26
+
+### Changed
+- Credits says that Keel and Waypage are danielnoam's work, used with permission.
+
+### Fixed
+- Your privacy says that some pages on the app's address, such as Waypage, are other people's code.
+
+### Removed
+- Debate is no longer a ready-made tag. Anyone who wants it can add it as a tag of their own.
+
 ## [0.33.0] - 2026-12-26
 
 ### Added
