@@ -4,7 +4,7 @@
 // of the phone's bars, and it grows out of it.
 (function () {
   function startMenus({ motion, place }) {
-    let menu = null, from = null, top = 0; // top: where the select was when its menu opened
+    let menu = null, from = null, top = 0, since = 0, across = 0; // top: where the select was when its menu opened; since: when the screen last changed
     const aSelect = (e) => (e.target instanceof HTMLSelectElement && !e.target.disabled && !e.target.multiple ? e.target : null);
 
     function shutMenu(back) {
@@ -44,6 +44,8 @@
       });
       const at = sel.getBoundingClientRect();
       top = at.top;
+      since = Date.now();
+      across = innerWidth;
       menu.style.minWidth = at.width + "px";
       (sel.closest("dialog") || document.body).append(menu);
       place.menu(menu, at);
@@ -54,6 +56,16 @@
         now.focus({ preventScroll: true });
       }
       motion.popFrom(menu, at);
+      stayBy();
+    }
+
+    // The phone's keyboard goes away as a menu opens, and that moves the select for a moment: its menu goes with it.
+    function stayBy() {
+      if (!menu || Date.now() - since > 1000) return;
+      const at = from.getBoundingClientRect();
+      if (at.top !== top) place.menu(menu, at);
+      top = at.top;
+      requestAnimationFrame(stayBy);
     }
 
     let wasOpen = null; // pressing the select again only closes its menu
@@ -88,8 +100,13 @@
       e.preventDefault();
       e.stopPropagation();
     }, true);
-    window.addEventListener("resize", () => shutMenu());
-    document.addEventListener("scroll", (e) => { if (menu && !menu.contains(e.target) && Math.abs(from.getBoundingClientRect().top - top) > 4) shutMenu(); }, true);
+    window.addEventListener("resize", () => {
+      if (innerWidth !== across) return shutMenu();
+      const on = Date.now() - since <= 1000;
+      since = Date.now();
+      if (!on) stayBy();
+    });
+    document.addEventListener("scroll", (e) => { if (menu && !menu.contains(e.target) && Date.now() - since > 1000 && Math.abs(from.getBoundingClientRect().top - top) > 4) shutMenu(); }, true);
   }
 
   window.TaskCenter = window.TaskCenter || {};
