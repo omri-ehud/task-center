@@ -93,7 +93,7 @@
         if (s === next) {
           const row = document.createElement("div");
           row.className = "eq";
-          const button = (id, text, look) => {
+          const offerButton = (id, text, look) => {
             const b = document.createElement("button");
             b.type = "button";
             b.className = look;
@@ -101,8 +101,8 @@
             b.textContent = text;
             row.append(b);
           };
-          button(s.id, s.go, "act go");
-          if (s.no) button("no", s.no, "act");
+          offerButton(s.id, s.go, "act go");
+          if (s.no) offerButton("no", s.no, "act");
           body.append(row);
         }
         li.append(mark, body);
