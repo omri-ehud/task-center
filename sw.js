@@ -7,7 +7,7 @@
 //
 // CACHE goes up with every release (tools/release.js). A file added to or
 // removed from the app goes in or out of ASSETS (test/app.test.js checks).
-const CACHE = "task-center-v19";
+const CACHE = "task-center-v20";
 const ASSETS = [
   "./", "./index.html", "./manifest.json", "./icon.svg",
   "./src/styles.css", "./src/start.js", "./src/dom.js", "./src/merge.js", "./src/store.js", "./src/sync.js", "./src/repeat.js", "./src/week.js", "./src/quickadd.js", "./src/templates.js", "./src/tags.js", "./src/boards.js", "./src/tasks.js", "./src/scan.js", "./src/settings.js", "./src/history.js", "./src/activity.js", "./src/report.js", "./src/welcome.js", "./src/guide.js", "./src/hints.js", "./src/app.js",
@@ -25,7 +25,7 @@ self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(ASSETS.map((f) => new Request(f, { cache: "reload" })))));
 });
 
-self.addEventListener("message", (e) => { if (e.data === "take over") self.skipWaiting(); });
+self.addEventListener("message", (e) => { if (e.data === "take over") e.waitUntil(self.skipWaiting()); });
 
 self.addEventListener("activate", (e) => {
   e.waitUntil(

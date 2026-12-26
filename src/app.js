@@ -2,7 +2,7 @@
 // the head; keel's files (src/keel/) load before this,
 // then the app's own: merge.js, store.js, sync.js, tasks.js, settings.js, welcome.js.
 (function () {
-  const APP_VERSION = "0.15.1";
+  const APP_VERSION = "0.16.1";
   const K = window.Keel, TC = window.TaskCenter;
   const { $ } = TC.dom;
 
@@ -21,7 +21,7 @@
   // new ones a moment later. If nothing was touched by then, the page loads
   // again by itself. A link that connects sync or opens the add form has
   // been used up by then, so those pages get the bar.
-  const CHECK_EVERY = 300000, CHECK_AGAIN = 60000, JUST_OPENED = 15000;
+  const CHECK_EVERY = 300000, CHECK_AGAIN = 60000, JUST_OPENED = 15000, TAKES_OVER = 2000;
   const opened = Date.now(), plainStart = !/^#(add|connect)/.test(location.hash);
   let touched = false;
   for (const type of ["pointerdown", "keydown", "input", "wheel"]) {
@@ -29,30 +29,38 @@
   }
   function watchVersion() {
     const sw = navigator.serviceWorker;
-    let had = !!sw.controller, checked = Date.now(), asked = false;
-    const bring = (load) => {
-      if (plainStart && !touched && Date.now() - opened < JUST_OPENED) { load(); return; }
+    let had = !!sw.controller, checked = Date.now(), pressed = false;
+    const offer = (load) => {
       $("updateText").textContent = t("A new version is ready.");
       $("updateBtn").textContent = t("Reload");
       $("updateBtn").onclick = load;
       $("updateClose").onclick = () => { $("update").hidden = true; };
       $("update").hidden = false;
     };
+    const justOpened = () => plainStart && !touched && Date.now() - opened < JUST_OPENED;
     const reload = () => location.reload();
+    const loaded = new Promise((done) => { if (document.readyState === "complete") done(); else window.addEventListener("load", done, { once: true }); });
     sw.addEventListener("controllerchange", () => {
-      if (asked) reload();
-      // Another tab brought the new version: this one still runs the old.
-      else if (had) bring(reload);
+      if (pressed || (had && justOpened())) reload();
+      // Another tab brought the new version, or something was typed while it came.
+      else if (had) offer(reload);
       had = true;
     });
     sw.register("sw.js").then((reg) => {
-      const ready = () => {
+      const takeOver = (late) => {
+        if (!reg.waiting) { reload(); return; }
+        reg.waiting.postMessage("take over");
+        setTimeout(() => { if (reg.waiting) late(); }, TAKES_OVER);
+      };
+      // The browser can put a takeover off while the old version still serves
+      // this page's files, so it's asked for once they're all in. If it
+      // doesn't come, the bar stays or shows, and Reload loads the page again.
+      const byHand = () => offer(() => { pressed = true; takeOver(reload); });
+      const ready = async () => {
         if (!reg.waiting || !reg.active) return;
-        bring(() => {
-          if (!reg.waiting) { reload(); return; }
-          asked = true;
-          reg.waiting.postMessage("take over");
-        });
+        await loaded;
+        if (justOpened()) takeOver(byHand);
+        else byHand();
       };
       const follow = (worker) => { if (worker) worker.addEventListener("statechange", ready); };
       reg.addEventListener("updatefound", () => follow(reg.installing));

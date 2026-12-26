@@ -26,17 +26,50 @@
     document.head.append(s);
   });
 
-  // The theme follows the system's light or dark until one is picked.
+  // Two themes are kept, one for when the system is light and one for when
+  // it's dark, and the page follows the system between them. With that off,
+  // KEY holds the one theme that's always on. Settings shows them in this
+  // order. Their colours are in styles.css, which has loaded by now.
+  const THEMES = {
+    light: ["light", "paper", "ocean", "blossom", "lavender", "lemon", "contrast"],
+    dark: ["dark", "black", "midnight", "arcade", "coffee"],
+  };
   const KEY = "task-center.theme";
-  const dark = window.matchMedia ? window.matchMedia("(prefers-color-scheme: dark)") : null;
-  const choice = () => { try { return localStorage.getItem(KEY) || ""; } catch (e) { return ""; } };
-  const show = () => { document.documentElement.dataset.theme = choice() || (dark && dark.matches ? "dark" : "light"); };
+  const system = window.matchMedia ? window.matchMedia("(prefers-color-scheme: dark)") : null;
+  const halfOf = (name) => Object.keys(THEMES).find((k) => THEMES[k].includes(name));
+  const kept = {}; // still picks a theme in a private window, until it closes
+  const recall = (key) => {
+    try { return localStorage.getItem(key) || ""; } catch (e) { return kept[key] || ""; }
+  };
+  const stash = (key, v) => {
+    kept[key] = v;
+    try { if (v) localStorage.setItem(key, v); else localStorage.removeItem(key); } catch (e) { /* kept has it */ }
+  };
+  // A name this version doesn't have counts as none.
+  const always = () => (halfOf(recall(KEY)) ? recall(KEY) : "");
+  const picked = (kind) => (halfOf(recall(KEY + "." + kind)) === kind ? recall(KEY + "." + kind) : kind);
+  const current = () => always() || picked(system && system.matches ? "dark" : "light");
+  function show() {
+    const root = document.documentElement;
+    root.dataset.theme = current();
+    // The bar above an installed app has the colour of the page's head.
+    const bar = document.querySelector('meta[name="theme-color"]');
+    if (bar) bar.content = getComputedStyle(root).getPropertyValue("--head").trim();
+  }
   show();
-  if (dark && dark.addEventListener) dark.addEventListener("change", show);
+  if (system && system.addEventListener) system.addEventListener("change", show);
   TC.theme = {
-    choice,
-    set(v) {
-      try { if (v) localStorage.setItem(KEY, v); else localStorage.removeItem(KEY); } catch (e) { /* private window: the system's */ }
+    THEMES,
+    now: current,
+    picked,
+    auto: () => !always(),
+    follow(on) {
+      stash(KEY, on ? "" : current());
+      show();
+    },
+    pick(name) {
+      stash(KEY + "." + halfOf(name), name);
+      if (always()) stash(KEY, name);
       show();
     },
   };
