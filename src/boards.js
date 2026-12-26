@@ -15,6 +15,7 @@
     work: '<path d="M4 8h16v11H4zM9 8V5h6v3M4 13h16"/>',
     music: '<path d="M9 18V6l10-2v12"/><circle cx="6.500" cy="18" r="2.500"/><circle cx="16.500" cy="16" r="2.500"/>',
     boards: '<path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/>',
+    bring: '<path d="M12 4v11M8 11l4 4 4-4M5 20h14"/>',
     tune: '<path d="M4 8h9M17 8h3M4 16h3M11 16h9"/><circle cx="15" cy="8" r="2"/><circle cx="9" cy="16" r="2"/>',
   };
 
@@ -92,14 +93,15 @@
       return e;
     }
 
-    // The settings with new boards in them, for an import that writes everything at once.
+    // The settings with new boards in them, for an import that writes everything at once. `look` is what the person set for one in its window.
     function withNew(prefs, news) {
       const n = Math.max(0, ...[...all.values()].map((x) => x.n)) + 1;
-      return { ...prefs, tabs: { ...(prefs || {}).tabs, ...Object.fromEntries(news.map((b, k) => [b.key, { made: true, name: b.name, icon: "star", n: n + k }])) } };
+      return { ...prefs, tabs: { ...(prefs || {}).tabs, ...Object.fromEntries(news.map((b, k) => [b.key, { made: true, name: b.name, icon: "star", ...b.look, n: n + k }])) } };
     }
 
     // ---- The window ----
     const box = $("boardBox"), win = createDialog(box, motion), { shut } = win;
+    let toImport = null; // opens Import for a board that isn't there yet, given what's typed for it
     let at = null; // the open board's key, "" for a new one
     const toggle = (id, label, on, hint) =>
       `<label class="swl"><span><b>${label}</b>${hint ? `<small>${hint}</small>` : ""}</span><input type="checkbox" class="sw" id="${id}"${on ? " checked" : ""}></label>`;
@@ -115,7 +117,7 @@ ${b.view ? "" : toggle("bd-in", i18n.t("Include in Today and Week"), !b.away)}
 ${b.view ? "" : `<details class="names"><summary>${i18n.t("Tags and categories")}</summary><div id="bd-names"></div></details>`}
 ${news || b.view || b.key === WELCOME ? "" : b.group || b.made ? `<button type="button" class="act" data-bd="close" data-sh="open" data-b="${esc(b.key)}">${b.group ? i18n.t("People on this board") : i18n.t("Share with someone")}</button>` : `<p class="hint">${i18n.t("To share tasks with someone, add a board for them.")}</p>`}
 <p class="eerr" id="bd-form" role="alert"></p>
-<div class="eq"><button type="submit" class="act go">${news ? i18n.t("Add board") : i18n.t("Save")}</button><button type="button" class="act" data-bd="close">${i18n.t("Cancel")}</button>${news || b.view || b.group || (b.key !== WELCOME && ownPlaces().length < 2) ? "" : `<button type="button" class="act warn eend" data-bd="ask">${i18n.t("Remove board")}</button>`}</div></form>`;
+<div class="eq"><button type="submit" class="act go">${news ? i18n.t("Add board") : i18n.t("Save")}</button><button type="button" class="act" data-bd="close">${i18n.t("Cancel")}</button>${news || b.view || b.group || (b.key !== WELCOME && ownPlaces().length < 2) ? "" : `<button type="button" class="act warn eend" data-bd="ask">${i18n.t("Remove board")}</button>`}${news ? `<button type="button" class="act pop eend" data-bd="import">${icon("bring")}${i18n.t("Import Board")}</button>` : ""}</div></form>`;
     }
     function removeHtml(b, n) {
       const to = ownPlaces().filter((x) => x.key !== b.key && !x.group);
@@ -147,6 +149,8 @@ ${to.length ? `<div class="ef"><label for="bd-to">${i18n.t("Move them to")}</lab
       $("bd-lost").textContent = lost ? i18n.t("With both off, its tasks show only when you search.") : "";
     }
 
+    // What the window has for a board, apart from its name.
+    const lookOf = (b) => ({ icon: box.querySelector("[data-ic][aria-pressed=true]").dataset.ic, courses: checked("bd-courses", !!b.courses), away: !checked("bd-in", !b.away) });
     async function submit() {
       const b = at ? get(at) : { key: "", icon: "star" }, name = $("bd-name").value.trim() || b.was || "";
       if (!name) {
@@ -155,7 +159,7 @@ ${to.length ? `<div class="ef"><label for="bd-to">${i18n.t("Move them to")}</lab
         return;
       }
       const v = { name, hidden: !checked("bd-show", !b.hidden) };
-      if (!b.view) Object.assign(v, { icon: box.querySelector("[data-ic][aria-pressed=true]").dataset.ic, courses: checked("bd-courses", !!b.courses), away: !checked("bd-in", !b.away) });
+      if (!b.view) Object.assign(v, lookOf(b));
       const k = at || "b" + Date.now().toString(36);
       if (!at) Object.assign(v, { made: true, n: Math.max(0, ...[...all.values()].map((x) => x.n)) + 1 });
       try {
@@ -229,6 +233,11 @@ ${to.length ? `<div class="ef"><label for="bd-to">${i18n.t("Move them to")}</lab
       const does = b.dataset.bd;
       if (does.startsWith("name")) names.pressed($("bd-names"), b.dataset);
       else if (does === "close") shut();
+      else if (does === "import") {
+        const look = { ...lookOf({}), hidden: !checked("bd-show", true) }, name = $("bd-name").value.trim();
+        shut();
+        toImport({ name, look: Object.fromEntries(Object.entries(look).filter(([, v]) => v)) });
+      }
       else if (does === "back") openBox(at);
       else if (does === "move") drop($("bd-to").value);
       else if (does === "drop") drop();
@@ -282,7 +291,7 @@ ${to.length ? `<div class="ef"><label for="bd-to">${i18n.t("Move them to")}</lab
     const page = (count) =>
       `<div class="btiles">${usable().map((b) => tile(b, count(b.key))).join("")}<button type="button" class="btile new" data-board=""><span class="bico">${icon("plus")}</span><b>${i18n.t("Add board")}</b></button></div>`;
 
-    return { raw: () => set, read: setBoards, get, list: usable, places: ownPlaces, choices, choose: takeChoices, endWelcome, views, isOpen, stored, keyOf, home, rows, page, toGroup, withNew };
+    return { raw: () => set, read: setBoards, get, list: usable, places: ownPlaces, choices, choose: takeChoices, endWelcome, views, isOpen, stored, keyOf, home, rows, page, toGroup, withNew, onImport: (f) => { toImport = f; } };
   }
 
   createBoards.ICONS = ICONS;

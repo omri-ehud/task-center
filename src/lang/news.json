@@ -379,5 +379,13 @@
  },
  "The app no longer stops working when every board is removed.": {
   "he": "האפליקציה כבר לא נתקעת כשמסירים את כל הלוחות."
+ },
+ "Adding a board has an Import Board button, which opens Import for a new board. The name, icon and settings you chose go along.": {
+  "en": "Import Board: when you add a board, you can bring it in from another app or a file.",
+  "he": "ייבוא לוח: כשמוסיפים לוח, אפשר להביא אותו מאפליקציה אחרת או מקובץ."
+ },
+ "Importing from any app can put the tasks on a new board, not only from a spreadsheet.": {
+  "en": "Importing from any app: the tasks can go to a new board.",
+  "he": "בייבוא מכל אפליקציה, אפשר להכניס את המשימות ללוח חדש."
  }
 }

@@ -2629,6 +2629,6 @@ ${k === "weekly" ? edF("scope", i18n.t("Apply changes to"), edS("scope", "week",
     });
     lessons.onChange(() => paint());
     // Today, Week and the boards, for the history page: `view` marks the first two, which hold no tasks of their own.
-    return { toast, setupNow, setChange, setUp, places: boards.places, learning: lessons.left, usesSkills, shareBoard, boardName: (k) => boards.get(k).name, tabs: () => [...boards.views(), ...boards.list()], boardRows: boards.rows, features, boxes: BOXES, onCount, about, putBack, forFiles, fromFiles, repeats: REPEATS, home: boards.home, addBoards: boards.withNew, facts, skills, show: showTab, onDraw: (f) => { afterDraw = f; }, locale: LOC };
+    return { toast, setupNow, setChange, setUp, places: boards.places, learning: lessons.left, usesSkills, shareBoard, boardName: (k) => boards.get(k).name, tabs: () => [...boards.views(), ...boards.list()], boardRows: boards.rows, features, boxes: BOXES, onCount, about, putBack, forFiles, fromFiles, repeats: REPEATS, home: boards.home, addBoards: boards.withNew, onImportBoard: boards.onImport, facts, skills, show: showTab, onDraw: (f) => { afterDraw = f; }, locale: LOC };
   }
 })();

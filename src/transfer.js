@@ -79,14 +79,16 @@
       ]]], loses: t("Adds what's missing here. It never replaces a task you already have.") },
     };
     const FROM = { sheet: t("a spreadsheet"), calendar: t("a calendar"), list: t("a list"), full: t("a full copy") };
-    const sheets = window.TaskCenter.createSheets({ i18n, tasks, boardsHere: () => boardsHere(), kit: { press, inRow, labelled, head: (text) => head(text) } });
-    let way = "out", pick = { out: "full", in: "todoist" }, which = "open", found = null;
+    const sheets = window.TaskCenter.createSheets({ i18n, tasks, boardsHere: () => boardsHere(), forBoard: () => board, kit: { press, inRow, labelled, head: (text) => head(text) } });
+    let way = "out", pick = { out: "full", in: "todoist" }, which = "open", found = null, board = null; // `board` is the new one the import was opened for, from the window that adds one
 
     // ---- The tiles, and the card under them ----
     function drawTiles() {
       const set = way === "out" ? OUT : IN;
       for (const b of $("xWay").children) b.setAttribute("aria-pressed", b.dataset.way === way);
-      $("xAsk").textContent = way === "out" ? t("Where should your tasks go?") : t("Where are your tasks now?");
+      $("xAsk").textContent = way === "out" ? t("Where should your tasks go?") : board ? t("Where is the board now?") : t("Where are your tasks now?");
+      $("xFor").hidden = !board || pick.in === "full";
+      if (board) $("xFor").textContent = board.name ? t("Its tasks go to a new board, {b}.", { b: bdi(board.name) }) : t("Its tasks go to a new board. You can rename it later.");
       $("xTiles").replaceChildren(...Object.keys(set).map((k) => {
         const b = el("button", "btile"), ico = el("span", "bico");
         b.type = "button";
@@ -234,11 +236,12 @@
         if (isCopy(copy)) return checkCopy(copy);
         const rows = texts.length === 1 && formats.table(texts[0]);
         if (rows) return checkSheets(file.name, [{ name: file.name.replace(/\.[^.]*$/, ""), rows, numbers: rows.map((_, n) => n + 1), links: {}, notes: {}, colored: [] }]);
-        checkTexts(texts);
+        checkTexts(texts, file.name);
       } catch (e) { refused(e); }
     }
+    const freshKey = (k) => "b" + (Date.now() + k).toString(36);
     // A .zip can hold several lists. What isn't tasks in it is passed over, unless it's all there is.
-    function checkTexts(texts) {
+    function checkTexts(texts, file = "") {
       const all = { from: "", list: [], lost: {}, dayFirst: undefined };
       let why = new Error("empty");
       for (const text of texts) {
@@ -251,7 +254,13 @@
         for (const k of Object.keys(got.lost)) all.lost[k] = (all.lost[k] || 0) + got.lost[k];
       }
       if (!all.list.length) throw why;
-      found = { rows: checkRows(all.list, all.from), from: all.from, lost: all.lost, dayFirst: all.dayFirst, toDocs: (its, board) => tasks.fromFiles(its.map((r) => r.x), board) };
+      // Todoist names its file after the project. The others' names say nothing.
+      const name = ((board || {}).name || (all.from === "todoist" && file.replace(/\.[^.]*$/, "")) || IN[all.from].name).trim().slice(0, 24).trim();
+      const toDocs = (its, to) => {
+        const key = to === "new" ? freshKey(0) : to, got = tasks.fromFiles(its.map((r) => r.x), key);
+        return { ...got, boards: to === "new" && Object.values(got.items).some((i) => i.tab === key) ? [{ key, name, look: (board || {}).look }] : [] };
+      };
+      found = { rows: checkRows(all.list, all.from), from: all.from, lost: all.lost, dayFirst: all.dayFirst, newBoard: name, toDocs };
       drawCheck();
     }
     // Each task as a row to tick, saying why it starts unticked. Two tasks with one name and day are the same only if their notes are too.
@@ -284,12 +293,12 @@
       }
       if (!rows.length) return refused(new Error("empty"));
       const toDocs = (some) => {
-        const out = { items: {}, ticks: {} }, boards = [];
+        const out = { items: {}, ticks: {} }, boards = [], typed = freshKey(0);
         for (const [k, s] of its.entries()) {
           const mine = some.filter((r) => r.sheet === s).map((r) => r.x);
           if (!mine.length) continue;
-          const key = s.to === "new" ? "b" + (Date.now() + k).toString(36) : s.to, got = tasks.fromFiles(mine, key, Object.keys(out.items).length);
-          if (s.to === "new" && Object.values(got.items).some((i) => i.tab === key)) boards.push({ key, name: s.board });
+          const news = s.to === "new" || s.to === "typed", key = s.to === "typed" ? typed : news ? freshKey(k + 1) : s.to, got = tasks.fromFiles(mine, key, Object.keys(out.items).length);
+          if (news && !boards.some((b) => b.key === key) && Object.values(got.items).some((i) => i.tab === key)) boards.push({ key, name: s.board, look: (board || {}).look });
           Object.assign(out.items, got.items);
           Object.assign(out.ticks, got.ticks);
         }
@@ -345,8 +354,8 @@
       if (f.from !== "full" && !f.placed) {
         const s = el("select");
         s.id = "xBoard";
-        s.append(...boardsHere().map((b) => new Option(b.name, b.key)));
-        s.value = tasks.home();
+        s.append(...boardsHere().map((b) => new Option(b.name, b.key)), new Option(t("New board: {b}", { b: bdi(f.newBoard) }), "new"));
+        s.value = board ? "new" : tasks.home();
         parts.push(labelled(t("Add them to"), s));
         if (f.rows.some((r) => r.x.board)) parts.push(el("p", "hint", t("A task whose board has the same name here goes to that board.")));
       }
@@ -398,6 +407,7 @@
       try { store.replace(next); } catch (e) { return say("copyMsg", t("There's no room for that on this device, so nothing was added."), true); }
       try { localStorage.setItem(LAST, JSON.stringify(ids)); } catch (e) { /* no room to remember it: it can't be taken out in one press */ }
       sync.now();
+      board = null;
       backToTiles();
       say("copyMsg", n ? tn(n, "Added {n} task.", "Added {n} tasks.") : t("The settings are back."));
     }
@@ -424,7 +434,7 @@
     }
     async function undoLast() {
       const ids = lastOnes(), n = ids.filter(([c]) => c === "items").length;
-      const ok = await sure({ title: tn(n, "This deletes {n} task", "This deletes {n} tasks"), text: t("They're the ones from the last import, with any changes you made to them since."), yes: tn(n, "Delete {n} task", "Delete {n} tasks"), no: t("Keep") });
+      const ok = !n || await sure({ title: tn(n, "This deletes {n} task", "This deletes {n} tasks"), text: t("They're the ones from the last import, with any changes you made to them since."), yes: tn(n, "Delete {n} task", "Delete {n} tasks"), no: t("Keep") });
       if (!ok) return;
       // A tick given since belongs to a task that goes, so it goes too.
       const its = new Set(ids.filter(([c]) => c === "items").map(([, id]) => id)), ticks = Object.keys(store.all().ticks).filter((id) => its.has(id)).map((id) => ["ticks", id]);
@@ -457,7 +467,7 @@
       if (!b) return;
       if (b.dataset.xw) return sheets.control($("xCheck"), b);
       if (b.dataset.way || b.dataset.xt) {
-        if (b.dataset.way) way = b.dataset.way;
+        if (b.dataset.way) { way = b.dataset.way; board = null; }
         else pick[way] = b.dataset.xt;
         say("copyMsg", "");
         drawTiles();
@@ -480,7 +490,19 @@
     // The counts follow the tasks, but a list being typed stays.
     const redrawn = () => { if (!$("xCheck").hidden) return; if (!found && way === "out") drawOut(); else if (!found) drawLast(); };
     for (const c of ["items", "ticks", "meta"]) store.collection(c).onSnapshot(redrawn);
-    window.addEventListener("hashchange", redrawn);
+    window.addEventListener("hashchange", () => {
+      if (board && location.hash !== "#settings/copy") { board = null; backToTiles(); }
+      redrawn();
+    });
+    // From the window that adds a board: Import, for the board typed there.
+    tasks.onImportBoard((b) => {
+      board = b;
+      way = "in";
+      say("copyMsg", "");
+      location.hash = "#settings/copy";
+      backToTiles();
+      $("xAsk").focus({ preventScroll: true });
+    });
     drawTiles();
   }
 

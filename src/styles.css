@@ -16,6 +16,7 @@
   --lime: #e6f5c8;
   --brand: #00463c;
   --coral: #ff6f59;
+  --on-coral: #160a06;
   --on-lime: #00463c;
   --head: #00463c;
   --on-head: #ffffff;
@@ -67,6 +68,7 @@
   --on-lime: #27406b;
   --brand: #27406b;
   --coral: #d9573a;
+  --on-coral: #160a06;
   --late: #a8321c;
   --mail: #775700;
   --ok: #3c7444;
@@ -89,6 +91,7 @@
   --on-lime: #075985;
   --brand: #075985;
   --coral: #e0603c;
+  --on-coral: #160a06;
   --late: #b3341f;
   --mail: #7a5f06;
   --ok: #23764f;
@@ -111,6 +114,7 @@
   --on-lime: #8c1646;
   --brand: #a61e56;
   --coral: #d9573a;
+  --on-coral: #160a06;
   --late: #a32a12;
   --mail: #775700;
   --ok: #2f7550;
@@ -133,6 +137,7 @@
   --on-lime: #4a2fa5;
   --brand: #5b3fb8;
   --coral: #e0603c;
+  --on-coral: #160a06;
   --late: #b3341f;
   --mail: #7a5f06;
   --ok: #2b7650;
@@ -155,6 +160,7 @@
   --on-lime: #ffe27a;
   --brand: #6d5200;
   --coral: #c2410c;
+  --on-coral: #ffffff;
   --late: #b3261e;
   --mail: #7a5f06;
   --ok: #2e7447;
@@ -178,6 +184,7 @@
   --on-lime: #000000;
   --brand: #0000c8;
   --coral: #c800a1;
+  --on-coral: #ffffff;
   --late: #a80000;
   --mail: #5c4500;
   --ok: #005a26;
@@ -206,6 +213,7 @@
   --on-lime: #d8f98a;
   --brand: #c8f169;
   --coral: #ff8a78;
+  --on-coral: #160a06;
   --late: #ff8a78;
   --mail: #e3c14f;
   --ok: #7fd3a3;
@@ -231,6 +239,7 @@
   --on-lime: #2a1d00;
   --brand: #ffd479;
   --coral: #ff8a78;
+  --on-coral: #160a06;
   --late: #ff8f7e;
   --mail: #e8c65a;
   --ok: #7fd3a3;
@@ -254,6 +263,7 @@
   --on-lime: #00302d;
   --brand: #5ef0e6;
   --coral: #ffd23f;
+  --on-coral: #160a06;
   --late: #ff8c7a;
   --mail: #f2cc4d;
   --ok: #74dba0;
@@ -277,6 +287,7 @@
   --on-lime: #4a2c1a;
   --brand: #f2b676;
   --coral: #ff8a78;
+  --on-coral: #160a06;
   --late: #ff917d;
   --mail: #e3c14f;
   --ok: #8fcf9a;
@@ -1057,6 +1068,15 @@ a.excard {
   background: var(--g);
   border-color: var(--g);
   color: var(--on-g);
+}
+/* The one that has to be noticed, beside a .go that does something else. */
+.act.pop {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: var(--coral);
+  border-color: var(--coral);
+  color: var(--on-coral);
 }
 .act:disabled {
   opacity: 0.5;
