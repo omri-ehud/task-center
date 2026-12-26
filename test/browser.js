@@ -2550,10 +2550,10 @@ async function moving(browser, base, { name, viewport, lang, touch, android }) {
       await press("#addTask");
       await menuOf("#ed-place");
       await page.setViewportSize({ width: 1280, height: 780 });
-      await page.waitForFunction(() => innerHeight === 780);
-      await still();
-      const off = await page.evaluate(() => { const m = document.querySelector(".menu:not([inert])"), s = document.getElementById("ed-place").getBoundingClientRect(); return m && [m.getBoundingClientRect().top - s.bottom, s.top - m.getBoundingClientRect().bottom]; });
-      assert.ok(off && off.some((x) => Math.abs(x - 4) < 1), "the menu didn't follow: " + off);
+      await page.waitForFunction(() => {
+        const m = document.querySelector(".menu:not([inert])"), s = document.getElementById("ed-place").getBoundingClientRect(), r = m.getBoundingClientRect();
+        return innerHeight === 780 && !document.getAnimations().length && [r.top - s.bottom, s.top - r.bottom].some((x) => Math.abs(x - 4) < 1);
+      });
       await page.keyboard.press("Escape");
       await gone();
       await press(".edf [data-ea=cancel]");
