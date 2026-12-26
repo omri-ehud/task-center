@@ -11,7 +11,7 @@
 
   function startTasks({ i18n, motion, store: db }) {
     const { $, say } = window.TaskCenter.dom;
-    const { repeat, createWeek } = window.TaskCenter;
+    const { repeat, createWeek, quickAdd, createTemplates } = window.TaskCenter;
     const LOC = i18n.lang === "he" ? "he-IL" : "en-GB";
     let UPDATED = "";
     const IC = {
@@ -37,6 +37,7 @@
       week: '<path d="M4 6h16v14H4zM4 10h16M8 3v5M16 3v5M8 14h.01M12 14h.01M16 14h.01M8 17h.01M12 17h.01"/>',
       edit: '<path d="M5 19l1-4L16 5l3 3L9 18z"/>',
       other: '<path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"/>',
+      ...createTemplates.ICONS,
     };
     const icon = (k) => (IC[k] ? `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${IC[k]}</svg>` : "");
     const EMO = Object.fromEntries(Object.keys(IC).map((k) => [k, icon(k)]));
@@ -67,16 +68,20 @@
       lectures: i18n.t("Lectures & recitations"),
       idleon: i18n.t("Idleon"),
       repeat: i18n.t("Repeating tasks"),
+      tpltiles: i18n.t("Task templates in the add form"),
+      tplbar: i18n.t("Quick add bar on Today"),
+      tpltype: i18n.t("Suggest templates while typing"),
       subtasks: i18n.t("Subtasks"),
       subbar: i18n.t("Progress bar on subtasks"),
       tracker: i18n.t("Tracker data"),
     };
+    const OFF = ["tplbar", "tpltype"]; // off until they're switched on
     const PARTS = { exams: "courses", lectures: "courses", subbar: "subtasks" }; // off whenever this one is
     let switches = {},
       skillRan = false; // meta/run is there: a Claude skill keeps this list
     // Without the skills, what only they fill in stays out of the way.
     const usesSkills = () => skillRan || stored.some((i) => ["moodle", "email"].includes(i.source));
-    const isOn = (k) => (switches[k] == null ? k !== "tracker" || usesSkills() : switches[k]) && (!PARTS[k] || isOn(PARTS[k]));
+    const isOn = (k) => (switches[k] == null ? !OFF.includes(k) && (k !== "tracker" || usesSkills()) : switches[k]) && (!PARTS[k] || isOn(PARTS[k]));
     const features = () => Object.keys(FEATURES).map((k) => ({ key: k, name: FEATURES[k], on: isOn(k), locked: !!PARTS[k] && !isOn(PARTS[k]) }));
     const tabFeature = { university: "courses", idleon: "idleon" };
     const tabOn = (k) => !tabFeature[k] || isOn(tabFeature[k]);
@@ -232,6 +237,9 @@
     let ticked = {};
     const iso = (d) => d.toLocaleDateString("en-CA");
     const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+    const templates = createTemplates({ i18n, esc, icon });
+    let tpls = {},
+      tplEdit = false; // the templates' pencil is on
     const safeUrl = (u) => (/^https:\/\//.test(u || "") ? u : "#");
     const parse = (d) => {
       const [a, b] = d.split("T");
@@ -563,6 +571,8 @@
           ? `<details${wasOpen ? " open" : ""}><summary>${i18n.t("Done")} (${done.length})</summary>${done.map(row).join("")}</details>`
           : "");
       drawBars($("list"));
+      $("quick").hidden = tab !== "today" || !!find || !isOn("tplbar") || $("list").hidden;
+      drawTpls();
       week.drawn($("list"));
       const inTab = items.filter(inTabF);
       const all = inTab.filter((i) => !isDone(i) && !isStudy(i) && !isExam(i) && !(isPrep(i) && !i.due)),
@@ -887,7 +897,7 @@
       $("tracker").hidden = !t;
       $("exampage").hidden = !curExam;
       $("settings").hidden = !set;
-      for (const id of ["hdr", "tabs", "bar", "tools", "startBox", "list", "foot"]) $(id).hidden = t || set || !!curExam;
+      for (const id of ["hdr", "tabs", "bar", "tools", "startBox", "quick", "list", "foot"]) $(id).hidden = t || set || !!curExam;
       if (t || set || curExam) window.scrollTo(0, 0);
       if (t) renderTracker();
       if (curExam) renderExam();
@@ -1209,21 +1219,22 @@ ${infRows.length || usesSkills() ? `<div class="xinfo">${infRows.length ? `<dl>$
       const types = Object.fromEntries(Object.entries(TLAB).filter(([t]) => t === v.type || typeOn(t)));
       const places = Object.fromEntries(Object.entries(PLACES).filter(([p]) => p === v.place || tabOn(p === "other" || p === "idleon" ? p : "university")));
       if (k !== "moodle" && !types[v.type] && v.type) types[v.type] = v.type;
-      if (isNew && typeOn("exam")) types.exam = i18n.t("Exam");
+      if (isNew && k !== "template" && typeOn("exam")) types.exam = i18n.t("Exam");
       const cs = [...new Set(items.map((i) => i.course).filter(Boolean))];
-      return `<div class="eg">${edF("title", k === "exam" ? i18n.t("Name") : i18n.t("Title"), edI("title", v.title, "", k === "exam" ? 'list="ed-courses"' : ""), 1)}
+      return `${isNew && k === "own" && isOn("tpltiles") ? '<div id="ed-tpls"></div>' : ""}${k === "template" ? `<h2>${!isNew ? i18n.t("Edit template") : i18n.t("New task template")}</h2>` : ""}<div class="eg">${edF("title", k === "exam" ? i18n.t("Name") : i18n.t("Title"), edI("title", v.title, "", k === "exam" ? 'list="ed-courses"' : "") + (k === "own" && isNew ? '<div id="ed-sugg"></div>' : ""), 1)}
+${k === "template" ? `<div class="ef ew"><span class="elb" id="ed-il">${i18n.t("Icon")}</span><input type="hidden" id="ed-icon" value="${esc(v.icon)}">${templates.picker(v.icon)}</div>` : ""}
 <div class="ef ew"><span class="elb" id="ed-pl">${i18n.t("Priority (1 is most important)")}</span><div class="epr" role="group" aria-labelledby="ed-pl">${["1", "2", "3", "4", "5", ""].map((p) => `<button type="button" data-p="${p}" aria-pressed="${p === v.prio}">${p || i18n.t("None")}</button>`).join("")}</div></div>
 ${k === "exam" && !isNew ? "" : edF("type", i18n.t("Type"), edS("type", v.type, types), k === "exam")}${k === "exam" ? "" : edF("place", i18n.t("Show in"), edS("place", v.place, places))}${k === "exam" ? "" : edF("cat", i18n.t("Idleon section"), edS("cat", v.cat, Object.fromEntries(catKeys().map((c) => [c, catN(c)]))), 1)}${edF("course", i18n.t("Course or area"), edI("course", v.course, "", 'list="ed-courses"') + `<datalist id="ed-courses">${cs.map((c) => `<option value="${esc(c)}">`).join("")}</datalist>`, 1)}
 ${
   k === "exam"
     ? `<div class="ef ew"><span class="elb">${i18n.t("Sittings")}</span><div id="ed-sits"></div><div class="eerr" id="ee-sits" aria-live="polite"></div><div><button type="button" class="act" data-ea="addsit">+ ${i18n.t("Add sitting")}</button></div></div>${edF("format", i18n.t("Exam format"), edI("format", v.format), 1)}${edF("material", i18n.t("Allowed material"), edI("material", v.material), 1)}${edF("coverage", i18n.t("What it covers"), edI("coverage", v.coverage), 1)}`
-    : `${edF("date", k === "moodle" && !STUDY[v.type] ? i18n.t("Your target date") : i18n.t("Date"), edI("date", v.date, "date"))}${edF("time", i18n.t("Time (optional)"), edI("time", v.time, "time"))}<div class="ew eq"><button type="button" class="act" data-q="1">${i18n.t("Tomorrow")}</button><button type="button" class="act" data-q="7">${i18n.t("+1 week")}</button><button type="button" class="act" data-q="x">${i18n.t("No date")}</button></div>${k === "own" && (isOn("repeat") || v.repeat) ? edF("repeat", i18n.t("Repeats"), edS("repeat", v.repeat, { "": i18n.t("Never"), ...REPEATS }), 1) : ""}`
+    : k === "template" ? "" : `${edF("date", k === "moodle" && !STUDY[v.type] ? i18n.t("Your target date") : i18n.t("Date"), edI("date", v.date, "date"))}${edF("time", i18n.t("Time (optional)"), edI("time", v.time, "time"))}<div class="ew eq"><button type="button" class="act" data-q="1">${i18n.t("Tomorrow")}</button><button type="button" class="act" data-q="7">${i18n.t("+1 week")}</button><button type="button" class="act" data-q="x">${i18n.t("No date")}</button></div>${k === "own" && (isOn("repeat") || v.repeat) ? edF("repeat", i18n.t("Repeats"), edS("repeat", v.repeat, { "": i18n.t("Never"), ...REPEATS }), 1) : ""}`
 }
 ${k === "moodle" && !STUDY[v.type] ? edF("opens", i18n.t("Opens"), edI("opens", v.opens, "datetime-local"), 1) : ""}${k === "weekly" || v.wait ? edF("wait", i18n.t("Waiting for (locks the checkbox)"), edI("wait", v.wait), 1) : ""}
 ${k !== "exam" && isOn("subtasks") ? `<div class="ef ew"><span class="elb">${i18n.t("Subtasks")}</span><div id="ed-subs"></div><div><button type="button" class="act" data-ea="addsub">+ ${i18n.t("Add subtask")}</button></div></div>` : ""}
 ${edF("url", i18n.t("Link"), edI("url", v.url, "url", 'placeholder="https://"'), 1)}${edF("note", i18n.t("Note"), `<textarea id="ed-note" rows="3" dir="auto" aria-describedby="ee-note eh-note">${esc(v.note)}</textarea>`, 1)}
 ${k === "weekly" ? edF("scope", i18n.t("Apply changes to"), edS("scope", "week", { week: i18n.t("This week only"), all: i18n.t("Every week") }), 1) : ""}</div>
-<p class="eerr" id="ee-form" role="alert"></p><div class="eq"><button type="submit" class="act go">${!isNew ? i18n.t("Save") : k === "exam" ? i18n.t("Add exam") : i18n.t("Add task")}</button><button type="button" class="act" data-ea="cancel">${i18n.t("Cancel")}</button>${isNew ? "" : `<button type="button" class="act warn eend" data-ea="remove">${i18n.t("Remove")}</button>`}</div>`;
+<p class="eerr" id="ee-form" role="alert"></p><div class="eq"><button type="submit" class="act go">${k === "template" ? i18n.t("Save template") : !isNew ? i18n.t("Save") : k === "exam" ? i18n.t("Add exam") : i18n.t("Add task")}</button><button type="button" class="act" data-ea="cancel">${i18n.t("Cancel")}</button>${isNew ? "" : `<button type="button" class="act warn eend" data-ea="${k === "template" ? "rmtpl" : "remove"}">${i18n.t("Remove")}</button>`}</div>`;
     }
     const $e = (k) => ed && ed.node.querySelector("#ed-" + k);
     function edRead() {
@@ -1352,6 +1363,7 @@ ${k === "weekly" ? edF("scope", i18n.t("Apply changes to"), edS("scope", "week",
         ),
         node = formEl(start, kind, true);
       ed = { id: null, isNew: true, item: null, kind, start, node, sits: [], subs: [] };
+      drawTpls();
       if (exam) {
         node.querySelector("#ed-sits").innerHTML = sitForm({ moed: MOEDS[0] }, -1);
         node.querySelector("#eh-course").textContent = i18n.t("Leave empty if it's the same as the name.");
@@ -1382,6 +1394,126 @@ ${k === "weekly" ? edF("scope", i18n.t("Apply changes to"), edS("scope", "week",
       const to = ed.kind === "exam" ? (k) => ed.node.querySelector(`.esit [data-s=${k}]`) : $e;
       for (const k of ["date", "time"]) to(k).value = d[k] || "";
     }
+    function drawTpls() {
+      if (!$("quick").hidden) $("quickTpls").innerHTML = templates.chips(tpls, tplEdit);
+      if (ed && $e("tpls")) $e("tpls").innerHTML = templates.tiles(tpls, tplEdit);
+    }
+    // Puts values in the open form. One it has no choice for stays as it is.
+    function fillEd(v, subs) {
+      for (const k of Object.keys(v)) {
+        const f = $e(k);
+        if (f && (f.tagName !== "SELECT" || [...f.options].some((o) => o.value === v[k]))) f.value = v[k];
+      }
+      setPrio(v.prio);
+      if ($e("subs")) $e("subs").innerHTML = subs.map(({ title }) => subForm({ title })).join("");
+      typedTitle();
+      edHints();
+    }
+    const tplVals = (t) => {
+      const { date, time, repeat: every, ...v } = vals(eff(t.task), "own"); // a template has no date, so the form's stays
+      return v;
+    };
+    // What the title says in the add form: a date to set, and the templates it could be.
+    function typedTitle() {
+      if (!ed.isNew || ed.kind !== "own") return;
+      const typed = $e("title").value.trim(),
+        q = quickAdd.parse(typed, new Date());
+      ed.node.querySelector("#eh-title").innerHTML = q.date
+        ? `<button type="button" class="act" data-ea="usedate">${i18n.t("Set the date: {d}", { d: esc(shortDue(q.date + (q.time ? "T" + q.time : ""))) })}</button>`
+        : "";
+      $e("sugg").innerHTML = typed && isOn("tpltype") ? templates.suggest(tpls, typed) : "";
+    }
+    // A template's form takes the add form's place, starting from what's typed there, and gives it back after.
+    function openTpl(id) {
+      if (ed && !(ed.isNew && ed.kind === "own")) {
+        if (edDirty()) {
+          $("ee-form").textContent = i18n.t("Save or cancel this one first.");
+          ed.node.scrollIntoView({ block: "center" });
+          return;
+        }
+        closeEd();
+      }
+      const t = id && tpls[id],
+        was = ed,
+        back = was && { v: edRead(), subs: subRead() };
+      const start = { ...(t ? tplVals(t) : back ? back.v : tplVals({ task: { type: "task", tab: "other" } })), icon: (t && t.icon) || "task" };
+      const node = formEl(start, "template", !t);
+      ed = { id: null, isNew: true, item: null, kind: "template", start, node, sits: [], subs: t ? subsOf(t.task) : [], tpl: t ? id : "", back };
+      if ($e("subs")) $e("subs").innerHTML = (t ? ed.subs : back ? back.subs : []).map(subForm).join("");
+      place();
+      if (was) was.node.remove();
+      ed.sig = edSig();
+      edHints();
+      pens();
+      if (!was && isSheet(node)) motion.rise(node);
+      if (!t) $e("title").focus();
+    }
+    function leaveTpl() {
+      const { back, node } = ed;
+      if (!back) return closeEd();
+      blankEd(back.v.type);
+      node.remove();
+      fillEd(back.v, back.subs);
+      pens();
+    }
+    // Changes one template, or removes it, and gives back what puts it as it was.
+    async function writeTpl(id, t) {
+      const ref = db.doc("meta/prefs"),
+        s = await ref.get(),
+        now = s.exists ? s.data() : {},
+        was = (now.templates || {})[id];
+      await ref.set({ ...now, templates: patched(now.templates || {}, { [id]: t }) });
+      return () => writeTpl(id, was);
+    }
+    async function saveTpl(v, subs) {
+      const was = tpls[ed.tpl],
+        id = ed.tpl || "t" + Date.now().toString(36),
+        raw = { source: "page" },
+        task = patched(raw, buildPatch(raw, "own", { ...v, date: "" }, new Set(["title", "type", "course", "url", "note", "place", "cat", "prio"])));
+      const steps = subsSaved((was && was.task.subtasks) || {}, subs);
+      if (Object.keys(steps).length) task.subtasks = steps;
+      const n = was ? was.n : Math.max(0, ...templates.list(tpls).map((t) => t.n || 0)) + 1;
+      try {
+        const undo = await writeTpl(id, { icon: v.icon, n, task });
+        leaveTpl();
+        toast(i18n.t("Template saved"), undo);
+      } catch (e) {
+        edErr("form", i18n.t("That didn't save. Try again."));
+      }
+    }
+    async function addNew(doc, place) {
+      const id = (doc.type === "exam" ? "exam-" : place === "other" ? "o-" : place === "idleon" ? "i-" : "m-") + Date.now().toString(36);
+      await db.doc("items/" + id).set({ source: "page", status: "active", added: iso(new Date()), ...doc });
+      return () => toast(i18n.t("Added to {p}", { p: PLACES[place] }), () => db.doc("items/" + id).delete());
+    }
+    // From Today's bar, so it's due today unless it says otherwise.
+    async function addQuick(t, title, due) {
+      const task = t ? t.task : { type: "task", tab: "other", title };
+      try {
+        (await addNew({ ...task, due: due || iso(new Date()) }, placeOf(task)))();
+        return true;
+      } catch (e) {
+        toast(i18n.t("That didn't save. Try again."));
+      }
+    }
+    const quickRead = () => {
+      const q = quickAdd.parse($("quickText").value, new Date());
+      return { ...q, due: (q.date || iso(new Date())) + (q.time ? "T" + q.time : "") };
+    };
+    function quickHint() {
+      const q = quickRead();
+      $("quickWhen").textContent = q.title ? i18n.t("Due {d}", { d: shortDue(q.due) }) : "";
+    }
+    $("quickText").addEventListener("input", quickHint);
+    $("quickForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const q = quickRead();
+      if (!q.title) return $("quickText").focus();
+      const t = templates.list(tpls).find((x) => x.task.title.toLowerCase() === q.title.toLowerCase());
+      if (!(await addQuick(t, q.title, q.due))) return;
+      $("quickText").value = "";
+      quickHint();
+    });
     function openEd(id, type) {
       const it = id ? items.find((i) => i.id === id) : null;
       if (id && !it) return;
@@ -1411,7 +1543,9 @@ ${k === "weekly" ? edF("scope", i18n.t("Apply changes to"), edS("scope", "week",
       const node = ed.node;
       pens();
       if (isSheet(node)) motion.rise(node);
-      if (!it) $e("title").focus();
+      // On a phone the title's keyboard would cover the templates.
+      const tile = isSheet(node) && node.querySelector("[data-tpl]");
+      if (!it) (tile || $e("title")).focus();
       else {
         const t = node.getBoundingClientRect().top;
         if (t < 100 || t > innerHeight * 0.45) node.scrollIntoView({ block: "start" });
@@ -1658,6 +1792,7 @@ ${k === "weekly" ? edF("scope", i18n.t("Apply changes to"), edS("scope", "week",
         ($e(bad) || ed.node.querySelector(".esit input[type=date]")).focus();
         return;
       }
+      if (kind === "template") return saveTpl(v, subs);
       const ch = new Set(Object.keys(v).filter((k) => v[k] !== ed.start[k]));
       const sitCh = rows && JSON.stringify(rows) !== JSON.stringify(JSON.parse(ed.sig)[1]);
       const subCh = !rows && JSON.stringify(subs) !== JSON.stringify(JSON.parse(ed.sig)[1]);
@@ -1667,23 +1802,21 @@ ${k === "weekly" ? edF("scope", i18n.t("Apply changes to"), edS("scope", "week",
         name = v.title;
       if (ed.isNew) {
         const exam = kind === "exam",
-          raw = { source: "page", status: "active", added: iso(new Date()), ...(exam ? { type: "exam" } : {}) };
-        const nid = (exam ? "exam-" : v.place === "other" ? "o-" : v.place === "idleon" ? "i-" : "m-") + Date.now().toString(36);
+          raw = { source: "page", ...(exam ? { type: "exam" } : {}) };
         const all = ["title", "type", "course", "url", "note", "place", "cat", "prio", ...(exam ? ["format", "material", "coverage"] : ["date", "repeat"])];
         const doc = patched(raw, buildPatch(raw, kind, v, new Set(all), rows));
         if (subs.length) doc.subtasks = subsSaved({}, subs);
         me.busy = true;
+        let tell;
         try {
-          await db.doc("items/" + nid).set(doc);
+          tell = await addNew(doc, v.place);
         } catch (e) {
           me.busy = false;
           edErr("form", i18n.t("That didn't save. Try again."));
           return;
         }
         ed === me && closeEd();
-        toast(i18n.t("Added to {p}", { p: PLACES[v.place] }), async () => {
-          await db.doc("items/" + nid).delete();
-        });
+        tell();
         return;
       }
       if (!ch.size && !sitCh && !subCh) {
@@ -1774,6 +1907,26 @@ ${k === "weekly" ? edF("scope", i18n.t("Apply changes to"), edS("scope", "week",
         }
         return;
       }
+      if (b.dataset.tplmode) {
+        tplEdit = !tplEdit;
+        const box = b.closest("#quick, #ed-tpls");
+        drawTpls();
+        box.querySelector("[data-tplmode]").focus();
+        return;
+      }
+      if (b.dataset.tplnew || b.dataset.tpled) {
+        openTpl(b.dataset.tpled);
+        return;
+      }
+      if (b.dataset.tpl) {
+        const t = tpls[b.dataset.tpl];
+        if (b.closest("#quick")) await addQuick(t);
+        else {
+          fillEd(tplVals(t), subsOf(t.task));
+          for (const x of ed.node.querySelectorAll(".tile[data-tpl]")) x.setAttribute("aria-pressed", x.dataset.tpl === b.dataset.tpl);
+        }
+        return;
+      }
       if (b.dataset.ed) {
         openEd(b.dataset.ed);
         return;
@@ -1781,6 +1934,22 @@ ${k === "weekly" ? edF("scope", i18n.t("Apply changes to"), edS("scope", "week",
       if (!ed || !ed.node.contains(b)) return;
       const d = b.dataset;
       if (d.p !== undefined) setPrio(d.p);
+      else if (d.ic) {
+        $e("icon").value = d.ic;
+        for (const x of ed.node.querySelectorAll("[data-ic]")) x.setAttribute("aria-pressed", x === b);
+      } else if (d.ea === "usedate") {
+        const q = quickAdd.parse($e("title").value, new Date());
+        fillEd({ ...edRead(), title: q.title, date: q.date, time: q.time || $e("time").value }, subRead());
+        $e("title").focus();
+      } else if (d.ea === "rmtpl") {
+        try {
+          const undo = await writeTpl(ed.tpl);
+          leaveTpl();
+          toast(i18n.t("Template removed"), undo);
+        } catch (x) {
+          edErr("form", i18n.t("That didn't work. Try again."));
+        }
+      }
       else if (d.q) {
         $e("date").value = d.q === "x" ? "" : inDays(+d.q);
         if (d.q === "x") $e("time").value = "";
@@ -1794,7 +1963,7 @@ ${k === "weekly" ? edF("scope", i18n.t("Apply changes to"), edS("scope", "week",
           $e("time").value = o.time;
         } else $e(d.restore).value = o[d.restore];
         edHints();
-      } else if (d.ea === "cancel") closeEd();
+      } else if (d.ea === "cancel") leaveTpl();
       else if (d.ea === "addsit")
         ed.node
           .querySelector("#ed-sits")
@@ -1826,6 +1995,7 @@ ${k === "weekly" ? edF("scope", i18n.t("Apply changes to"), edS("scope", "week",
       edErr(e.target.id.slice(3) || "sits", "");
       edErr("form", "");
       if (e.target.dataset.s) edErr("sits", "");
+      if (e.target === $e("title")) typedTitle();
       edHints();
     });
     document.addEventListener("change", (e) => {
@@ -1885,6 +2055,7 @@ ${k === "weekly" ? edF("scope", i18n.t("Apply changes to"), edS("scope", "week",
     });
     db.doc("meta/prefs").onSnapshot((sn) => {
       prefs = (sn.exists && sn.data().tabs) || {};
+      tpls = (sn.exists && sn.data().templates) || {};
       switches = (sn.exists && sn.data().features) || {};
       items = stored.filter(isShown);
       $("cExams").hidden = !isOn("exams");
