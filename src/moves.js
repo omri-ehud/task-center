@@ -9,16 +9,15 @@
 
   function createMoves({ motion }) {
     let inside = false, last;
-    const PARTS = ".row, .excw, .edf, h2, h3, summary, .empty, .toboards";
+    const PARTS = ".row, .excw, h2, h3, summary, .empty, .toboards";
     const inSight = (r) => (r.width || r.height) && r.bottom > 0 && r.top < innerHeight;
     // Everything in the list that can move, by a name that outlives a redraw.
     function parts(root) {
       const all = new Map(), times = {};
       for (const el of root.querySelectorAll(PARTS)) {
         if (el.checkVisibility && !el.checkVisibility()) continue;
-        if (el.parentElement.closest(".edf")) continue;
         const pen = el.querySelector("[data-ed]");
-        const name = pen ? "task " + pen.dataset.ed : el.matches(".edf") ? "form" : el.tagName + " " + (el.firstChild ? el.firstChild.textContent : "").replace(/\d+/g, "");
+        const name = pen ? "task " + pen.dataset.ed : el.tagName + " " + (el.firstChild ? el.firstChild.textContent : "").replace(/\d+/g, "");
         times[name] = (times[name] || 0) + 1;
         all.set(name + " " + times[name], { el, r: el.getBoundingClientRect() });
       }
@@ -27,8 +26,8 @@
     const PLAIN = { duration: 140, easing: "linear" };
     // A new row fades in as it grows a little, and one of many only fades.
     function arrive(el, many) {
-      // On a phone the add form is still going down over the list.
-      const wait = { delay: document.querySelector("#edTop .edf") ? 260 : 0, fill: "backwards" };
+      // The add form is still going down over the list.
+      const wait = { delay: document.querySelector("#edBox:not([hidden])") ? 260 : 0, fill: "backwards" };
       el.animate([{ opacity: 0 }, { opacity: 1 }], { ...PLAIN, ...wait });
       if (!many) el.animate([{ scale: 0.94, translate: "0 -10px" }, { scale: 1, translate: "0 0" }], { ...motion.timing("sheet"), ...wait });
     }
