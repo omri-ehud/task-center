@@ -36,9 +36,9 @@ const SAMPLE = fs.readFileSync(path.join(__dirname, "fixtures", "sample-tasks.js
 function watchControls() {
   const name = (el) => {
     if (el.closest("#update")) return null;
-    for (const k of ["ea", "s", "sf", "k", "restore", "q"]) if (el.dataset[k]) return k + "=" + el.dataset[k];
+    for (const k of ["ea", "s", "sf", "k", "restore", "q", "wk", "wl"]) if (el.dataset[k]) return k + "=" + el.dataset[k];
     for (const k of ["ask", "do", "cancel"]) if (el.dataset[k]) return k + "=" + el.dataset[k].split(":")[0];
-    for (const k of ["ed", "p", "id", "pe", "score", "tab", "unskip", "rmprep", "feature", "subs", "sub"]) if (el.dataset[k] !== undefined) return k;
+    for (const k of ["ed", "p", "id", "pe", "score", "tab", "unskip", "rmprep", "feature", "subs", "sub", "day"]) if (el.dataset[k] !== undefined) return k;
     if (el.id) return "#" + el.id;
     if (el.closest(".tabpref")) return "tabpref " + el.type;
     if (el.closest(".edf") && el.type === "submit") return "save task";
@@ -397,6 +397,41 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch }) {
     await page.click("#sortDef");
     assert.strictEqual(await page.inputValue("#sortA"), "date");
   });
+  it("shows the week in its three layouts, and moves through it", async () => {
+    const day = (d) => page.click(`[data-day="${d}"]`), under = () => page.locator(".wd .row").count();
+    const has = (id) => page.locator(`.wd input[data-id=${id}]`).count();
+    await tab("week");
+    assert.strictEqual(await page.locator(".sd").count(), 7);
+    assert.ok(await has("o1")); // today's
+    await day("2026-12-31");
+    assert.ok((await has("o3")) && !(await has("o1")));
+    await page.click("#addTask"); // on the day being looked at
+    assert.strictEqual(await page.inputValue("#ed-date"), "2026-12-31");
+    await page.click("[data-ea=cancel]");
+    await until("the form gone", async () => !(await page.locator(".edf").count()));
+    await page.click("[data-wk='1']");
+    await day("2027-01-06");
+    assert.ok(await has("o2"));
+    await day("2027-01-08"); // the weekly boss again, not to tick yet
+    assert.ok((await under()) && !(await has("i4")));
+    await note(page);
+    await page.click("[data-wl=list]");
+    assert.strictEqual(await page.locator(".wd").count(), 7);
+    await page.click(".wd [data-ed=o2]");
+    assert.ok((await page.locator(".edf").boundingBox()).width > 300);
+    await page.click("[data-ea=cancel]");
+    await page.click("[data-wl=month]");
+    assert.match(await text(".wstep b"), /2027/);
+    await day("2027-02-02"); // in the last row of January, and it opens February
+    assert.ok(await page.locator(".wd .excard").count()); // an exam's first sitting
+    await page.click("[data-wk='-1']");
+    await page.click("[data-wk='1']");
+    await page.click("[data-wk='0']");
+    assert.match(await text(".wstep b"), /2026/);
+    await page.reload();
+    assert.ok(await page.locator(".mc").count());
+    await page.click("[data-wl=days]");
+  });
   it("shows the Idleon tab in its sections, and a daily tick", async () => {
     await tab("idleon");
     assert.ok((await page.locator("#list .gcat").count()) >= 3);
@@ -526,11 +561,11 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch }) {
   });
   it("renames and hides tabs, and changes the theme", async () => {
     await at("#settings");
-    const row = page.locator(".tabpref").nth(2);
+    const row = page.locator(".tabpref").nth(3);
     await row.locator("input[type=text]").fill("Home");
     await row.locator("input[type=text]").blur();
-    await page.locator(".tabpref").nth(1).locator("input[type=checkbox]").uncheck();
-    await until("the tabs", async () => (await page.locator("#tabs .tab").count()) === 3 && /Home/.test(await page.locator("#tabs").textContent()));
+    await page.locator(".tabpref").nth(2).locator("input[type=checkbox]").uncheck();
+    await until("the tabs", async () => (await page.locator("#tabs .tab").count()) === 4 && /Home/.test(await page.locator("#tabs").textContent()));
     await page.selectOption("#setTheme", scheme === "dark" ? "light" : "dark");
     assert.strictEqual(await page.evaluate(() => document.documentElement.dataset.theme), scheme === "dark" ? "light" : "dark");
     await page.selectOption("#setTheme", "");

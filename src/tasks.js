@@ -11,7 +11,7 @@
 
   function startTasks({ i18n, motion, store: db }) {
     const { $, say } = window.TaskCenter.dom;
-    const { repeat } = window.TaskCenter;
+    const { repeat, createWeek } = window.TaskCenter;
     const LOC = i18n.lang === "he" ? "he-IL" : "en-GB";
     let UPDATED = "";
     const IC = {
@@ -33,6 +33,8 @@
       today:
         '<circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.600 5.600L7 7M17 17l1.400 1.400M18.400 5.600L17 7M7 17l-1.400 1.400"/>',
       fold: '<path d="M7 10l5 5 5-5"/>',
+      again: '<path d="M4 12a8 8 0 0113.500-5.800L20 8.500M20 4v4.500h-4.500M20 12a8 8 0 01-13.500 5.800L4 15.500M4 20v-4.500h4.500"/>',
+      week: '<path d="M4 6h16v14H4zM4 10h16M8 3v5M16 3v5M8 14h.01M12 14h.01M16 14h.01M8 17h.01M12 17h.01"/>',
       edit: '<path d="M5 19l1-4L16 5l3 3L9 18z"/>',
       other: '<path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"/>',
     };
@@ -55,7 +57,7 @@
       debate: i18n.t("Debate"),
       idleon: i18n.t("Idleon"),
     };
-    const TABS = { today: i18n.t("Today"), university: i18n.t("Courses"), idleon: i18n.t("Idleon"), other: i18n.t("Other tasks") }; // data key: label, in the order shown
+    const TABS = { today: i18n.t("Today"), week: i18n.t("Week"), university: i18n.t("Courses"), idleon: i18n.t("Idleon"), other: i18n.t("Other tasks") }; // data key: label, in the order shown
     // The person's own choices, meta/prefs.tabs: { <key>: { hidden, name } }. Idleon stays out of the way until it's turned on or has tasks.
     let prefs = {};
     // What can be switched off in Settings, meta/prefs.features: { <key>: false }. Off hides its tasks and screens and keeps the data.
@@ -228,6 +230,7 @@
     let items = [],
       stored = []; // every task, the switched-off ones too
     let ticked = {};
+    const iso = (d) => d.toLocaleDateString("en-CA");
     const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
     const safeUrl = (u) => (/^https:\/\//.test(u || "") ? u : "#");
     const parse = (d) => {
@@ -428,7 +431,28 @@
       (isDaily(i) || (!!i.due && parse(i.due) < endTom() && (!isDone(i) || parse(i.due) >= sod)));
     const dueNow = (i) => isToday(i) && !isDone(i) && (isDaily(i) || parse(i.due) < endDay());
     let find = "";
-    const inTabF = (i) => (tab === "today" ? isToday(i) : tabOf(i) === tab);
+    const inWeek = (i) => !isExam(i) && !isStudy(i) && !isDaily(i) && !!i.due && parse(i.due) < endWeek;
+    const inTabF = (i) => (tab === "today" ? isToday(i) : tab === "week" ? inWeek(i) : tabOf(i) === tab);
+    // A repeating task's later dates, before they come: shown, not ticked.
+    function comesOn(i, day) {
+      if (!(movesOn(i) && i.repeat !== "daily") && !isWeekly(i)) return false;
+      let t = { due: i.due, day: i.repeatDay };
+      while (t.due.slice(0, 10) < day) t = repeat.next({ due: t.due, repeat: i.repeat, repeatDay: t.day }, parse(t.due));
+      return t.due !== i.due && t.due.slice(0, 10) === day;
+    }
+    const laterRow = (i) =>
+      `<div class="row coming"><span class="cico">${icon("again")}</span><div><div class="t" dir="auto">${EMO[i.type] || ""} ${esc(i.title)}</div><div class="m">${REPEATS[i.repeat]}</div></div></div>`;
+    function onDay(day) {
+      const its = items.filter((i) => !isExam(i) && !isStudy(i) && !isDaily(i) && (i.due || "").slice(0, 10) === day).sort(cmpS),
+        open = its.filter((i) => !isDone(i)),
+        later = items.filter((i) => !!i.due && comesOn(i, day)),
+        ex = items.filter((i) => isExam(i) && sits(i).some((s) => String(s.date).slice(0, 10) === day));
+      return {
+        rows: ex.map(exCard).join("") + open.map(row).join("") + later.map(laterRow).join("") + its.filter(isDone).map(row).join(""),
+        n: ex.length + open.length + later.length,
+        titles: [...ex.map(exName), ...[...open, ...later].map((i) => i.title)],
+      };
+    }
     const passes = (i) =>
       find
         ? [i.title, i.course, i.note, ...(isOn("subtasks") ? subsOf(i).map((s) => s.title) : [])].join(" ").toLowerCase().includes(find)
@@ -499,7 +523,7 @@
       }
       const sec = (k, name) =>
         g[k].length ? `<section class="${k}"><h2>${name}<small>${g[k].length}</small></h2>${g[k].map(row).join("")}</section>` : "";
-      const done = vis.filter((i) => isDone(i) && !isPrep(i) && !isRep(i));
+      const done = tab === "week" && !find ? [] : vis.filter((i) => isDone(i) && !isPrep(i) && !isRep(i));
       const wasOpen = document.querySelector("#list details")?.open;
       let byG = "";
       if (sA !== "date") {
@@ -518,6 +542,8 @@
       $("list").innerHTML =
         ((find
           ? secH("", i18n.t("Search results"), vis.length, vis.map((i) => (isExam(i) ? exCard(i) : row(i))).join(""))
+          : tab === "week"
+            ? week.html()
           : tab === "today"
             ? todaySecs(open, vis)
             : tab === "idleon"
@@ -537,6 +563,7 @@
           ? `<details${wasOpen ? " open" : ""}><summary>${i18n.t("Done")} (${done.length})</summary>${done.map(row).join("")}</details>`
           : "");
       drawBars($("list"));
+      week.drawn($("list"));
       const inTab = items.filter(inTabF);
       const all = inTab.filter((i) => !isDone(i) && !isStudy(i) && !isExam(i) && !(isPrep(i) && !i.due)),
         dated = all.filter((i) => i.due && !isDaily(i));
@@ -569,7 +596,7 @@
       $("sub").textContent =
         tab === "today" ? (nxt ? i18n.t("Next up: {t}, {w}", { t: nxt.title, w: left(parse(nxt.due)) }) : i18n.t("All caught up")) : "";
       const cnt = (t) =>
-        t === "today" ? items.filter(dueNow).length : items.filter((i) => tabOf(i) === t && !isDone(i) && !isExam(i) && !isStudy(i)).length;
+        t === "today" ? items.filter(dueNow).length : t === "week" ? items.filter((i) => inWeek(i) && !isDone(i)).length : items.filter((i) => tabOf(i) === t && !isDone(i) && !isExam(i) && !isStudy(i)).length;
       $("tabs").innerHTML = tabs()
         .map(
           ({ key: k, name: n }) =>
@@ -704,6 +731,7 @@
       const on = document.body.classList.toggle("filters");
       e.currentTarget.setAttribute("aria-expanded", on);
     });
+    const week = createWeek({ i18n, locale: LOC, esc, iso, onDay, redraw: render });
     chips();
     render();
     // While the person is typing in the edit form, hold back redraws they didn't ask for.
@@ -1128,7 +1156,6 @@ ${infRows.length || usesSkills() ? `<div class="xinfo">${infRows.length ? `<dl>$
     const PLACES = { courses: i18n.t("Courses"), misc: i18n.t("Courses, Misc"), idleon: i18n.t("Idleon"), other: i18n.t("Other tasks") };
     const placeOf = (i) => (tabOf(i) !== "university" ? tabOf(i) : isMisc(i) ? "misc" : "courses");
     const kindOf = (r) => (r.type === "exam" ? "exam" : r.weeklyFor ? "weekly" : srcOf(r) === "moodle" ? "moodle" : "own");
-    const iso = (d) => d.toLocaleDateString("en-CA");
     const inDays = (n) => {
       const d = new Date();
       d.setDate(d.getDate() + n);
@@ -1241,7 +1268,9 @@ ${k === "weekly" ? edF("scope", i18n.t("Apply changes to"), edS("scope", "week",
       if (!ed) return;
       const root = curExam ? $("exampage") : !$("tracker").hidden ? $("tracker") : $("list");
       let s = null;
-      if (ed.id)
+      // The week's columns are too narrow for the form.
+      const top = tab === "week" && week.columns() && matchMedia("(min-width: 701px)").matches && root.id === "list";
+      if (ed.id && !top)
         for (const x of root.querySelectorAll("[data-slot]"))
           if (x.dataset.slot === ed.id) {
             s = x;
@@ -1315,7 +1344,8 @@ ${k === "weekly" ? edF("scope", i18n.t("Apply changes to"), edS("scope", "week",
         start = vals(
           {
             type,
-            tab: exam ? EXAMTAB : tab === "today" ? "other" : tab,
+            tab: exam ? EXAMTAB : tab === "today" || tab === "week" ? "other" : tab,
+            due: tab === "week" && !find && !week.columns() && week.chosen() >= iso(new Date()) ? week.chosen() : undefined,
             category: !exam && tab === "university" ? "misc" : undefined,
           },
           kind,

@@ -16,6 +16,7 @@ src/merge.js         three-way merge of two devices' tasks
 src/store.js         the tasks on this device (localStorage)
 src/sync.js          this device and the private repo kept the same
 src/repeat.js        a repeating task's next date
+src/week.js          the Week tab: seven days, a list of every day, or a month
 src/tasks.js         the lists, exam pages, tracker, and the add and edit form
 src/settings.js      sync setup, tabs, looks, backup
 src/welcome.js       the welcome page and the Get started card, for a device with no tasks yet
