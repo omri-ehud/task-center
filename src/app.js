@@ -29,10 +29,34 @@
   })();
 
   // The web copy works offline through sw.js. A bundled app (phone,
-  // desktop) has its files on the device and no service worker.
-  if ("serviceWorker" in navigator && location.protocol === "https:" && !K.platform.bundled) {
-    navigator.serviceWorker.register("sw.js").catch((e) => K.errlog.note("sw", String(e)));
+  // desktop) has its files on the device and no service worker. A new
+  // release's worker takes over while this page still runs the old files,
+  // so the update bar offers a reload. The first worker of all replaces
+  // nothing, so it says nothing. An app left open for days isn't loaded
+  // again by itself: coming back to it looks for a release, once an hour.
+  const CHECK_EVERY = 3600000;
+  function watchVersion() {
+    const sw = navigator.serviceWorker;
+    let had = !!sw.controller, checked = Date.now();
+    sw.addEventListener("controllerchange", () => {
+      if (had) {
+        $("updateText").textContent = t("A new version is ready.");
+        $("updateBtn").textContent = t("Reload");
+        $("updateBtn").onclick = () => location.reload();
+        $("updateClose").onclick = () => { $("update").hidden = true; };
+        $("update").hidden = false;
+      }
+      had = true;
+    });
+    sw.register("sw.js").then((reg) => {
+      document.addEventListener("visibilitychange", () => {
+        if (document.visibilityState !== "visible" || Date.now() - checked < CHECK_EVERY) return;
+        checked = Date.now();
+        reg.update().catch(() => { /* offline: the next time */ });
+      });
+    }).catch((e) => K.errlog.note("sw", String(e)));
   }
+  if ("serviceWorker" in navigator && location.protocol === "https:" && !K.platform.bundled) i18n.ready.then(watchVersion);
 
   // A newer release on GitHub, for the apps; the web copy updates itself.
   // Its name is the one on the release's assets (TaskCenter.apk) and in

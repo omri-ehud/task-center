@@ -76,6 +76,14 @@ exactly the head it read. If another device got there first, it starts
 over. It runs 2 s after an edit, when the app comes back into view, and
 once a minute while it's open.
 
+## A new release on the web
+
+sw.js serves the files it stored, so opening the app after a release still
+runs the old one while the new files are fetched. When the new service
+worker takes over, `watchVersion` in app.js shows the update bar with
+Reload. It follows `CACHE` in sw.js, which only a release changes, so a
+merge without a version bump isn't announced.
+
 ## Trade-offs
 
 What the app gives up on purpose, said plainly. A change that adds one
