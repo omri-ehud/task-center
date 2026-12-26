@@ -79,7 +79,7 @@ async function finger(thing) {
         el.scrollIntoView({ block: "center", inline: "center", behavior: "instant" });
         await settle(300);
       }
-      const still = await settle(50);
+      const still = await settle(250);
       const p = place(), top = under(p);
       if (el.disabled || !still || !clear(p)) return { wait: el.disabled ? "it's off" : !still ? "it's moving" : !inside(p) ? "it's off the screen" : "covered by " + (top ? top.outerHTML.slice(0, 90) : "nothing") };
       window.touched = null;
@@ -93,14 +93,18 @@ async function finger(thing) {
       await touch.send("Input.dispatchTouchEvent", { type: "touchCancel", touchPoints: [] });
       const got = await page.waitForFunction(() => window.touched, null, { timeout: 5000 }).then((h) => h.jsonValue(), () => "nothing");
       if (got === "it") {
-        // Chrome can still take a tap for something else, such as the start of a scroll: only a click counts.
-        await page.evaluate(() => { window.tapped = false; window.addEventListener("click", () => (window.tapped = true), { capture: true, once: true }); });
+        // The tap counts by where its click lands: a form still settling can move the thing away, and Chrome can take a tap for the start of a scroll.
+        await thing.evaluate((el) => {
+          window.tapped = "";
+          window.addEventListener("click", (e) => { window.tapped = el.contains(e.target) || (e.target.closest("label") || {}).control === el ? "it" : e.target.outerHTML.slice(0, 90); }, { capture: true, once: true });
+        });
         await page.touchscreen.tap(at.x, at.y);
         // A page that never heard of the tap is a new one, which the click opened.
-        const clicked = await page.waitForFunction(() => window.tapped !== false, null, { timeout: 3000 }).then(() => true, (e) => e.name !== "TimeoutError");
-        if (clicked) return;
-        console.log("    (tapped again: no click came from " + thing + ")");
-        missed = "a tap at " + JSON.stringify(at) + " made no click";
+        const hit = await page.waitForFunction(() => (window.tapped === undefined ? "it" : window.tapped), null, { timeout: 3000 })
+          .then((h) => h.jsonValue()).catch((e) => (e.name === "TimeoutError" ? "nothing" : "it"));
+        if (hit === "it") return;
+        missed = "a tap at " + JSON.stringify(at) + " clicked " + hit;
+        console.log("    (tapping " + thing + " again: " + missed + ")");
       } else missed = "a touch at " + JSON.stringify(at) + " found " + JSON.stringify(got);
     }
     if (Date.now() > end) throw new Error("couldn't tap " + thing + ": " + at.wait + " " + missed);
@@ -1945,8 +1949,7 @@ async function newRelease(browser, android) {
   const context = android ? await android.launchBrowser({ reducedMotion: "reduce", hasTouch: true }) : await browser.newContext({ viewport: PHONE, reducedMotion: "reduce" });
   const page = await context.newPage();
   if (android) useFinger(page);
-  // A new version takes the virtual phone about ten seconds to fetch and store.
-  page.setDefaultTimeout(android ? 45000 : 10000);
+  page.setDefaultTimeout(android ? 20000 : 10000);
   // Which version the page runs, and how far the next one got.
   const state = () => page.evaluate(async () => {
     const reg = await navigator.serviceWorker.getRegistration(), of = (w) => (w ? w.state : "none");
