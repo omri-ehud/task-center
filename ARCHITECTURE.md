@@ -12,7 +12,7 @@ icon.svg             the app icon
 sw.js                the web copy's service worker: offline, test builds (keel's sw-preview.js)
 src/start.js         in the head, before the first paint: the theme, the language and its words
 src/app.js           starts everything; APP_VERSION, updates, asking the browser to keep the data
-src/dom.js           two helpers every page uses
+src/dom.js           the helpers the pages share
 src/merge.js         three-way merge of two devices' tasks
 src/store.js         the tasks on this device (localStorage)
 src/sync.js          this device and the private repo kept the same
@@ -27,6 +27,7 @@ src/hints.js         the hints: when each shows and where, their look, and the l
 src/guide.js         what a hint's Proceed starts: dims all but the next thing to press
 src/settings.js      sync setup a page at a time, boards, features, looks, backup
 src/history.js       the Earlier versions page: what each sync changed, and putting it back
+src/activity.js      what the app did in the last three days, for that report; never a task's words
 src/report.js        the Reporting and Debugging page: this device's errors in a box to copy or post
 src/welcome.js       the welcome page and the Get started card, for a device with no tasks yet
 src/scan.js          reads the setup QR code with the camera, on the device
@@ -66,7 +67,7 @@ package.json         the native builds' tools only (Capacitor, Tauri)
 capacitor.config.json  the phone apps: id, name, colours
 src-tauri/           the desktop app: one window on the same files, single instance, updater
 assets/logo.svg      the phone apps' icon and splash (@capacitor/assets)
-.github/workflows/   tests, Pages, android, ios, desktop, test-builds
+.github/workflows/   tests, Pages, android, ios, desktop, test-builds, delete-logs
 ```
 
 android/, ios/, www/ and www-desktop/ are made in CI, never committed.
@@ -193,6 +194,12 @@ adds a line here.
   page opens, before Create is pressed. errlog.js cuts out tokens and the
   end of addresses; an error can still quote a word from a task, so the
   whole report is shown first and can be edited.
+  activity.js's log says which kinds of things and fields changed, and when,
+  but no task's words, so it shows when the person used the app. Post on
+  GitHub asks each time before it publishes the log, and can post without
+  it. It goes as a comment of its own, which delete-logs.yml deletes when the
+  issue is closed or after 30 days. Emails already sent and copies people
+  made can't be taken back. Sharing or downloading keeps the report private.
 - **Removed tasks stay in the data repo's history.** So does every older
   version of a task.
 - **Two devices changing the same field**: the one that syncs last wins it.
