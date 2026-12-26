@@ -9,7 +9,6 @@
 // false for one taken off the list. `share` is another board's key: both then
 // use that board's lists, so a change shows on both.
 (function () {
-  const MANY = 5; // with more tags than this, typing to find them is suggested
 
   // boards() is createBoards' own; usual(board) its usual tags; used(board)
   // { tags, cats }, each { <name>: how many tasks }; fits(tag) if it's not switched off.
@@ -145,15 +144,11 @@
         ? `<div class="sugg">${hits.slice(0, 5).map((n) => hitRow(n, esc(label(n)), many[n] ? i18n.tn(many[n], "{n} task", "{n} tasks") : "")).join("")}${known ? "" : hitRow(matchName(typed, [], "tags"), "+ " + esc(i18n.t("New tag “{t}”", { t: typed.trim() })))}</div>`
         : "";
     }
-    const tooMany = (names) => names.length > MANY;
     function picker(k, on, { typing, adding }) {
       const all = [...new Set([...offered(k, "tags"), ...on])];
       if (typing)
         return `<div class="tagsin line">${on.map((n) => `<button type="button" class="tagb on" data-tg="${esc(n)}" aria-label="${esc(i18n.t("Remove the tag {t}", { t: label(n) }))}"><span dir="auto">${esc(label(n))}</span><span aria-hidden="true">×</span></button>`).join("")}<input type="text" id="tg-text" dir="auto" maxlength="30" autocomplete="off" aria-label="${i18n.t("Find or add a tag")}" placeholder="${i18n.t("Find or add a tag")}"></div><div id="tg-sugg"></div>`;
-      return (
-        `<div class="tagsin">${all.map((n) => `<button type="button" class="tagb" data-tg="${esc(n)}" aria-pressed="${on.includes(n)}" dir="auto">${esc(label(n))}</button>`).join("")}${adding ? `<span class="tagnew">${textIn("tg-text", "tags")}<button type="button" class="act" data-tgadd="1">${i18n.t("Add")}</button></span>` : `<button type="button" class="tagb new" data-tgnew="1">+ ${i18n.t("New tag")}</button>`}</div>` +
-        (tooMany(all) ? `<div class="tagtip"><span>${i18n.t("That's a lot of tags. You can type to find one instead.")}</span><button type="button" class="act" data-tgset="1">${i18n.t("Open the setting")}</button></div>` : "")
-      );
+      return `<div class="tagsin">${all.map((n) => `<button type="button" class="tagb" data-tg="${esc(n)}" aria-pressed="${on.includes(n)}" dir="auto">${esc(label(n))}</button>`).join("")}${adding ? `<span class="tagnew">${textIn("tg-text", "tags")}<button type="button" class="act" data-tgadd="1">${i18n.t("Add")}</button></span>` : `<button type="button" class="tagb new" data-tgnew="1">+ ${i18n.t("New tag")}</button>`}</div>`;
     }
 
     return { offered, matchName, leave, suggest, picker, catWord, window: { start, draw: drawNames, pressed, changed: fieldChanged, apply, addName } };

@@ -23,6 +23,8 @@ src/templates.js     task templates: their icons, tiles, chips and suggestions
 src/tags.js          tag and category names per board, sharing them, and picking tags
 src/boards.js        which boards there are, their settings window, list and tiles
 src/tasks.js         the lists, exam pages, tracker, and the add and edit form
+src/hints.js         the hints: when each shows and where, their look, and the list in Settings
+src/guide.js         what a hint's Proceed starts: dims all but the next thing to press
 src/settings.js      sync setup a page at a time, boards, features, looks, backup
 src/history.js       the Earlier versions page: what each sync changed, and putting it back
 src/activity.js      what the app did in the last three days, for that report; never a task's words
@@ -101,10 +103,11 @@ built-in board comes back when a task turns up in it, and a task whose board
 was removed on another device shows on Other tasks. `today` and `week` are
 views, not boards, so no task has them as its `tab`.
 
-A task's tags are `tags`, a list of names, and its category is `course`,
-because the skills write that field. `type` is still kept: it's the first tag
-the skills know, or the one it was, and a task without `tags` shows its type
-as its only tag. A board's names are in `meta/prefs.tabs.<board>`, as `tags`
+A task's tags are its `type` and the names in `tags`, shown together. `type`
+is the first of them, because the skills write it and it picks the icon;
+`task`, `exam` and `prep` are types that show no tag. `tags` holds only the
+others, so changing the type is a change to `type` alone. The category is
+`course`, which the skills write too. A board's names are in `meta/prefs.tabs.<board>`, as `tags`
 and `cats`: `{ <name>: its order, or false when taken off the list }`. Names
 its tasks use are offered too, without being stored. `share` is the key of the
 board whose names this one uses, so names kept in sync are stored once. A
@@ -129,6 +132,12 @@ Task templates are in `meta/prefs.templates` (`{ <id>: { icon, n, task } }`).
 `task` holds an item's own fields, so adding from one copies them and gives
 the copy a date. Where templates show (`tpltiles`, `tplbar`, `tpltype`) are
 features; the last two are off until switched on (`OFF` in tasks.js).
+
+Hints are the entries of `HINTS` in hints.js, which decides by `facts()` from
+tasks.js. What the person did with them is in `meta/prefs.hints`: `off`, `look`
+(`bulb`, or the note), `closed` (they don't pop up again) and `removed` (not in
+the list either), so it follows them between devices. How many days each has
+shown is only this device's (`task-center.hints` in localStorage).
 
 ## Earlier versions
 
