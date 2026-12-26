@@ -25,7 +25,7 @@ self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(ASSETS.map((f) => new Request(f, { cache: "reload" })))));
 });
 
-self.addEventListener("message", (e) => { if (e.data === "take over") self.skipWaiting(); });
+self.addEventListener("message", (e) => { if (e.data === "take over") e.waitUntil(self.skipWaiting()); });
 
 self.addEventListener("activate", (e) => {
   e.waitUntil(

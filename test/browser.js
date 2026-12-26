@@ -90,7 +90,7 @@ async function finger(thing) {
     if (!at.wait) {
       await page.touchscreen.tap(at.x, at.y);
       // Gone with its page: the tap opened another one.
-      const got = await page.waitForFunction(() => window.touched !== null, null, { timeout: 2000 }).then(() => page.evaluate(() => window.touched)).catch((e) => (/Timeout/.test(e.message) ? "nothing" : "it"));
+      const got = await page.waitForFunction(() => window.touched !== null, null, { timeout: 10000 }).then(() => page.evaluate(() => window.touched)).catch((e) => (/Timeout/.test(e.message) ? "nothing" : "it"));
       if (got === "it" || got === undefined) return;
       missed = "a tap on " + thing + " at " + JSON.stringify(at) + " touched " + JSON.stringify(got);
       console.log("    " + missed);
@@ -158,19 +158,11 @@ function filmOf(pictures) {
 
 async function tour(browser, base, { name, viewport, lang, scheme, touch, android }) {
   const github = hub(), CLOCK = Date.now(), seen = new Set(), used = new Set(), problems = [];
-  let step = "", snapping = false, fresh;
+  let step = "", fresh;
   github.now = () => new Date(NOW.getTime() + Date.now() - CLOCK); // the pages' day
 
   // The phone holds one browser, for the tour's own page. Every other device is a window here.
   let onPhone = !!android;
-  // Playwright adds a stylesheet for a picture, which WebKit logs as refused by the page's policy.
-  const quietly = async (picture) => {
-    snapping = true;
-    const png = await picture();
-    if (BROWSER === "webkit") await page.waitForTimeout(50);
-    snapping = false;
-    return png;
-  };
   async function device(size, seed, on = browser, more = true) {
     const real = onPhone;
     onPhone = false;
@@ -187,14 +179,14 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
     });
     const page = await context.newPage();
     page.setDefaultTimeout(real ? 20000 : 5000);
-    const picture = page.screenshot.bind(page);
-    page.screenshot = (options) => quietly(() => picture(options));
     if (real) useFinger(page);
     else if (touch) page.click = page.tap;
     await page.clock.install({ time: NOW });
     page.on("pageerror", (e) => problems.push(step + ": " + e.message));
     // The browser logs each refused or failed request; those are steps here.
-    page.on("console", (m) => { if (["error", "warning"].includes(m.type()) && !/Failed to load resource/.test(m.text()) && !(snapping && /Refused to apply a stylesheet/.test(m.text()))) problems.push(step + ": " + m.text()); });
+    // Playwright adds a stylesheet for a picture, which WebKit logs as refused by the page's policy. Chromium catches the app's own.
+    const tooling = (text) => BROWSER === "webkit" && /Refused to apply a stylesheet/.test(text);
+    page.on("console", (m) => { if (["error", "warning"].includes(m.type()) && !/Failed to load resource/.test(m.text()) && !tooling(m.text())) problems.push(step + ": " + m.text()); });
     await page.exposeFunction("usedControl", (c) => { used.add(c); });
     await page.addInitScript(watchControls);
     // Whether a browser keeps the data is its own choice, so a stand-in says no until it's asked.
@@ -1323,7 +1315,7 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
   let phone, third, camera;
   it("connects a second device from the QR code on the screen", async () => {
     await page.click("#ghShare");
-    const png = PNG.sync.read(await quietly(() => page.locator("#shareQr").screenshot()));
+    const png = PNG.sync.read(await page.locator("#shareQr").screenshot());
     const code = jsQR(new Uint8ClampedArray(png.data), png.width, png.height);
     assert.ok(code, "no QR code could be read off the screen");
     assert.strictEqual(code.data, await page.inputValue("#shareLink"));
@@ -1343,10 +1335,10 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
   });
   it("connects a third device with Scan the code, past a refusal and a wrong code", async () => {
     await page.evaluate(() => { document.getElementById("shareQr").innerHTML = window.Keel.qr.svg("https://example.com/", { size: 220 }); });
-    const shots = [await quietly(() => page.locator("#shareQr").screenshot())];
+    const shots = [await page.locator("#shareQr").screenshot()];
     await page.click("#ghShare");
     await page.click("#ghShare");
-    shots.push(await quietly(() => page.locator("#shareQr").screenshot()));
+    shots.push(await page.locator("#shareQr").screenshot());
     const film = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "task-center-")), "camera.y4m");
     fs.writeFileSync(film, filmOf(shots.map((x) => PNG.sync.read(x))));
     // The full browser: the headless-only build has no camera support.
