@@ -53,7 +53,6 @@
         ><button class="act" type="button" id="sortDef" hidden data-t>Default order</button
         ><button class="act go" type="button" id="addTask"><span aria-hidden="true">+</span> <span data-t>Add task</span></button>
       </div>
-      <div id="edTop"></div>
     </div>
     <div class="wrap" id="startBox">
       <section class="news" id="news" aria-labelledby="newsName" hidden>
@@ -228,7 +227,7 @@
             <div class="thead">
               <div class="wrap">
                 <a class="back" href="#settings"><span aria-hidden="true" class="arr">←</span>&nbsp;<span data-t>Settings</span></a>
-                <h2 tabindex="-1" data-t>Sync between devices</h2>
+                <h2 tabindex="-1" data-t>Sync</h2>
               </div>
             </div>
             <div class="wrap">
@@ -334,12 +333,17 @@
                   </div>
                 </div>
               </div>
+              <div class="card">
+                <h3 data-t>Recovery</h3>
+                <p class="hint" data-t>Every change you sync is kept. Undo one, or go back to before a whole day.</p>
+                <div class="eq"><a class="act" href="#history" data-t>See earlier versions</a></div>
+              </div>
             </div>
           </section>
           <section id="history" class="setp page" data-part="history" hidden>
             <div class="thead">
               <div class="wrap">
-                <a class="back" href="#settings"><span aria-hidden="true" class="arr">←</span>&nbsp;<span data-t>Settings</span></a>
+                <a class="back" href="#settings/sync"><span aria-hidden="true" class="arr">←</span>&nbsp;<span data-t>Sync</span></a>
                 <h2 tabindex="-1" data-t>Earlier versions</h2>
                 <p data-t>Every change to your tasks, newest first.</p>
               </div>
@@ -579,6 +583,25 @@
         </button>
       </div>
     </div>
+    <div id="edBox" role="dialog" aria-modal="true" aria-labelledby="edName" hidden>
+      <div id="edWin" tabindex="-1">
+        <div class="edh">
+          <h2 id="edName"></h2>
+          <button type="button" id="edX" class="cross" aria-label="Close" title="Close" data-t-attr="aria-label,title">
+            <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
+          </button>
+        </div>
+        <div id="edIn"></div>
+        <div id="edAsk" role="alertdialog" aria-labelledby="edAskT" hidden>
+          <b id="edAskT" data-t>Save your changes?</b>
+          <div class="eq">
+            <button type="button" class="act go" id="edSave" data-t>Save</button>
+            <button type="button" class="act" id="edDrop" data-t>Don't save</button>
+            <button type="button" class="act eend" id="edKeep" data-t>Keep editing</button>
+          </div>
+        </div>
+      </div>
+    </div>
     <div id="exampage" hidden>
       <div class="exhead">
         <div class="wrap">
@@ -590,7 +613,6 @@
         </div>
       </div>
       <div class="wrap">
-        <div id="exEd"></div>
         <div id="exTop"></div>
         <div class="xsec">
           <div class="xsh">

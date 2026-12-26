@@ -7,6 +7,14 @@
   "en": "Who it's for: pick people for a task on a group board, and filter by person.",
   "he": "בשביל מי: בלוח משותף בוחרים למי מיועדת כל משימה, ומסננים לפי אנשים."
  },
+ "Press a task to edit it, in a window over the page. The pencil button is a switch in Settings, off at first": {
+  "en": "Press a task to edit it, in a window over the page. The pencil button is now a switch in Settings.",
+  "he": "לחיצה על משימה פותחת אותה לעריכה בחלון מעל הדף. כפתור העיפרון הוא עכשיו מתג בהגדרות."
+ },
+ "A board lists the boards it shares names with, and each can be changed or removed": {
+  "en": "A board's settings list the boards it shares names with. Press one to change or remove it.",
+  "he": "בהגדרות של לוח מופיעים הלוחות שחולקים איתו שמות. לחיצה על לוח משנה או מסירה אותו."
+ },
  "Credits, in Settings under About: the code, fonts and services the app is built with.": {
   "en": "Credits: the code, fonts and services the app is built with, in Settings under About.",
   "he": "קרדיטים: הקוד, הגופנים והשירותים שהאפליקציה בנויה מהם, בהגדרות תחת ״על האפליקציה״."
@@ -154,6 +162,9 @@
  "Earlier versions and Reporting and Debugging open inside Settings. Show Get started moved to Help.": {
   "en": "Fewer pages: Earlier versions and Reporting and Debugging open inside Settings, and Show Get started is in Help.",
   "he": "פחות דפים: ״גרסאות קודמות״ ו״דיווח וניפוי תקלות״ נפתחים בתוך ההגדרות, והצעדים הראשונים עברו לעזרה."
+ },
+ "Earlier versions moved into Sync, in Settings, under \"Recovery\". \"Sync between devices\" is now just \"Sync\".": {
+  "he": "הגרסאות הקודמות עברו לתוך הסנכרון שבהגדרות, תחת ״שחזור״. ״סנכרון בין מכשירים״ נקרא עכשיו ״סנכרון״."
  },
  "Earlier versions, in Settings: every change to your tasks, newest first, each with Undo. Search them, or open Advanced Filter for a board, type, course or day, or go back to before a whole day. It needs sync.": {
   "en": "Earlier versions: every change to your tasks, in Settings, each with Undo. It needs sync.",

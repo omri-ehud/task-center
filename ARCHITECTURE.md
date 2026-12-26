@@ -39,7 +39,7 @@ src/transfer.js      Export and Import in Settings: the tiles, each app's steps,
 src/settings.js      what the parts of Settings do: sync setup a page at a time, boards, looks
 src/features.js      the Features part of Settings: ready sets, a search, and the switches in groups
 src/setmenu.js       getting around Settings: its menu, its search and which part is open
-src/history.js       the Earlier versions page: what each sync changed, and putting it back
+src/history.js       the Earlier versions page, opened from Sync: what each sync changed, and putting it back
 src/activity.js      what the app did in the last three days, for that report; never a task's words
 src/report.js        the Reporting and Debugging page: this device's errors in a box to copy or post
 src/welcome.js       the welcome page and the Get started card, for a device with no tasks yet
@@ -138,8 +138,11 @@ others, so changing the type is a change to `type` alone. The category is
 `course`, which the skills write too. A board's names are in `meta/prefs.tabs.<board>`, as `tags`
 and `cats`: `{ <name>: its order, or false when taken off the list }`. Names
 its tasks use are offered too, without being stored. `share` is the key of the
-board whose names this one uses, so names kept in sync are stored once. A
-copy leaves no link. Taking a name off a list never changes a task.
+board whose names this one uses, so names kept in sync are stored once and
+every board in sync shares one list. Taking a board out copies the names to
+it first. `copied` is `{ <board>: the day its names were copied here }`, only
+for the list in the board's settings. Taking a name off a list never changes
+a task.
 
 A task turned into an exam has `was`, the fields to go back to. On a Moodle
 task the exam's `type`, `sittings` and `was` are all in its `mine`, so
@@ -404,6 +407,14 @@ Things that broke once and would again.
   but `inert`; elsewhere the menu and each part are pages of their own. To
   send someone to a setting, set `location.hash`; a guide's step does it in
   `open()`. A new part needs a section, and a row and icon in setmenu.js.
+- **Whatever opens over the app goes through `setCover` in dom.js.** It makes
+  everything under it `inert` and stops the page from scrolling. The task
+  form is in `#edBox`, a plain element and not a `<dialog>`, because the
+  hints' guide and the Undo message have to stay on top of it. The page
+  behind it must not move: hints.js leaves a hint's room empty while the
+  form is open. The form opens from a row's `data-open` or its name
+  (`data-ed`), and leaves through `leaveEd`, which asks when something
+  changed.
 - **The first paint is the finished page.** The scripts are at the end of
   the body, so the browser once painted a white page with no tasks before
   they ran. start.js sets the theme and language in the head, and app.js is

@@ -51,5 +51,19 @@
   window.TaskCenter = window.TaskCenter || {};
   // Room for Settings as a window over the app. On less, a phone lying on its side too, it's pages.
   const wide = matchMedia("(min-width: 700px) and (min-height: 480px)");
-  window.TaskCenter.dom = { $, say, el, esc, bdi, download, wide, createDialog };
+  // What's open over the app: only the last one opened can be reached, and the app under it doesn't scroll. One opened with
+  // `page` takes the app's place instead, so it covers nothing, and what was open under it waits.
+  const FREE = ["toast", "update", "loading", "welcome"], covers = [];
+  function setCover(el, on, page) {
+    const i = covers.findIndex((c) => c.el === el);
+    if (i >= 0) covers.splice(i, 1);
+    if (on) covers.push({ el, page });
+    const top = covers[covers.length - 1], over = !!top && !top.page;
+    for (const x of document.body.children) if (x.tagName !== "DIALOG" && !FREE.includes(x.id) && !x.classList.contains("guide")) x.inert = over && x !== top.el;
+    const html = document.documentElement;
+    // A scrollbar that takes room leaves its room behind, so the app doesn't move sideways.
+    html.style.scrollbarGutter = over && innerWidth > html.clientWidth ? "stable" : "";
+    html.classList.toggle("held", over);
+  }
+  window.TaskCenter.dom = { $, say, el, esc, bdi, download, wide, setCover, createDialog };
 })();

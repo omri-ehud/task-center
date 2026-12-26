@@ -10,6 +10,17 @@ use. Written only by `node tools/release.js x.y.z`, from the notes in
 - Group boards: share a board you added with someone else. You both see and change its tasks, and your other boards stay yours. Open the board, press Board, then Share with someone.
 - On a group board, a task can say who it's for, and a row of names filters by person. A card at the top shows who's on the board and what happened last.
 
+## [0.28.0] - 2026-12-26
+
+### Added
+- Press a task to edit it, in a window over the page. The pencil button is a switch in Settings, off at first
+- A board lists the boards it shares names with, and each can be changed or removed
+
+## [0.27.0] - 2026-12-26
+
+### Changed
+- Earlier versions moved into Sync, in Settings, under "Recovery". "Sync between devices" is now just "Sync".
+
 ## [0.26.0] - 2026-12-26
 
 ### Added

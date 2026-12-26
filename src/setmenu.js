@@ -9,7 +9,7 @@
 (function () {
   const OWN = ["hints", "history", "report"];
   // Pages inside a part, and which: Back goes there, and the menu marks it.
-  const INSIDE = { report: "help", tests: "about", news: "about", credits: "about", privacy: "about" };
+  const INSIDE = { history: "sync", report: "help", tests: "about", news: "about", credits: "about", privacy: "about" };
   const LIT = 2000; // ms a found row stays marked
   const ICONS = {
     look: '<path d="M12 4a8 8 0 1 0 0 16c1.500 0 1.500-1.500 1-2.500s0-2 1.500-2H17a3 3 0 0 0 3-3C20 8 16.500 4 12 4zM8 12v.01M10 8.500v.01M14.500 8.500v.01"/>',
@@ -17,7 +17,6 @@
     features: '<rect x="3" y="7" width="18" height="10" rx="5"/><circle cx="16" cy="12" r="2.500"/>',
     hints: '<path d="M9 18h6M10 21h4M8 14a6 6 0 1 1 8 0l-1 2H9z"/>',
     sync: '<path d="M4 12a8 8 0 0 1 14-5l2 2M20 12a8 8 0 0 1-14 5l-2-2M20 4v5h-5M4 20v-5h5"/>',
-    history: '<circle cx="12" cy="12" r="8"/><path d="M12 7v5l3 2"/>',
     claude: '<path d="M12 4l1.800 5.200L19 11l-5.200 1.800L12 18l-1.800-5.200L5 11l5.200-1.800z"/>',
     copy: '<path d="M12 4v11M8 11l4 4 4-4M5 20h14"/>',
     help: '<circle cx="12" cy="12" r="8"/><path d="M10 10a2 2 0 1 1 2 2.500v1M12 16.500v.01"/>',
@@ -26,7 +25,7 @@
 
   function startSetMenu({ i18n, motion, store, sync, tasks, version }) {
     const { t } = i18n;
-    const { $, wide } = window.TaskCenter.dom;
+    const { $, wide, setCover } = window.TaskCenter.dom;
     const root = $("settings"), win = $("setWin"), menu = $("setMenu"), pane = $("setPane"), find = $("setFind"), found = $("setFound");
     const part = (id) => pane.querySelector(`[data-part="${id}"]`);
     const titleOf = (id) => part(id).querySelector("h2").textContent;
@@ -49,7 +48,6 @@
       },
       {
         sync: { note: () => $("syncNow").textContent, state: () => (SYNC[mode] || (() => t("Needs you")))() },
-        history: { note: () => t("See changes and undo them") },
         claude: { note: () => (waits() ? i18n.tn(waits(), "{n} suggestion for you", "{n} suggestions for you") : t("What they found for you")), state: () => (waits() ? t("{n} waiting", { n: waits() }) : ""), off: () => !tasks.skills.isOn() },
         copy: { note: () => t("Move tasks in or out") },
       },
@@ -119,7 +117,8 @@
         if (row.dataset.to === (INSIDE[id] || id)) row.setAttribute("aria-current", "true");
         else row.removeAttribute("aria-current");
       }
-      behind(over);
+      setModal(over);
+      setCover(root, true, !over);
       if (first || from !== at) clear();
       drawStates();
       if (over) {
@@ -139,16 +138,15 @@
       if (over && at === "hints" && location.hash === "#hints") part(at).querySelector("h2").focus({ preventScroll: true });
     }
     // The window keeps the app in view, but out of reach.
-    function behind(on) {
+    function setModal(on) {
       root.setAttribute("role", on ? "dialog" : "region");
       if (on) root.setAttribute("aria-modal", "true");
       else root.removeAttribute("aria-modal");
-      for (const el of document.body.children) if (el.tagName !== "DIALOG" && !["settings", "toast", "update", "loading", "welcome"].includes(el.id) && !el.classList.contains("guide")) el.inert = on;
-      document.documentElement.classList.toggle("held", on && document.documentElement.scrollHeight > innerHeight);
     }
     async function close() {
       const over = root.classList.contains("over");
-      behind(false);
+      setModal(false);
+      setCover(root, false);
       if (over) {
         root.classList.add("leaving");
         const back = opener && opener.isConnected && opener !== document.body && opener.getClientRects().length ? opener : $("setOpen");

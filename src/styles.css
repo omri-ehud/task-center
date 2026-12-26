@@ -793,8 +793,7 @@ footer {
   line-height: 1;
   padding: 0;
 }
-.pen:hover,
-.pen[aria-expanded="true"] {
+.pen:hover {
   background: var(--card);
   color: var(--ink);
 }
@@ -821,14 +820,6 @@ a.excard {
 }
 .ehint .late {
   display: block;
-}
-.edf {
-  background: var(--card);
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  padding: 14px;
-  margin: 8px 0 14px;
-  max-width: 640px;
 }
 .eg {
   display: grid;
@@ -945,11 +936,27 @@ a.excard {
 #undoBtn[hidden] {
   display: none;
 }
-.row {
+.row:has(> .pen, > .pens) {
   grid-template-columns: 44px minmax(0, 1fr) auto 44px;
+}
+.row[data-open] {
+  cursor: pointer;
+}
+.topen {
+  border-radius: 4px;
+}
+@media (hover: hover) {
+  .row[data-open]:hover .topen {
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 3px;
+  }
 }
 @media (max-width: 600px) {
   .row {
+    grid-template-columns: 40px minmax(0, 1fr);
+  }
+  .row:has(> .pen, > .pens) {
     grid-template-columns: 40px minmax(0, 1fr) 44px;
   }
   .row > .pen,
@@ -963,9 +970,6 @@ a.excard {
   .srt {
     gap: 8px 6px;
   }
-  .editing .bar {
-    position: static;
-  }
 }
 .edf input[type="date"],
 .edf input[type="time"] {
@@ -976,9 +980,6 @@ a.excard {
 }
 .row.notopen > :not(.pen):not(.pens) {
   opacity: 0.5;
-}
-.edf {
-  scroll-margin-top: 120px;
 }
 
 .thead {
@@ -1444,15 +1445,6 @@ button.tbtn {
   #tools .srt {
     flex: 2 1 420px;
   }
-  #edTop:empty {
-    display: none;
-  }
-  #tools:has(#edTop .edf) {
-    flex-wrap: wrap;
-  }
-  #edTop {
-    flex: 1 0 100%;
-  }
 }
 @media (max-width: 700px) {
   #tools {
@@ -1464,8 +1456,7 @@ button.tbtn {
   #tools .find {
     flex: 1 1 180px;
   }
-  #tools .srt,
-  #edTop {
+  #tools .srt {
     flex: 1 0 100%;
   }
   #filt {
@@ -1512,29 +1503,6 @@ button.tbtn {
     font-size: 30px;
     font-weight: 400;
     line-height: 1;
-  }
-  #edTop .edf {
-    position: fixed;
-    inset: auto 0 0;
-    z-index: 11;
-    margin: 0;
-    max-width: none;
-    max-height: 88%;
-    overflow: auto;
-    border-radius: 22px 22px 0 0;
-    border: 0;
-    background: var(--bg);
-    padding: 20px 16px 24px;
-    box-shadow: 0 0 0 100vmax #05191499;
-  }
-  /* Save and Cancel stay in reach however long the form is. */
-  #edTop .edf > .eq:last-child {
-    position: sticky;
-    bottom: -24px;
-    margin: 0 -16px;
-    padding: 10px 16px;
-    background: var(--bg);
-    border-top: 1px solid var(--line);
   }
   body {
     padding-bottom: calc(72px + var(--tip-lift, 0px) + env(safe-area-inset-bottom, 0px));
@@ -2378,10 +2346,6 @@ body:not([data-tab="today"]) .start {
   background: var(--g);
   border-color: var(--g);
   color: var(--on-g);
-}
-.edf h2 {
-  font-size: 20px;
-  margin-bottom: 12px;
 }
 .sugg {
   margin-top: 4px;
@@ -3345,6 +3309,46 @@ input.sw:checked::after {
   font-size: 13px;
 }
 
+/* The boards a board shares its names with. Each opens to change how. */
+.links {
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+.links li {
+  padding: 0 12px;
+}
+.links li + li {
+  border-top: 1px solid var(--line);
+}
+.lkb {
+  display: grid;
+  grid-template-columns: 36px minmax(0, 1fr) auto 20px;
+  gap: 10px;
+  align-items: center;
+  width: 100%;
+  min-height: 56px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font-size: 15px;
+  text-align: start;
+  cursor: pointer;
+}
+.lkb small {
+  color: var(--mut);
+  font-size: 13px;
+}
+.lkb[aria-expanded="true"] > .ic {
+  transform: rotate(180deg);
+}
+.links .hint {
+  margin: 8px 0 12px;
+}
+
 /* Ask Claude, and links that fill in the add form */
 .pens {
   display: flex;
@@ -3473,7 +3477,6 @@ input.sw:checked::after {
 /* Settings (setmenu.js): pages on a phone, and with .over a window over the app */
 html.held {
   overflow: hidden;
-  scrollbar-gutter: stable;
 }
 #setName:focus,
 .setp h2:focus,
@@ -3492,6 +3495,9 @@ html.held {
 }
 #settings .setp > .wrap > .card > :first-child {
   margin-top: 0;
+}
+.setp .card + .card {
+  margin-top: 16px;
 }
 .setp .swl + .swl {
   border-top: 1px solid var(--line);
@@ -3988,6 +3994,108 @@ section:first-child > .fhead {
   }
   #printed small {
     margin-inline-start: 10px;
+  }
+}
+
+/* The add and edit form's window (tasks.js): over the page, and on a phone a sheet from the bottom edge */
+#edBox {
+  position: fixed;
+  z-index: 11;
+  inset: 0;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr);
+  align-items: end;
+  background: var(--shade);
+}
+#edBox[hidden],
+#edAsk[hidden] {
+  display: none;
+}
+#edBox.leaving {
+  pointer-events: none;
+}
+/* Settings opened from the form takes its place until it's closed. */
+#settings:not([hidden], .leaving) ~ #edBox {
+  visibility: hidden;
+}
+#edWin {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  max-height: min(88dvh, 100%);
+  overflow: hidden;
+  border-radius: 22px 22px 0 0;
+  background: var(--bg);
+  outline: none;
+}
+.edh {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-block: 10px 4px;
+  padding-inline: 16px 6px;
+}
+.edh h2 {
+  font-size: 21px;
+}
+.cross {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--mut);
+  font-size: 19px;
+  cursor: pointer;
+}
+#edIn {
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  padding: 6px 16px 0;
+  scroll-padding-block: 10px 80px;
+}
+/* Save and Cancel stay in reach however long the form is. */
+.edf > .eq:last-child,
+#edAsk {
+  padding: 12px 16px calc(12px + env(safe-area-inset-bottom, 0px));
+  border-top: 1px solid var(--line);
+  background: var(--bg);
+}
+.edf > .eq:last-child {
+  position: sticky;
+  z-index: 1;
+  bottom: 0;
+  margin: 14px -16px 0;
+}
+#edAsk {
+  position: absolute;
+  z-index: 2;
+  inset: auto 0 0;
+  display: grid;
+  gap: 10px;
+  box-shadow: 0 -12px 30px #0003;
+}
+#edAsk .act {
+  min-height: 44px;
+}
+@media (min-width: 700px) and (min-height: 480px) {
+  #edBox {
+    place-items: center;
+    padding: 24px;
+  }
+  #edWin {
+    width: min(640px, 100%);
+    max-height: min(86dvh, 860px);
+    border: 1px solid var(--line);
+    border-radius: 18px;
+  }
+  .edh {
+    padding-block-start: 14px;
   }
 }
 
