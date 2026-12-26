@@ -17,6 +17,11 @@
 //   sync.now()          a sync as soon as the running one is done
 //   sync.connect({ token, repo, owner })   checks the repo first; throws { kind }
 //   sync.disconnect()   forgets the token; the tasks stay on this device
+//   sync.versions({ from, until, count })  commits that changed tasks, newest
+//                       first: [{ sha, at }], from commit `from`, or up to a time
+//   sync.tasksAt(shas)  what each of them held: [{ items, ticks }]
+//   sync.expect(n)      the person asked for n tasks to go, so the next sync
+//                       doesn't stop to ask about them
 //   sync.link(address)  a link that connects another device
 (function () {
   const FORMAT = 1, MARK = "task-center.json", DIR = "tasks/";
@@ -210,6 +215,35 @@
       return run();
     }
 
+    // ---- Earlier versions ----
+    const files = new Map(); // a file's sha: what it holds, which never changes
+    async function versions({ from, until, count }) {
+      const list = await gh.json("GET", "commits?path=tasks&per_page=" + count + "&sha=" + encodeURIComponent(from || cfg.branch) + (until ? "&until=" + encodeURIComponent(until) : ""));
+      return (list || []).map((c) => ({ sha: c.sha, at: c.commit.author.date }));
+    }
+    async function tasksAt(shas) {
+      const file = (sha) => {
+        if (!sha) return {};
+        if (!files.has(sha)) {
+          const got = gh.blob(sha).then((b) => JSON.parse(github.b64decode(b) || "{}"));
+          files.set(sha, got);
+          got.catch(() => files.delete(sha));
+        }
+        return files.get(sha);
+      };
+      const one = async (sha) => {
+        const { tree } = await gh.json("GET", "git/trees/" + sha + "?recursive=1");
+        const at = (c) => (tree.find((f) => f.path === DIR + c + ".json") || {}).sha;
+        const [items, ticks] = await Promise.all([file(at("items")), file(at("ticks"))]);
+        const docs = tidy({ items, ticks });
+        return { items: docs.items, ticks: docs.ticks };
+      };
+      // A few at a time: GitHub refuses a burst.
+      const out = [];
+      for (let n = 0; n < shas.length; n += 5) out.push(...(await Promise.all(shas.slice(n, n + 5).map(one))));
+      return out;
+    }
+
     store.onEdit(soon);
     if (typeof document !== "undefined") {
       document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" || state.mode === "syncing") run(); });
@@ -221,7 +255,8 @@
       get state() { return state; },
       get where() { return cfg && { owner: cfg.owner, repo: cfg.repo }; },
       onState(f) { subs.push(f); f(state); },
-      now: run, connect, disconnect, settleMissing,
+      now: run, connect, disconnect, settleMissing, versions, tasksAt,
+      expect: (n) => { allow = Math.max(allow, n); },
       link: (address) => address.split("#")[0] + "#connect=" + cfg.token + "." + cfg.owner + "/" + cfg.repo,
     };
   }

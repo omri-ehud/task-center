@@ -152,6 +152,35 @@ test("a device that lost its tasks stops and asks, and can bring them back or re
   assert.deepStrictEqual(h.tasks("items"), {});
 });
 
+test("earlier versions are listed newest first, by day too, with what each held", async () => {
+  const h = hub(), a = device(h), at = (d) => { h.now = () => new Date(d); };
+  at("2027-01-01T08:00:00Z");
+  await a.set("items/x", { title: "one" });
+  await a.join();
+  at("2027-01-02T08:00:00Z");
+  await a.set("items/x", { title: "two" });
+  await a.sync.now();
+  await a.set("ticks/x", { done: true });
+  await a.sync.now();
+  const all = await a.sync.versions({ count: 10 });
+  assert.deepStrictEqual((await a.sync.tasksAt(all.map((v) => v.sha))), [
+    { items: { x: { title: "two" } }, ticks: { x: { done: true } } }, { items: { x: { title: "two" } }, ticks: {} }, { items: { x: { title: "one" } }, ticks: {} },
+  ]);
+  assert.deepStrictEqual(await a.sync.versions({ from: all[1].sha, count: 10 }), all.slice(1));
+  assert.deepStrictEqual(await a.sync.versions({ until: "2027-01-01T23:00:00Z", count: 10 }), all.slice(2));
+});
+
+test("tasks the person asked to take away go without a question", async () => {
+  const h = hub(), a = device(h);
+  for (let i = 0; i < 20; i++) await a.set("items/t" + i, { title: "t" + i });
+  await a.join();
+  a.sync.expect(20);
+  a.store.replace({});
+  await a.sync.now();
+  assert.strictEqual(a.sync.state.mode, "synced");
+  assert.deepStrictEqual(h.tasks("items"), {});
+});
+
 test("data from a newer version is left alone", async () => {
   const h = hub({ start: { "task-center.json": '{"format":2}' } }), a = device(h);
   await a.set("items/x", { title: "x" });
