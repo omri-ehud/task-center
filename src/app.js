@@ -114,8 +114,11 @@
     });
   }
 
-  // Motion: keel's moves, for the add form's sheet and the toast.
-  const motion = K.motion.create();
+  // Motion: keel's moves on its own springs, a little livelier than its own on a computer.
+  const motion = K.motion.create({ desktop: { sheet: [480, 37], control: [700, 45] } });
+  motion.press("button, .act, .tbtn, .choice, select, .row input", { px: 5, most: 0.2 });
+  // A mouse has no finger to swipe with, so its wheel and a drag move the rows that scroll sideways.
+  K.place.sideRows(".tabs, #quickTpls");
 
   // A reload leaves this page on screen until the new one is drawn, so it
   // says so. Shown with no animation: on a fast reload there's time for one
@@ -135,7 +138,8 @@
     const store = TC.createStore({ key: "task-center.data" });
     keepData(store);
     const sync = TC.createSync({ store });
-    const tasks = TC.startTasks({ i18n, motion, store, expect: sync.expect });
+    TC.startMenus({ motion, place: K.place });
+    const tasks = TC.startTasks({ i18n, motion, moves: TC.createMoves({ motion }), store, expect: sync.expect });
     const settings = TC.startSettings({ i18n, motion, store, sync, theme, tasks, version: APP_VERSION });
     TC.startHistory({ i18n, store, sync, tasks });
     const activity = TC.createActivity({ store, sync, version: APP_VERSION });

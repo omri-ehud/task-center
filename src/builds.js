@@ -59,7 +59,7 @@
       navigator.serviceWorker.controller.postMessage("guards builds?", [line.port2]);
       setTimeout(() => done(false), 2000);
     });
-    async function open(build) {
+    async function openBuild(build) {
       if (!(await guards())) throw Object.assign(new Error("no worker"), { kind: "worker" });
       try {
         for (const k of Object.keys(localStorage)) {
@@ -82,7 +82,7 @@
         if (!(await unsent("main")).length) say("unrelMsg", t("Nothing is waiting: every merged change is already released."));
         else {
           const main = await fromGitHub("commits/main");
-          await open({ kind: "unreleased", sha: main.sha, title: "Unreleased", branch: "main" });
+          await openBuild({ kind: "unreleased", sha: main.sha, title: "Unreleased", branch: "main" });
           return;
         }
       } catch (e) { say("unrelMsg", why(e), true); }
@@ -116,7 +116,7 @@
           go.setAttribute("aria-label", t("Open {name}", { name: p.title }));
           go.addEventListener("click", async () => {
             go.disabled = true;
-            try { await open({ kind: "test", sha: p.head.sha, title: p.title, pr: p.number, branch: p.head.ref }); }
+            try { await openBuild({ kind: "test", sha: p.head.sha, title: p.title, pr: p.number, branch: p.head.ref }); }
             catch (e) { say("testMsg", why(e), true); go.disabled = false; }
           });
           li.append(who, go);

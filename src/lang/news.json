@@ -1,4 +1,22 @@
 {
+ "Tasks glide to their new place when you add, tick, sort or filter, new ones grow in, and ticked ones slide away. Ticking never waits for it.": {
+  "en": "Smooth motion: tasks glide to their new place, new ones grow in, and ticked ones slide away.",
+  "he": "תנועה חלקה: משימות מחליקות למקום החדש, חדשות נפתחות ומסומנות זזות הצידה."
+ },
+ "Drop-downs open the app's own menu, which grows from its button and stays clear of the screen's edges and the phone's bars.": {
+  "en": "New menus: they open from their button and stay clear of the screen's edges.",
+  "he": "תפריטים חדשים: נפתחים מתוך הכפתור שלהם ולא נחתכים בקצות המסך."
+ },
+ "Buttons sink a little when pressed.": {
+  "he": "הכפתורים שוקעים קצת בלחיצה."
+ },
+ "With a mouse, scroll or drag the board bar and the templates row sideways.": {
+  "en": "Side-scrolling rows: scroll or drag the boards and templates with a mouse.",
+  "he": "שורות שנגללות לצדדים: אפשר לגלול או לגרור את הלוחות והתבניות בעזרת העכבר."
+ },
+ "The boards window closes with a move, as it opens, instead of vanishing.": {
+  "he": "חלון הלוחות נסגר בתנועה, כמו שהוא נפתח, במקום להיעלם."
+ },
  "Things you can improve, in Settings under Hints, is a table now: the suggestion and why, where in the app it is, Proceed and remove.": {
   "en": "Things you can improve: now a table with each suggestion, why, and where in the app it is.",
   "he": "דברים שאפשר לשפר: עכשיו בטבלה עם כל הצעה, הסיבה לה והמקום שלה באפליקציה."

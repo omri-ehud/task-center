@@ -2332,6 +2332,134 @@ async function builds(browser) {
   return bad;
 }
 
+// Motion and the app's own menus, with motion on: the tours above run with it reduced.
+async function moving(browser, base, { name, viewport, lang, touch, android }) {
+  const context = android ? await android.launchBrowser({ hasTouch: true }) : await browser.newContext({ viewport, hasTouch: touch, isMobile: touch, locale: "en-GB", serviceWorkers: "block" });
+  let step = "";
+  try {
+    const page = await context.newPage();
+    if (android) useFinger(page);
+    page.setDefaultTimeout(android ? 20000 : 5000);
+    const problems = [];
+    page.on("pageerror", (e) => problems.push(e.message));
+    await page.addInitScript(([code, l]) => {
+      if (l) localStorage.setItem("task-center.lang", l);
+      (0, Function)(code)();
+      const boards = Object.fromEntries(["Work", "Family", "Garden", "Music", "Trips"].map((n, i) => ["b" + i, { made: true, name: n, icon: "star", n: 10 + i }]));
+      window.TaskSample.meta.prefs = { tabs: boards, hints: { off: true } };
+      localStorage.setItem("task-center.data", JSON.stringify(window.TaskSample));
+    }, [SAMPLE, lang]);
+    const press = (sel) => (android ? page.click(sel) : touch ? page.locator(sel).first().tap() : page.locator(sel).first().click());
+    const still = () => page.waitForFunction(() => !document.getAnimations().length);
+    const picture = async (what) => { if (process.env.PICTURES) await page.screenshot({ path: path.join(process.env.PICTURES, `motion-${name}-${what}.png`) }); };
+    const ticks = () => page.evaluate(() => Object.keys(JSON.parse(localStorage.getItem("task-center.data")).ticks).length);
+    // Presses a select: the app's menu opens, inside the screen, and the browser's own doesn't.
+    const menuOf = async (sel) => {
+      await page.locator(sel).first().scrollIntoViewIfNeeded();
+      await still();
+      await press(sel);
+      await page.waitForSelector(".menu:not([inert])");
+      await still();
+      const m = await page.evaluate(() => { const r = document.querySelector(".menu").getBoundingClientRect(); return { in: r.top >= 0 && r.left >= 0 && r.right <= innerWidth && r.bottom <= innerHeight, own: CSS.supports("selector(select:open)") && !!document.querySelector("select:open"), top: document.querySelector(".menu").contains(document.elementFromPoint(r.left + r.width / 2, r.top + 24)) }; });
+      assert.deepStrictEqual(m, { in: true, own: false, top: true }, "the menu of " + sel);
+    };
+    const gone = () => page.waitForSelector(".menu", { state: "detached" });
+
+    step = "nothing moves while the page fills";
+    await page.goto(base);
+    await page.waitForSelector("#list .row");
+    assert.strictEqual(await page.evaluate(() => document.getAnimations().length), 0);
+
+    step = "a tick is saved before its move ends, and leaves nothing behind";
+    const before = await ticks();
+    // Looked at in the page, at the first moment a row moves: a phone's tap arrives later than the press.
+    await page.evaluate(() => {
+      window.firstMove = null;
+      const look = () => {
+        const moving = document.getAnimations().some((a) => a.effect.target.matches(".ghost, #list .row"));
+        if (moving) window.firstMove = Object.keys(JSON.parse(localStorage.getItem("task-center.data")).ticks).length;
+        else requestAnimationFrame(look);
+      };
+      look();
+    });
+    await press("#list .row:not(.done) input[data-id]:enabled");
+    await page.waitForFunction(() => window.firstMove !== null);
+    assert.strictEqual(await page.evaluate(() => window.firstMove), before + 1);
+    await still();
+    await page.waitForSelector(".ghost", { state: "detached" });
+
+    step = "sorting with the app's menu";
+    await press("[data-tab=university]");
+    if (!(await page.locator("#sortA").isVisible())) await press("#filt");
+    await menuOf("#sortA");
+    await picture("sort");
+    await press(".menu [role=option]:nth-child(3)");
+    await gone();
+    assert.strictEqual(await page.inputValue("#sortA"), "course");
+    assert.strictEqual(await page.evaluate(() => document.activeElement.id), "sortA");
+
+    step = "Escape closes the menu and not the form";
+    await press("#addTask");
+    await menuOf("#ed-place");
+    await picture("form");
+    await page.keyboard.press("Escape");
+    await gone();
+    await page.keyboard.press("Enter");
+    await page.waitForSelector(".menu:not([inert])");
+    await page.keyboard.press("End");
+    await page.keyboard.press("Enter");
+    await gone();
+    assert.strictEqual(await page.evaluate(() => document.getElementById("ed-place").selectedIndex === document.getElementById("ed-place").length - 1), true);
+    await press(".edf [data-ea=cancel]");
+    await page.waitForSelector(".edf", { state: "detached" });
+
+    step = "a menu in the boards window, which closes with a move";
+    await press("[data-tab=other]");
+    await press("#boardSet");
+    await press("#boardBox [data-bd=ask]");
+    await menuOf("#bd-to");
+    await picture("board");
+    await page.keyboard.press("Escape");
+    await gone();
+    assert.ok(await page.evaluate(() => document.getElementById("boardBox").open), "Escape closed the window too");
+    await page.keyboard.press("Escape");
+    await page.waitForFunction(() => !document.getElementById("boardBox").open);
+
+    step = "a menu in Settings";
+    await page.evaluate(() => { location.hash = "#settings/look"; });
+    await menuOf("#setLang");
+    await picture("settings");
+    await page.keyboard.press("Escape");
+    await gone();
+    assert.ok(await page.isVisible("#setLang"), "Escape closed Settings too");
+    await page.evaluate(() => { location.hash = ""; });
+
+    if (!touch) {
+      step = "the wheel and a drag move the board bar";
+      await page.setViewportSize({ width: 800, height: 860 });
+      await page.waitForFunction(() => document.getElementById("settings").hidden);
+      const box = await page.locator("#tabs").boundingBox(), left = () => page.evaluate(() => Math.abs(document.getElementById("tabs").scrollLeft));
+      await page.evaluate(() => { document.getElementById("tabs").scrollLeft = 0; });
+      const open = await page.getAttribute(".tab[aria-selected=true]", "data-tab");
+      await page.mouse.move(box.x + 400, box.y + 30);
+      await page.mouse.wheel(0, 120);
+      await page.waitForFunction(() => document.getElementById("tabs").scrollLeft);
+      const at = await left();
+      await page.mouse.down();
+      await page.mouse.move(box.x + 300, box.y + 30, { steps: 5 });
+      await page.mouse.up();
+      assert.ok((await left()) > at, "the drag didn't move it");
+      assert.strictEqual(await page.getAttribute(".tab[aria-selected=true]", "data-tab"), open, "the drag opened a board");
+    }
+    assert.deepStrictEqual(problems, []);
+    console.log("  ok - motion and menus: " + name);
+    return 0;
+  } catch (e) {
+    console.log("  FAIL - motion and menus: " + name + ", " + step + "\n    " + String(e.message).split("\n").slice(0, 8).join("\n    ") + inFront());
+    return 1;
+  } finally { await context.close(); }
+}
+
 (async () => {
   const server = http.createServer((q, r) => {
     const f = path.join(ROOT, decodeURIComponent(q.url.split("?")[0]).replace(/\/$/, "/index.html"));
@@ -2355,6 +2483,9 @@ async function builds(browser) {
     }
     cleanChrome();
     if (wanted("release")) bad.push(await newRelease(browser, android));
+    cleanChrome();
+    reach(server);
+    if (wanted("motion")) bad.push(await moving(browser, base, { name: "android", lang: "he", touch: true, android }));
     await android.close();
   } else {
     bad = await Promise.all([
@@ -2365,6 +2496,8 @@ async function builds(browser) {
       BROWSER !== "webkit" && wanted("reload") && reload(browser, base),
       // Its stand-in for GitHub's files answers a service worker, which only Chromium lets a test do.
       BROWSER !== "webkit" && wanted("builds") && builds(browser),
+      wanted("motion") && moving(browser, base, { name: "phone", viewport: PHONE, lang: "he", touch: true }),
+      wanted("motion") && moving(browser, base, { name: "computer", viewport: { width: 1280, height: 860 } }),
     ]);
   }
   await browser.close();
