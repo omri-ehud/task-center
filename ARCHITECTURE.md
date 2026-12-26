@@ -200,7 +200,8 @@ another thing.
   leaves or is removed, the board gets a new key. `who` on a task holds the
   GitHub names it's for.
 - Exams, Moodle's tasks and prep tasks stay on boards of one's own, because
-  the skills write them to the private repo.
+  the skills write them to the private repo. The skills don't see a group board
+  at all, and tools/tasks.js never shows its keys.
 
 ## Themes
 

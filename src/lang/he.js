@@ -993,4 +993,5 @@ Keel.i18n.strings("he", {
   "{who} ticked {t}": "{t} סומנה ({who})",
   "{who} unticked {t}": "הסימון של {t} בוטל ({who})",
   "Group boards are kept locked in secret gists on GitHub, and open only for the people on them. GitHub can see who shares a board with whom, and when it changes.": "לוחות משותפים נשמרים נעולים ב־gists סודיים ב־GitHub, ונפתחים רק לאנשים שבהם. ב־GitHub אפשר לראות מי משתף לוח עם מי, ומתי הוא משתנה.",
+  "Claude's skills and the daily brief stop seeing this board once it's shared.": "אחרי השיתוף, הסקילים של Claude והתדריך היומי כבר לא רואים את הלוח הזה.",
 });

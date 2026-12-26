@@ -62,7 +62,7 @@
             form ? `<div class="ef"><label for="sh-who">${t("Their GitHub name")}</label><input type="text" id="sh-who" dir="ltr" maxlength="39" autocomplete="off" autocapitalize="none" spellcheck="false" value="${esc(found ? found.login : "")}"></div>${found ? `<p class="found" role="status">${esc(t("Found {who} on GitHub", { who: found.name }))}</p>` : ""}` : ""
           }`,
           eq: (form ? submitBtn(found ? t("Share and get a link") : t("Find")) : shBtn("new", "+ " + t("Someone new"))) + shBtn("close", t("Cancel")),
-          hint: a ? "" : t("Everyone on a group board sees and changes all its tasks. Only you add and remove people."),
+          hint: a ? "" : t("Everyone on a group board sees and changes all its tasks. Only you add and remove people.") + (tasks.usesSkills() ? " " + t("Claude's skills and the daily brief stop seeing this board once it's shared.") : ""),
         };
       },
       sent: () => ({

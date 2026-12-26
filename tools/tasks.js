@@ -265,6 +265,7 @@ async function main(args, { open = clone, now = new Date() } = {}) {
   if (what === "read") return view(docs, head, now);
   const [c, id] = (arg || "").split("/");
   if (!COLLECTIONS.includes(c)) stop("get needs a collection or a path like items/a1");
+  if (c === "meta") delete docs.meta.groups; // the keys to the person's group boards, never for a chat
   return id ? docs[c][id] || null : docs[c];
 }
 
