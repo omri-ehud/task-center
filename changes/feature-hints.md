@@ -5,4 +5,4 @@
 - Proceed, on a hint and in the list, takes you to the right place, dims the rest and shows what to press.
 
 ### Changed
-- The suggestion to use one page for all boards is a hint now, and comes at more than 5 boards.
+- The suggestions to use one page for all boards and to type to find tags are hints now, and come at more than 5 boards or tags.

@@ -11,7 +11,7 @@
 
   function startTasks({ i18n, motion, store: db, expect }) {
     const { $, say } = window.TaskCenter.dom;
-    const { repeat, createWeek, quickAdd, createTemplates, createBoards } = window.TaskCenter;
+    const { repeat, createWeek, quickAdd, createTemplates, createBoards, createTags } = window.TaskCenter;
     const LOC = i18n.lang === "he" ? "he-IL" : "en-GB";
     let UPDATED = "";
     const IC = {
@@ -66,6 +66,7 @@
       lectures: i18n.t("Lectures & recitations"),
       idleon: i18n.t("Idleon"),
       repeat: i18n.t("Repeating tasks"),
+      tagtype: i18n.t("Type to find tags"),
       tpltiles: i18n.t("Task templates in the add form"),
       tplbar: i18n.t("Quick add bar on Today"),
       tpltype: i18n.t("Suggest templates while typing"),
@@ -74,7 +75,7 @@
       boardpage: i18n.t("One page for all boards"),
       tracker: i18n.t("Tracker data"),
     };
-    const OFF = ["tplbar", "tpltype", "boardpage"]; // off until they're switched on
+    const OFF = ["tplbar", "tpltype", "tagtype", "boardpage"]; // off until they're switched on
     const PARTS = { exams: "courses", lectures: "courses", subbar: "subtasks" }; // off whenever this one is
     let switches = {},
       skillRan = false; // meta/run is there: a Claude skill keeps this list
@@ -236,9 +237,32 @@
     const templates = createTemplates({ i18n, esc, icon });
     let tpls = {},
       tplEdit = false; // the templates' pencil is on
+    const NOTAG = ["task", "exam", "prep"]; // types that aren't tags: no tag at all, and what the app itself makes
+    const tagsOf = (i) => [...new Set([...(!i.type || NOTAG.includes(i.type) ? [] : [i.type]), ...(Array.isArray(i.tags) ? i.tags : [])])];
+    const tagN = (t) => TLAB[t] || t;
+    const COURSETAGS = ["assignment", "quiz", "forum", "reading", "lecture", "recitation"];
+    const tags = createTags({
+      i18n, esc,
+      label: (t) => tagN(t),
+      boards: () => boards,
+      usual: (k) => (isCourses(k) ? COURSETAGS : k === "idleon" ? ["idleon"] : ["errand", "appointment", "bill", "reading"]),
+      used(k) {
+        const n = { tags: {}, cats: {} },
+          up = (o, x) => (o[x] = (o[x] || 0) + 1);
+        for (const i of stored)
+          if (tabOf(i) === k) {
+            for (const t of tagsOf(i)) up(n.tags, t);
+            if (i.course) up(n.cats, i.course);
+          }
+        return n;
+      },
+      fits: (t) => typeOn(t),
+    });
     const boards = createBoards({
       i18n, store: db, esc, icon, motion, isOn,
       picker: templates.picker,
+      names: tags.window,
+      leave: tags.leave,
       tasksIn: (k) => stored.filter((i) => tabOf(i) === k),
       move: (its, to) => moveTasks(its, to),
       async remove(its) {
@@ -335,13 +359,13 @@
     clock();
     let fType = "all",
       fCourse = "all";
-    const SORTA = { date: i18n.t("Date"), prio: i18n.t("Priority"), course: i18n.t("Course"), type: i18n.t("Type") },
+    const SORTA = { date: i18n.t("Date"), prio: i18n.t("Priority"), course: i18n.t("Category"), type: i18n.t("Tag") },
       SORTB = {
         prio: i18n.t("Priority"),
         date: i18n.t("Date"),
         time: i18n.t("Time of day"),
-        course: i18n.t("Course"),
-        type: i18n.t("Type"),
+        course: i18n.t("Category"),
+        type: i18n.t("Tag"),
       },
       SORTKEY = "task-center-sort";
     let sA = "date",
@@ -353,7 +377,12 @@
         sB = b;
       }
     } catch (e) {}
-    const typeN = (i) => TNAME[i.type] || i.type || i18n.t("Other");
+    // What the filter and the sort go by: its tags, and for an exam or its prep that too.
+    const kindsOf = (i) => [...(["exam", "prep"].includes(i.type) ? [i.type] : []), ...tagsOf(i)];
+    const typeN = (i) => {
+      const t = kindsOf(i)[0];
+      return t ? TNAME[t] || t : i18n.t("No tag");
+    };
     const whenOf = (i) => (isExam(i) ? String((nextSit(i) || {}).date || "") : String(i.due || ""));
     const SK = {
       date: (i) => whenOf(i).slice(0, 10) || "9999",
@@ -375,7 +404,7 @@
           ? i18n.t("Priority {n}", { n: i.prio })
           : i18n.t("No priority")
         : sA === "course"
-          ? i.course || i18n.t("No course or area")
+          ? i.course || (isCourses(tab) ? i18n.t("No course") : i18n.t("No category"))
           : typeN(i);
     const prTag = (i) =>
       i.prio ? `<bdi class="pr p${esc(i.prio)}" title="${esc(i18n.t("Priority {n}", { n: i.prio }))}">P${esc(i.prio)}</bdi>` : "";
@@ -402,6 +431,11 @@
       const days = Math.round((new Date(d.getFullYear(), d.getMonth(), d.getDate()) - sod) / 864e5);
       return days === 1 ? i18n.t("tomorrow") : days === 0 ? i18n.t("today") : i18n.t("in {n} days", { n: days });
     }
+    // Lectures and Idleon tasks say what they are elsewhere in the row.
+    const tagRow = (i) => {
+      const its = tagsOf(i).filter((t) => !STUDY[t] && t !== "idleon");
+      return its.length ? `<div class="tagr">${its.map((t) => `<span dir="auto">${esc(tagN(t))}</span>`).join("")}</div>` : "";
+    };
     function row(i) {
       const d = i.due ? parse(i.due) : null;
       const no = notOpen(i);
@@ -412,7 +446,7 @@
 <div class="m">${[i.course ? `<span dir="auto">${esc(i.course)}</span>` : "", isPrep(i) ? `<a href="#exam/${esc(i.examId || "")}">${i18n.t("exam prep")}</a>` : "", i.url ? `<a target="_blank" rel="noopener" href="${esc(safeUrl(i.url))}">${isMoodleUrl(i.url) ? i18n.t("Open in Moodle") : i18n.t("Open link")}</a>` : "", i.moodleDone ? i18n.t("submitted") : "", movesOn(i) ? esc(REPEATS[i.repeat]) + (i.lastDone ? ", " + i18n.t("last done {d}", { d: fmt(parse(i.lastDone)) }) : "") : ""].filter(Boolean).join(" · ")}${(() => {
         const s = usesSkills() && SRC[srcOf(i)];
         return s ? `<span class="src ${s[1]}">${s[0]}</span>` : "";
-      })()}</div>${offDue(i)}${i.note ? `<div class="note" dir="auto">${esc(i.note)}</div>` : ""}${subsHtml(i)}</div>
+      })()}</div>${tagRow(i)}${offDue(i)}${i.note ? `<div class="note" dir="auto">${esc(i.note)}</div>` : ""}${subsHtml(i)}</div>
 <div class="due">${isDaily(i) ? `<b>${i18n.t("every day")}</b>${isDone(i) ? i18n.t("back at") : i18n.t("resets at")} ${nextReset(i).toLocaleTimeString(LOC, { hour: "2-digit", minute: "2-digit" })}` : d ? (isStudy(i) ? `<b>${fmt(d)}</b>${myDue(i) ? i18n.t("your date") : i.est ? i18n.t("estimated date") : i18n.t("class date")}` : `<b>${left(d)}</b>${myDue(i) ? i18n.t("your target:") + " " : isWeekly(i) ? (isDone(i) ? i18n.t("every week, back") + " " : i18n.t("every week, until") + " ") : tabOf(i) === "idleon" ? i18n.t("until") + " " : ""}${fmt(d)} ${time(i, d)}`) : `<b>${i18n.t("no date")}</b>`}</div>${pen(i)}</div>${slot(i)}`;
     }
     const stat = ([n, l, h]) => `<div class="stat${h ? " hot" : ""}"><b>${n}</b><span>${l}</span></div>`;
@@ -477,8 +511,8 @@
     }
     const passes = (i) =>
       find
-        ? [i.title, i.course, i.note, ...(isOn("subtasks") ? subsOf(i).map((s) => s.title) : [])].join(" ").toLowerCase().includes(find)
-        : inTabF(i) && (fType === "all" || i.type === fType) && (fCourse === "all" || i.course === fCourse);
+        ? [i.title, i.course, i.note, ...tagsOf(i).map(tagN), ...(isOn("subtasks") ? subsOf(i).map((s) => s.title) : [])].join(" ").toLowerCase().includes(find)
+        : inTabF(i) && (fType === "all" || kindsOf(i).includes(fType)) && (fCourse === "all" || i.course === fCourse);
     function miscSec(ms) {
       if (!ms.length) return "";
       return `<section class="misc"><h2>${i18n.t("Misc")}<small>${ms.length}</small></h2>${ms.map(row).join("")}</section>`;
@@ -521,7 +555,8 @@
         secH("", i18n.t("Tomorrow"), m.length, R(m))
       );
     }
-    let barAt = "";
+    let barAt = "",
+      courseWords; // the open board says courses, not categories
     function boardCount(k) {
       const its = items.filter((i) => tabOf(i) === k && !isDone(i)),
         open = its.filter((i) => !isExam(i) && !isStudy(i));
@@ -549,6 +584,10 @@
       $("boardSet").hidden = !board;
       $("boardSet").dataset.board = tab;
       document.body.dataset.tab = find ? "find" : tab;
+      if (isCourses(tab) !== courseWords) {
+        courseWords = isCourses(tab);
+        sortUI();
+      }
       const vis = items.filter(passes);
       const open = vis.filter((i) => !isDone(i) && !isExam(i) && !(isPrep(i) && !i.due)).sort(cmpS);
       const g = { over: [], week: [], next: [], later: [], none: [] };
@@ -666,7 +705,7 @@
     }
     function chips() {
       const ti = items.filter(inTabF);
-      const types = ["all", ...new Set(ti.map((i) => i.type))],
+      const types = ["all", ...new Set(ti.flatMap(kindsOf))],
         courses = ["all", ...new Set(ti.map((i) => i.course).filter(Boolean))];
       if (fType !== "all" && !types.includes(fType)) fType = "all";
       if (fCourse !== "all" && !courses.includes(fCourse)) fCourse = "all";
@@ -674,10 +713,10 @@
         arr
           .map(
             (v) =>
-              `<button class="chip" data-k="${kind}" data-v="${esc(v)}" aria-pressed="${v === cur}" dir="auto">${v === "all" ? (kind === "t" ? i18n.t("All types") : tab === "idleon" ? i18n.t("All parts of the game") : i18n.t("All courses")) : kind === "t" ? esc(TNAME[v] || v) : esc(v)}</button>`,
+              `<button class="chip" data-k="${kind}" data-v="${esc(v)}" aria-pressed="${v === cur}" dir="auto">${v === "all" ? (kind === "t" ? i18n.t("All tags") : tab === "idleon" ? i18n.t("All parts of the game") : isCourses(tab) ? i18n.t("All courses") : i18n.t("All categories")) : kind === "t" ? esc(TNAME[v] || v) : esc(v)}</button>`,
           )
           .join("");
-      const tH = types.length > 2 ? mk(types, fType, "t") : "",
+      const tH = types.length > 2 || (types.length > 1 && ti.some((i) => !kindsOf(i).length)) ? mk(types, fType, "t") : "",
         cH = courses.length > 2 ? mk(courses, fCourse, "c") : "";
       $("types").innerHTML = tH;
       $("courses").innerHTML = cH;
@@ -1217,6 +1256,7 @@ ${infRows.length || usesSkills() ? `<div class="xinfo">${infRows.length ? `<dl>$
         title: s(k === "exam" ? exName(i) : i.title),
         prio: s(i.prio),
         type: s(i.type),
+        tags: tagsOf(i).join("\n"),
         place: placeOf(i),
         cat: tabOf(i) === "idleon" ? catOf(i) : "other",
         course: s(i.course),
@@ -1249,20 +1289,18 @@ ${infRows.length || usesSkills() ? `<div class="xinfo">${infRows.length ? `<dl>$
     const subForm = (s) =>
       `<div class="esub" data-n="${esc(s.id || "")}"><input data-sf="title" dir="auto" aria-label="${i18n.t("Subtask")}" placeholder="${i18n.t("Subtask")}" value="${esc(s.title || "")}"><button type="button" class="rmx" data-ea="rmsub" aria-label="${i18n.t("Remove this subtask")}">×</button></div>`;
     function edHtml(v, k, isNew) {
-      const types = Object.fromEntries(Object.entries(TLAB).filter(([t]) => t === v.type || typeOn(t)));
-      if (k !== "moodle" && !types[v.type] && v.type) types[v.type] = v.type;
       const where =
         k !== "exam"
           ? places(v.place)
           : examBoards().length > 1
             ? Object.fromEntries([...new Set([v.place, ...examBoards().map((b) => b.key)])].map((p) => [p, placeN(p)]))
             : null;
-      const cs = [...new Set(items.map((i) => i.course).filter(Boolean))];
       return `${isNew && k === "own" && isOn("tpltiles") ? '<div id="ed-tpls"></div>' : ""}${k === "template" ? `<h2>${!isNew ? i18n.t("Edit template") : i18n.t("New task template")}</h2>` : ""}<div class="eg">${edF("title", k === "exam" ? i18n.t("Name") : i18n.t("Title"), edI("title", v.title, "", k === "exam" ? 'list="ed-courses"' : "") + (k === "own" && isNew ? '<div id="ed-sugg"></div>' : ""), 1)}
 ${k === "template" ? `<div class="ef ew"><span class="elb" id="ed-il">${i18n.t("Icon")}</span><input type="hidden" id="ed-icon" value="${esc(v.icon)}">${templates.picker(v.icon, "ed-il")}</div>` : ""}
 <div class="ef ew"><span class="elb" id="ed-pl">${i18n.t("Priority (1 is most important)")}</span><div class="epr" role="group" aria-labelledby="ed-pl">${["1", "2", "3", "4", "5", ""].map((p) => `<button type="button" data-p="${p}" aria-pressed="${p === v.prio}">${p || i18n.t("None")}</button>`).join("")}</div></div>
 ${k === "template" || k === "weekly" ? "" : `<label class="swl ew" id="ed-exl"><span><b>${i18n.t("This is an exam")}</b><small>${i18n.t("Gives it sittings and its own prep page")}</small></span><input type="checkbox" class="sw" id="ed-exam"${k === "exam" ? " checked" : ""}></label>`}
-${k === "exam" ? "" : edF("type", i18n.t("Type"), edS("type", v.type, types))}${where ? edF("place", i18n.t("Show in"), edS("place", v.place, where), k === "exam") : ""}${k === "exam" ? "" : edF("cat", i18n.t("Idleon section"), edS("cat", v.cat, Object.fromEntries(catKeys().map((c) => [c, catN(c)]))), 1)}${edF("course", i18n.t("Course or area"), edI("course", v.course, "", 'list="ed-courses"') + `<datalist id="ed-courses">${cs.map((c) => `<option value="${esc(c)}">`).join("")}</datalist>`, 1)}
+${v.type === "prep" ? "" : `<div class="ef ew"><span class="elb" id="ed-tl">${i18n.t("Tags")}</span><input type="hidden" id="ed-tags" value="${esc(v.tags)}"><div id="ed-tagbox" role="group" aria-labelledby="ed-tl"></div><div class="ehint" id="eh-tags"></div></div>`}
+${where ? edF("place", i18n.t("Show in"), edS("place", v.place, where), k === "exam") : ""}${k === "exam" ? "" : edF("cat", i18n.t("Idleon section"), edS("cat", v.cat, Object.fromEntries(catKeys().map((c) => [c, catN(c)]))), 1)}${edF("course", i18n.t("Category"), edI("course", v.course, "", 'list="ed-courses"') + '<datalist id="ed-courses"></datalist>', k === "exam")}
 ${
   k === "exam"
     ? `<div class="ef ew"><span class="elb">${i18n.t("Sittings")}</span><div id="ed-sits"></div><div class="eerr" id="ee-sits" aria-live="polite"></div><div><button type="button" class="act" data-ea="addsit">+ ${i18n.t("Add sitting")}</button></div></div>${edF("format", i18n.t("Exam format"), edI("format", v.format), 1)}${edF("material", i18n.t("Allowed material"), edI("material", v.material), 1)}${edF("coverage", i18n.t("What it covers"), edI("coverage", v.coverage), 1)}`
@@ -1293,6 +1331,34 @@ ${k === "weekly" ? edF("scope", i18n.t("Apply changes to"), edS("scope", "week",
     const subRead = () => [...ed.node.querySelectorAll(".esub")].map((r) => ({ id: r.dataset.n, title: r.querySelector("input").value.trim() })).filter((s) => s.id || s.title);
     const edSig = () => JSON.stringify([edRead(), ed.kind === "exam" ? sitRead() : subRead()]);
     const edDirty = () => !!ed && edSig() !== ed.sig;
+    // What follows the chosen board: its tags, its categories, and if they're called courses.
+    const edBoardKey = () => {
+      const p = $e("place") ? $e("place").value : ed.start.place;
+      return p === "misc" ? "university" : p;
+    };
+    const tagList = () => $e("tags").value.split("\n").filter(Boolean);
+    function drawTags(adding) {
+      if (!$e("tags")) return;
+      $e("tagbox").innerHTML = tags.picker(edBoardKey(), tagList(), { typing: isOn("tagtype"), adding });
+      afterDraw();
+    }
+    function edBoard() {
+      const k = edBoardKey();
+      drawTags();
+      ed.node.querySelector("label[for=ed-course]").textContent = isCourses(k) ? i18n.t("Course") : i18n.t("Category");
+      $e("courses").innerHTML = tags.offered(k, "cats").map((c) => `<option value="${esc(c)}">`).join("");
+    }
+    function setTags(list, adding) {
+      $e("tags").value = [...new Set(list)].join("\n");
+      drawTags(adding);
+      edHints();
+    }
+    function addTag() {
+      const f = ed.node.querySelector("#tg-text"),
+        n = tags.matchName(f.value, [...tags.offered(edBoardKey(), "tags"), ...tagList()], "tags");
+      setTags(n ? [...tagList(), n] : tagList(), !!n);
+      (ed.node.querySelector("#tg-text") || ed.node.querySelector("[data-tgnew]")).focus();
+    }
     function drawSubs() {
       const box = $e("subs");
       if (box) box.innerHTML = ed.subs.map(subForm).join("");
@@ -1333,9 +1399,8 @@ ${k === "weekly" ? edF("scope", i18n.t("Apply changes to"), edS("scope", "week",
       const f = $e("exam");
       if (!f) return;
       const raw = ed.item && ed.item._raw,
-        place = $e("place") ? $e("place").value : ed.start.place,
         fixed = !!raw && (isStudy(raw) || raw.type === "prep" || (raw.type === "exam" && !isOwnExam(raw)));
-      f.closest("label").hidden = fixed || (ed.kind !== "exam" && !hasExams(place === "misc" ? "university" : place));
+      f.closest("label").hidden = fixed || (ed.kind !== "exam" && !hasExams(edBoardKey()));
     }
     function edCat() {
       if (!ed || !$e("cat")) return;
@@ -1364,7 +1429,7 @@ ${k === "weekly" ? edF("scope", i18n.t("Apply changes to"), edS("scope", "week",
         v = edRead();
       const show = {
         title: o.title,
-        type: TLAB[o.type] || o.type,
+        ...(ed.kind === "exam" ? {} : { tags: o.tags.split("\n").map(tagN).join(", ") }),
         place: placeN(o.place),
         course: o.course,
         opens: o.opens ? shortDue(o.opens) : i18n.t("none"),
@@ -1412,6 +1477,7 @@ ${k === "weekly" ? edF("scope", i18n.t("Apply changes to"), edS("scope", "week",
         ),
         node = formEl(start, kind, true);
       ed = { id: null, isNew: true, item: null, kind, start, node, sits: [], subs: [] };
+      edBoard();
       drawTpls();
       if (exam) {
         node.querySelector("#ed-sits").innerHTML = sitForm({ moed: MOEDS[0] }, -1);
@@ -1440,7 +1506,8 @@ ${k === "weekly" ? edF("scope", i18n.t("Apply changes to"), edS("scope", "week",
       ed.typed = subs; // an exam has none, so they wait here in case it's switched back
       if ($e("subs")) $e("subs").innerHTML = subs.map(subForm).join("");
       was.node.remove();
-      for (const k of ["title", "course", "url", "note"]) $e(k).value = v[k];
+      for (const k of ["title", "course", "url", "note", "tags"]) $e(k).value = v[k];
+      drawTags();
       setPrio(v.prio);
       const to = ed.kind === "exam" ? (k) => ed.node.querySelector(`.esit [data-s=${k}]`) : $e;
       for (const k of ["date", "time"]) to(k).value = d[k] || "";
@@ -1456,6 +1523,7 @@ ${k === "weekly" ? edF("scope", i18n.t("Apply changes to"), edS("scope", "week",
         if (f && (f.tagName !== "SELECT" || [...f.options].some((o) => o.value === v[k]))) f.value = v[k];
       }
       setPrio(v.prio);
+      edBoard();
       if ($e("subs")) $e("subs").innerHTML = subs.map(({ title }) => subForm({ title })).join("");
       typedTitle();
       edHints();
@@ -1490,6 +1558,7 @@ ${k === "weekly" ? edF("scope", i18n.t("Apply changes to"), edS("scope", "week",
       const start = { ...(t ? tplVals(t) : back ? back.v : tplVals({ task: { type: "task", tab: boards.home() } })), icon: (t && t.icon) || "task" };
       const node = formEl(start, "template", !t);
       ed = { id: null, isNew: true, item: null, kind: "template", start, node, sits: [], subs: t ? subsOf(t.task) : [], tpl: t ? id : "", back };
+      edBoard();
       if ($e("subs")) $e("subs").innerHTML = (t ? ed.subs : back ? back.subs : []).map(subForm).join("");
       place();
       if (was) was.node.remove();
@@ -1520,7 +1589,7 @@ ${k === "weekly" ? edF("scope", i18n.t("Apply changes to"), edS("scope", "week",
       const was = tpls[ed.tpl],
         id = ed.tpl || "t" + Date.now().toString(36),
         raw = { source: "page" },
-        task = patched(raw, buildPatch(raw, "own", { ...v, date: "" }, new Set(["title", "type", "course", "url", "note", "place", "cat", "prio"])));
+        task = patched(raw, buildPatch(raw, "own", { ...v, date: "" }, new Set(["title", "tags", "course", "url", "note", "place", "cat", "prio"])));
       const steps = subsSaved((was && was.task.subtasks) || {}, subs);
       if (Object.keys(steps).length) task.subtasks = steps;
       const n = was ? was.n : Math.max(0, ...templates.list(tpls).map((t) => t.n || 0)) + 1;
@@ -1585,6 +1654,7 @@ ${k === "weekly" ? edF("scope", i18n.t("Apply changes to"), edS("scope", "week",
         const kind = kindOf(it._raw),
           start = vals(it, kind);
         ed = { id, isNew: false, item: it, kind, start, node: formEl(start, kind, false), sits: kind === "exam" ? sits(it) : [], subs: subsOf(it) };
+        edBoard();
         if (kind === "exam") $e("sits").innerHTML = ed.sits.map(sitForm).join("");
         else drawSubs();
         place();
@@ -1677,7 +1747,17 @@ ${k === "weekly" ? edF("scope", i18n.t("Apply changes to"), edS("scope", "week",
       if (has("prio")) p.prio = v.prio ? +v.prio : undefined;
       if (has("wait")) p.waitingFor = v.wait || undefined;
       const f = {};
-      for (const k of ["title", "type", "course", "url", "note", "opens"]) if (has(k)) f[k] = v[k] || undefined;
+      for (const k of ["title", "course", "url", "note", "opens"]) if (has(k)) f[k] = v[k] || undefined;
+      if (has("tags")) {
+        // One of them is the type, which picks the icon: the one it was, or else the first the app knows.
+        const its = v.tags.split("\n").filter(Boolean),
+          was = eff(raw).type,
+          type = its.includes(was) ? was : its.find((t) => TLAB[t] && !NOTAG.includes(t)) || "task",
+          fixed = was === "exam" || was === "prep",
+          rest = fixed ? its : its.filter((t) => t !== type);
+        if (!fixed) f.type = type;
+        f.tags = rest.length ? rest : undefined;
+      }
       if (has("place")) Object.assign(f, placeP(v.place));
       if (has("date") || has("time") || (day && has("cat"))) f.due = due;
       if (kind === "own" && (has("cat") || has("place"))) f.cat = v.place === "idleon" ? v.cat || "other" : undefined;
@@ -1704,7 +1784,7 @@ ${k === "weekly" ? edF("scope", i18n.t("Apply changes to"), edS("scope", "week",
                 ? String(raw.opens || "").slice(0, 16) === (f.opens || "")
                 : k === "title" && kind === "exam"
                   ? exName({ ...raw, _raw: { type: raw.type } }) === f.title
-                  : (raw[k] || "") === (f[k] || ""));
+                  : JSON.stringify(raw[k] || "") === JSON.stringify(f[k] || ""));
           if (same) delete m[k];
           else m[k] = f[k] === undefined ? null : f[k];
         }
@@ -1872,7 +1952,7 @@ ${k === "weekly" ? edF("scope", i18n.t("Apply changes to"), edS("scope", "week",
         name = v.title;
       if (ed.isNew) {
         const raw = { source: "page", ...(kind === "exam" ? { type: "exam" } : {}) };
-        const all = ["title", "type", "course", "url", "note", "place", "cat", "prio", ...(kind === "exam" ? ["format", "material", "coverage"] : ["date", "repeat"])];
+        const all = ["title", "tags", "course", "url", "note", "place", "cat", "prio", ...(kind === "exam" ? ["format", "material", "coverage"] : ["date", "repeat"])];
         const doc = patched(raw, buildPatch(raw, kind, v, new Set(all), rows));
         if (subs.length) doc.subtasks = subsSaved({}, subs);
         me.busy = true;
@@ -1945,8 +2025,7 @@ ${k === "weekly" ? edF("scope", i18n.t("Apply changes to"), edS("scope", "week",
         course: i.course || "",
         due: i.due || "",
         note: i.note || "",
-        type: i.type || "task",
-        typeName: TNAME[i.type || "task"] || i.type,
+        tags: kindsOf(i).map((t) => [t, TNAME[t] || t]),
         board,
         boardName: (boards.get(board) || { name: i18n.t("A removed board") }).name,
       };
@@ -2117,12 +2196,22 @@ ${k === "weekly" ? edF("scope", i18n.t("Apply changes to"), edS("scope", "week",
           $e("date").value = o.date;
           $e("time").value = o.time;
         } else $e(d.restore).value = o[d.restore];
+        if (d.restore === "tags" || d.restore === "place") edBoard();
         edHints();
       } else if (d.ea === "cancel") leaveTpl();
       else if (d.ea === "addsit")
         ed.node
           .querySelector("#ed-sits")
           .insertAdjacentHTML("beforeend", sitForm({ moed: MOEDS.find((m) => !sitRead().some((s) => s.moed === m)) || "א" }, -1));
+      else if (d.tg !== undefined) {
+        const its = tagList(),
+          on = its.includes(d.tg);
+        setTags(on ? its.filter((t) => t !== d.tg) : [...its, d.tg]);
+        (ed.node.querySelector(`button[data-tg="${CSS.escape(d.tg)}"][aria-pressed]`) || ed.node.querySelector("#tg-text")).focus();
+      } else if (d.tgnew) {
+        drawTags(true);
+        ed.node.querySelector("#tg-text").focus();
+      } else if (d.tgadd) addTag();
       else if (d.ea === "addsub") addSub();
       else if (d.ea === "rmsub") b.closest(".esub").remove();
       else if (d.ea === "rmsit") b.closest(".esit").remove();
@@ -2151,9 +2240,11 @@ ${k === "weekly" ? edF("scope", i18n.t("Apply changes to"), edS("scope", "week",
       edErr("form", "");
       if (e.target.dataset.s) edErr("sits", "");
       if (e.target === $e("title")) typedTitle();
+      if (e.target.id === "tg-text" && isOn("tagtype")) ed.node.querySelector("#tg-sugg").innerHTML = tags.suggest(edBoardKey(), tagList(), e.target.value);
       edHints();
     });
     document.addEventListener("change", (e) => {
+      if (ed && e.target === $e("place")) edBoard();
       if (!ed || e.target !== $e("exam")) return;
       const on = e.target.checked;
       if (ed.isNew) switchEd(on ? "exam" : "task");
@@ -2164,6 +2255,11 @@ ${k === "weekly" ? edF("scope", i18n.t("Apply changes to"), edS("scope", "week",
       $e("exam").focus();
     });
     document.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" && ed && !e.isComposing && e.target.id === "tg-text") {
+        e.preventDefault();
+        addTag();
+        return;
+      }
       // Enter in a subtask goes to the next one, and doesn't save the form.
       if (e.key === "Enter" && ed && !e.isComposing && e.target.closest(".esub")) {
         e.preventDefault();
@@ -2177,7 +2273,7 @@ ${k === "weekly" ? edF("scope", i18n.t("Apply changes to"), edS("scope", "week",
       const o = (m, v, skip) =>
         Object.keys(m)
           .filter((k) => k !== skip)
-          .map((k) => `<option value="${k}"${k === v ? " selected" : ""}>${m[k]}</option>`)
+          .map((k) => `<option value="${k}"${k === v ? " selected" : ""}>${k === "course" && courseWords ? i18n.t("Course") : m[k]}</option>`)
           .join("");
       $("sortA").innerHTML = o(SORTA, sA);
       $("sortB").innerHTML = o(SORTB, sB, sA);
@@ -2217,7 +2313,9 @@ ${k === "weekly" ? edF("scope", i18n.t("Apply changes to"), edS("scope", "week",
     db.doc("meta/prefs").onSnapshot((sn) => {
       tabPrefs = sn.exists && sn.data().tabs;
       tpls = (sn.exists && sn.data().templates) || {};
+      const typing = isOn("tagtype");
       switches = (sn.exists && sn.data().features) || {};
+      if (ed && isOn("tagtype") !== typing) drawTags();
       readBoards();
       items = stored.filter(isShown);
       $("cExams").hidden = !isOn("exams");
@@ -2252,7 +2350,7 @@ ${k === "weekly" ? edF("scope", i18n.t("Apply changes to"), edS("scope", "week",
         const its = stored.filter((i) => tabOf(i) === b.key);
         // The last day anything happened there: a task added or due, or the board made (its key holds when).
         const days = [...its.flatMap((i) => [i.added, i.due]).filter(Boolean).map((d) => +parse(d)), b.made ? parseInt(b.key.slice(1), 36) : 0];
-        return { tab: b.key, name: b.name, shown: !b.hidden && !isOn("boardpage"), open: its.filter((i) => !isDone(i) && !isExam(i) && !isStudy(i)).length, last: Math.max(...days) };
+        return { tab: b.key, name: b.name, tags: tags.offered(b.key, "tags"), shown: !b.hidden && !isOn("boardpage"), open: its.filter((i) => !isDone(i) && !isExam(i) && !isStudy(i)).length, last: Math.max(...days) };
       });
       return {
         tab: find ? "find" : tab,
@@ -2261,6 +2359,8 @@ ${k === "weekly" ? edF("scope", i18n.t("Apply changes to"), edS("scope", "week",
         onePage: isOn("boardpage"),
         pageSet: switches.boardpage != null,
         sorted: sA !== "date" || sB !== "prio",
+        typesTags: isOn("tagtype"),
+        ownTag: (n) => !TLAB[n],
         canRepeat: isOn("repeat"),
         canTile: isOn("tpltiles"),
         canSplit: isOn("subtasks"),

@@ -2803,3 +2803,125 @@ input.sw:checked::after {
 .gbox #guideStop {
   margin-inline-end: auto;
 }
+
+/* Tags: the picker in the form, a board's names, and the small ones on a task */
+.tagsin {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+.tagb {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  max-width: 100%;
+  padding: 0 14px;
+  border: 1px solid var(--field);
+  border-radius: 999px;
+  background: var(--bg);
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.tagb[aria-pressed="true"] {
+  background: var(--g);
+  border-color: var(--g);
+  color: var(--on-g);
+}
+.tagb.on {
+  border-color: var(--lime);
+  background: var(--lime);
+  color: #00463c;
+}
+.tagb.new {
+  border-style: dashed;
+  color: var(--mut);
+}
+.tagnew {
+  display: flex;
+  flex: 1 1 200px;
+  gap: 6px;
+}
+.tagnew input {
+  flex: 1;
+  min-width: 0;
+}
+.tagnew .act {
+  min-height: 44px;
+}
+.tagsin.line {
+  padding: 5px;
+  border: 1px solid var(--field);
+  border-radius: 8px;
+  background: var(--bg);
+}
+.tagsin.line:focus-within {
+  outline: 3px solid var(--coral);
+  outline-offset: 2px;
+}
+.edf .tagsin.line input {
+  flex: 1;
+  width: auto;
+  min-width: 120px;
+  border: 0;
+  outline: 0;
+}
+.hit small {
+  margin-inline-start: auto;
+  color: var(--mut);
+  font-weight: 400;
+}
+.tagr {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 4px;
+}
+.tagr span {
+  padding: 1px 9px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--card);
+  color: var(--mut);
+  font-size: 12px;
+}
+.names summary {
+  min-height: 48px;
+  padding: 12px 0;
+  font-size: 15px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.taghow {
+  margin-top: 6px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.taghow label {
+  display: grid;
+  grid-template-columns: 24px 1fr;
+  gap: 0 10px;
+  align-items: center;
+  min-height: 52px;
+  padding: 6px 12px;
+  color: var(--ink);
+  font-size: 15px;
+}
+.taghow label + label {
+  border-top: 1px solid var(--line);
+}
+.taghow input {
+  grid-row: 1 / 3;
+  width: 22px;
+  height: 22px;
+  min-height: 0;
+  margin: 0;
+  accent-color: var(--g);
+}
+.taghow small {
+  color: var(--mut);
+  font-size: 13px;
+}

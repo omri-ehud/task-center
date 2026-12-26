@@ -16,7 +16,7 @@
     help: '<path d="M9.200 9.200a2.900 2.900 0 115 2c-1 1-2.200 1.500-2.200 3M12 17.500h.01"/>',
     close: '<path d="M7 7l10 10M17 7L7 17"/>',
   };
-  const BOARDS = 5, TASKS = 15, DAY_LOAD = 4, UNSYNCED = 10, QUIET = 30, EXAM_SOON = 21, SAME = 2, DATED = 3, LINES = 3;
+  const BOARDS = 5, TAGS = 5, TASKS = 15, DAY_LOAD = 4, UNSYNCED = 10, QUIET = 30, EXAM_SOON = 21, SAME = 2, DATED = 3, LINES = 3;
   const MS = 86400000;
 
   const bare = (s) => String(s || "").trim().toLowerCase();
@@ -49,6 +49,8 @@
       visit("");
       tasks.show(x.tab);
     };
+    // The six a courses board comes with are no reason to suggest anything.
+    const manyTags = (f, names) => names.length > TAGS && names.some(f.ownTag);
     const HINTS = [
       {
         id: "boards", first: true, bar: true,
@@ -73,6 +75,20 @@
           openTask(x),
           { at: () => $("ed-exl"), done: () => !!field("sits"), text: () => t("Switch on “This is an exam”. Its date becomes the first sitting.") },
           { at: () => field("sits"), text: () => t("Check the sitting's date. You can add more sittings later.") },
+        ],
+      },
+      {
+        id: "tags", form: true, first: true, at: () => $("ed-tagbox"),
+        known: (f) => f.typesTags,
+        fits: (f) => f.boards.find((b) => b.shown && manyTags(f, b.tags)),
+        // Counted in the form, so ones just added there count too.
+        when: (f) => manyTags(f, [...document.querySelectorAll("#ed-tagbox [data-tg]")].map((b) => b.dataset.tg)) && { back: true },
+        title: () => t("Find tags by typing"),
+        text: () => t("That's a lot of tags. You can type to find one instead."),
+        start: () => visit("#settings"),
+        steps: (x) => [
+          { at: () => document.querySelector("[data-feature=tagtype]").closest("label"), done: () => tasks.facts().typesTags, text: () => t("Tick “Type to find tags”. You can untick it here any time."), after: () => { if (x.back) visit(""); } },
+          ...(x.back ? [{ at: () => $("ed-tagbox"), text: () => t("Type a few letters here, and pick the tag.") }] : []),
         ],
       },
       {
@@ -172,7 +188,7 @@
         fits: (f) => f.boards.find((b) => b.open > TASKS),
         when: (f) => f.boards.find((b) => b.tab === f.tab && b.open > TASKS),
         title: (x) => t("Sort {b}", { b: x.name }),
-        text: () => t("Long list? Sort it by priority or course."),
+        text: () => t("Long list? You can sort it, by priority for example."),
         start: (x) => { visit(""); tasks.show(x.tab); },
         steps: () => [
           { press: true, at: () => $("filt"), done: () => $("sortA").getClientRects().length > 0 },
@@ -273,7 +289,7 @@
     }
 
     // ---- Using it ----
-    const leave = async (id) => {
+    const dismiss = async (id) => {
       await motion.dialogOut(node);
       await end(id);
     };
@@ -288,7 +304,7 @@
       e.stopPropagation(); // the form's own listener and the one below don't need to hear it
       if (b.id === "hintBulb") openTip(!open);
       else if (b.id === "hintHelp") location.hash = "#hints";
-      else if (b.id === "hintClose") leave(h.id);
+      else if (b.id === "hintClose") dismiss(h.id);
       else {
         const x = about;
         await end(h.id);
