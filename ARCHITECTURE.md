@@ -15,6 +15,7 @@ src/dom.js           two helpers every page uses
 src/merge.js         three-way merge of two devices' tasks
 src/store.js         the tasks on this device (localStorage)
 src/sync.js          this device and the private repo kept the same
+src/repeat.js        a repeating task's next date
 src/tasks.js         the lists, exam pages, tracker, and the add and edit form
 src/settings.js      sync setup, tabs, looks, backup
 src/scan.js          reads the setup QR code with the camera, on the device
@@ -83,6 +84,17 @@ runs the old one while the new files are fetched. When the new service
 worker takes over, `watchVersion` in app.js shows the update bar with
 Reload. It follows `CACHE` in sw.js, which only a release changes, so a
 merge without a version bump isn't announced.
+
+The person's own choices are in `meta/prefs`: `tabs` (names, which show)
+and `features` (`{ idleon: false }` is off). tasks.js keeps every stored
+task in `stored` and draws only `items`, the ones whose feature is on, so
+a switch hides tasks and never changes them.
+
+A repeating task has `repeat` (daily, weekly, 2weeks, monthly, yearly)
+and a `due`. Ticking it writes no tick: it moves `due` to the next date,
+sets `lastDone`, and keeps the day of the month in `repeatDay` when a
+short month cut it. Idleon's dailies and weeklies are the exception: they
+clear themselves by the clock, ticked or not.
 
 ## Trade-offs
 
