@@ -1321,6 +1321,15 @@ button.tbtn {
     padding: 20px 16px 24px;
     box-shadow: 0 0 0 100vmax #05191499;
   }
+  /* Save and Cancel stay in reach however long the form is. */
+  #edTop .edf > .eq:last-child {
+    position: sticky;
+    bottom: -24px;
+    margin: 0 -16px;
+    padding: 10px 16px;
+    background: var(--bg);
+    border-top: 1px solid var(--line);
+  }
   body {
     padding-bottom: calc(72px + env(safe-area-inset-bottom, 0px));
   }
@@ -1764,6 +1773,176 @@ body:not([data-tab="today"]) .start {
   .wbody {
     flex: none;
   }
+}
+
+/* Task templates and the quick add bar (templates.js) */
+.tplh {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 44px;
+}
+.pen[aria-pressed="true"] {
+  background: var(--lime);
+  color: #00463c;
+}
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(78px, 1fr));
+  gap: 8px;
+  margin-bottom: 14px;
+}
+.tile {
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: 6px;
+  min-height: 88px;
+  padding: 10px 4px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--card);
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+.tile[aria-pressed="true"] {
+  border-color: var(--brand);
+  box-shadow: inset 0 0 0 1px var(--brand);
+}
+.tile .tico {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: var(--lime);
+  color: #00463c;
+  font-size: 19px;
+}
+.tile .tico .ic + .ic {
+  position: absolute;
+  inset-block-end: -4px;
+  inset-inline-end: -8px;
+  padding: 2px;
+  border-radius: 50%;
+  background: var(--g);
+  color: var(--on-g);
+  font-size: 14px;
+}
+.tile.new {
+  border-style: dashed;
+  background: none;
+}
+.icons {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(46px, 1fr));
+  gap: 6px;
+}
+.icons button {
+  min-height: 46px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--bg);
+  color: var(--ink);
+  font-size: 20px;
+}
+.icons button[aria-pressed="true"] {
+  background: var(--g);
+  border-color: var(--g);
+  color: var(--on-g);
+}
+.edf h2 {
+  font-size: 20px;
+  margin-bottom: 12px;
+}
+.sugg {
+  margin-top: 4px;
+  border: 1px solid var(--field);
+  border-radius: 8px;
+  overflow: hidden;
+}
+.sugg > div {
+  display: flex;
+}
+.sugg > div + div {
+  border-top: 1px solid var(--line);
+}
+.hit {
+  flex: 1;
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font-weight: 600;
+  text-align: start;
+}
+.hit .tico {
+  color: var(--brand);
+  font-size: 18px;
+}
+#quick {
+  margin-top: 14px;
+}
+#quick[hidden] {
+  display: none;
+}
+#quickForm {
+  display: flex;
+  gap: 8px;
+}
+#quickText {
+  flex: 1;
+  min-width: 0;
+  min-height: 48px;
+  padding: 6px 12px;
+  border: 1px solid var(--field);
+  border-radius: 10px;
+  background: var(--bg);
+  color: var(--ink);
+  font: inherit;
+  font-size: 16px;
+}
+#quickWhen {
+  margin: 4px 0;
+}
+#quickTpls {
+  margin-top: 8px;
+  align-items: center;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.qchip {
+  flex: none;
+  display: inline-flex;
+  gap: 8px;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--card);
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 600;
+}
+.qchip .tico {
+  color: var(--brand);
+  font-size: 18px;
+}
+.qchip.new {
+  border-style: dashed;
+}
+#quickTpls .pen {
+  flex: none;
 }
 
 /* The Week tab */

@@ -55,6 +55,14 @@
         <ol id="startSteps"></ol>
       </section>
     </div>
+    <div class="wrap" id="quick" hidden>
+      <form id="quickForm">
+        <input type="text" id="quickText" dir="auto" autocomplete="off" placeholder="Add: dentist Tuesday 10:30" aria-label="Quick add" data-t-attr="placeholder,aria-label" aria-describedby="quickWhen" />
+        <button class="act go" type="submit" data-t>Add</button>
+      </form>
+      <p class="hint" id="quickWhen" aria-live="polite"></p>
+      <div class="chips" id="quickTpls"></div>
+    </div>
     <main class="wrap" id="list"></main>
     <div id="tracker" hidden>
       <div class="thead">
@@ -319,6 +327,8 @@
     <script src="src/sync.js?v=0.7.0"></script>
     <script src="src/repeat.js?v=0.7.0"></script>
     <script src="src/week.js?v=0.7.0"></script>
+    <script src="src/quickadd.js?v=0.7.0"></script>
+    <script src="src/templates.js?v=0.7.0"></script>
     <script src="src/tasks.js?v=0.7.0"></script>
     <script src="src/scan.js?v=0.7.0"></script>
     <script src="src/settings.js?v=0.7.0"></script>

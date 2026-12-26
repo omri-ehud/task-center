@@ -17,6 +17,8 @@ src/store.js         the tasks on this device (localStorage)
 src/sync.js          this device and the private repo kept the same
 src/repeat.js        a repeating task's next date
 src/week.js          the Week tab: seven days, a list of every day, or a month
+src/quickadd.js      finds the day and time in a typed line, English or Hebrew
+src/templates.js     task templates: their icons, tiles, chips and suggestions
 src/tasks.js         the lists, exam pages, tracker, and the add and edit form
 src/settings.js      sync setup, tabs, looks, backup
 src/welcome.js       the welcome page and the Get started card, for a device with no tasks yet
@@ -94,6 +96,11 @@ Subtasks are `subtasks` (`{ <id>: { title, n, done } }`): an object, so two
 devices' changes merge step by step. `n` is the order and `done` is when it
 was ticked, so a daily or weekly task's subtasks clear with its own tick.
 A Moodle task's are in its `mine`. Moving a repeating task on clears them.
+
+Task templates are in `meta/prefs.templates` (`{ <id>: { icon, n, task } }`).
+`task` holds an item's own fields, so adding from one copies them and gives
+the copy a date. Where templates show (`tpltiles`, `tplbar`, `tpltype`) are
+features; the last two are off until switched on (`OFF` in tasks.js).
 
 ## A new release on the web
 
