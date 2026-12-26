@@ -11,13 +11,13 @@
     <link rel="manifest" href="manifest.json" />
     <link rel="icon" href="icon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="assets/icon-180.png" />
-    <script src="src/keel/errlog.js?v=0.22.0" data-key="task-center.log" data-keep="50" data-console></script>
-    <link rel="stylesheet" href="src/styles.css?v=0.22.0" />
-    <script src="src/keel/platform.js?v=0.22.0"></script>
-    <script src="src/keel/i18n.js?v=0.22.0"></script>
-    <script src="src/start.js?v=0.22.0"></script>
+    <script src="src/keel/errlog.js?v=0.23.0" data-key="task-center.log" data-keep="50" data-console></script>
+    <link rel="stylesheet" href="src/styles.css?v=0.23.0" />
+    <script src="src/keel/platform.js?v=0.23.0"></script>
+    <script src="src/keel/i18n.js?v=0.23.0"></script>
+    <script src="src/start.js?v=0.23.0"></script>
     <!-- Runs last, after the scripts at the end of the body. Nothing is painted until it has drawn the page. -->
-    <script src="src/app.js?v=0.22.0" defer blocking="render"></script>
+    <script src="src/app.js?v=0.23.0" defer blocking="render"></script>
   </head>
   <body>
     <header id="hdr">
@@ -111,30 +111,6 @@
             <dl class="kv" id="runKv"></dl>
             <div class="confirm" id="untickBox"></div>
             <p class="msg" id="runMsg" role="status"></p>
-          </div>
-          <div class="card" id="cExams">
-            <h2><span data-t>Exam dates</span> <small id="exN"></small></h2>
-            <p class="hint" data-t>Add a מועד here. The next run adds it to that course's exam card and asks before putting it on your calendar.</p>
-            <div id="exList"></div>
-            <form class="exam" id="exForm">
-              <label
-                ><span data-t>Course</span
-                ><select id="exCourse" required></select
-              ></label>
-              <label
-                ><span data-t>Exam</span
-                ><select id="exWhich">
-                  <option>מועד א</option>
-                  <option>מועד ב</option>
-                  <option>מועד ג</option>
-                  <option>בוחן אמצע</option>
-                </select></label
-              >
-              <label><span data-t>Date</span><input type="date" id="exDate" required /></label>
-              <label><span data-t>Time (optional)</span><input type="time" id="exTime" /></label>
-              <button class="act go" type="submit" data-t>Add exam</button>
-            </form>
-            <p class="msg" id="exMsg" role="status"></p>
           </div>
         </div>
         <div class="grid">
@@ -240,7 +216,18 @@
             </div>
             <div class="wrap">
               <div class="card">
-                <p class="hint" data-t>Switch off what you don't use. Its tasks are hidden, not deleted, and come back when you switch it on.</p>
+                <p class="hint" data-t>Pick a set, or switch each one yourself. What you switch off is hidden, not deleted.</p>
+                <div id="featSets" role="group" aria-label="Ready sets" data-t-attr="aria-label"></div>
+                <p class="hint" id="featAbout" role="status"></p>
+                <input
+                  type="search"
+                  id="featFind"
+                  dir="auto"
+                  autocomplete="off"
+                  placeholder="Search features"
+                  aria-label="Search features"
+                  data-t-attr="placeholder,aria-label"
+                />
                 <div id="featurePrefs"></div>
               </div>
             </div>
@@ -658,41 +645,42 @@
       <button class="update-btn" id="updateBtn" type="button"></button>
       <button class="update-close" id="updateClose" type="button" aria-label="Not now" title="Not now" data-t-attr="aria-label,title">×</button>
     </div>
-    <script src="src/keel/releases.js?v=0.22.0"></script>
-    <script src="src/keel/update.js?v=0.22.0"></script>
-    <script src="src/keel/changelog.js?v=0.22.0"></script>
-    <script src="src/keel/motion.js?v=0.22.0"></script>
-    <script src="src/keel/place.js?v=0.22.0"></script>
-    <script src="src/keel/github.js?v=0.22.0"></script>
-    <script src="src/keel/syncguard.js?v=0.22.0"></script>
-    <script src="src/keel/qr.js?v=0.22.0"></script>
-    <script src="src/dom.js?v=0.22.0"></script>
-    <script src="src/merge.js?v=0.22.0"></script>
-    <script src="src/store.js?v=0.22.0"></script>
-    <script src="src/sync.js?v=0.22.0"></script>
-    <script src="src/repeat.js?v=0.22.0"></script>
-    <script src="src/week.js?v=0.22.0"></script>
-    <script src="src/quickadd.js?v=0.22.0"></script>
-    <script src="src/addlink.js?v=0.22.0"></script>
-    <script src="src/askclaude.js?v=0.22.0"></script>
-    <script src="src/templates.js?v=0.22.0"></script>
-    <script src="src/tags.js?v=0.22.0"></script>
-    <script src="src/boards.js?v=0.22.0"></script>
-    <script src="src/moves.js?v=0.22.0"></script>
-    <script src="src/menu.js?v=0.22.0"></script>
-    <script src="src/tasks.js?v=0.22.0"></script>
-    <script src="src/scan.js?v=0.22.0"></script>
-    <script src="src/formats.js?v=0.22.0"></script>
-    <script src="src/transfer.js?v=0.22.0"></script>
-    <script src="src/settings.js?v=0.22.0"></script>
-    <script src="src/setmenu.js?v=0.22.0"></script>
-    <script src="src/welcome.js?v=0.22.0"></script>
-    <script src="src/guide.js?v=0.22.0"></script>
-    <script src="src/hints.js?v=0.22.0"></script>
-    <script src="src/news.js?v=0.22.0"></script>
-    <script src="src/builds.js?v=0.22.0"></script>
-    <script src="src/history.js?v=0.22.0"></script>
-    <script src="src/activity.js?v=0.22.0"></script>
-    <script src="src/report.js?v=0.22.0"></script>
+    <script src="src/keel/releases.js?v=0.23.0"></script>
+    <script src="src/keel/update.js?v=0.23.0"></script>
+    <script src="src/keel/changelog.js?v=0.23.0"></script>
+    <script src="src/keel/motion.js?v=0.23.0"></script>
+    <script src="src/keel/place.js?v=0.23.0"></script>
+    <script src="src/keel/github.js?v=0.23.0"></script>
+    <script src="src/keel/syncguard.js?v=0.23.0"></script>
+    <script src="src/keel/qr.js?v=0.23.0"></script>
+    <script src="src/dom.js?v=0.23.0"></script>
+    <script src="src/merge.js?v=0.23.0"></script>
+    <script src="src/store.js?v=0.23.0"></script>
+    <script src="src/sync.js?v=0.23.0"></script>
+    <script src="src/repeat.js?v=0.23.0"></script>
+    <script src="src/week.js?v=0.23.0"></script>
+    <script src="src/quickadd.js?v=0.23.0"></script>
+    <script src="src/addlink.js?v=0.23.0"></script>
+    <script src="src/askclaude.js?v=0.23.0"></script>
+    <script src="src/templates.js?v=0.23.0"></script>
+    <script src="src/tags.js?v=0.23.0"></script>
+    <script src="src/boards.js?v=0.23.0"></script>
+    <script src="src/moves.js?v=0.23.0"></script>
+    <script src="src/menu.js?v=0.23.0"></script>
+    <script src="src/tasks.js?v=0.23.0"></script>
+    <script src="src/scan.js?v=0.23.0"></script>
+    <script src="src/formats.js?v=0.23.0"></script>
+    <script src="src/transfer.js?v=0.23.0"></script>
+    <script src="src/settings.js?v=0.23.0"></script>
+    <script src="src/features.js?v=0.23.0"></script>
+    <script src="src/setmenu.js?v=0.23.0"></script>
+    <script src="src/welcome.js?v=0.23.0"></script>
+    <script src="src/guide.js?v=0.23.0"></script>
+    <script src="src/hints.js?v=0.23.0"></script>
+    <script src="src/news.js?v=0.23.0"></script>
+    <script src="src/builds.js?v=0.23.0"></script>
+    <script src="src/history.js?v=0.23.0"></script>
+    <script src="src/activity.js?v=0.23.0"></script>
+    <script src="src/report.js?v=0.23.0"></script>
   </body>
 </html>

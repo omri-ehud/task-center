@@ -31,7 +31,8 @@ src/hints.js         the hints: when each shows and where, their look, and the l
 src/guide.js         what a hint's Proceed starts: dims all but the next thing to press
 src/formats.js       reads and writes other apps' files (Todoist, TickTick, Google Tasks, Trello, .ics, CSV, lists, .zip); knows nothing of the page
 src/transfer.js      Export and Import in Settings: the tiles, each app's steps, the check before adding, undo, full copies, printing
-src/settings.js      what the parts of Settings do: sync setup a page at a time, boards, features, looks
+src/settings.js      what the parts of Settings do: sync setup a page at a time, boards, looks
+src/features.js      the Features part of Settings: ready sets, a search, and the switches in groups
 src/setmenu.js       getting around Settings: its menu, its search and which part is open
 src/history.js       the Earlier versions page: what each sync changed, and putting it back
 src/activity.js      what the app did in the last three days, for that report; never a task's words
@@ -97,6 +98,10 @@ screen is drawn from its snapshots, so the app works the same with no
 connection and no sync. The first change made here asks the browser to
 keep that storage (`keepData` in app.js). The browser may say no, so sync
 or a saved copy is still the safe one.
+
+`exams` held exam dates typed in Settings, and nothing in the app writes or
+shows it now. It stays in the store so dates typed in an older version reach
+the skills, which move them onto the exam's card.
 
 With sync on, each collection is `tasks/<collection>.json` in the person's
 own private repo, and `task-center.json` there holds the format number.
@@ -192,8 +197,8 @@ fetched once, by its sha. Undo this takes one change out of the tasks as
 they are now: the fields it touched go back, later edits stay (`back`).
 Going back to before a day puts every task and tick as it was then. Both
 write through tasks.js's `putBack`, are commits themselves, and so can be
-undone here too. Other collections (what was skipped, settings, exam dates
-typed on the tracker) aren't listed.
+undone here too. Other collections (what was skipped, settings) aren't
+listed.
 
 ## Export and Import
 

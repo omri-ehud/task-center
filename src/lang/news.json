@@ -7,6 +7,9 @@
   "en": "A board's settings list the boards it shares names with. Press one to change or remove it.",
   "he": "בהגדרות של לוח מופיעים הלוחות שחולקים איתו שמות. לחיצה על לוח משנה או מסירה אותו."
  },
+ "A feature that needs another one sits under it, and shows while that one is on. Idleon and Tracker data are listed once you have tasks for them.": {
+  "he": "תכונה שצריכה תכונה אחרת מופיעה מתחתיה, ורק כשהאחרת דולקת. Idleon ונתוני מעקב מופיעים ברשימה כשיש משימות שלהם."
+ },
  "Export your tasks as a calendar, a spreadsheet, a Todoist file, a checklist or a page to print, in Settings.": {
   "en": "Export your tasks as a calendar, a spreadsheet, a Todoist file, a checklist or a page to print.",
   "he": "ייצוא המשימות ליומן, לגיליון אלקטרוני, ל-Todoist, לרשימת סימון או לדף להדפסה."
@@ -33,6 +36,14 @@
  },
  "Buttons sink a little when pressed.": {
   "he": "הכפתורים שוקעים קצת בלחיצה."
+ },
+ "The \"Exam dates\" card in Settings. Add an exam with \"Add exam\" at the bottom of a courses board instead. Dates already typed there are kept for the next run of the skills.": {
+  "en": "Exam dates card removed: add exams with \"Add exam\" at the bottom of a courses board.",
+  "he": "הכרטיס ״תאריכי מבחנים״ הוסר: מוסיפים מבחן עם ״הוספת מבחן״ בתחתית לוח קורסים."
+ },
+ "The Features page in Settings. Three ready sets on top (Simple, Studies and Everything), a search, and every switch in a group with a line on what it does. Picking a set keeps your own choice, and \"My own\" brings it back.": {
+  "en": "Features page: ready sets, a search, and every switch in a group with a line on what it does.",
+  "he": "דף התכונות: ערכות מוכנות, חיפוש, וכל תכונה בקבוצה עם שורה שמסבירה מה היא עושה."
  },
  "With a mouse, scroll or drag the board bar and the templates row sideways.": {
   "en": "Side-scrolling rows: scroll or drag the boards and templates with a mouse.",

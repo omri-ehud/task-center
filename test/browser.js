@@ -136,7 +136,7 @@ function watchControls() {
     if (el.closest("#update")) return null;
     for (const k of ["ea", "s", "sf", "k", "restore", "q", "wk", "wl", "setup", "bd", "way"]) if (el.dataset[k]) return k + "=" + el.dataset[k];
     for (const k of ["ask", "do", "cancel"]) if (el.dataset[k]) return k + "=" + el.dataset[k].split(":")[0];
-    for (const k of ["ed", "p", "id", "pe", "score", "tab", "unskip", "rmprep", "undo", "before", "found", "feature", "subs", "sub", "day", "ic", "tpl", "tpled", "tplnew", "tplmode", "board", "tg", "tgnew", "tgadd", "hintgo", "th", "hintrm", "xt", "xr", "askt", "askq"]) if (el.dataset[k] !== undefined) return k;
+    for (const k of ["ed", "p", "id", "pe", "score", "tab", "unskip", "rmprep", "undo", "before", "found", "feature", "subs", "sub", "day", "ic", "tpl", "tpled", "tplnew", "tplmode", "board", "tg", "tgnew", "tgadd", "hintgo", "th", "hintrm", "xt", "xr", "askt", "askq", "set"]) if (el.dataset[k] !== undefined) return k;
     if (el.id) return "#" + el.id;
     if (el.closest(".edf") && el.type === "submit") return "save task";
     if (el.closest("#boardBox") && el.type === "submit") return "save board";
@@ -1030,20 +1030,8 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
     await until("removed", async () => !(await item(id)));
     await until("the main page", () => page.isVisible("#list"));
   });
-  it("uses the tracker: exam dates, removing, un-skipping and unticking", async () => {
+  it("uses the tracker: removing, un-skipping and unticking", async () => {
     await at("#tracker");
-    await page.selectOption("#exCourse", { index: 1 });
-    await page.selectOption("#exWhich", { index: 1 });
-    await page.fill("#exDate", "2027-02-20");
-    await page.fill("#exTime", "09:30");
-    await page.click("#exForm button");
-    await until("the exam date", async () => Object.values((await data()).exams).some((e) => e.start === "2027-02-20T09:30"));
-    await page.click("[data-ask^='ex:']");
-    await note(page);
-    await page.click("[data-cancel^='ex:']");
-    await page.click("[data-ask^='ex:']");
-    await page.click("[data-do^='ex:']");
-    await until("no exam date", async () => !Object.keys((await data()).exams).length);
     await page.click("[data-unskip=s1]");
     await until("un-skipped", async () => !(await data()).skipped.s1);
     await page.click("[data-ask='rm:a5']");
@@ -1542,6 +1530,8 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
     if (process.env.PICTURES) await plain.screenshot({ path: path.join(process.env.PICTURES, name + "-plain-exam.png") });
     await at("#settings/features", plain);
     assert.ok(!(await plain.isChecked("[data-feature=tracker]")));
+    assert.ok((await plain.isHidden("[data-feature=tracker]")) && (await plain.isHidden("[data-feature=idleon]")), "listed only for someone who uses them");
+    await plain.fill("#featFind", await plain.locator("label:has([data-feature=tracker]) b").textContent());
     await plain.click("[data-feature=tracker]");
     await at("", plain);
     await until("the tracker button", () => plain.isVisible("#openTracker"));
@@ -1646,6 +1636,43 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
     for (const k of ["exams", "lectures", "repeat", "subbar", "subtasks"]) { await flip(k); await flip(k); }
     await until("all back on", async () => Object.entries((await data()).meta.prefs.features).every(([k, on]) => on || ["tplbar", "tpltype", "tagtype", "boardpage", "pencil", "asktop", "asktask", "askbar", "addlink"].includes(k)));
     assert.deepStrictEqual((await data()).items, before);
+  });
+  it("picks a ready set of features, finds one, and goes back to the person's own", async () => {
+    const on = () => page.$$eval("#featurePrefs input:checked", (all) => all.map((x) => x.dataset.feature).sort().join());
+    const picked = () => page.$eval("#featSets [aria-pressed=true]", (b) => b.dataset.set);
+    const kept = (await data()).items;
+    await page.evaluate(() => localStorage.setItem("task-center.features-seen", JSON.stringify(["courses"])));
+    await page.reload();
+    await at("#settings/features");
+    assert.ok(await page.locator("#featurePrefs .pill").count(), "features added since the last visit are marked");
+    await page.click("[data-set=studies]");
+    await until("how it came", async () => (await picked()) === "studies");
+    assert.ok(await page.isVisible("[data-feature=exams]"));
+    await page.click("[data-feature=addlink]");
+    await until("a choice of their own", async () => (await picked()) === "own");
+    const own = await on();
+    await page.click("[data-set=simple]");
+    await until("the simple set", async () => (await picked()) === "simple" && (await on()) === "repeat,subbar,subtasks,tpltiles");
+    await until("what needs Courses gone", () => page.isHidden("[data-feature=exams]"));
+    await note(page);
+    await page.click("[data-set=all]");
+    await until("everything", async () => (await picked()) === "all" && !(await page.locator("#featurePrefs input:not(:checked)").count()));
+    await page.click("[data-set=simple]");
+    await until("simple again", async () => (await picked()) === "simple");
+    // A search shows what's out of the way too, and says what it needs.
+    await page.fill("#featFind", (await page.locator("label:has([data-feature=exams]) b").textContent()).slice(0, 5));
+    assert.ok((await page.isVisible("[data-feature=exams]")) && (await page.isDisabled("[data-feature=exams]")) && (await page.isHidden("[data-feature=repeat]")));
+    await page.fill("#featFind", "zzz");
+    assert.strictEqual(await page.locator("#featurePrefs .swl:visible").count(), 0);
+    assert.ok(await page.isVisible("#featurePrefs > .hint"));
+    await at("#settings/boards");
+    await at("#settings/features");
+    assert.strictEqual(await page.inputValue("#featFind"), "");
+    await page.click("[data-set=own]");
+    await until("their own back", async () => (await picked()) === "own" && (await on()) === own);
+    await page.click("[data-set=studies]");
+    await until("how it came again", async () => (await picked()) === "studies");
+    assert.deepStrictEqual((await data()).items, kept);
   });
   it("says why it can't connect: no token, a refused one, no network, a wrong or public repo", async () => {
     await at("#settings/sync");

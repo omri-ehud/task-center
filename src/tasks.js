@@ -82,19 +82,49 @@
       addlink: i18n.t("Links that fill in a new task"),
     };
     const NOTES = {
+      courses: i18n.t("Boards for your studies, with exams and lectures."),
+      exams: i18n.t("A page for each exam, with its dates and prep tasks."),
+      lectures: i18n.t("What to go over after each class."),
+      idleon: i18n.t("A board for the game's daily and weekly tasks."),
+      repeat: i18n.t("A task that comes back every day, week or month."),
+      tagtype: i18n.t("A search box in place of the row of tags."),
+      tpltiles: i18n.t("Tasks you add often, one tap away."),
+      tplbar: i18n.t("Write a task in one line, with its day and time."),
+      tpltype: i18n.t("Your templates show up as you write a title."),
+      subtasks: i18n.t("Split a task into steps, each with its own tick."),
+      subbar: i18n.t("Shows how many of the steps are done."),
+      boardpage: i18n.t("One Boards button in the bar, in place of each board."),
+      tracker: i18n.t("What the Claude skills found on Moodle, and what was skipped."),
+      pencil: i18n.t("A pencil on each task. Pressing the task opens it either way."),
       asktop: i18n.t("Opens Claude with your tasks and a question. You see the text first."),
-      asktask: i18n.t("The same, about that task only."),
-      askbar: i18n.t("The same, with ready questions above your tasks."),
+      asktask: i18n.t("Opens Claude with that task only."),
+      askbar: i18n.t("Ready questions for Claude above your tasks."),
       addlink: i18n.t("Claude can give you a link that fills in the form. You press Add task yourself."),
     };
+    // Where Settings lists each one: a part right after what it needs.
+    const GROUPS = [
+      [i18n.t("Adding a task"), ["tpltiles", "tpltype", "tplbar", "tagtype"]],
+      [i18n.t("Your tasks"), ["repeat", "subtasks", "subbar", "pencil"]],
+      [i18n.t("Boards"), ["boardpage", "idleon"]],
+      [i18n.t("Studies"), ["courses", "exams", "lectures", "tracker"]],
+      [i18n.t("Claude"), ["asktop", "asktask", "askbar", "addlink"]],
+    ];
     const OFF = ["tplbar", "tpltype", "tagtype", "boardpage", "pencil", "asktop", "asktask", "askbar", "addlink"]; // off until they're switched on
     const PARTS = { exams: "courses", lectures: "courses", subbar: "subtasks" }; // off whenever this one is
     let switches = {},
       skillRan = false; // meta/run is there: a Claude skill keeps this list
     // Without the skills, what only they fill in stays out of the way.
     const usesSkills = () => skillRan || stored.some((i) => ["moodle", "email"].includes(i.source));
-    const isOn = (k) => (switches[k] == null ? !OFF.includes(k) && (k !== "tracker" || usesSkills()) : switches[k]) && (!PARTS[k] || isOn(PARTS[k]));
-    const features = () => Object.keys(FEATURES).map((k) => ({ key: k, name: FEATURES[k], note: NOTES[k], on: isOn(k), locked: !!PARTS[k] && !isOn(PARTS[k]) }));
+    const usual = (k) => !OFF.includes(k) && (k !== "tracker" || usesSkills());
+    const isSet = (k) => (switches[k] == null ? usual(k) : switches[k]);
+    const isOn = (k) => isSet(k) && (!PARTS[k] || isOn(PARTS[k]));
+    // Idleon and the skills' page are listed once there's something for them, or they were switched on.
+    const isListed = (k) => switches[k] === true || (k === "tracker" ? usesSkills() : k !== "idleon" || stored.some((i) => i.tab === "idleon"));
+    // set: its own switch, on: that and what it needs, usual: how it came.
+    const features = () =>
+      GROUPS.flatMap(([group, keys]) =>
+        keys.map((k) => ({ key: k, group, name: FEATURES[k], note: NOTES[k], part: PARTS[k], set: isSet(k), on: isOn(k), usual: usual(k), listed: isListed(k), locked: !!PARTS[k] && !isOn(PARTS[k]) })),
+      );
     const typeOn = (t) =>
       t === "exam" || t === "prep"
         ? isOn("exams")
@@ -848,7 +878,7 @@
     };
     setInterval(render, 60000);
 
-    const T = { meta: null, awaiting: [], skipped: [], past: [], exams: [] };
+    const T = { meta: null, awaiting: [], skipped: [], past: [] };
     const EMAIL_FALLBACK = "";
     function calLink(eventId) {
       const em = (T.meta && T.meta.calendarEmail) || EMAIL_FALLBACK;
@@ -892,32 +922,6 @@
       $("untickBox").innerHTML = nT
         ? confirmBtns("untick-all", i18n.t("Untick all"), i18n.t("Clear all {n} ticks on every device?", { n: nT }))
         : `<span class="hint">${i18n.t("No ticks to clear.")}</span>`;
-      // exams
-      const ex = T.exams.slice().sort((a, b) => (a.start || "").localeCompare(b.start || ""));
-      $("exN").textContent = ex.length || "";
-      $("exList").innerHTML = ex.length
-        ? ex
-            .map(
-              (e) =>
-                `<div class="li"><div class="who"><div class="t" dir="auto">${icon("exam")} ${esc(e.course)} · ${esc(e.exam)}</div><div class="m">${esc(dshort(e.start))} ${e.eventId ? `· <a target="_blank" rel="noopener" href="${esc(calLink(e.eventId))}">${i18n.t("calendar event")}</a>` : `<span class="pill">${i18n.t("added next run")}</span>`}</div></div>${confirmBtns("ex:" + e.id, i18n.t("Delete"), e.eventId ? i18n.t("Remove? The calendar event stays.") : i18n.t("Remove this exam?"))}</div>`,
-            )
-            .join("")
-        : `<p class="hint">${i18n.t("No exam dates yet.")}</p>`;
-      const courses = [
-        ...new Set(
-          items
-            .map((i) => i._raw || i)
-            .filter((i) => tabOf(i) === "university" && !isMisc(i) && srcOf(i) !== "page")
-            .map((i) => i.courseFull || i.course)
-            .filter(Boolean),
-        ),
-      ];
-      const sel = $("exCourse");
-      if (sel.options.length !== courses.length) {
-        const cur = sel.value;
-        sel.innerHTML = courses.map((c) => `<option dir="auto">${esc(c)}</option>`).join("");
-        if (cur) sel.value = cur;
-      }
       // tasks + calendar
       clock();
       const its = items.filter(passes).sort(cmpS);
@@ -1196,38 +1200,12 @@ ${infRows.length || usesSkills() ? `<div class="xinfo">${infRows.length ? `<dl>$
           "runMsg",
           i18n.t("Cleared {n} ticks.", { n: ids.length }),
         );
-      } else if (k.startsWith("ex:")) {
-        await act(() => db.doc("exams/" + k.slice(3)).delete(), "exMsg", i18n.t("Exam removed."));
       } else if (k.startsWith("rm:")) {
         const id = k.slice(3);
         await act(() => removeItem(id), "runMsg", i18n.t("Removed from the page."));
         if (ed && ed.id === id) closeEd();
       }
       renderTracker();
-    });
-    $("exForm").addEventListener("submit", async (e) => {
-      e.preventDefault();
-      const course = $("exCourse").value,
-        exam = $("exWhich").value,
-        date = $("exDate").value,
-        tm = $("exTime").value;
-      if (!date) return;
-      const id = "x" + Date.now().toString(36);
-      await act(
-        () =>
-          db.doc("exams/" + id).set({
-            course,
-            exam,
-            start: tm ? date + "T" + tm : date,
-            eventId: null,
-            pending: true,
-            addedOn: new Date().toLocaleDateString("en-CA"),
-          }),
-        "exMsg",
-        i18n.t("Added {exam}. The next run adds it to the exam card.", { exam }),
-      );
-      $("exDate").value = "";
-      $("exTime").value = "";
     });
     // ---- Editing, adding, undo. Edits to Moodle items go in item.mine (weekly task: mine / mineWeek), never over Moodle's own fields.
     const TLAB = {
@@ -2416,10 +2394,9 @@ ${k === "weekly" ? edF("scope", i18n.t("Apply changes to"), edS("scope", "week",
       if (ed && isOn("tagtype") !== typing) drawTags();
       readBoards();
       items = stored.filter(isShown);
-      $("cExams").hidden = !isOn("exams");
       paint();
     });
-    for (const c of ["awaiting", "skipped", "past", "exams"])
+    for (const c of ["awaiting", "skipped", "past"])
       db.collection(c).onSnapshot((sn) => {
         T[c] = sn.docs.map((d) => ({ id: d.id, ...d.data() }));
         renderTracker();

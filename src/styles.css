@@ -1086,29 +1086,6 @@ a.excard {
 .kv dd {
   margin: 0;
 }
-form.exam {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
-  gap: 10px;
-  margin-top: 10px;
-}
-form.exam label {
-  display: grid;
-  gap: 4px;
-  font-size: 13px;
-  color: var(--mut);
-}
-form.exam input,
-form.exam select {
-  font: inherit;
-  font-size: 16px;
-  min-height: 44px;
-  padding: 6px 10px;
-  border-radius: 8px;
-  border: 1px solid var(--field);
-  background: var(--bg);
-  color: var(--ink);
-}
 .msg {
   font-size: 14px;
   min-height: 1.4em;
@@ -1954,9 +1931,6 @@ a.act {
 }
 #untickBox {
   margin-top: 14px;
-}
-#exForm .act {
-  align-self: end;
 }
 #exPen {
   float: none;
@@ -3539,6 +3513,73 @@ html.held {
 .setp .swl + .swl {
   border-top: 1px solid var(--line);
 }
+#featSets {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(88px, 1fr));
+  gap: 8px;
+  margin-top: 12px;
+}
+@media (max-width: 480px) {
+  #featSets:has([data-set="own"]:not([hidden])) {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+#featSets button {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  min-height: 50px;
+  padding: 5px 6px;
+  border: 1px solid var(--field);
+  border-radius: 10px;
+  background: var(--bg);
+  color: var(--ink);
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+}
+#featSets button[hidden] {
+  display: none;
+}
+#featSets small {
+  font-size: 12.5px;
+  color: var(--mut);
+}
+#featSets [aria-pressed="true"] {
+  border-color: var(--g);
+  background: var(--g);
+  color: var(--on-g);
+}
+#featSets [aria-pressed="true"] small {
+  color: inherit;
+}
+.fhead {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 20px;
+}
+section:first-child > .fhead {
+  margin-top: 4px;
+}
+.fhead h3 {
+  margin: 0;
+  font-size: 17px;
+}
+.fhead small {
+  color: var(--mut);
+  font-size: 13px;
+}
+.swl .pill {
+  display: inline-block;
+  margin-inline-end: 6px;
+  font-style: normal;
+}
+.setp .fpart {
+  margin-inline-start: 16px;
+}
+#featFind,
 #setFind {
   width: 100%;
   min-height: 46px;
