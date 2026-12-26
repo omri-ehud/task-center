@@ -27,7 +27,8 @@ src/boards.js        which boards there are, their settings window, list and til
 src/tasks.js         the lists, exam pages, tracker, and the add and edit form
 src/hints.js         the hints: when each shows and where, their look, and the list in Settings
 src/guide.js         what a hint's Proceed starts: dims all but the next thing to press
-src/settings.js      sync setup a page at a time, boards, features, looks, backup
+src/settings.js      what the parts of Settings do: sync setup a page at a time, boards, features, looks, backup
+src/setmenu.js       getting around Settings: its menu, its search and which part is open
 src/history.js       the Earlier versions page: what each sync changed, and putting it back
 src/activity.js      what the app did in the last three days, for that report; never a task's words
 src/report.js        the Reporting and Debugging page: this device's errors in a box to copy or post
@@ -240,6 +241,13 @@ adds a line here.
 
 Things that broke once and would again.
 
+- **Settings is one place with two shapes.** Its parts are the
+  `data-part` sections in index.html, and the address says which is open:
+  `#settings/<part>`, or `#hints`, `#history` and `#report`. Where there's
+  room (`wide` in dom.js) it's a window over the list, which stays drawn
+  but `inert`; elsewhere the menu and each part are pages of their own. To
+  send someone to a setting, set `location.hash`; a guide's step does it in
+  `open()`. A new part needs a section, and a row and icon in setmenu.js.
 - **The first paint is the finished page.** The scripts are at the end of
   the body, so the browser once painted a white page with no tasks before
   they ran. start.js sets the theme and language in the head, and app.js is

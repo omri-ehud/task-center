@@ -10,7 +10,7 @@
   window.TaskCenter.startTasks = startTasks;
 
   function startTasks({ i18n, motion, store: db, expect }) {
-    const { $, say } = window.TaskCenter.dom;
+    const { $, say, wide } = window.TaskCenter.dom;
     const { repeat, createWeek, quickAdd, createTemplates, createBoards, createTags, createAsk, addLink } = window.TaskCenter;
     const LOC = i18n.lang === "he" ? "he-IL" : "en-GB";
     let UPDATED = "";
@@ -80,6 +80,12 @@
       askbar: i18n.t("Ask Claude bar on Today"),
       addlink: i18n.t("Links that fill in a new task"),
     };
+    const NOTES = {
+      asktop: i18n.t("Opens Claude with your tasks and a question. You see the text first."),
+      asktask: i18n.t("The same, about that task only."),
+      askbar: i18n.t("The same, with ready questions above your tasks."),
+      addlink: i18n.t("Claude can give you a link that fills in the form. You press Add task yourself."),
+    };
     const OFF = ["tplbar", "tpltype", "tagtype", "boardpage", "asktop", "asktask", "askbar", "addlink"]; // off until they're switched on
     const PARTS = { exams: "courses", lectures: "courses", subbar: "subtasks" }; // off whenever this one is
     let switches = {},
@@ -87,7 +93,7 @@
     // Without the skills, what only they fill in stays out of the way.
     const usesSkills = () => skillRan || stored.some((i) => ["moodle", "email"].includes(i.source));
     const isOn = (k) => (switches[k] == null ? !OFF.includes(k) && (k !== "tracker" || usesSkills()) : switches[k]) && (!PARTS[k] || isOn(PARTS[k]));
-    const features = () => Object.keys(FEATURES).map((k) => ({ key: k, name: FEATURES[k], on: isOn(k), locked: !!PARTS[k] && !isOn(PARTS[k]) }));
+    const features = () => Object.keys(FEATURES).map((k) => ({ key: k, name: FEATURES[k], note: NOTES[k], on: isOn(k), locked: !!PARTS[k] && !isOn(PARTS[k]) }));
     const typeOn = (t) =>
       t === "exam" || t === "prep"
         ? isOn("exams")
@@ -979,14 +985,14 @@
       }
       const h = location.hash;
       const t = h === "#tracker" && isOn("tracker"),
-        page = h === "#hints" ? "#settings" : ["#settings", "#history", "#report"].find((p) => p === h); // #hints is a part of Settings
+        page = !wide.matches && /^#(settings|hints|history|report)(\/|$)/.test(h); // setmenu.js shows it. With room, it's a window over the list.
       const m = h.match(/^#exam\/(.+)$/);
       curExam = m ? decodeURIComponent(m[1]) : null;
       $("tracker").hidden = !t;
       $("exampage").hidden = !curExam;
-      for (const id of ["settings", "history", "report"]) $(id).hidden = page !== "#" + id;
-      for (const id of ["hdr", "tabs", "bar", "tools", "startBox", "quick", "askWrap", "list", "foot"]) $(id).hidden = t || !!page || !!curExam;
-      if (t || page || curExam) window.scrollTo(0, 0);
+      for (const id of ["hdr", "tabs", "bar", "tools", "startBox", "quick", "askWrap", "list", "foot"]) $(id).hidden = t || page || !!curExam;
+      if (t || page || curExam) $("linkOff").hidden = true;
+      if (t || curExam) window.scrollTo(0, 0);
       if (t) renderTracker();
       if (curExam) renderExam();
       if (!t && !page && !curExam) render();
@@ -1156,6 +1162,7 @@ ${infRows.length || usesSkills() ? `<div class="xinfo">${infRows.length ? `<dl>$
       renderExam();
     });
     window.addEventListener("hashchange", route);
+    wide.addEventListener("change", route);
     async function act(fn, el, ok) {
       try {
         await fn();
@@ -1573,7 +1580,6 @@ ${k === "weekly" ? edF("scope", i18n.t("Apply changes to"), edS("scope", "week",
     }
     const plainT = (s) => String(s || "").trim().toLowerCase();
     $("linkClose").addEventListener("click", () => { $("linkOff").hidden = true; });
-    $("linkSet").addEventListener("click", () => { $("linkOff").hidden = true; });
 
     // What Ask Claude sends about one task, or about what's on screen: a line each, the nearest first.
     const MOST = 40;

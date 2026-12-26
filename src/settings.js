@@ -210,8 +210,9 @@
     function drawFeatures() {
       const box = $("featurePrefs"), at = box.contains(document.activeElement) ? document.activeElement.dataset.feature : "";
       box.replaceChildren(...tasks.features().map((f) => {
-        const row = document.createElement("label"), on = document.createElement("input"), name = document.createElement("span");
-        row.className = "pref";
+        const row = document.createElement("label"), on = document.createElement("input"), name = document.createElement("b");
+        row.className = "swl";
+        on.className = "sw";
         on.type = "checkbox";
         on.checked = f.on;
         on.disabled = f.locked;
@@ -221,7 +222,14 @@
           savePrefs({ features: { ...now, [f.key]: on.checked } });
         });
         name.textContent = f.name;
-        row.append(on, name);
+        const words = document.createElement("span");
+        words.append(name);
+        if (f.note) {
+          const note = document.createElement("small");
+          note.textContent = f.note;
+          words.append(note);
+        }
+        row.append(words, on);
         return row;
       }));
       if (at) box.querySelector(`[data-feature="${at}"]`).focus();
@@ -292,7 +300,7 @@
     function openLink() {
       const link = readLink(location.hash);
       if (!link) return;
-      history.replaceState(null, "", location.pathname + location.search + "#settings");
+      history.replaceState(null, "", location.pathname + location.search + "#settings/sync");
       window.dispatchEvent(new HashChangeEvent("hashchange"));
       turnTo("scan", true);
       fill(link);
