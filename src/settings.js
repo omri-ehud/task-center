@@ -1,0 +1,207 @@
+// The Settings page: sync, the tabs, looks and backups. app.js starts it.
+// What is this device's own (theme, language, the connection) stays in
+// localStorage; the tabs' names and which show are the person's, so they
+// sync, in meta/prefs.
+(function () {
+  const TOKEN_PAGE = "https://github.com/settings/personal-access-tokens/new?name=Task+Center&description=Lets+Task+Center+keep+tasks+in+one+private+repo&expires_in=none&contents=write";
+  const REPO_PAGE = "https://github.com/new?name=task-center-data&visibility=private&description=My+Task+Center+tasks";
+
+  function startSettings({ i18n, store, sync, theme, tasks, version }) {
+    const { t } = i18n;
+    const { readLink, tidy } = window.TaskCenter;
+    const { $, say } = window.TaskCenter.dom;
+
+    // ---- Sync ----
+    const line = (s) => ({
+      device: () => t("Tasks are kept on this device only"),
+      syncing: () => t("Syncing…"),
+      synced: () => t("Synced across your devices"),
+      offline: () => t("Offline, so changes are saved here and sync later"),
+      auth: () => t("GitHub refused the token, so nothing syncs. Connect again in Settings."),
+      ratelimit: () => t("GitHub asked for a pause. Syncing goes on in a few minutes."),
+      missing: () => t("Sync stopped: many tasks are missing here. See Settings."),
+      tooold: () => t("Your tasks were saved by a newer version. Reload the app to go on syncing."),
+      error: () => t("Couldn't sync: {why}", { why: s.detail || "" }),
+    })[s.mode]();
+    const GOOD = ["synced", "syncing"];
+
+    sync.onState((s) => {
+      const text = line(s);
+      for (const id of ["sync", "syncNow"]) {
+        $(id).textContent = text;
+        $(id).className = "sync " + (s.mode === "synced" ? "ok" : GOOD.includes(s.mode) ? "" : s.mode === "device" ? "" : "warn");
+      }
+      const on = s.mode !== "device";
+      $("syncOff").hidden = on;
+      $("syncOn").hidden = !on;
+      $("syncMissing").hidden = s.mode !== "missing";
+      if (s.mode === "missing") $("missText").textContent = t("{n} of {of} tasks that were synced are gone from this device. Remove them everywhere, or bring them back?", { n: s.count, of: s.of });
+      if (on) {
+        const { owner, repo } = sync.where;
+        $("syncRepo").textContent = owner + "/" + repo;
+        $("syncRepo").href = "https://github.com/" + owner + "/" + repo;
+      } else $("share").hidden = true;
+    });
+
+    const WHY = {
+      offline: () => t("GitHub didn't answer. Check the connection and try again."),
+      auth: () => t("GitHub refused this token. Check that it's copied whole and has Contents set to read and write."),
+      notfound: () => t("No such repo, or the token can't see it. Check the name and that the token was given this repo."),
+      public: () => t("That repo is public, so anyone could read your tasks. Make it private first."),
+      name: () => t("That isn't a repo name."),
+      ratelimit: () => t("GitHub asked for a pause. Try again in a few minutes."),
+    };
+    let owner = "";
+    function fill(link) {
+      owner = link.owner;
+      $("ghToken").value = link.token;
+      $("ghRepo").value = link.repo;
+      say("ghMsg", t("This link connects to {repo}. Press Connect only if that's your own repo.", { repo: link.owner + "/" + link.repo }));
+    }
+    $("ghToken").addEventListener("input", () => {
+      const link = readLink($("ghToken").value);
+      if (link) fill(link);
+      else owner = "";
+    });
+    $("tokenPage").href = TOKEN_PAGE;
+    $("repoPage").href = REPO_PAGE;
+    $("ghForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const token = $("ghToken").value.trim();
+      let repo = $("ghRepo").value.trim();
+      if (repo.includes("/")) [owner, repo] = repo.replace(/^https:\/\/github\.com\//, "").split("/");
+      if (!token || !repo) return say("ghMsg", t("Paste the token and the repo's name first."), true);
+      $("ghGo").disabled = true;
+      say("ghMsg", t("Connecting…"));
+      try {
+        await sync.connect({ token, repo, owner });
+        $("ghToken").value = "";
+        owner = "";
+        say("ghMsg", "");
+      } catch (err) {
+        say("ghMsg", (WHY[err.kind] || (() => t("Couldn't connect: {why}", { why: err.detail || err.message })))(), true);
+      }
+      $("ghGo").disabled = false;
+    });
+    $("ghNow").addEventListener("click", () => sync.now());
+    $("missRemove").addEventListener("click", () => sync.settleMissing(true));
+    $("missKeep").addEventListener("click", () => sync.settleMissing(false));
+    $("ghShare").addEventListener("click", () => {
+      const on = $("share").hidden;
+      $("share").hidden = !on;
+      if (!on) return;
+      const link = sync.link(location.href);
+      $("shareLink").value = link;
+      $("shareQr").innerHTML = window.Keel.qr.svg(link, { size: 220 }) || "";
+    });
+    $("shareCopy").addEventListener("click", async () => {
+      try { await navigator.clipboard.writeText($("shareLink").value); say("shareMsg", t("Copied")); }
+      catch (e) { $("shareLink").select(); say("shareMsg", t("Copy the selected link")); }
+    });
+
+    // A button whose first press asks and whose second does it.
+    function twice(id, ask, go) {
+      const b = $(id), text = b.textContent;
+      let timer = 0;
+      const off = () => { clearTimeout(timer); delete b.dataset.sure; b.textContent = text; };
+      b.addEventListener("click", () => {
+        if (b.dataset.sure) { off(); go(); return; }
+        b.dataset.sure = "1";
+        b.textContent = ask;
+        timer = setTimeout(off, 5000);
+      });
+    }
+    twice("ghOff", t("Press again to disconnect"), () => sync.disconnect());
+
+    // ---- Tabs ----
+    async function saveTab(key, change) {
+      const now = (store.all().meta || {}).prefs || {}, all = { ...(now.tabs || {}) };
+      const next = { ...(all[key] || {}), ...change };
+      if (!next.name) delete next.name;
+      all[key] = next;
+      await store.doc("meta/prefs").set({ ...now, tabs: all });
+    }
+    function drawTabs() {
+      const box = $("tabPrefs");
+      if (box.contains(document.activeElement)) return;
+      box.replaceChildren(...tasks.tabs().filter((x) => x.key !== "today").map((x) => {
+        const row = document.createElement("div"), show = document.createElement("input"), name = document.createElement("input");
+        row.className = "tabpref";
+        show.type = "checkbox";
+        show.checked = !x.hidden;
+        show.setAttribute("aria-label", t("Show {tab}", { tab: x.name }));
+        show.addEventListener("change", () => saveTab(x.key, { hidden: !show.checked }));
+        name.type = "text";
+        name.dir = "auto";
+        name.maxLength = 24;
+        name.value = x.name;
+        name.placeholder = x.was;
+        name.setAttribute("aria-label", t("Name of the {tab} tab", { tab: x.was }));
+        name.addEventListener("change", () => {
+          const v = name.value.trim();
+          saveTab(x.key, { name: v === x.was ? "" : v });
+        });
+        row.append(show, name);
+        return row;
+      }));
+    }
+    store.collection("items").onSnapshot(drawTabs);
+    store.doc("meta/prefs").onSnapshot(drawTabs);
+
+    // ---- Looks ----
+    $("setLang").replaceChildren(new Option(t("Same as this device"), ""), ...i18n.list().map((l) => new Option(l.name, l.code)));
+    $("setLang").value = i18n.choice;
+    $("setLang").addEventListener("change", (e) => { if (i18n.set(e.target.value)) location.reload(); });
+    $("setTheme").value = theme.choice();
+    $("setTheme").addEventListener("change", (e) => theme.set(e.target.value));
+
+    // ---- Backup ----
+    $("saveCopy").addEventListener("click", () => {
+      const blob = new Blob([JSON.stringify({ app: "Task Center", format: 1, saved: new Date().toISOString(), tasks: store.all() }, null, 1)], { type: "application/json" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = "task-center-" + new Date().toLocaleDateString("en-CA") + ".json";
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+    });
+    // A copy adds to what's here, and what's here wins, so opening an old
+    // copy never undoes newer work.
+    $("openCopy").addEventListener("change", async (e) => {
+      const file = e.target.files[0];
+      e.target.value = "";
+      if (!file) return;
+      try {
+        const got = JSON.parse(await file.text());
+        if (got.app !== "Task Center" || !got.tasks) throw new Error("not a copy");
+        const from = tidy(got.tasks), was = store.all(), next = {};
+        let added = 0;
+        for (const c of Object.keys(from)) {
+          next[c] = { ...from[c], ...(was[c] || {}) };
+          added += c === "items" ? Object.keys(next[c]).length - Object.keys(was[c] || {}).length : 0;
+        }
+        store.replace(next);
+        sync.now();
+        say("copyMsg", i18n.tn(added, "Brought back {n} task.", "Brought back {n} tasks."));
+      } catch (err) {
+        say("copyMsg", t("That file isn't a Task Center copy, so nothing was changed."), true);
+      }
+    });
+
+    $("version").textContent = t("Version {v}", { v: version });
+
+    // A setup link: the token leaves the address bar first, and nothing
+    // connects until the person has seen where to and pressed Connect.
+    function openLink() {
+      const link = readLink(location.hash);
+      if (!link) return;
+      history.replaceState(null, "", location.pathname + location.search + "#settings");
+      window.dispatchEvent(new HashChangeEvent("hashchange"));
+      fill(link);
+    }
+    window.addEventListener("hashchange", openLink);
+    openLink();
+  }
+
+  window.TaskCenter = window.TaskCenter || {};
+  window.TaskCenter.startSettings = startSettings;
+})();

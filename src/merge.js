@@ -1,0 +1,56 @@
+// Three-way merging, for two devices that changed tasks at once: on
+// window.TaskCenter.merge (and module.exports in Node). `base` is what
+// both last agreed on, `mine` this device, `theirs` the repo.
+//
+// A task only one side changed takes that side. One both changed is
+// merged field by field, and this device wins a field both changed. A
+// task one side removed and the other changed stays: a change is never
+// lost to a removal. With no base (a device joining), the repo wins.
+(function () {
+  const plain = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
+
+  function same(a, b) {
+    if (a === b) return true;
+    if (Array.isArray(a) && Array.isArray(b)) return a.length === b.length && a.every((v, i) => same(v, b[i]));
+    if (!plain(a) || !plain(b)) return false;
+    const keys = Object.keys(a);
+    return keys.length === Object.keys(b).length && keys.every((k) => Object.hasOwn(b, k) && same(a[k], b[k]));
+  }
+
+  function fields(base, mine, theirs) {
+    if (same(mine, theirs) || same(theirs, base)) return mine;
+    if (same(mine, base)) return theirs;
+    if (!plain(mine) || !plain(theirs)) return mine;
+    const from = plain(base) ? base : {}, out = {};
+    for (const k of new Set([...Object.keys(theirs), ...Object.keys(mine)])) {
+      const v = fields(from[k], mine[k], theirs[k]);
+      if (v !== undefined) out[k] = v;
+    }
+    return out;
+  }
+
+  function doc(base, mine, theirs) {
+    if (same(mine, theirs) || same(theirs, base)) return mine;
+    if (same(mine, base)) return theirs;
+    if (mine === undefined || theirs === undefined) return mine === undefined ? theirs : mine;
+    return base === undefined ? theirs : fields(base, mine, theirs);
+  }
+
+  // Everything the store holds: { collection: { id: doc } }.
+  function all(base, mine, theirs) {
+    const out = {};
+    for (const c of new Set([...Object.keys(theirs), ...Object.keys(mine)])) {
+      const b = base[c] || {}, m = mine[c] || {}, t = theirs[c] || {};
+      out[c] = {};
+      for (const id of new Set([...Object.keys(t), ...Object.keys(m)])) {
+        const v = doc(b[id], m[id], t[id]);
+        if (v !== undefined) out[c][id] = v;
+      }
+    }
+    return out;
+  }
+
+  const api = { same, all };
+  if (typeof window !== "undefined") { window.TaskCenter = window.TaskCenter || {}; window.TaskCenter.merge = api; }
+  if (typeof module !== "undefined" && module.exports) module.exports = api;
+})();

@@ -1,0 +1,231 @@
+// Keeps this device's tasks and the person's private GitHub repo the
+// same, on window.TaskCenter.createSync. The transport is keel's
+// github.js; what goes in the repo is here:
+//
+//   task-center.json      { "format": 1 }, so an older app never writes over newer data
+//   tasks/<collection>.json   { "<id>": doc }, one file per collection
+//
+// A sync reads what changed since the last one, merges it with what
+// changed here (merge.js, against `base`, what both last agreed on), and
+// writes the result as one commit on the exact head it read. If another
+// device wrote in between, GitHub refuses the commit and the sync starts
+// over from the new head, so nothing is written over.
+//
+//   sync.onState(f)     f({ mode, at, ... }): "device" (not connected), "syncing",
+//                       "synced", "offline", "auth", "ratelimit", "missing",
+//                       "tooold", "error"
+//   sync.now()          a sync as soon as the running one is done
+//   sync.connect({ token, repo, owner })   checks the repo first; throws { kind }
+//   sync.disconnect()   forgets the token; the tasks stay on this device
+//   sync.link(address)  a link that connects another device
+(function () {
+  const FORMAT = 1, MARK = "task-center.json", DIR = "tasks/";
+  const EDIT_WAIT = 2000, POLL = 60000, LIMIT_WAIT = 300000;
+
+  const bytes = (s) => new TextEncoder().encode(s);
+  const b64url = (s) => btoa(String.fromCharCode(...bytes(s))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+  const unb64url = (s) => new TextDecoder().decode(Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0)));
+  const fail = (kind, message) => Object.assign(new Error(message), { kind });
+  const NAME = /^[A-Za-z0-9._-]{1,100}$/;
+
+  // Ids in order, one field a line, so a commit's diff shows what changed.
+  function fileText(docs) {
+    const out = {};
+    for (const id of Object.keys(docs).sort()) out[id] = docs[id];
+    return JSON.stringify(out, null, 1) + "\n";
+  }
+  const ids = (all) => Object.keys(all).filter((c) => c !== "ticks").flatMap((c) => Object.keys(all[c]).map((id) => c + "/" + id));
+
+  // The connection in a setup link (or a whole link pasted in), or null.
+  function readLink(text) {
+    const m = /#connect=([A-Za-z0-9_-]+)/.exec(text || "");
+    if (!m) return null;
+    try {
+      const { t: token, o: owner, r: repo } = JSON.parse(unb64url(m[1]));
+      return typeof token === "string" && token && NAME.test(owner) && NAME.test(repo) ? { token, owner, repo } : null;
+    } catch (e) { return null; }
+  }
+
+  function createSync({ store, storage = window.localStorage, github = window.Keel.github, guard = window.Keel.syncguard, merge = window.TaskCenter.merge, tidy = window.TaskCenter.tidy }) {
+    const CFG = "task-center.sync", BASE = "task-center.base";
+    const read = (k) => { try { return JSON.parse(storage.getItem(k) || "null"); } catch (e) { return null; } };
+    let cfg = read(CFG);
+    // { head, seen, shas, docs }: the commit both sides last agreed on, the
+    // ones before it, each file's sha and what they held.
+    let base = read(BASE) || fresh();
+    let state = { mode: cfg ? "syncing" : "device", at: null };
+    let running = null, again = false, timer = 0, allow = 0, heldUntil = 0;
+    const subs = [];
+    const gh = github.client(() => cfg);
+
+    function fresh() { return { head: null, seen: [], shas: {}, docs: {} }; }
+    function setState(mode, more) {
+      state = { mode, at: mode === "synced" ? new Date() : state.at, ...more };
+      for (const f of subs) f(state);
+    }
+    function keepBase(next) {
+      base = next;
+      storage.setItem(BASE, JSON.stringify(base));
+    }
+
+    // The branch's head, or null for a repo with nothing in it.
+    async function headNow() {
+      try {
+        const r = await gh.json("GET", "git/ref/heads/" + encodeURIComponent(cfg.branch));
+        return r && r.object.sha;
+      } catch (e) {
+        if (e.status === 409) return null;
+        throw e;
+      }
+    }
+
+    // What the repo holds at `head`; files that didn't change since the last
+    // sync aren't fetched again.
+    async function remote(head) {
+      const { tree } = await gh.json("GET", "git/trees/" + head + "?recursive=1");
+      const at = Object.fromEntries(tree.filter((f) => f.type === "blob").map((f) => [f.path, f.sha]));
+      const text = async (sha) => github.b64decode(await gh.blob(sha));
+      if (at[MARK] && at[MARK] !== base.shas[MARK]) guard.guardFormat(JSON.parse(await text(at[MARK])).format, FORMAT, "Task Center");
+      const docs = {}, shas = { [MARK]: at[MARK] };
+      for (const path of Object.keys(at)) {
+        const m = /^tasks\/([a-z]+)\.json$/.exec(path);
+        if (!m) continue;
+        shas[path] = at[path];
+        docs[m[1]] = at[path] === base.shas[path] ? base.docs[m[1]] : JSON.parse((await text(at[path])) || "{}");
+      }
+      return { docs: tidy(docs), shas };
+    }
+
+    async function once() {
+      for (let n = 1; ; n++) {
+        let head = await headNow();
+        if (!head) {
+          // The first commit of an empty repo has to be a file on its own.
+          await gh.putFile(MARK, { text: JSON.stringify({ format: FORMAT }) + "\n", message: "Start Task Center's data" });
+          head = await headNow();
+          if (!head) throw fail("error", "the repo has no commits yet");
+        }
+        // GitHub can answer with a commit from just before our last write.
+        // Taking it for news would undo that write here.
+        if (base.seen.includes(head)) head = base.head;
+        const mine = store.all();
+        const there = head === base.head ? { docs: tidy(base.docs), shas: base.shas } : await remote(head);
+        guard.guardMissing({ base: ids(base.docs), here: ids(mine), there: ids(there.docs), allow });
+        const merged = merge.all(base.docs, mine, there.docs);
+        const files = Object.keys(merged).filter((c) => !merge.same(merged[c], there.docs[c] || {}))
+          .map((c) => ({ path: DIR + c + ".json", text: fileText(merged[c]) }));
+        const shas = { ...there.shas }, seen = base.head && base.head !== head ? [...base.seen, base.head] : base.seen;
+        let next = { head, seen, shas, docs: merged };
+        if (files.length) {
+          if (!shas[MARK]) files.push({ path: MARK, text: JSON.stringify({ format: FORMAT }) + "\n" });
+          let commit;
+          try {
+            commit = await gh.commitFiles(files, "Update tasks", { parent: head });
+          } catch (e) {
+            if (e.moved && n < 5) continue;
+            throw e;
+          }
+          for (const f of files) shas[f.path] = await github.blobSha(f.text);
+          next = { head: commit, seen: [...seen, head], shas, docs: merged };
+        }
+        next.seen = next.seen.slice(-20);
+        // What was changed here while the sync ran goes on top.
+        store.replace(merge.all(mine, store.all(), merged));
+        keepBase(next);
+        allow = 0;
+        return;
+      }
+    }
+
+    async function run() {
+      if (!cfg) return;
+      if (running) { again = true; return running; }
+      if (Date.now() < heldUntil) return;
+      clearTimeout(timer);
+      running = (async () => {
+        const as = cfg;
+        try {
+          do {
+            again = false;
+            await once();
+          } while (again && cfg === as);
+          if (cfg === as) setState("synced");
+        } catch (e) {
+          if (cfg !== as) return;
+          if (e.kind === "ratelimit") heldUntil = Date.now() + LIMIT_WAIT;
+          const known = ["offline", "auth", "ratelimit", "missing", "tooold"].includes(e.kind);
+          setState(known ? e.kind : "error", { count: e.ids && e.ids.length, of: e.of, detail: e.detail || e.message });
+          if (!known && window.Keel.errlog) window.Keel.errlog.note("sync", String(e.message));
+        } finally { running = null; }
+      })();
+      return running;
+    }
+    function soon() {
+      if (!cfg) return;
+      if (state.mode !== "missing") setState("syncing");
+      if (running) again = true;
+      clearTimeout(timer);
+      timer = setTimeout(run, EDIT_WAIT);
+    }
+
+    // Checks that the repo is there and private before anything is kept or sent.
+    async function connect({ token, repo, owner }) {
+      const try_ = github.client({ token, owner, repo, branch: "" });
+      if (!owner) owner = await try_.me();
+      if (!NAME.test(owner) || !NAME.test(repo)) throw fail("name", "not a repo name");
+      const info = await try_.repoInfo(owner, repo);
+      if (!info) throw fail("notfound", "no such repo, or the token can't see it");
+      if (!info.private) throw fail("public", "the repo is public");
+      const next = { token, owner, repo, branch: info.default_branch || "main" };
+      if (running) await running;
+      if (!cfg || cfg.owner !== owner || cfg.repo !== repo) keepBase(fresh());
+      storage.setItem(CFG, JSON.stringify(next));
+      cfg = next;
+      heldUntil = 0;
+      setState("syncing");
+      await run();
+    }
+    function disconnect() {
+      cfg = null;
+      clearTimeout(timer);
+      storage.removeItem(CFG);
+      storage.removeItem(BASE);
+      base = fresh();
+      setState("device");
+    }
+
+    // The answer to "missing": the tasks gone from this device go
+    // everywhere, or come back here.
+    function settleMissing(remove) {
+      if (remove) allow = state.count || 0;
+      else {
+        const all = structuredClone(store.all());
+        for (const path of guard.missing({ base: ids(base.docs), here: ids(all) })) {
+          const at = path.indexOf("/"), c = path.slice(0, at), id = path.slice(at + 1);
+          (all[c] = all[c] || {})[id] = base.docs[c][id];
+        }
+        store.replace(all);
+      }
+      return run();
+    }
+
+    store.onEdit(soon);
+    if (typeof document !== "undefined") {
+      document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" || state.mode === "syncing") run(); });
+      window.addEventListener("online", run);
+      setInterval(() => { if (document.visibilityState === "visible") run(); }, POLL);
+    }
+
+    return {
+      get state() { return state; },
+      get where() { return cfg && { owner: cfg.owner, repo: cfg.repo }; },
+      onState(f) { subs.push(f); f(state); },
+      now: run, connect, disconnect, settleMissing,
+      link: (address) => address.split("#")[0] + "#connect=" + b64url(JSON.stringify({ t: cfg.token, o: cfg.owner, r: cfg.repo })),
+    };
+  }
+
+  window.TaskCenter = window.TaskCenter || {};
+  window.TaskCenter.createSync = createSync;
+  window.TaskCenter.readLink = readLink;
+})();

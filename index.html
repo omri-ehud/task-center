@@ -1,0 +1,276 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' https://api.github.com https://omri-ehud.github.io; worker-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#00463c" />
+    <title>Task Center</title>
+    <link rel="manifest" href="manifest.json" />
+    <link rel="icon" href="icon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="assets/icon-180.png" />
+    <script src="src/keel/errlog.js?v=0.1.0" data-key="task-center.log" data-keep="50" data-console></script>
+    <link rel="stylesheet" href="src/styles.css?v=0.1.0" />
+  </head>
+  <body>
+    <header id="hdr">
+      <div class="wrap">
+        <a class="tbtn" href="#tracker" id="openTracker" data-t>Tracker data</a><a class="tbtn" href="#settings" data-t>Settings</a>
+        <h1 id="headline">Task Center</h1>
+        <p id="sub"></p>
+        <div class="stats" id="stats"></div>
+      </div>
+    </header>
+
+    <nav class="tabs" role="tablist" aria-label="Tabs" data-t-attr="aria-label" id="tabs"></nav>
+    <div class="bar" id="bar">
+      <div class="wrap">
+        <div class="chips" id="types"></div>
+        <div class="chips" id="courses"></div>
+        <p class="sync" id="sync" role="status" aria-live="polite"></p>
+      </div>
+    </div>
+
+    <div class="wrap" id="tools">
+      <label class="find"><span data-t>Search all tasks</span><input type="search" id="find" dir="auto" autocomplete="off" /></label
+      ><button type="button" class="act" id="filt" aria-expanded="false" data-t>Filter and sort</button>
+      <div class="srt">
+        <label
+          ><span data-t>Sort by</span
+          ><select id="sortA"></select></label
+        ><label
+          ><span data-t>Then by</span
+          ><select id="sortB"></select></label
+        ><button class="act" type="button" id="sortDef" hidden data-t>Default order</button
+        ><button class="act go" type="button" id="addTask"><span aria-hidden="true">+</span> <span data-t>Add task</span></button>
+      </div>
+      <div id="edTop"></div>
+    </div>
+    <main class="wrap" id="list"></main>
+    <div id="tracker" hidden>
+      <div class="thead">
+        <div class="wrap">
+          <a class="back" href="#"><span aria-hidden="true" class="arr">←</span>&nbsp;<span data-t>Back to Task Center</span></a>
+          <h1 data-t>Tracker data</h1>
+          <p data-t>What the Task Center skills (task-center and lookup-assignments) remember between runs. Changes here take effect on the next run.</p>
+        </div>
+      </div>
+      <div class="wrap">
+        <div class="grid">
+          <div class="card" id="cRun">
+            <h2 data-t>Run info</h2>
+            <dl class="kv" id="runKv"></dl>
+            <div class="confirm" id="untickBox"></div>
+            <p class="msg" id="runMsg" role="status"></p>
+          </div>
+          <div class="card" id="cExams">
+            <h2><span data-t>Exam dates</span> <small id="exN"></small></h2>
+            <p class="hint" data-t>Add a מועד here. The next run adds it to that course's exam card and asks before putting it on your calendar.</p>
+            <div id="exList"></div>
+            <form class="exam" id="exForm">
+              <label
+                ><span data-t>Course</span
+                ><select id="exCourse" required></select
+              ></label>
+              <label
+                ><span data-t>Exam</span
+                ><select id="exWhich">
+                  <option>מועד א</option>
+                  <option>מועד ב</option>
+                  <option>מועד ג</option>
+                  <option>בוחן אמצע</option>
+                </select></label
+              >
+              <label><span data-t>Date</span><input type="date" id="exDate" required /></label>
+              <label><span data-t>Time (optional)</span><input type="time" id="exTime" /></label>
+              <button class="act go" type="submit" data-t>Add exam</button>
+            </form>
+            <p class="msg" id="exMsg" role="status"></p>
+          </div>
+        </div>
+        <div class="grid">
+          <div class="card" id="cCal">
+            <h2><span data-t>Tasks and calendar events</span> <small id="calN"></small></h2>
+            <p class="hint" data-t>Shows the tab you have open on the main page.</p>
+            <p class="hint" data-t>
+              Remove takes a task off the page and stops future runs from proposing it. Its calendar event stays until the next run asks you about it.
+            </p>
+            <div id="trEd"></div>
+            <div class="chips tchips" id="tTypes"></div>
+            <div class="chips tchips" id="tCourses"></div>
+            <div id="calList"></div>
+          </div>
+        </div>
+        <div class="grid">
+          <div class="card" id="cAw">
+            <h2><span data-t>Awaiting your answer</span> <small id="awN"></small></h2>
+            <p class="hint" data-t>Found on Moodle, offered to you, not answered yet.</p>
+            <div id="awList"></div>
+          </div>
+          <div class="card" id="cSk">
+            <h2><span data-t>Skipped</span> <small id="skN"></small></h2>
+            <p class="hint" data-t>Un-skip and the next run will offer it again.</p>
+            <div id="skList"></div>
+          </div>
+          <div class="card" id="cPast">
+            <h2><span data-t>Past and missed</span> <small id="paN"></small></h2>
+            <p class="hint" data-t>Deadlines that passed, kept so they aren't offered again.</p>
+            <div id="paList"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div id="settings" hidden>
+      <div class="thead">
+        <div class="wrap">
+          <a class="back" href="#"><span aria-hidden="true" class="arr">←</span>&nbsp;<span data-t>Back to Task Center</span></a>
+          <h1 data-t>Settings</h1>
+        </div>
+      </div>
+      <div class="wrap grid">
+        <div class="card">
+          <h2 data-t>Sync between devices</h2>
+          <p class="sync" id="syncNow" role="status"></p>
+          <div id="syncOff">
+            <p data-t>Your tasks sync through a private repo in your own GitHub account. Nobody else can read it, and it costs nothing.</p>
+            <ol class="steps">
+              <li><a id="repoPage" target="_blank" rel="noopener" data-t>Create the private repo</a></li>
+              <li>
+                <a id="tokenPage" target="_blank" rel="noopener" data-t>Create a token</a>
+                <span data-t>Under Repository access, pick Only select repositories and choose that repo. Then press Generate token and copy it.</span>
+              </li>
+              <li data-t>Paste the token here and press Connect.</li>
+            </ol>
+            <form id="ghForm" class="stack">
+              <label
+                ><span data-t>Token, or a link from another device</span><input type="password" id="ghToken" autocomplete="off" spellcheck="false" dir="ltr"
+              /></label>
+              <label
+                ><span data-t>Repo</span
+                ><input type="text" id="ghRepo" value="task-center-data" autocomplete="off" autocapitalize="none" spellcheck="false" dir="ltr"
+              /></label>
+              <button class="act go" type="submit" id="ghGo" data-t>Connect</button>
+            </form>
+            <p class="msg" id="ghMsg" role="status"></p>
+          </div>
+          <div id="syncOn" hidden>
+            <p><span data-t>Connected to</span> <a id="syncRepo" target="_blank" rel="noopener" dir="ltr"></a></p>
+            <div id="syncMissing" class="warnbox" hidden>
+              <p id="missText"></p>
+              <div class="eq">
+                <button class="act go" type="button" id="missKeep" data-t>Bring them back</button
+                ><button class="act warn" type="button" id="missRemove" data-t>Remove everywhere</button>
+              </div>
+            </div>
+            <div class="eq">
+              <button class="act" type="button" id="ghNow" data-t>Sync now</button
+              ><button class="act" type="button" id="ghShare" data-t>Add another device</button
+              ><button class="act warn" type="button" id="ghOff" data-t>Disconnect</button>
+            </div>
+            <div id="share" hidden>
+              <p data-t>Scan this with the other device's camera, or open the link there. It holds your token, so don't send it to anyone else.</p>
+              <div id="shareQr" class="qr"></div>
+              <div class="eq">
+                <input type="text" id="shareLink" readonly dir="ltr" aria-label="Setup link" data-t-attr="aria-label" /><button
+                  class="act"
+                  type="button"
+                  id="shareCopy"
+                  data-t
+                >
+                  Copy link
+                </button>
+              </div>
+              <p class="msg" id="shareMsg" role="status"></p>
+            </div>
+          </div>
+        </div>
+        <div class="card">
+          <h2 data-t>Tabs</h2>
+          <p class="hint" data-t>Choose which tabs show, and call them what you like.</p>
+          <div id="tabPrefs"></div>
+        </div>
+        <div class="card">
+          <h2 data-t>Look and language</h2>
+          <div class="stack">
+            <label
+              ><span data-t>Theme</span
+              ><select id="setTheme">
+                <option value="" data-t>Same as this device</option>
+                <option value="light" data-t>Light</option>
+                <option value="dark" data-t>Dark</option>
+              </select></label
+            >
+            <label
+              ><span data-t>Language</span
+              ><select id="setLang"></select
+            ></label>
+          </div>
+        </div>
+        <div class="card">
+          <h2 data-t>Copy of your tasks</h2>
+          <p class="hint" data-t>Opening a copy adds what's missing here. It never replaces a task you already have.</p>
+          <div class="eq">
+            <button class="act" type="button" id="saveCopy" data-t>Save a copy</button
+            ><label class="act file"><span data-t>Open a copy</span><input type="file" id="openCopy" accept="application/json,.json" /></label>
+          </div>
+          <p class="msg" id="copyMsg" role="status"></p>
+          <p class="hint" id="version"></p>
+        </div>
+      </div>
+    </div>
+    <div id="exampage" hidden>
+      <div class="exhead">
+        <div class="wrap">
+          <a class="back" href="#"><span aria-hidden="true" class="arr">←</span>&nbsp;<span data-t>Back to Task Center</span></a>
+          <h1 id="exTitle" dir="auto"></h1>
+          <p class="sub" id="exSub"></p>
+          <div class="xmet" id="exMet"></div>
+          <button type="button" class="tbtn" id="exPen" data-t>Edit exam</button>
+        </div>
+      </div>
+      <div class="wrap">
+        <div id="exEd"></div>
+        <div id="exTop"></div>
+        <div class="xsec">
+          <div class="xsh">
+            <h2 data-t>Prep tasks</h2>
+            <small data-t>dated ones also show on the main list</small>
+          </div>
+          <div id="exPrep"></div>
+          <form class="xadd" id="prepForm">
+            <input type="text" id="prepTitle" placeholder="Add a prep task" data-t-attr="placeholder,aria-label" aria-label="New prep task" required /><input
+              type="date"
+              id="prepDate"
+              aria-label="Date (optional)"
+              data-t-attr="aria-label"
+            /><button class="act go" type="submit" data-t>Add</button>
+          </form>
+          <p class="msg" id="prepMsg" role="status"></p>
+        </div>
+        <div id="exRest"></div>
+      </div>
+    </div>
+    <div id="toast" hidden><span id="toastT" role="status"></span><button type="button" id="undoBtn" data-t>Undo</button></div>
+    <footer class="wrap" id="foot"></footer>
+    <div id="update" class="update" role="status" hidden>
+      <span class="update-text" id="updateText"></span>
+      <button class="update-btn" id="updateBtn" type="button"></button>
+      <button class="update-close" id="updateClose" type="button" aria-label="Not now" title="Not now" data-t-attr="aria-label,title">×</button>
+    </div>
+    <script src="src/keel/platform.js?v=0.1.0"></script>
+    <script src="src/keel/i18n.js?v=0.1.0"></script>
+    <script src="src/keel/releases.js?v=0.1.0"></script>
+    <script src="src/keel/update.js?v=0.1.0"></script>
+    <script src="src/keel/motion.js?v=0.1.0"></script>
+    <script src="src/keel/github.js?v=0.1.0"></script>
+    <script src="src/keel/syncguard.js?v=0.1.0"></script>
+    <script src="src/keel/qr.js?v=0.1.0"></script>
+    <script src="src/dom.js?v=0.1.0"></script>
+    <script src="src/merge.js?v=0.1.0"></script>
+    <script src="src/store.js?v=0.1.0"></script>
+    <script src="src/sync.js?v=0.1.0"></script>
+    <script src="src/tasks.js?v=0.1.0"></script>
+    <script src="src/settings.js?v=0.1.0"></script>
+    <script src="src/app.js?v=0.1.0"></script>
+  </body>
+</html>

@@ -1,0 +1,69 @@
+// Task Center: starts the app. keel's files (src/keel/) load before it,
+// then the app's own: merge.js, store.js, sync.js, tasks.js, settings.js.
+(function () {
+  const APP_VERSION = "0.1.0";
+  const K = window.Keel, TC = window.TaskCenter;
+  const { $ } = TC.dom;
+
+  // Words go through t() in English; src/lang/<code>.js has each other
+  // language (test/i18n.test.js checks they match). The language follows
+  // the device until one is picked in Settings.
+  const i18n = K.i18n.create({ key: "task-center.lang", langs: ["en", "he"], version: APP_VERSION });
+  const t = i18n.t;
+
+  // The theme follows the system's light or dark until one is picked.
+  const theme = (() => {
+    const KEY = "task-center.theme";
+    const dark = window.matchMedia ? window.matchMedia("(prefers-color-scheme: dark)") : null;
+    const choice = () => { try { return localStorage.getItem(KEY) || ""; } catch (e) { return ""; } };
+    const show = () => { document.documentElement.dataset.theme = choice() || (dark && dark.matches ? "dark" : "light"); };
+    show();
+    if (dark && dark.addEventListener) dark.addEventListener("change", show);
+    return {
+      choice,
+      set(v) {
+        try { if (v) localStorage.setItem(KEY, v); else localStorage.removeItem(KEY); } catch (e) { /* private window: the system's */ }
+        show();
+      },
+    };
+  })();
+
+  // The web copy works offline through sw.js. A bundled app (phone,
+  // desktop) has its files on the device and no service worker.
+  if ("serviceWorker" in navigator && location.protocol === "https:" && !K.platform.bundled) {
+    navigator.serviceWorker.register("sw.js").catch((e) => K.errlog.note("sw", String(e)));
+  }
+
+  // A newer release on GitHub, for the apps; the web copy updates itself.
+  // Its name is the one on the release's assets (TaskCenter.apk) and in
+  // the test build cache sw.js serves from. On the channel "unreleased"
+  // (releases.setChannel(), kept on this device) the newest build of main
+  // is offered too, from the site's unreleased/ (tools/unreleased.js).
+  // keel's update.js puts it on the bar: on Android, Update downloads the
+  // APK and opens the installer; elsewhere the browser has it. A closed
+  // bar stays closed until a newer one.
+  const releases = K.releases.create({ name: "TaskCenter", repo: () => (K.platform.build && K.platform.build.repo) || null });
+  const updater = K.update.create({ name: "TaskCenter" });
+  if (K.platform.bundled) {
+    Promise.all([K.platform.ready, i18n.ready]).then(([b]) => {
+      updater.clearOld({ version: APP_VERSION, sha: b && b.sha });
+      const kind = K.platform.desktopOs === "windows" ? "windows" : K.platform.os === "android" ? "android" : null;
+      return releases.check({ version: APP_VERSION, sha: b && b.sha, at: b && b.builtAt }, kind);
+    }).then((u) => {
+      if (u) updater.offer(u, { bar: $("update"), text: $("updateText"), btn: $("updateBtn"), close: $("updateClose") }, t);
+    }).catch(() => { /* offline: ask again next launch */ });
+  }
+
+  // Motion: keel's moves, for the add form's sheet and the toast.
+  const motion = K.motion.create();
+
+  // The page itself, once its words are in.
+  i18n.ready.then(() => {
+    i18n.apply();
+    const store = TC.createStore({ key: "task-center.data" });
+    const sync = TC.createSync({ store });
+    const tasks = TC.startTasks({ i18n, motion, store });
+    TC.startSettings({ i18n, store, sync, theme, tasks, version: APP_VERSION });
+    sync.now();
+  });
+})();
