@@ -1142,9 +1142,12 @@ async function reload(browser, base) {
       const start = Date.now();
       await page.reload();
       await page.waitForSelector("#list .row");
+      // A busy computer can film the first frame a while after the tasks are there.
+      const filmed = () => film.filter((f) => f.at > start);
+      for (let n = 0; n < 100 && !filmed().length; n++) await page.waitForTimeout(100);
       await page.waitForTimeout(300);
       await cdp.send("Page.stopScreencast");
-      const after = film.filter((f) => f.at > start);
+      const after = filmed();
       assert.ok(held && after.length, "nothing was held back or filmed");
       assert.deepStrictEqual(await shown(), [full], "a frame showed an unfinished page");
       after.forEach((f, n) => {

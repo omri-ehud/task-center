@@ -951,8 +951,7 @@ form.exam select {
   font-size: 14px;
   font-weight: 600;
 }
-.subn[aria-expanded="true"] .ic,
-#hisFilt[aria-expanded="true"] .ic {
+.subn[aria-expanded="true"] .ic {
   transform: scaleY(-1);
 }
 .subs label {
@@ -1468,6 +1467,9 @@ a.act {
   align-items: center;
   justify-content: center;
   gap: 4px;
+}
+#hisFilt[aria-expanded="true"] .ic {
+  transform: rotate(90deg);
 }
 #hisFilters[hidden] {
   display: none;
