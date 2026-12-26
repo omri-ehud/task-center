@@ -3,7 +3,8 @@
 //
 // A task's board is its `tab`. What the person sets syncs in
 // meta/prefs.tabs: { <key>: { name, icon, courses, hidden, away, n, made,
-// removed } }, only what differs from BUILT. `courses` gives a board exams,
+// removed } }, only what differs from BUILT. A group board (groups.js) is
+// there with `group`. `courses` gives a board exams,
 // lectures and course names, `away` keeps it out of Today and Week. The
 // three in BUILT are the ones the Claude skills write to, so a removed one
 // comes back when a task turns up in it, and nothing is lost from sight.
@@ -20,7 +21,7 @@
   // remove(tasks) change them and give back what undoes it; open(key) shows a
   // board; toast(text, undo) says what happened.
   function createBoards({ i18n, store, esc, icon, picker, motion, isOn, names, leave, tasksIn, move, remove, open, toast }) {
-    const { $ } = window.TaskCenter.dom;
+    const { $, createDialog } = window.TaskCenter.dom;
     const BUILT = {
       university: { name: i18n.t("Courses"), icon: "exam", courses: true, n: 1 },
       idleon: { name: i18n.t("Idleon"), icon: "idleon", n: 2 },
@@ -78,7 +79,7 @@
     }
 
     // ---- The window ----
-    const box = $("boardBox");
+    const box = $("boardBox"), win = createDialog(box, motion), { shut } = win;
     let at = null; // the open board's key, "" for a new one
     const toggle = (id, label, on, hint) =>
       `<label class="swl"><span><b>${label}</b>${hint ? `<small>${hint}</small>` : ""}</span><input type="checkbox" class="sw" id="${id}"${on ? " checked" : ""}></label>`;
@@ -87,22 +88,22 @@
       return `<form novalidate><h2 dir="auto" tabindex="-1" autofocus>${news ? i18n.t("New board") : esc(b.name)}</h2>
 <div class="ef"><label for="bd-name">${i18n.t("Name")}</label><input type="text" id="bd-name" dir="auto" maxlength="24" value="${esc(news ? "" : b.name)}" placeholder="${esc(b.was || "")}" aria-describedby="bd-err"><div class="eerr" id="bd-err" aria-live="polite"></div></div>
 ${b.view ? "" : `<div class="ef"><span class="elb" id="bd-il">${i18n.t("Icon")}</span>${picker(b.icon, "bd-il")}</div>`}
-${b.view || b.key === "idleon" || !isOn("courses") ? "" : toggle("bd-courses", i18n.t("Courses board"), b.courses, i18n.t("Adds exams, lectures and course names"))}
+${b.view || b.group || b.key === "idleon" || !isOn("courses") ? "" : toggle("bd-courses", i18n.t("Courses board"), b.courses, i18n.t("Adds exams, lectures and course names"))}
 ${b.key === "today" || (!b.view && isOn("boardpage")) ? "" : toggle("bd-show", i18n.t("Show in the bar"), !b.hidden)}
 ${b.view ? "" : toggle("bd-in", i18n.t("Include in Today and Week"), !b.away)}
 ${b.view ? "" : `<details class="names"><summary>${i18n.t("Tags and categories")}</summary><div id="bd-names"></div></details>`}
+${news || b.view ? "" : b.group || b.made ? `<button type="button" class="act" data-bd="close" data-sh="open" data-b="${esc(b.key)}">${b.group ? i18n.t("People on this board") : i18n.t("Share with someone")}</button>` : `<p class="hint">${i18n.t("To share tasks with someone, add a board for them.")}</p>`}
 <p class="eerr" id="bd-form" role="alert"></p>
-<div class="eq"><button type="submit" class="act go">${news ? i18n.t("Add board") : i18n.t("Save")}</button><button type="button" class="act" data-bd="close">${i18n.t("Cancel")}</button>${news || b.view || usable().length < 2 ? "" : `<button type="button" class="act warn eend" data-bd="ask">${i18n.t("Remove board")}</button>`}</div></form>`;
+<div class="eq"><button type="submit" class="act go">${news ? i18n.t("Add board") : i18n.t("Save")}</button><button type="button" class="act" data-bd="close">${i18n.t("Cancel")}</button>${news || b.view || b.group || usable().length < 2 ? "" : `<button type="button" class="act warn eend" data-bd="ask">${i18n.t("Remove board")}</button>`}</div></form>`;
     }
     function removeHtml(b, n) {
-      const to = usable().filter((x) => x.key !== b.key);
+      const to = usable().filter((x) => x.key !== b.key && !x.group);
       return `<form novalidate><h2 dir="auto" tabindex="-1" autofocus>${esc(i18n.t("Remove {b}?", { b: b.name }))}</h2>
 <p>${i18n.tn(n, "It has {n} task. Choose what happens to it.", "It has {n} tasks. Choose what happens to them.")}</p>
 ${to.length ? `<div class="ef"><label for="bd-to">${i18n.t("Move them to")}</label><select id="bd-to">${to.map((x) => `<option value="${esc(x.key)}">${esc(x.name)}</option>`).join("")}</select></div>` : ""}
 <p class="eerr" id="bd-form" role="alert"></p>
 <div class="eq">${to.length ? `<button type="button" class="act go" data-bd="move">${i18n.t("Move and remove")}</button>` : ""}<button type="button" class="act warn" data-bd="drop">${i18n.tn(n, "Delete {n} task", "Delete {n} tasks")}</button><button type="button" class="act" data-bd="back">${i18n.t("Cancel")}</button></div></form>`;
     }
-    const onPhone = () => matchMedia("(max-width: 700px)").matches; // on a phone it's a sheet from the bottom edge
     function openBox(k) {
       const b = k ? get(k) : { key: "", icon: "star" };
       if (!b) return;
@@ -112,26 +113,9 @@ ${to.length ? `<div class="ef"><label for="bd-to">${i18n.t("Move them to")}</lab
         names.start(k, !!b.courses);
         names.draw($("bd-names"));
       }
-      if (!box.open) {
-        box.showModal();
-        if (onPhone()) motion.rise(box);
-        else motion.dialogIn(box);
-      }
+      if (!box.open) win.open();
       if (!k) $("bd-name").focus();
     }
-    async function shut() {
-      if (box.inert) return; // already on its way out
-      box.inert = true;
-      box.classList.add("leaving");
-      await (onPhone() ? motion.sink(box) : motion.dialogOut(box));
-      box.inert = false;
-      box.classList.remove("leaving");
-      box.close();
-    }
-    box.addEventListener("cancel", (e) => {
-      e.preventDefault();
-      shut();
-    });
     const notSaved = () => { $("bd-form").textContent = i18n.t("That didn't save. Try again."); };
     const checked = (id, or) => ($(id) ? $(id).checked : or);
 
@@ -181,7 +165,6 @@ ${to.length ? `<div class="ef"><label for="bd-to">${i18n.t("Move them to")}</lab
       if ($("bd-name")) submit();
     });
     box.addEventListener("click", (e) => {
-      if (e.target === box) return shut(); // beside the window
       const ic = e.target.closest("[data-ic]"), b = e.target.closest("[data-bd]");
       if (ic) for (const x of box.querySelectorAll("[data-ic]")) x.setAttribute("aria-pressed", x === ic);
       if (!b) return;
@@ -213,9 +196,22 @@ ${to.length ? `<div class="ef"><label for="bd-to">${i18n.t("Move them to")}</lab
       if (b) openBox(b.dataset.board);
     });
 
+    // Turns a board into a group board: its name, icon and names go along, and how it shows here stays the person's own.
+    // start({ name, ... }) makes it and gives its key. Tasks that can't go keep the old board.
+    async function toGroup(k, start, stays) {
+      const next = structuredClone(set);
+      leave(next, k); // it takes the names it shared along
+      const { name, icon: ic, tags, cats, made, courses, ...own } = next[k], b = get(k);
+      const to = await start({ name: b.name, icon: b.icon, ...(tags ? { tags } : {}), ...(cats ? { cats } : {}) });
+      if (!stays) next[k] = undefined;
+      next[to] = own;
+      await changed(next);
+      return to;
+    }
+
     // ---- The list in Settings ----
     const lineOf = (b) =>
-      [b.view ? i18n.t("Collects from your boards") : b.courses ? i18n.t("Courses board, with exams") : i18n.t("Tasks"), b.hidden && (b.view || !isOn("boardpage")) ? i18n.t("not in the bar") : "", b.away ? i18n.t("not in Today and Week") : ""].filter(Boolean).join(", ");
+      [b.view ? i18n.t("Collects from your boards") : b.group ? i18n.t("Group board") : b.courses ? i18n.t("Courses board, with exams") : i18n.t("Tasks"), b.hidden && (b.view || !isOn("boardpage")) ? i18n.t("not in the bar") : "", b.away ? i18n.t("not in Today and Week") : ""].filter(Boolean).join(", ");
     const rows = () =>
       [...views(), ...usable()].map((b) => `<div class="brow"><span class="bico">${icon(b.icon)}</span><div><b dir="auto">${esc(b.name)}</b><small>${lineOf(b)}</small></div><button type="button" class="act" data-board="${esc(b.key)}" aria-label="${esc(i18n.t("Settings of {b}", { b: b.name }))}">${i18n.t("Settings")}</button></div>`).join("") +
       `<button type="button" class="act go" data-board="">+ ${i18n.t("Add board")}</button>`;
@@ -226,7 +222,7 @@ ${to.length ? `<div class="ef"><label for="bd-to">${i18n.t("Move them to")}</lab
     const page = (count) =>
       `<div class="btiles">${usable().map((b) => tile(b, count(b.key))).join("")}<button type="button" class="btile new" data-board=""><span class="bico">${icon("plus")}</span><b>${i18n.t("Add board")}</b></button></div>`;
 
-    return { raw: () => set, read: setBoards, get, list: usable, views, isOpen, stored, keyOf, home, rows, page };
+    return { raw: () => set, read: setBoards, get, list: usable, views, isOpen, stored, keyOf, home, rows, page, toGroup };
   }
 
   createBoards.ICONS = ICONS;
