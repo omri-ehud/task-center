@@ -10,18 +10,18 @@
     <link rel="manifest" href="manifest.json" />
     <link rel="icon" href="icon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="assets/icon-180.png" />
-    <script src="src/keel/errlog.js?v=0.17.1" data-key="task-center.log" data-keep="50" data-console></script>
-    <link rel="stylesheet" href="src/styles.css?v=0.17.1" />
-    <script src="src/keel/platform.js?v=0.17.1"></script>
-    <script src="src/keel/i18n.js?v=0.17.1"></script>
-    <script src="src/start.js?v=0.17.1"></script>
+    <script src="src/keel/errlog.js?v=0.18.0" data-key="task-center.log" data-keep="50" data-console></script>
+    <link rel="stylesheet" href="src/styles.css?v=0.18.0" />
+    <script src="src/keel/platform.js?v=0.18.0"></script>
+    <script src="src/keel/i18n.js?v=0.18.0"></script>
+    <script src="src/start.js?v=0.18.0"></script>
     <!-- Runs last, after the scripts at the end of the body. Nothing is painted until it has drawn the page. -->
-    <script src="src/app.js?v=0.17.1" defer blocking="render"></script>
+    <script src="src/app.js?v=0.18.0" defer blocking="render"></script>
   </head>
   <body>
     <header id="hdr">
       <div class="wrap">
-        <button type="button" class="tbtn" id="boardSet" hidden data-t>Board</button><a class="tbtn" href="#tracker" id="openTracker" data-t>Tracker data</a><a class="tbtn" href="#settings" id="setOpen" data-t>Settings</a>
+        <button type="button" class="tbtn" id="boardSet" hidden data-t>Board</button><button type="button" class="tbtn" id="askTop" hidden data-t>Ask Claude</button><a class="tbtn" href="#tracker" id="openTracker" data-t>Tracker data</a><a class="tbtn" href="#settings" id="setOpen" data-t>Settings</a>
         <h1 id="headline">Task Center</h1>
         <p id="sub"></p>
         <div class="stats" id="stats"></div>
@@ -70,8 +70,22 @@
       <p class="hint" id="quickWhen" aria-live="polite"></p>
       <div class="chips" id="quickTpls"></div>
     </div>
+    <div class="wrap" id="askWrap" hidden>
+      <form id="askBar">
+        <input type="text" id="askText" dir="auto" autocomplete="off" placeholder="Ask Claude about your tasks" aria-label="Ask Claude about your tasks" data-t-attr="placeholder,aria-label" />
+        <button class="act go" type="submit" data-t>Ask</button>
+      </form>
+      <div class="chips" id="askChips"></div>
+    </div>
+    <div class="wrap" id="linkOff" role="status" hidden>
+      <div class="linkoff">
+        <p data-t>A link tried to fill in a new task. Links that add tasks are off, so nothing was filled in.</p>
+        <div class="eq"><a class="act go" href="#settings/features" id="linkSet" data-t>Open Settings</a><button type="button" class="act" id="linkClose" data-t>Close</button></div>
+      </div>
+    </div>
     <main class="wrap" id="list"></main>
     <dialog id="boardBox"></dialog>
+    <dialog id="askBox"></dialog>
     <div id="tracker" hidden>
       <div class="thead">
         <div class="wrap">
@@ -426,6 +440,7 @@
                   <li data-t>Your tasks are kept on this device. The app has no ads and no tracking.</li>
                   <li data-t>With sync on, they're also in your own private GitHub repo. Tasks you remove stay in its history.</li>
                   <li data-t>Your token is kept on this device and sent only to GitHub. The code for adding another device holds it too, so don't share that code.</li>
+                  <li data-t>Ask Claude is off until you switch it on. It opens Claude with the text you see, and nothing goes before you press Open Claude.</li>
                   <li data-t>GitHub hosts this app, so it sees visits, as any website's host does.</li>
                   <li data-t>Other pages on omri-ehud.github.io could read what's stored here. They all belong to the person who runs this app.</li>
                 </ul>
@@ -568,31 +583,33 @@
       <button class="update-btn" id="updateBtn" type="button"></button>
       <button class="update-close" id="updateClose" type="button" aria-label="Not now" title="Not now" data-t-attr="aria-label,title">×</button>
     </div>
-    <script src="src/keel/releases.js?v=0.17.1"></script>
-    <script src="src/keel/update.js?v=0.17.1"></script>
-    <script src="src/keel/motion.js?v=0.17.1"></script>
-    <script src="src/keel/github.js?v=0.17.1"></script>
-    <script src="src/keel/syncguard.js?v=0.17.1"></script>
-    <script src="src/keel/qr.js?v=0.17.1"></script>
-    <script src="src/dom.js?v=0.17.1"></script>
-    <script src="src/merge.js?v=0.17.1"></script>
-    <script src="src/store.js?v=0.17.1"></script>
-    <script src="src/sync.js?v=0.17.1"></script>
-    <script src="src/repeat.js?v=0.17.1"></script>
-    <script src="src/week.js?v=0.17.1"></script>
-    <script src="src/quickadd.js?v=0.17.1"></script>
-    <script src="src/templates.js?v=0.17.1"></script>
-    <script src="src/tags.js?v=0.17.1"></script>
-    <script src="src/boards.js?v=0.17.1"></script>
-    <script src="src/tasks.js?v=0.17.1"></script>
-    <script src="src/scan.js?v=0.17.1"></script>
-    <script src="src/settings.js?v=0.17.1"></script>
-    <script src="src/setmenu.js?v=0.17.1"></script>
-    <script src="src/welcome.js?v=0.17.1"></script>
-    <script src="src/guide.js?v=0.17.1"></script>
-    <script src="src/hints.js?v=0.17.1"></script>
-    <script src="src/history.js?v=0.17.1"></script>
-    <script src="src/activity.js?v=0.17.1"></script>
-    <script src="src/report.js?v=0.17.1"></script>
+    <script src="src/keel/releases.js?v=0.18.0"></script>
+    <script src="src/keel/update.js?v=0.18.0"></script>
+    <script src="src/keel/motion.js?v=0.18.0"></script>
+    <script src="src/keel/github.js?v=0.18.0"></script>
+    <script src="src/keel/syncguard.js?v=0.18.0"></script>
+    <script src="src/keel/qr.js?v=0.18.0"></script>
+    <script src="src/dom.js?v=0.18.0"></script>
+    <script src="src/merge.js?v=0.18.0"></script>
+    <script src="src/store.js?v=0.18.0"></script>
+    <script src="src/sync.js?v=0.18.0"></script>
+    <script src="src/repeat.js?v=0.18.0"></script>
+    <script src="src/week.js?v=0.18.0"></script>
+    <script src="src/quickadd.js?v=0.18.0"></script>
+    <script src="src/addlink.js?v=0.18.0"></script>
+    <script src="src/askclaude.js?v=0.18.0"></script>
+    <script src="src/templates.js?v=0.18.0"></script>
+    <script src="src/tags.js?v=0.18.0"></script>
+    <script src="src/boards.js?v=0.18.0"></script>
+    <script src="src/tasks.js?v=0.18.0"></script>
+    <script src="src/scan.js?v=0.18.0"></script>
+    <script src="src/settings.js?v=0.18.0"></script>
+    <script src="src/setmenu.js?v=0.18.0"></script>
+    <script src="src/welcome.js?v=0.18.0"></script>
+    <script src="src/guide.js?v=0.18.0"></script>
+    <script src="src/hints.js?v=0.18.0"></script>
+    <script src="src/history.js?v=0.18.0"></script>
+    <script src="src/activity.js?v=0.18.0"></script>
+    <script src="src/report.js?v=0.18.0"></script>
   </body>
 </html>
