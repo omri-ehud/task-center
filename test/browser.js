@@ -14,12 +14,18 @@
 // which the app doesn't: `npm i --prefix <a folder outside the repo>
 // playwright jsqr pngjs`, then NODE_PATH=<that folder>/node_modules.
 // PICTURES=<folder> saves a picture after each step.
+//
+// BROWSER=webkit uses the engine iPhones have. BROWSER=android uses Chrome on
+// the Android phone or emulator that adb sees, after wiping that Chrome's
+// data, so never point it at a phone in use. The other devices in the story
+// stay in Chromium here.
 const assert = require("assert");
+const { execFileSync } = require("child_process");
 const fs = require("fs");
 const http = require("http");
 const os = require("os");
 const path = require("path");
-const { chromium } = require("playwright");
+const { chromium, webkit, _android } = require("playwright");
 const jsQR = require("jsqr");
 const { PNG } = require("pngjs");
 const { hub } = require("./fixtures/fake-github.js");
@@ -28,6 +34,8 @@ const ROOT = path.join(__dirname, "..");
 const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml", ".png": "image/png", ".woff2": "font/woff2", ".json": "application/json", ".webmanifest": "application/json" };
 // As long as a real one: a short stand-in once hid a setup link too long for its QR code.
 const TOKEN = "github_" + "pat_" + "A1b2C3d4E5".repeat(8) + "xy";
+const BROWSER = process.env.BROWSER || "chromium";
+const adb = (...args) => execFileSync("adb", args, { encoding: "utf8" });
 const NOW = new Date("2026-12-29T07:10:00Z");
 const SAMPLE = fs.readFileSync(path.join(__dirname, "fixtures", "sample-tasks.js"), "utf8");
 
@@ -68,12 +76,13 @@ function filmOf(pictures) {
   return Buffer.concat(out);
 }
 
-async function tour(browser, base, { name, viewport, lang, scheme, touch }) {
+async function tour(browser, base, { name, viewport, lang, scheme, touch, android }) {
   const github = hub(), seen = new Set(), used = new Set(), problems = [];
   let step = "";
 
   async function device(size, seed, on = browser) {
-    const context = await on.newContext({ viewport: size, colorScheme: scheme, hasTouch: touch, timezoneId: "Asia/Jerusalem", locale: "en-GB", reducedMotion: "reduce", serviceWorkers: "block" });
+    const options = { viewport: size, colorScheme: scheme, hasTouch: touch, timezoneId: "Asia/Jerusalem", locale: "en-GB", reducedMotion: "reduce", serviceWorkers: "block" };
+    const context = size ? await on.newContext(options) : await android.launchBrowser(options);
     const headers = { "access-control-allow-origin": "*", "access-control-allow-headers": "*", "access-control-allow-methods": "*" };
     await context.route("https://api.github.com/**", async (route) => {
       const q = route.request();
@@ -84,7 +93,8 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch }) {
       } catch (e) { await route.abort(); }
     });
     const page = await context.newPage();
-    page.setDefaultTimeout(5000);
+    page.setDefaultTimeout(size ? 5000 : 20000);
+    if (touch) page.click = page.tap;
     await page.clock.install({ time: NOW });
     page.on("pageerror", (e) => problems.push(step + ": " + e.message));
     // The browser logs each refused or failed request; those are steps here.
@@ -112,7 +122,7 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch }) {
   const page = await device(viewport, SAMPLE);
   const data = (p = page) => p.evaluate(() => JSON.parse(localStorage.getItem("task-center.data") || "{}"));
   const until = async (what, ok) => {
-    for (let n = 0; n < 60; n++) { if (await ok()) return; await page.waitForTimeout(100); }
+    for (let n = 0; n < (android ? 200 : 60); n++) { if (await ok()) return; await page.waitForTimeout(100); }
     throw new Error("never happened: " + what);
   };
   const text = (sel, p = page) => p.locator(sel).first().textContent();
@@ -133,6 +143,19 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch }) {
   it("opens in its language, with today's tasks", async () => {
     assert.strictEqual(await page.evaluate(() => document.documentElement.dir), lang === "he" ? "rtl" : "ltr");
     await until("rows", async () => (await page.locator("#list .row").count()) > 3);
+  });
+  if (android) it("keeps the field being typed in above the on-screen keyboard", async () => {
+    await page.click("#addTask");
+    await until("the keyboard", () => /mInputShown=true/.test(adb("shell", "dumpsys", "input_method")));
+    await page.waitForTimeout(1000);
+    const seen = (sel) => page.evaluate((q) => {
+      const box = document.querySelector(q).getBoundingClientRect(), v = window.visualViewport;
+      return box.top >= v.offsetTop && box.bottom <= v.offsetTop + v.height + 1;
+    }, sel);
+    if (process.env.PICTURES) await android.screenshot({ path: path.join(process.env.PICTURES, name + "-keyboard.png") });
+    assert.ok(await seen("#ed-title"), "the title is behind the keyboard");
+    assert.ok(await seen(".edf [type=submit]"), "Add task is behind the keyboard");
+    await page.click("[data-ea=cancel]");
   });
   it("ticks a task, keeps it after a reload, and unticks it", async () => {
     await page.click("input[data-id=o1]");
@@ -449,10 +472,11 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch }) {
     const code = jsQR(new Uint8ClampedArray(png.data), png.width, png.height);
     assert.ok(code, "no QR code could be read off the screen");
     assert.strictEqual(code.data, await page.inputValue("#shareLink"));
-    await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+    // Only Chromium lets a test read the clipboard.
+    if (BROWSER === "chromium") await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
     await page.click("#shareCopy");
     await until("copied", () => text("#shareMsg"));
-    assert.strictEqual(await page.evaluate(() => navigator.clipboard.readText()), code.data);
+    if (BROWSER === "chromium") assert.strictEqual(await page.evaluate(() => navigator.clipboard.readText()), code.data);
     phone = await device({ width: 390, height: 844 }, "");
     await phone.goto(code.data);
     await until("the link read", async () => (await phone.inputValue("#ghToken")) === TOKEN);
@@ -587,11 +611,23 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch }) {
   });
   await new Promise((done) => server.listen(0, "127.0.0.1", done));
   const base = "http://127.0.0.1:" + server.address().port + "/";
-  const browser = await chromium.launch();
-  const bad = await Promise.all([
-    tour(browser, base, { name: "computer", viewport: { width: 1280, height: 860 }, lang: "", scheme: "dark" }),
-    tour(browser, base, { name: "phone", viewport: { width: 390, height: 844 }, lang: "he", scheme: "light", touch: true }),
-  ]);
+  const browser = await (BROWSER === "webkit" ? webkit : chromium).launch();
+  let bad;
+  if (BROWSER === "android") {
+    const [android] = await _android.devices();
+    adb("reverse", "tcp:" + server.address().port, "tcp:" + server.address().port);
+    bad = [];
+    for (const how of [{ name: "android", lang: "", scheme: "dark" }, { name: "android-hebrew", lang: "he", scheme: "light" }]) {
+      adb("shell", "pm", "clear", "com.android.chrome");
+      bad.push(await tour(browser, base, { ...how, viewport: null, touch: true, android }));
+    }
+    await android.close();
+  } else {
+    bad = await Promise.all([
+      tour(browser, base, { name: "computer", viewport: { width: 1280, height: 860 }, lang: "", scheme: "dark" }),
+      tour(browser, base, { name: "phone", viewport: { width: 390, height: 844 }, lang: "he", scheme: "light", touch: true }),
+    ]);
+  }
   await browser.close();
   server.close();
   if (bad.some(Boolean)) process.exitCode = 1;
