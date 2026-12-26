@@ -921,6 +921,58 @@ form.exam select {
     700 22px "Inter Tight",
     sans-serif;
 }
+.subbar {
+  height: 6px;
+  max-width: 320px;
+  margin-top: 8px;
+  border-radius: 3px;
+  background: var(--line);
+  overflow: hidden;
+}
+.subbar i {
+  display: block;
+  height: 100%;
+  background: var(--ok);
+}
+.subn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--brand);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+}
+.subn[aria-expanded="true"] .ic {
+  transform: scaleY(-1);
+}
+.subs label {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  min-height: 44px;
+}
+.row .subs input {
+  flex: none;
+  margin: 0;
+}
+.subs input:checked + span {
+  text-decoration: line-through;
+  color: var(--mut);
+}
+.esub .rmx {
+  min-height: 44px;
+}
+.esub {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 44px;
+  gap: 6px;
+  margin-bottom: 6px;
+}
 .xbar {
   height: 6px;
   border-radius: 3px;

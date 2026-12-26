@@ -36,9 +36,9 @@ const SAMPLE = fs.readFileSync(path.join(__dirname, "fixtures", "sample-tasks.js
 function watchControls() {
   const name = (el) => {
     if (el.closest("#update")) return null;
-    for (const k of ["ea", "s", "k", "restore", "q"]) if (el.dataset[k]) return k + "=" + el.dataset[k];
+    for (const k of ["ea", "s", "sf", "k", "restore", "q"]) if (el.dataset[k]) return k + "=" + el.dataset[k];
     for (const k of ["ask", "do", "cancel"]) if (el.dataset[k]) return k + "=" + el.dataset[k].split(":")[0];
-    for (const k of ["ed", "p", "id", "pe", "score", "tab", "unskip", "rmprep", "feature"]) if (el.dataset[k] !== undefined) return k;
+    for (const k of ["ed", "p", "id", "pe", "score", "tab", "unskip", "rmprep", "feature", "subs", "sub"]) if (el.dataset[k] !== undefined) return k;
     if (el.id) return "#" + el.id;
     if (el.closest(".tabpref")) return "tabpref " + el.type;
     if (el.closest(".edf") && el.type === "submit") return "save task";
@@ -225,6 +225,63 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch }) {
     await page.fill("#ed-date", "2026-12-29");
     await save();
     await until("no repeat", async () => !(await item("o1")).repeat);
+  });
+  it("splits a task into subtasks, ticks them, and starts them over when it repeats", async () => {
+    const subs = async (id) => { const i = await item(id); return Object.values((i.mine || i).subtasks || {}).sort((a, b) => a.n - b.n); };
+    const fold = (id) => page.click(`[data-subs=${id}]`);
+    const add = async (...titles) => {
+      await page.click("[data-ea=addsub]");
+      for (const t of titles) { await page.keyboard.type(t); await page.keyboard.press("Enter"); }
+    };
+    await page.click("[data-ed=o1]");
+    await add("Find the bill", "שיחה עם חברת החשמל בנוגע לחיוב הכפול מהחודש שעבר", "Keep the receipt");
+    await page.selectOption("#ed-repeat", "monthly");
+    await save();
+    await until("three subtasks", async () => (await subs("o1")).length === 3);
+    assert.strictEqual(await page.locator("[data-sub]").count(), 0);
+    await fold("o1");
+    await page.locator("[data-sub]").nth(1).click();
+    await until("one done", async () => (await subs("o1")).filter((s) => s.done).length === 1);
+    assert.ok(/1.*3/.test(await text("[data-subs=o1]")));
+    assert.strictEqual(await page.locator(".subbar i").evaluate((b) => b.style.width), "33%");
+    assert.ok(await page.locator("[data-sub]").nth(1).evaluate((c) => c.checked && c === document.activeElement));
+    await page.click("input[data-id=o1]");
+    await until("a fresh start", async () => (await subs("o1")).every((s) => !s.done));
+    await undo();
+    await until("the tick back", async () => (await subs("o1"))[1].done);
+    await page.fill("#find", "receipt");
+    assert.strictEqual(await page.locator("#list .row").count(), 1);
+    await page.fill("#find", "");
+    await page.click("[data-ed=o1]");
+    await page.locator("[data-sf=title]").first().fill("Find the paper bill");
+    await page.locator("[data-ea=rmsub]").nth(2).click();
+    await page.selectOption("#ed-repeat", "");
+    await save();
+    await until("two left", async () => (await subs("o1")).length === 2);
+    assert.deepStrictEqual((await subs("o1")).map((s) => [s.title === "Find the paper bill", !!s.done]), [[true, false], [false, true]]);
+    await fold("o1");
+    assert.strictEqual(await page.locator("[data-sub]").count(), 0);
+    // A Moodle task's go beside its other edits, and a new task's survive a look at the exam form.
+    await tab("university");
+    await page.click("[data-ed=a3]");
+    await add("Draw the graph");
+    await save();
+    await until("kept in mine", async () => (await item("a3")).mine.subtasks);
+    await page.click("[data-ed=a3]");
+    await page.click("[data-ea=rmsub]");
+    await save();
+    await until("all gone", async () => !(await item("a3")).mine);
+    await page.click("#addTask");
+    await add("First step");
+    await page.selectOption("#ed-type", "exam");
+    assert.strictEqual(await page.locator("[data-sf]").count(), 0);
+    await page.selectOption("#ed-type", "task");
+    assert.strictEqual(await page.inputValue("[data-sf=title]"), "First step");
+    await page.fill("#ed-title", "A task with a step");
+    await save();
+    await until("saved with it", async () => Object.values((await data()).items).some((i) => i.title === "A task with a step" && Object.values(i.subtasks)[0].title === "First step"));
+    await undo();
+    await tab("today");
   });
   it("keeps Moodle's own fields under an edit, and restores each", async () => {
     await tab("university");
@@ -449,7 +506,7 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch }) {
     assert.ok(!(await page.isVisible("#tracker")));
     await at("#settings");
     for (const k of ["idleon", "courses", "tracker"]) await flip(k);
-    for (const k of ["exams", "lectures", "repeat"]) { await flip(k); await flip(k); }
+    for (const k of ["exams", "lectures", "repeat", "subbar", "subtasks"]) { await flip(k); await flip(k); }
     await until("all back on", async () => Object.values((await data()).meta.prefs.features).every(Boolean));
     assert.deepStrictEqual((await data()).items, before);
   });

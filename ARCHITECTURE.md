@@ -86,6 +86,11 @@ sets `lastDone`, and keeps the day of the month in `repeatDay` when a
 short month cut it. Idleon's dailies and weeklies are the exception: they
 clear themselves by the clock, ticked or not.
 
+Subtasks are `subtasks` (`{ <id>: { title, n, done } }`): an object, so two
+devices' changes merge step by step. `n` is the order and `done` is when it
+was ticked, so a daily or weekly task's subtasks clear with its own tick.
+A Moodle task's are in its `mine`. Moving a repeating task on clears them.
+
 ## Trade-offs
 
 What the app gives up on purpose, said plainly. A change that adds one
