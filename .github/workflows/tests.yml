@@ -67,8 +67,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # The whole tour (phone, phone-english) joins once its taps are steady.
-        part: [release]
+        part: [phone, phone-english, release]
     env:
       NODE_PATH: ${{ github.workspace }}/../browser-tools/node_modules
       IMAGE: system-images;android-35;google_apis;x86_64
