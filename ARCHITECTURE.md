@@ -35,7 +35,7 @@ src/transfer.js      Export and Import in Settings: the tiles, each app's steps,
 src/settings.js      what the parts of Settings do: sync setup a page at a time, boards, looks
 src/features.js      the Features part of Settings: ready sets, a search, and the switches in groups
 src/setmenu.js       getting around Settings: its menu, its search and which part is open
-src/history.js       the Earlier versions page: what each sync changed, and putting it back
+src/history.js       the Earlier versions page, opened from Sync: what each sync changed, and putting it back
 src/activity.js      what the app did in the last three days, for that report; never a task's words
 src/report.js        the Reporting and Debugging page: this device's errors in a box to copy or post
 src/welcome.js       the welcome page and the Get started card, for a device with no tasks yet

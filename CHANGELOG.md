@@ -4,6 +4,11 @@ Every release of Task Center, newest first, in words a person using it would
 use. Written only by `node tools/release.js x.y.z`, from the notes in
 `changes/`.
 
+## [0.27.0] - 2026-12-26
+
+### Changed
+- Earlier versions moved into Sync, in Settings, under "Recovery". "Sync between devices" is now just "Sync".
+
 ## [0.26.0] - 2026-12-26
 
 ### Added

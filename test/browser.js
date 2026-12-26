@@ -1501,7 +1501,7 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
     assert.strictEqual(await open("look"), wide);
     // Every part opens from the menu, alone.
     const parts = await page.locator("#setMenu a").evaluateAll((all) => all.map((a) => a.dataset.to));
-    assert.deepStrictEqual([parts.length, ...parts.slice(-2)], [10, "about", "help"]);
+    assert.deepStrictEqual([parts.length, ...parts.slice(-2)], [9, "about", "help"]);
     for (const id of parts) {
       await page.click(`#setMenu [data-to=${id}]`);
       await until(id, () => open(id));
@@ -1856,7 +1856,7 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
     await page.fill("#ed-note", "Chapter 4");
     await save();
     await sent("the note sent", () => github.tasks("items")[id].note === "Chapter 4");
-    await at("#settings");
+    await at("#settings/sync");
     await page.click("a[href='#history']");
     const rows = page.locator("#hisList .li"), undoOf = (kind) => page.locator(`#hisList [data-undo=${kind}]`).first();
     await until("the changes", async () => (await rows.count()) > 3);
@@ -1873,7 +1873,7 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
     await undoOf("edited").click();
     assert.ok(await text("#toastT"));
     assert.ok(!(await item(id)), "undoing an edit brought a removed task back");
-    await at("#settings");
+    await at("#settings/sync");
     await page.click("a[href='#history']");
     await until("the removal listed", () => page.locator("#hisList [data-undo=removed]").count());
     await undoOf("removed").click();
@@ -1926,7 +1926,7 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
     await at("#settings/sync");
     await page.click("#ghNow");
     await until("sent", () => Object.values(github.tasks("items")).some((i) => i.title === "Tomorrow's task"));
-    await at("#settings");
+    await at("#settings/sync");
     await page.click("a[href='#history']");
     const go = page.locator("#hisList [data-before='2026-12-30']");
     await go.click();
@@ -1941,7 +1941,7 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
     const id = Object.keys(github.tasks("items"))[0], items = github.tasks("items");
     for (let n = 0; n < 24; n++) github.push("tasks/items.json", JSON.stringify({ ...items, [id]: { ...items[id], note: "note " + n } }));
     github.push("tasks/items.json", JSON.stringify(items));
-    await at("#settings");
+    await at("#settings/sync");
     await page.click("a[href='#history']");
     const rows = page.locator("#hisList .li");
     await until("the first page", () => page.isVisible("#hisMore"));
