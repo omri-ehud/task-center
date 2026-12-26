@@ -1462,6 +1462,7 @@ button.tbtn {
 }
 .tabpref {
   display: grid;
+  min-height: 44px;
   grid-template-columns: 44px minmax(0, 1fr);
   align-items: center;
   padding: 4px 0;
