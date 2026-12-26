@@ -104,12 +104,23 @@
     };
     // Where Settings lists each one: a part right after what it needs.
     const GROUPS = [
-      [i18n.t("Adding a task"), ["tpltiles", "tpltype", "tplbar", "tagtype"]],
-      [i18n.t("Your tasks"), ["repeat", "subtasks", "subbar", "pencil"]],
+      [i18n.t("Adding a task"), ["tpltiles", "tpltype", "tagtype", "tplbar", "askbar"]],
+      [i18n.t("Your tasks"), ["repeat", "subtasks", "subbar", "pencil", "asktask"]],
       [i18n.t("Boards"), ["boardpage", "idleon"]],
       [i18n.t("Studies"), ["courses", "exams", "lectures", "tracker"]],
-      [i18n.t("Claude"), ["asktop", "asktask", "askbar", "addlink"]],
+      [i18n.t("Claude"), ["asktop", "addlink"]],
     ];
+    // Features drawn together. `one`: they do the same job in the same place, so one is picked, with "" for none of
+    // them. Otherwise they only sit in the same place, and any of them can be on.
+    const BOXES = [
+      { one: true, name: i18n.t("Templates in the add form"), options: [["tpltiles", i18n.t("Tiles"), i18n.t("Always there, above the title.")], ["tpltype", i18n.t("As you type"), i18n.t("A list under the title.")], ["", i18n.t("Off"), i18n.t("No templates in the form.")]] },
+      { one: true, name: i18n.t("Picking tags"), options: [["", i18n.t("Tap"), i18n.t("Every tag in a row.")], ["tagtype", i18n.t("Type"), i18n.t("A box that finds them.")]] },
+      { name: i18n.t("Boxes on Today"), note: i18n.t("Above your tasks."), options: [["tplbar", i18n.t("Quick add")], ["askbar", i18n.t("Ask Claude")]] },
+      { name: i18n.t("Buttons on each task"), note: i18n.t("Beside its title."), options: [["pencil", i18n.t("Pencil")], ["asktask", i18n.t("Ask Claude")]] },
+      { one: true, name: i18n.t("Boards in the bar"), options: [["", i18n.t("Each board"), i18n.t("A button for every board.")], ["boardpage", i18n.t("One page"), i18n.t("One Boards button for all of them.")]] },
+      { name: i18n.t("In your courses"), note: i18n.t("What a courses board has."), options: [["exams", i18n.t("Exams")], ["lectures", i18n.t("Lectures")]] },
+    ];
+    const LOOKS = ["tagtype", "boardpage", "tpltype"]; // how something shows, not a feature more: not counted, and no set changes them
     const OFF = ["tplbar", "tpltype", "tagtype", "boardpage", "pencil", "asktop", "asktask", "askbar", "addlink"]; // off until they're switched on
     const PARTS = { exams: "courses", lectures: "courses", subbar: "subtasks" }; // off whenever this one is
     let switches = {},
@@ -118,14 +129,19 @@
     const usesSkills = () => skillRan || stored.some((i) => ["moodle", "email"].includes(i.source));
     const usual = (k) => !OFF.includes(k) && (k !== "tracker" || usesSkills());
     const isSet = (k) => (switches[k] == null ? usual(k) : switches[k]);
-    const isOn = (k) => isSet(k) && (!PARTS[k] || isOn(PARTS[k]));
+    const isOn = (k) => isSet(k) && (!PARTS[k] || isOn(PARTS[k])) && !(k === "tpltype" && isSet("tpltiles"));
     // Idleon and the skills' page are listed once there's something for them, or they were switched on.
     const isListed = (k) => switches[k] === true || (k === "tracker" ? usesSkills() : k !== "idleon" || stored.some((i) => i.tab === "idleon"));
-    // set: its own switch, on: that and what it needs, usual: how it came.
+    // on: how it is now, set: its own switch, whatever it needs, usual: how it came. Templates count once, however they show.
     const features = () =>
       GROUPS.flatMap(([group, keys]) =>
-        keys.map((k) => ({ key: k, group, name: FEATURES[k], note: NOTES[k], part: PARTS[k], set: isSet(k), on: isOn(k), usual: usual(k), listed: isListed(k), locked: !!PARTS[k] && !isOn(PARTS[k]) })),
+        keys.map((k) => ({ key: k, group, name: FEATURES[k], note: NOTES[k], part: PARTS[k], set: isSet(k) || (k === "tpltiles" && isSet("tpltype")), on: isOn(k), look: LOOKS.includes(k), usual: usual(k), listed: isListed(k), locked: !!PARTS[k] && !isOn(PARTS[k]) })),
       );
+    // How many of the features listed are on.
+    const onCount = (list) => {
+      const its = list.filter((f) => f.listed && !f.look);
+      return { a: its.filter((f) => f.set && !f.locked).length, b: its.length };
+    };
     const typeOn = (t) =>
       t === "exam" || t === "prep"
         ? isOn("exams")
@@ -2409,6 +2425,6 @@ ${k === "weekly" ? edF("scope", i18n.t("Apply changes to"), edS("scope", "week",
       };
     }
     // Today, Week and the boards, for the history page: `view` marks the first two, which hold no tasks of their own.
-    return { toast, usesSkills, shareBoard, boardName: (k) => boards.get(k).name, tabs: () => [...boards.views(), ...boards.list()], boardRows: boards.rows, features, about, putBack, forFiles, fromFiles, repeats: REPEATS, home: boards.home, facts, skills, show: showTab, onDraw: (f) => { afterDraw = f; }, locale: LOC };
+    return { toast, usesSkills, shareBoard, boardName: (k) => boards.get(k).name, tabs: () => [...boards.views(), ...boards.list()], boardRows: boards.rows, features, boxes: BOXES, onCount, about, putBack, forFiles, fromFiles, repeats: REPEATS, home: boards.home, facts, skills, show: showTab, onDraw: (f) => { afterDraw = f; }, locale: LOC };
   }
 })();

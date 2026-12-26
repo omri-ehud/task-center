@@ -63,7 +63,7 @@
         text: (x) => t("You have {n} boards. One page of tiles keeps this bar short.", x),
         start: () => visit("#settings/features"),
         steps: () => [
-          { at: () => document.querySelector("[data-feature=boardpage]").closest("label"), done: () => tasks.facts().onePage, text: () => t("Switch on “One page for all boards”. You can switch it off here any time."), after: () => { visit(""); tasks.show("boards"); } },
+          { at: () => document.querySelector("[data-feature=boardpage]").closest("label"), done: () => tasks.facts().onePage, text: () => t("Press “One page”. You can change it back here any time."), after: () => { visit(""); tasks.show("boards"); } },
           { at: () => $("tabs"), text: () => t("All your boards are under Boards now.") },
         ],
       },
@@ -92,7 +92,7 @@
         text: () => t("That's a lot of tags. You can type to find one instead."),
         start: () => visit("#settings/features"),
         steps: (x) => [
-          { at: () => document.querySelector("[data-feature=tagtype]").closest("label"), done: () => tasks.facts().typesTags, text: () => t("Switch on “Type to find tags”. You can switch it off here any time."), after: () => { if (x.back) visit(""); } },
+          { at: () => document.querySelector("[data-feature=tagtype]").closest("label"), done: () => tasks.facts().typesTags, text: () => t("Press “Type”. You can change it back here any time."), after: () => { if (x.back) visit(""); } },
           ...(x.back ? [{ at: () => $("ed-tagbox"), text: () => t("Type a few letters here, and pick the tag.") }] : []),
         ],
       },

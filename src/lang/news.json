@@ -309,5 +309,13 @@
  "Without the Claude skills, the parts only they fill in stay hidden: Tracker data, the \"added by you\" labels, and the past exams and lectures of an exam that has none. Settings can still turn Tracker data on.": {
   "en": "Less clutter: parts that only the Claude skills fill in stay hidden without them.",
   "he": "פחות עומס: חלקים שרק הסקילים של Claude ממלאים מוסתרים בלעדיהם."
+ },
+ "In Settings, Features: choices that do the same job are one strip where you pick one, such as templates as tiles, as you type, or off. Ones that go together, such as the boxes on Today, are chips with tick boxes, where you can pick several.": {
+  "en": "In Features, a strip means pick one and chips with tick boxes mean pick several.",
+  "he": "בתכונות, פס מחובר אומר לבחור אחת, וכפתורים עם תיבות סימון אומרים שאפשר לבחור כמה."
+ },
+ "A board's window says so when its tasks would show only in a search, because it's out of the bar and out of Today and Week.": {
+  "en": "A board's window tells you when its tasks would show only in a search.",
+  "he": "החלון של לוח אומר מתי המשימות שלו יופיעו רק בחיפוש."
  }
 }

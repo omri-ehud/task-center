@@ -136,7 +136,7 @@ function watchControls() {
     if (el.closest("#update")) return null;
     for (const k of ["ea", "s", "sf", "k", "restore", "q", "wk", "wl", "setup", "bd", "sh", "way"]) if (el.dataset[k]) return k + "=" + el.dataset[k];
     for (const k of ["ask", "do", "cancel"]) if (el.dataset[k]) return k + "=" + el.dataset[k].split(":")[0];
-    for (const k of ["ed", "p", "id", "pe", "score", "tab", "sugyes", "sugno", "again", "rmprep", "undo", "before", "found", "feature", "subs", "sub", "day", "ic", "tpl", "tpled", "tplnew", "tplmode", "board", "tg", "tgnew", "tgadd", "hintgo", "th", "hintrm", "xt", "xr", "askt", "askq", "set", "who"]) if (el.dataset[k] !== undefined) return k;
+    for (const k of ["ed", "p", "id", "pe", "score", "tab", "sugyes", "sugno", "again", "rmprep", "undo", "before", "found", "feature", "subs", "sub", "day", "ic", "tpl", "tpled", "tplnew", "tplmode", "board", "tg", "tgnew", "tgadd", "hintgo", "th", "hintrm", "xt", "xr", "askt", "askq", "set", "who", "base"]) if (el.dataset[k] !== undefined) return k;
     if (el.id) return "#" + el.id;
     if (el.closest(".edf") && el.type === "submit") return "save task";
     if (el.closest("#boardBox") && el.type === "submit") return "save board";
@@ -811,7 +811,9 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
     assert.deepStrictEqual([await field("title"), await field("date"), await field("time")], ["Dentist", "2027-01-01", "10:30"]);
     await page.click("[data-ea=cancel]");
     await at("#settings/features");
-    for (const k of ["tpltiles", "tplbar", "tpltype"]) await page.click(`[data-feature=${k}]`);
+    await page.click("[data-base=tpltiles]");
+    await until("no templates", async () => { const f = (await data()).meta.prefs.features; return f.tpltiles === false && f.tpltype === false; });
+    for (const k of ["tpltype", "tplbar"]) await page.click(`[data-feature=${k}]`);
     await at("#");
     await page.click("#addTask");
     assert.strictEqual(await page.locator("#ed-tpls").count(), 0);
@@ -838,7 +840,7 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
     await page.click("[data-ea=cancel]");
     await until("the form gone", async () => !(await page.locator(".edf").count()));
     await at("#settings/features");
-    for (const k of ["tpltiles", "tplbar", "tpltype"]) await page.click(`[data-feature=${k}]`);
+    for (const k of ["tpltiles", "tplbar"]) await page.click(`[data-feature=${k}]`);
     await at("#");
     assert.ok(!(await page.isVisible("#quick")));
   });
@@ -1209,7 +1211,7 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
     await until("the board", () => page.isVisible("#boardSet"));
     await page.click(".toboards");
     await at("#settings/features");
-    await page.click("[data-feature=boardpage]");
+    await page.click("[data-base=boardpage]");
     await at("#settings/boards");
     await page.click("#boardList [data-board=other]");
     await page.fill("#bd-name", "Home");
@@ -1217,6 +1219,10 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
     await until("closed", async () => !(await page.isVisible("#boardBox")));
     await page.click("#boardList [data-board=idleon]");
     await page.click("#bd-show");
+    assert.ok(!(await page.isVisible("#bd-lost")));
+    await page.click("#bd-in");
+    assert.ok(await page.isVisible("#bd-lost"), "says that nothing shows its tasks");
+    await page.click("#bd-in");
     await page.click("#boardBox [type=submit]");
     await until("the bar", async () => !(await page.locator("#tabs [data-tab=idleon]").count()) && /Home/.test(await page.locator("#tabs").textContent()));
     await page.click("#boardList [data-board=idleon]");
@@ -1467,7 +1473,7 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
     assert.strictEqual(await page.locator("#list .row").count(), 1);
     await page.click("#types .chip[data-v=all]");
     await at("#settings/features");
-    await page.click("[data-feature=tagtype]");
+    await page.click("[data-base=tagtype]");
   });
   it("changes a board's tags and categories, and shares the names in sync or copied", async () => {
     await at("");
@@ -1684,7 +1690,7 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
     assert.deepStrictEqual((await data()).items, before);
   });
   it("picks a ready set of features, finds one, and goes back to the person's own", async () => {
-    const on = () => page.$$eval("#featurePrefs input:checked", (all) => all.map((x) => x.dataset.feature).sort().join());
+    const on = () => page.$$eval("#featurePrefs [data-feature]:checked", (all) => all.map((x) => x.dataset.feature).sort().join());
     const picked = () => page.$eval("#featSets [aria-pressed=true]", (b) => b.dataset.set);
     const kept = (await data()).items;
     await page.evaluate(() => localStorage.setItem("task-center.features-seen", JSON.stringify(["courses"])));
@@ -1702,11 +1708,20 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
     await until("what needs Courses gone", () => page.isHidden("[data-feature=exams]"));
     await note(page);
     await page.click("[data-set=all]");
-    await until("everything", async () => (await picked()) === "all" && !(await page.locator("#featurePrefs input:not(:checked)").count()));
+    await until("everything", async () => (await picked()) === "all" && !(await page.locator("#featurePrefs [type=checkbox]:not(:checked)").count()));
+    // How something looks is no set's business: picking one leaves it, and it changes no set.
+    await page.click("[data-feature=tpltype]");
+    await until("templates while typing", async () => (await page.isChecked("[data-feature=tpltype]")) && !(await page.isChecked("[data-feature=tpltiles]")) && (await picked()) === "all");
+    await page.click("[data-set=simple]");
+    await until("still while typing", async () => (await picked()) === "simple" && (await on()) === "repeat,subbar,subtasks,tpltype");
+    await page.click("[data-feature=tpltiles]");
+    await until("tiles again", async () => (await on()) === "repeat,subbar,subtasks,tpltiles");
+    await page.click("[data-set=all]");
+    await until("everything again", async () => (await picked()) === "all");
     await page.click("[data-set=simple]");
     await until("simple again", async () => (await picked()) === "simple");
     // A search shows what's out of the way too, and says what it needs.
-    await page.fill("#featFind", (await page.locator("label:has([data-feature=exams]) b").textContent()).slice(0, 5));
+    await page.fill("#featFind", await page.locator("label:has([data-feature=exams]) span").textContent());
     assert.ok((await page.isVisible("[data-feature=exams]")) && (await page.isDisabled("[data-feature=exams]")) && (await page.isHidden("[data-feature=repeat]")));
     await page.fill("#featFind", "zzz");
     assert.strictEqual(await page.locator("#featurePrefs .swl:visible").count(), 0);

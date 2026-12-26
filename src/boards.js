@@ -91,6 +91,7 @@ ${b.view ? "" : `<div class="ef"><span class="elb" id="bd-il">${i18n.t("Icon")}<
 ${b.view || b.group || b.key === "idleon" || !isOn("courses") ? "" : toggle("bd-courses", i18n.t("Courses board"), b.courses, i18n.t("Adds exams, lectures and course names"))}
 ${b.key === "today" || (!b.view && isOn("boardpage")) ? "" : toggle("bd-show", i18n.t("Show in the bar"), !b.hidden)}
 ${b.view ? "" : toggle("bd-in", i18n.t("Include in Today and Week"), !b.away)}
+<p class="hint" id="bd-lost" role="status"></p>
 ${b.view ? "" : `<details class="names"><summary>${i18n.t("Tags and categories")}</summary><div id="bd-names"></div></details>`}
 ${news || b.view ? "" : b.group || b.made ? `<button type="button" class="act" data-bd="close" data-sh="open" data-b="${esc(b.key)}">${b.group ? i18n.t("People on this board") : i18n.t("Share with someone")}</button>` : `<p class="hint">${i18n.t("To share tasks with someone, add a board for them.")}</p>`}
 <p class="eerr" id="bd-form" role="alert"></p>
@@ -113,11 +114,18 @@ ${to.length ? `<div class="ef"><label for="bd-to">${i18n.t("Move them to")}</lab
         names.start(k, !!b.courses);
         names.draw($("bd-names"));
       }
+      drawLost();
       if (!box.open) win.open();
       if (!k) $("bd-name").focus();
     }
     const notSaved = () => { $("bd-form").textContent = i18n.t("That didn't save. Try again."); };
     const checked = (id, or) => ($(id) ? $(id).checked : or);
+    // A board can be out of the bar, or out of Today and Week. With both, nothing shows its tasks.
+    function drawLost() {
+      if (!$("bd-lost")) return;
+      const lost = $("bd-show") && !$("bd-show").checked && !$("bd-in").checked;
+      $("bd-lost").textContent = lost ? i18n.t("With both off, its tasks show only when you search.") : "";
+    }
 
     async function submit() {
       const b = at ? get(at) : { key: "", icon: "star" }, name = $("bd-name").value.trim() || b.was || "";
@@ -181,6 +189,7 @@ ${to.length ? `<div class="ef"><label for="bd-to">${i18n.t("Move them to")}</lab
       }
     });
     box.addEventListener("change", (e) => {
+      drawLost();
       if (e.target.id === "bd-courses") {
         names.start(at, e.target.checked);
         names.draw($("bd-names"));
