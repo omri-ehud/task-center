@@ -760,4 +760,9 @@ Keel.i18n.strings("he", {
   "What the Claude skills found on Moodle, and what was skipped.": "מה שהסקילים של Claude מצאו ב־Moodle, ועל מה דילגת.",
   "Opens Claude with that task only.": "פותח את Claude רק עם המשימה הזאת.",
   "Ready questions for Claude above your tasks.": "שאלות מוכנות ל־Claude מעל המשימות.",
+  "Suggestion": "הצעה",
+  "Where": "איפה",
+  "Boards bar": "סרגל הלוחות",
+  "Add form": "טופס ההוספה",
+  "Exam page": "דף המבחן",
 });
