@@ -845,8 +845,9 @@ async function release(browser) {
 
 // A reload never shows a page that isn't finished: no white in the dark theme,
 // no missing tasks, no English before the Hebrew. It films the reload, with
-// each script held back long enough for a half-made page to be painted, and
-// every frame has to look like the page before the reload.
+// a script held back long enough for a half-made page to be painted. Every
+// frame has to look like the page before the reload, and to hold the same
+// tasks and words: on a dark page, missing tasks are too few pixels to see.
 async function reload(browser, base) {
   let bad = 0;
   for (const c of [
@@ -872,9 +873,21 @@ async function reload(browser, base) {
         (0, Function)(code)();
         localStorage.setItem("task-center.data", JSON.stringify(window.TaskSample));
       }, [SAMPLE, c.theme, c.lang]);
+      // What each frame is about to show. The browser runs this only for frames it paints.
+      await page.addInitScript(() => {
+        const text = (id) => (document.getElementById(id) || {}).textContent;
+        window.painted = [];
+        requestAnimationFrame(function look() {
+          const { theme } = document.documentElement.dataset;
+          window.painted.push(JSON.stringify([theme, document.dir, text("headline"), text("tabs"), document.querySelectorAll("#list .row").length]));
+          requestAnimationFrame(look);
+        });
+      });
       await page.goto(base);
       await page.waitForSelector("#list .row");
       await page.evaluate(() => document.fonts.ready);
+      const shown = () => page.evaluate(() => [...new Set(window.painted)]);
+      const full = (await shown()).pop();
       const film = [], cdp = await context.newCDPSession(page);
       cdp.on("Page.screencastFrame", (f) => {
         film.push({ at: f.metadata.timestamp * 1000, png: f.data });
@@ -891,19 +904,20 @@ async function reload(browser, base) {
       await cdp.send("Page.stopScreencast");
       const after = film.filter((f) => f.at > start);
       assert.ok(held && after.length, "nothing was held back or filmed");
+      assert.deepStrictEqual(await shown(), [full], "a frame showed an unfinished page");
       after.forEach((f, n) => {
         if (process.env.PICTURES) fs.writeFileSync(path.join(process.env.PICTURES, `reload-${c.scheme}${c.theme || ""}${c.lang || ""}-${n}.png`), Buffer.from(f.png, "base64"));
         const now = PNG.sync.read(Buffer.from(f.png, "base64"));
         let off = 0;
         for (let i = 0; i < now.data.length; i += 4) if (Math.abs(now.data[i] - before.data[i]) > 40) off++;
-        // A font arriving a moment later moves a few letters; a missing list or theme is far more.
+        // A font arriving a moment later (nothing is cached here) changes about 2%; a missing list or theme, 14% or more.
         const share = off / (now.data.length / 4);
-        assert.ok(share < 0.02, `${Math.round(f.at - start)} ms after the reload, ${(share * 100).toFixed(1)}% of the page looked different`);
+        assert.ok(share < 0.05, `${Math.round(f.at - start)} ms after the reload, ${(share * 100).toFixed(1)}% of the page looked different`);
       });
       console.log("  ok - reload: " + c.what);
     } catch (e) {
       bad++;
-      console.log("  FAIL - reload: " + c.what + "\n    " + String(e.message).split("\n")[0]);
+      console.log("  FAIL - reload: " + c.what + "\n    " + String(e.message).split("\n").slice(0, 6).join("\n    "));
     }
     await context.close();
   }
