@@ -1,4 +1,8 @@
 {
+ "In the Settings window, a page inside a part, such as the Changelog, Credits or Your privacy, has an arrow at the top that goes back to where you opened it. The browser's Back does the same.": {
+  "en": "Back arrow: pages in Settings, like Changelog and Credits, take you back to where you opened them.",
+  "he": "חץ חזרה: מדפים בהגדרות, כמו יומן השינויים והקרדיטים, חוזרים למקום שממנו נפתחו."
+ },
  "A checkbox among a board's filters hides grayed out tasks: done, submitted, or not open yet. It shows when the board has at least one, and each board remembers its own choice.": {
   "en": "Hide a board's grayed out tasks with a checkbox among its filters.",
   "he": "אפשר להסתיר את המשימות האפורות בלוח עם תיבת סימון ליד המסננים."
