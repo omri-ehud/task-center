@@ -4,6 +4,11 @@ Every release of Task Center, newest first, in words a person using it would
 use. Written only by `node tools/release.js x.y.z`, from the notes in
 `changes/`.
 
+## [0.32.0] - 2026-12-26
+
+### Added
+- A checkbox among a board's filters hides grayed out tasks: done, submitted, or not open yet. It shows when the board has at least one, and each board remembers its own choice.
+
 ## [0.31.0] - 2026-12-26
 
 ### Added
