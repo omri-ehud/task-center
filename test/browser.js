@@ -55,6 +55,7 @@ const keyboardShown = () => /mInputShown=true/.test(adb("shell", "dumpsys", "inp
 // on the screen, and fails if anything else got the touch.
 async function finger(thing) {
   const page = thing.page(), end = Date.now() + 15000;
+  let missed = "";
   await thing.waitFor({ state: "visible" });
   for (;;) {
     const at = await thing.evaluate(async (el) => {
@@ -62,23 +63,26 @@ async function finger(thing) {
       const place = () => { const b = el.getBoundingClientRect(); return { x: b.x + b.width / 2, y: b.y + b.height / 2 }; };
       const inside = (p) => p.y > view.offsetTop && p.y < view.offsetTop + view.height && p.x > view.offsetLeft && p.x < view.offsetLeft + view.width;
       if (!inside(place())) el.scrollIntoView({ block: "center", inline: "center", behavior: "instant" });
-      const before = place();
-      await frame(); await frame();
+      const before = place(), up = view.offsetTop;
+      await frame(); await frame(); await frame();
       const p = place(), mine = (x) => !!x && (el.contains(x) || (x.closest("label") || {}).control === el);
       const top = document.elementFromPoint(p.x, p.y);
-      if (el.disabled || !inside(p) || p.x !== before.x || p.y !== before.y || !mine(top)) return { wait: el.disabled ? "it's off" : !inside(p) ? "it's off the screen" : mine(top) ? "it's moving" : "covered by " + (top ? top.outerHTML.slice(0, 90) : "nothing") };
+      if (el.disabled || !inside(p) || p.x !== before.x || p.y !== before.y || view.offsetTop !== up || !mine(top)) return { wait: el.disabled ? "it's off" : !inside(p) ? "it's off the screen" : mine(top) ? "it's moving" : "covered by " + (top ? top.outerHTML.slice(0, 90) : "nothing") };
       window.touched = null;
-      window.addEventListener("pointerdown", (e) => { window.touched = mine(e.target) ? "it" : e.target.outerHTML.slice(0, 90); }, { capture: true, once: true });
+      window.addEventListener("pointerdown", (e) => { window.touched = mine(e.target) ? "it" : { x: e.clientX, y: e.clientY, top: view.offsetTop, control: !!e.target.closest("a, button, input, select, textarea, label, summary"), what: e.target.outerHTML.slice(0, 90) }; }, { capture: true, once: true });
       return { x: p.x - view.offsetLeft, y: p.y - view.offsetTop, screen: [view.offsetTop, view.height, view.scale, window.innerHeight, window.scrollY] };
     });
     if (!at.wait) {
       await page.touchscreen.tap(at.x, at.y);
       // Gone with its page: the tap opened another one.
-      const got = await page.evaluate(() => window.touched).catch(() => "it");
+      const got = await page.waitForFunction(() => window.touched !== null, null, { timeout: 2000 }).then(() => page.evaluate(() => window.touched)).catch((e) => (/Timeout/.test(e.message) ? "nothing" : "it"));
       if (got === "it" || got === undefined) return;
-      throw new Error("a tap on " + thing + " at " + JSON.stringify(at) + " touched " + got);
+      missed = "a tap on " + thing + " at " + JSON.stringify(at) + " touched " + JSON.stringify(got);
+      console.log("    " + missed);
+      // The page moved under the finger. Nothing was pressed, so it taps again, as a person would.
+      if (got === "nothing" || got.control || Date.now() > end) throw new Error(missed);
     }
-    if (Date.now() > end) throw new Error("couldn't tap " + thing + ": " + at.wait);
+    if (Date.now() > end) throw new Error("couldn't tap " + thing + ": " + at.wait + " " + missed);
     await page.waitForTimeout(100);
   }
 }
