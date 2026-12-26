@@ -194,6 +194,17 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch }) {
     await undo();
     await until("back", async () => (await item("o1")) && !(await data()).skipped.o1);
   });
+  it("opens the add form from the icon's shortcut, at launch and when already open", async () => {
+    const { url } = JSON.parse(fs.readFileSync(path.join(ROOT, "manifest.json"), "utf8")).shortcuts[0];
+    for (const go of [() => page.goto(new URL("icon.svg", base).href).then(() => page.goto(new URL(url, base).href)), () => at("#settings").then(() => at("#add"))]) {
+      await go();
+      await page.waitForSelector("#ed-title");
+      assert.strictEqual(await page.evaluate(() => location.hash), "");
+      assert.ok(await page.locator("#ed-courses option").count());
+      await page.click("[data-ea=cancel]");
+      await until("the form gone", async () => !(await page.locator(".edf").count()));
+    }
+  });
   it("repeats a task: a tick moves it on, and undo brings it back", async () => {
     await page.click("[data-ed=o1]");
     await page.click("[data-q=x]");

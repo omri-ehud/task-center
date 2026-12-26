@@ -776,6 +776,11 @@
     }
     let curExam = null;
     function route() {
+      // The icon's "Add task" shortcut (manifest.json). It waits for the tasks, which the form's course list needs.
+      if (location.hash === "#add") {
+        history.replaceState(null, "", location.pathname + location.search);
+        setTimeout(() => $("addTask").click());
+      }
       const h = location.hash;
       const t = h === "#tracker" && isOn("tracker"),
         set = h === "#settings";
