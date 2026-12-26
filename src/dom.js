@@ -6,6 +6,13 @@
     $(id).textContent = text;
     $(id).classList.toggle("bad", !!bad);
   };
+  const el = (tag, cls, text) => {
+    const e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text != null) e.textContent = text;
+    return e;
+  };
+  const bdi = (s) => "\u2068" + s + "\u2069"; // a Hebrew title in an English line, or the other way round, keeps its place
   // Hands the person a file to keep.
   const download = (name, type, text) => {
     const a = document.createElement("a");
@@ -31,5 +38,5 @@
     html.style.scrollbarGutter = over && innerWidth > html.clientWidth ? "stable" : "";
     html.classList.toggle("held", over);
   }
-  window.TaskCenter.dom = { $, say, download, wide, setCover };
+  window.TaskCenter.dom = { $, say, el, bdi, download, wide, setCover };
 })();
