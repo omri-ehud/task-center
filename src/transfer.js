@@ -242,10 +242,10 @@
         for (const k of Object.keys(got.lost)) all.lost[k] = (all.lost[k] || 0) + got.lost[k];
       }
       if (!all.list.length) throw why;
-      const key = (x) => x.title.toLowerCase().replace(/\s+/g, " ") + "\n" + (x.due || "");
-      const mine = tasks.forFiles(), have = new Set(mine.map(key)), ids = new Set(mine.map((x) => x.id)), today = new Date().toLocaleDateString("en-CA"), seen = new Set();
+      const sameAs = (x) => x.title.toLowerCase().replace(/\s+/g, " ") + "\n" + (x.due || "");
+      const mine = tasks.forFiles(), have = new Set(mine.map(sameAs)), ids = new Set(mine.map((x) => x.id)), today = new Date().toLocaleDateString("en-CA"), seen = new Set();
       const rows = all.list.map((x) => {
-        const k = key(x), twice = seen.has(k);
+        const k = sameAs(x), twice = seen.has(k);
         seen.add(k);
         const why = have.has(k) || (x.id && ids.has(x.id)) ? t("Already on your list") : twice ? t("In the file twice") : x.done ? t("Already done") : all.from === "calendar" && x.due && x.due.slice(0, 10) < today && !x.repeat ? t("Has passed") : "";
         const bits = [x.due ? whenText(x.due) : t("No date"), x.repeat ? tasks.repeats[x.repeat] : "", x.category, x.subs ? tn(x.subs.length, "{n} subtask", "{n} subtasks") : ""];

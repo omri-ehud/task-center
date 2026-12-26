@@ -2,7 +2,7 @@
 // the head; keel's files (src/keel/) load before this,
 // then the app's own: merge.js, store.js, sync.js, tasks.js, settings.js, welcome.js.
 (function () {
-  const APP_VERSION = "0.19.0";
+  const APP_VERSION = "0.20.0";
   const K = window.Keel, TC = window.TaskCenter;
   const { $ } = TC.dom;
 
@@ -147,6 +147,8 @@
     TC.startReport({ i18n, store, sync, activity, version: APP_VERSION });
     TC.startSetMenu({ i18n, motion, store, sync, tasks, version: APP_VERSION });
     TC.startWelcome({ i18n, motion, store, sync, settings });
+    const builds = K.platform.bundled ? null : TC.startBuilds({ i18n, releases });
+    TC.startNews({ i18n, motion, store, builds, locale: tasks.locale, version: APP_VERSION });
     TC.startHints({ i18n, motion, store, sync, tasks });
     sync.now();
   });
