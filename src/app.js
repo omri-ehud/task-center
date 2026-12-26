@@ -54,6 +54,22 @@
     }).catch(() => { /* offline: ask again next launch */ });
   }
 
+  // Browsers may clear a site's storage when space runs short or the site
+  // goes unused, unless it asked them not to. Chrome and Safari decide by
+  // themselves; Firefox asks the person, so it waits for the first change
+  // made here. A refusal is asked again next launch, as browsers grant it to
+  // sites that get used.
+  function keepData(store) {
+    const s = navigator.storage;
+    if (!s || !s.persist || K.platform.bundled) return;
+    let asked = false;
+    store.onEdit(async () => {
+      if (asked) return;
+      asked = true;
+      try { if (!(await s.persisted())) await s.persist(); } catch (e) { K.errlog.note("storage", String(e)); }
+    });
+  }
+
   // Motion: keel's moves, for the add form's sheet and the toast.
   const motion = K.motion.create();
 
@@ -61,6 +77,7 @@
   i18n.ready.then(() => {
     i18n.apply();
     const store = TC.createStore({ key: "task-center.data" });
+    keepData(store);
     const sync = TC.createSync({ store });
     const tasks = TC.startTasks({ i18n, motion, store });
     TC.startSettings({ i18n, store, sync, theme, tasks, version: APP_VERSION });

@@ -10,7 +10,7 @@ index.html           the page: its Content-Security-Policy first, then the scrip
 manifest.json        the web app manifest
 icon.svg             the app icon
 sw.js                the web copy's service worker: offline, test builds (keel's sw-preview.js)
-src/app.js           starts everything; APP_VERSION, the theme, updates
+src/app.js           starts everything; APP_VERSION, the theme, updates, asking the browser to keep the data
 src/dom.js           two helpers every page uses
 src/merge.js         three-way merge of two devices' tasks
 src/store.js         the tasks on this device (localStorage)
@@ -65,7 +65,9 @@ here: fix them in keel, release it, then `node tools/keel-sync.js v<x.y.z>`.
 The store holds `{ items, ticks, meta, awaiting, skipped, past, exams }`,
 each `{ id: doc }`, in localStorage under `task-center.data`. Everything on
 screen is drawn from its snapshots, so the app works the same with no
-connection and no sync.
+connection and no sync. The first change made here asks the browser to
+keep that storage (`keepData` in app.js). The browser may say no, so sync
+or a saved copy is still the safe one.
 
 With sync on, each collection is `tasks/<collection>.json` in the person's
 own private repo, and `task-center.json` there holds the format number.

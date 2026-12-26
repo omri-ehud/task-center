@@ -91,6 +91,11 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch }) {
     page.on("console", (m) => { if (["error", "warning"].includes(m.type()) && !/Failed to load resource/.test(m.text())) problems.push(step + ": " + m.text()); });
     await page.exposeFunction("usedControl", (c) => { used.add(c); });
     await page.addInitScript(watchControls);
+    // Whether a browser keeps the data is its own choice, so a stand-in says no until it's asked.
+    await page.addInitScript(() => {
+      navigator.storage.persisted = async () => !!localStorage.getItem("kept");
+      navigator.storage.persist = async () => { localStorage.setItem("kept", 1 + Number(localStorage.getItem("kept"))); return true; };
+    });
     await page.addInitScript(([code, l]) => {
       if (localStorage.getItem("seeded")) return;
       localStorage.setItem("seeded", "1");
@@ -135,13 +140,17 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch }) {
     await until("rows", async () => (await page.locator("#list .row").count()) > 3);
   });
   it("ticks a task, keeps it after a reload, and unticks it", async () => {
+    const kept = () => page.evaluate(() => localStorage.getItem("kept"));
+    assert.strictEqual(await kept(), null, "it asked to keep the data before anything was changed");
     await page.click("input[data-id=o1]");
     await until("the tick", async () => (await data()).ticks.o1);
+    await until("the browser asked to keep the data", kept);
     await page.reload();
     await page.click("#list details summary");
     assert.ok(await page.isChecked("input[data-id=o1]"));
     await page.click("input[data-id=o1]");
     await until("no tick", async () => !(await data()).ticks.o1);
+    assert.strictEqual(await kept(), "1");
   });
   it("adds a task with every field, after saying what's wrong with it", async () => {
     await page.click("#addTask");
