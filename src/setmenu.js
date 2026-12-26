@@ -172,7 +172,7 @@
     root.addEventListener("pointerdown", (e) => { down = e.target; });
     root.addEventListener("click", (e) => { if (e.target === root && down === root && wide.matches) location.hash = ""; });
     document.addEventListener("keydown", (e) => {
-      if (e.key !== "Escape" || e.defaultPrevented || was === null || !wide.matches || root.inert || document.querySelector("dialog[open]")) return;
+      if (e.key !== "Escape" || e.defaultPrevented || was === null || !wide.matches || root.inert || document.querySelector("dialog[open]:not(.leaving)")) return;
       if (find.value) return clear();
       location.hash = "";
     });
