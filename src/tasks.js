@@ -56,14 +56,37 @@
     const TABS = { today: i18n.t("Today"), university: i18n.t("Courses"), idleon: i18n.t("Idleon"), other: i18n.t("Other tasks") }; // data key: label, in the order shown
     // The person's own choices, meta/prefs.tabs: { <key>: { hidden, name } }. Idleon stays out of the way until it's turned on or has tasks.
     let prefs = {};
+    // What can be switched off in Settings, meta/prefs.features: { <key>: false }. Off hides its tasks and screens and keeps the data.
+    const FEATURES = {
+      courses: i18n.t("Courses"),
+      exams: i18n.t("Exams and exam prep"),
+      lectures: i18n.t("Lectures & recitations"),
+      idleon: i18n.t("Idleon"),
+      tracker: i18n.t("Tracker data"),
+    };
+    const PARTS = { exams: "courses", lectures: "courses" }; // off whenever this one is
+    let switches = {};
+    const isOn = (k) => switches[k] !== false && (!PARTS[k] || isOn(PARTS[k]));
+    const features = () => Object.keys(FEATURES).map((k) => ({ key: k, name: FEATURES[k], on: isOn(k), locked: !!PARTS[k] && !isOn(PARTS[k]) }));
+    const tabFeature = { university: "courses", idleon: "idleon" };
+    const tabOn = (k) => !tabFeature[k] || isOn(tabFeature[k]);
+    const typeOn = (t) =>
+      t === "exam" || t === "prep"
+        ? isOn("exams")
+        : STUDY[t]
+          ? isOn("lectures")
+          : t === "idleon"
+            ? isOn("idleon")
+            : !["assignment", "quiz", "forum", "university"].includes(t) || isOn("courses");
+    const isShown = (i) => tabOn(tabOf(i)) && (!(isExam(i) || i.type === "prep" || isStudy(i)) || typeOn(i.type));
     const tabName = (k) => (prefs[k] && prefs[k].name) || TABS[k];
     const tabHidden = (k) => {
       const p = prefs[k] || {};
-      return k !== "today" && (p.hidden != null ? !!p.hidden : k === "idleon" && !items.some((i) => tabOf(i) === "idleon"));
+      return !tabOn(k) || k !== "today" && (p.hidden != null ? !!p.hidden : k === "idleon" && !items.some((i) => tabOf(i) === "idleon"));
     };
     const tabs = (all) =>
       Object.keys(TABS)
-        .filter((k) => all || !tabHidden(k))
+        .filter((k) => (all ? tabOn(k) : !tabHidden(k)))
         .map((k) => ({ key: k, name: tabName(k), was: TABS[k], hidden: tabHidden(k) }));
     const tabOf = (i) => (i.tab === "other" || i.tab === "idleon" ? i.tab : "university");
     const isMisc = (i) => tabOf(i) === "university" && i.category === "misc" && !STUDY[i.type]; // a lecture never shows under Misc
@@ -157,7 +180,8 @@
       x._raw = r;
       return x;
     }
-    let items = [];
+    let items = [],
+      stored = []; // every task, the switched-off ones too
     let ticked = {};
     const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
     const safeUrl = (u) => (/^https:\/\//.test(u || "") ? u : "#");
@@ -482,7 +506,7 @@
               [all.length, i18n.t("open")],
               [wk, i18n.t("due this week")],
               [ov, i18n.t("overdue"), ov > 0],
-              ...(tab === "university" ? [[toGo, i18n.t("to go over")]] : []),
+              ...(tab === "university" && isOn("lectures") ? [[toGo, i18n.t("to go over")]] : []),
             ]
               .map(stat)
               .join("");
@@ -735,7 +759,7 @@
     let curExam = null;
     function route() {
       const h = location.hash;
-      const t = h === "#tracker",
+      const t = h === "#tracker" && isOn("tracker"),
         set = h === "#settings";
       const m = h.match(/^#exam\/(.+)$/);
       curExam = m ? decodeURIComponent(m[1]) : null;
@@ -1057,12 +1081,13 @@
       return `<div class="esit" data-n="${n}"><select data-s="moed" aria-label="${i18n.t("Sitting")}">${m.map((x) => `<option value="${esc(x)}"${x === s.moed ? " selected" : ""}>מועד ${esc(x)}</option>`).join("")}</select><input data-s="room" dir="auto" aria-label="${i18n.t("Room")}" placeholder="${i18n.t("Room")}" value="${esc(s.room || "")}"><button type="button" class="rmx" data-ea="rmsit" aria-label="${i18n.t("Remove this sitting")}">×</button><input data-s="date" type="date" aria-label="${i18n.t("Date")}" value="${esc(String(s.date || "").slice(0, 10))}"><input data-s="time" type="time" aria-label="${i18n.t("Time")}" value="${esc(t)}"></div>`;
     };
     function edHtml(v, k, isNew) {
-      const types = { ...TLAB };
+      const types = Object.fromEntries(Object.entries(TLAB).filter(([t]) => t === v.type || typeOn(t)));
+      const places = Object.fromEntries(Object.entries(PLACES).filter(([p]) => p === v.place || tabOn(p === "other" || p === "idleon" ? p : "university")));
       if (k !== "moodle" && !types[v.type] && v.type) types[v.type] = v.type;
       const cs = [...new Set(items.map((i) => i.course).filter(Boolean))];
       return `<div class="eg">${edF("title", k === "exam" ? i18n.t("Name") : i18n.t("Title"), edI("title", v.title), 1)}
 <div class="ef ew"><span class="elb" id="ed-pl">${i18n.t("Priority (1 is most important)")}</span><div class="epr" role="group" aria-labelledby="ed-pl">${["1", "2", "3", "4", "5", ""].map((p) => `<button type="button" data-p="${p}" aria-pressed="${p === v.prio}">${p || i18n.t("None")}</button>`).join("")}</div></div>
-${k === "exam" ? "" : edF("type", i18n.t("Type"), edS("type", v.type, types))}${k === "exam" ? "" : edF("place", i18n.t("Show in"), edS("place", v.place, PLACES))}${k === "exam" ? "" : edF("cat", i18n.t("Idleon section"), edS("cat", v.cat, Object.fromEntries(catKeys().map((c) => [c, catN(c)]))), 1)}${edF("course", i18n.t("Course or area"), edI("course", v.course, "", 'list="ed-courses"') + `<datalist id="ed-courses">${cs.map((c) => `<option value="${esc(c)}">`).join("")}</datalist>`, 1)}
+${k === "exam" ? "" : edF("type", i18n.t("Type"), edS("type", v.type, types))}${k === "exam" ? "" : edF("place", i18n.t("Show in"), edS("place", v.place, places))}${k === "exam" ? "" : edF("cat", i18n.t("Idleon section"), edS("cat", v.cat, Object.fromEntries(catKeys().map((c) => [c, catN(c)]))), 1)}${edF("course", i18n.t("Course or area"), edI("course", v.course, "", 'list="ed-courses"') + `<datalist id="ed-courses">${cs.map((c) => `<option value="${esc(c)}">`).join("")}</datalist>`, 1)}
 ${
   k === "exam"
     ? `<div class="ef ew"><span class="elb">${i18n.t("Sittings")}</span><div id="ed-sits"></div><div class="eerr" id="ee-sits" aria-live="polite"></div><div><button type="button" class="act" data-ea="addsit">+ ${i18n.t("Add sitting")}</button></div></div>${edF("format", i18n.t("Exam format"), edI("format", v.format), 1)}${edF("material", i18n.t("Allowed material"), edI("material", v.material), 1)}${edF("coverage", i18n.t("What it covers"), edI("coverage", v.coverage), 1)}`
@@ -1600,7 +1625,8 @@ ${k === "weekly" ? edF("scope", i18n.t("Apply changes to"), edS("scope", "week",
     route();
     // What the store holds, and again on every change, from here or from another device.
     db.collection("items").onSnapshot((snap) => {
-      items = snap.docs.map((d) => eff({ ...d.data(), id: d.id }));
+      stored = snap.docs.map((d) => eff({ ...d.data(), id: d.id }));
+      items = stored.filter(isShown);
       loaded = true;
       calm(paint)();
     });
@@ -1613,6 +1639,10 @@ ${k === "weekly" ? edF("scope", i18n.t("Apply changes to"), edS("scope", "week",
     });
     db.doc("meta/prefs").onSnapshot((sn) => {
       prefs = (sn.exists && sn.data().tabs) || {};
+      switches = (sn.exists && sn.data().features) || {};
+      items = stored.filter(isShown);
+      $("openTracker").hidden = !isOn("tracker");
+      $("cExams").hidden = !isOn("exams");
       calm(paint)();
     });
     for (const c of ["awaiting", "skipped", "past", "exams"])
@@ -1636,6 +1666,6 @@ ${k === "weekly" ? edF("scope", i18n.t("Apply changes to"), edS("scope", "week",
       }
       calm(paint)();
     });
-    return { toast, tabs: () => tabs(true) };
+    return { toast, tabs: () => tabs(true), features };
   }
 })();

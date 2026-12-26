@@ -38,7 +38,7 @@ function watchControls() {
     if (el.closest("#update")) return null;
     for (const k of ["ea", "s", "k", "restore", "q"]) if (el.dataset[k]) return k + "=" + el.dataset[k];
     for (const k of ["ask", "do", "cancel"]) if (el.dataset[k]) return k + "=" + el.dataset[k].split(":")[0];
-    for (const k of ["ed", "p", "id", "pe", "score", "tab", "unskip", "rmprep"]) if (el.dataset[k] !== undefined) return k;
+    for (const k of ["ed", "p", "id", "pe", "score", "tab", "unskip", "rmprep", "feature"]) if (el.dataset[k] !== undefined) return k;
     if (el.id) return "#" + el.id;
     if (el.closest(".tabpref")) return "tabpref " + el.type;
     if (el.closest(".edf") && el.type === "submit") return "save task";
@@ -355,6 +355,31 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch }) {
     await page.selectOption("#setTheme", scheme === "dark" ? "light" : "dark");
     assert.strictEqual(await page.evaluate(() => document.documentElement.dataset.theme), scheme === "dark" ? "light" : "dark");
     await page.selectOption("#setTheme", "");
+  });
+  it("switches features off and on, hiding their tasks and keeping them", async () => {
+    const flip = (k) => page.click(`[data-feature=${k}]`);
+    const before = (await data()).items;
+    await flip("idleon");
+    await until("no Idleon tab", async () => !(await page.locator(".tab[data-tab=idleon]").count()));
+    await flip("courses");
+    await until("exams locked", () => page.isDisabled("[data-feature=exams]"));
+    await flip("tracker");
+    await until("no tracker button", () => page.evaluate(() => document.getElementById("openTracker").hidden));
+    await at("");
+    assert.strictEqual(await page.locator("#list .row:has([data-id=i1]), #list .row:has([data-id=a1])").count(), 0);
+    await page.fill("#find", "problem set");
+    assert.strictEqual(await page.locator("#list .row").count(), 0);
+    await page.fill("#find", "");
+    await page.click("#addTask");
+    assert.deepStrictEqual(await page.locator("#ed-place option").evaluateAll((o) => o.map((x) => x.value)), ["other"]);
+    await page.click("[data-ea=cancel]");
+    await at("#tracker");
+    assert.ok(!(await page.isVisible("#tracker")));
+    await at("#settings");
+    for (const k of ["idleon", "courses", "tracker"]) await flip(k);
+    for (const k of ["exams", "lectures"]) { await flip(k); await flip(k); }
+    await until("all back on", async () => Object.values((await data()).meta.prefs.features).every(Boolean));
+    assert.deepStrictEqual((await data()).items, before);
   });
   it("says why it can't connect: no token, a refused one, no network, a wrong or public repo", async () => {
     const tryIt = async (what, token, repo) => {

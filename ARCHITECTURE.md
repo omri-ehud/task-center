@@ -74,6 +74,11 @@ exactly the head it read. If another device got there first, it starts
 over. It runs 2 s after an edit, when the app comes back into view, and
 once a minute while it's open.
 
+The person's own choices are in `meta/prefs`: `tabs` (names, which show)
+and `features` (`{ idleon: false }` is off). tasks.js keeps every stored
+task in `stored` and draws only `items`, the ones whose feature is on, so
+a switch hides tasks and never changes them.
+
 ## Trade-offs
 
 What the app gives up on purpose, said plainly. A change that adds one
