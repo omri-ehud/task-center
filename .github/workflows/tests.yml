@@ -92,11 +92,21 @@ jobs:
             if [ "$n" = 150 ] || ! kill -0 $!; then tail -40 "$RUNNER_TEMP/emulator.log"; exit 1; fi
             sleep 2
           done
+          # Awake and unlocked throughout, with the on-screen keyboard even
+          # though the virtual phone also has a real one.
+          adb shell svc power stayon true
+          adb shell settings put system screen_off_timeout 1800000
+          adb shell settings put secure show_ime_with_hard_keyboard 1
+          adb shell wm dismiss-keyguard
           adb shell dumpsys package com.android.chrome | grep -m1 versionName
       - run: node test/browser.js
+        timeout-minutes: 12
         env:
           BROWSER: android
           PICTURES: ${{ runner.temp }}
+      - name: What the phone was showing
+        if: failure()
+        run: adb shell "dumpsys power | grep mWakefulness=; dumpsys window | grep mCurrentFocus; dumpsys input_method | grep -E 'mInputShown|mShowImeWithHardKeyboard'"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
