@@ -18,8 +18,10 @@ src/store.js         the tasks on this device (localStorage)
 src/sync.js          this device and the private repo kept the same
 src/repeat.js        a repeating task's next date
 src/week.js          the Week tab: seven days, a list of every day, or a month
+src/quickadd.js      finds the day and time in a typed line, English or Hebrew
+src/templates.js     task templates: their icons, tiles, chips and suggestions
 src/tasks.js         the lists, exam pages, tracker, and the add and edit form
-src/settings.js      sync setup, tabs, looks, backup
+src/settings.js      sync setup a page at a time, tabs, looks, backup
 src/welcome.js       the welcome page and the Get started card, for a device with no tasks yet
 src/scan.js          reads the setup QR code with the camera, on the device
 src/vendor/jsqr/     jsQR 1.4.0, the QR reader scan.js loads, with its licence
@@ -96,6 +98,11 @@ devices' changes merge step by step. `n` is the order and `done` is when it
 was ticked, so a daily or weekly task's subtasks clear with its own tick.
 A Moodle task's are in its `mine`. Moving a repeating task on clears them.
 
+Task templates are in `meta/prefs.templates` (`{ <id>: { icon, n, task } }`).
+`task` holds an item's own fields, so adding from one copies them and gives
+the copy a date. Where templates show (`tpltiles`, `tplbar`, `tpltype`) are
+features; the last two are off until switched on (`OFF` in tasks.js).
+
 ## A new release on the web
 
 sw.js serves only the files its own version was installed with. A new
@@ -143,3 +150,7 @@ Things that broke once and would again.
   app.js starting and the first draw may wait on a timer, a request or a
   frame. Firefox ignores the hold and shows the empty page in the right
   colours. `node test/browser.js reload` checks all of it.
+- **"New data loading…" needs a moment to show.** app.js puts it on the old
+  page in `beforeunload`, and that page freezes as soon as the new one
+  answers. From the cache that's instant, so sw.js holds a reload's answer
+  for 60 ms. Without it, a slow computer never shows the note.

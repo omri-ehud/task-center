@@ -63,9 +63,9 @@ const SAMPLE = fs.readFileSync(path.join(__dirname, "fixtures", "sample-tasks.js
 function watchControls() {
   const name = (el) => {
     if (el.closest("#update")) return null;
-    for (const k of ["ea", "s", "sf", "k", "restore", "q", "wk", "wl"]) if (el.dataset[k]) return k + "=" + el.dataset[k];
+    for (const k of ["ea", "s", "sf", "k", "restore", "q", "wk", "wl", "setup"]) if (el.dataset[k]) return k + "=" + el.dataset[k];
     for (const k of ["ask", "do", "cancel"]) if (el.dataset[k]) return k + "=" + el.dataset[k].split(":")[0];
-    for (const k of ["ed", "p", "id", "pe", "score", "tab", "unskip", "rmprep", "feature", "subs", "sub", "day"]) if (el.dataset[k] !== undefined) return k;
+    for (const k of ["ed", "p", "id", "pe", "score", "tab", "unskip", "rmprep", "feature", "subs", "sub", "day", "ic", "tpl", "tpled", "tplnew", "tplmode"]) if (el.dataset[k] !== undefined) return k;
     if (el.id) return "#" + el.id;
     if (el.closest(".tabpref")) return "tabpref " + el.type;
     if (el.closest(".edf") && el.type === "submit") return "save task";
@@ -218,8 +218,52 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
     await until("the first step ticked", async () => (await fresh.locator("#startSteps .done").count()) === 1);
     await until("the form gone", async () => !(await fresh.locator(".edf").count()));
     if (process.env.PICTURES) await snap(fresh, { path: path.join(process.env.PICTURES, name + "-first.png") });
+    await fresh.click("#start-no");
+    await until("the question gone", async () => !(await fresh.isVisible("#start-yes")) && (await start(fresh)).sync === "no");
+    await at("#settings", fresh);
+    await fresh.click("#startShow");
+    await fresh.click("#start-yes");
+    await until("the first question", () => fresh.isVisible("[data-page=ask]"));
+    const pic = async (n) => { if (process.env.PICTURES) await snap(fresh, { path: path.join(process.env.PICTURES, name + "-setup-" + n + ".png") }); };
+    const stepOn = (n) => until("setup page " + n, () => fresh.isVisible(`[data-page="${n}"]`));
+    await note(fresh);
+    await pic("ask");
+    await fresh.click("[data-page=ask] [data-setup=scan]");
+    await stepOn("scan");
+    await note(fresh);
+    await pic("scan");
+    await fresh.click("#setupBack");
+    await stepOn("ask");
+    await fresh.click("[data-page=ask] [data-setup='1']");
+    await stepOn(1);
+    await note(fresh);
+    await pic(1);
+    await fresh.click("[data-page='1'] [data-setup=ask]");
+    await stepOn("ask");
+    await fresh.click("[data-page=ask] [data-setup='1']");
+    await stepOn(1);
+    assert.match(await fresh.getAttribute("#repoPage", "href"), /visibility=private/);
+    await fresh.click("[data-page='1'] [data-setup='2']");
+    await stepOn(2);
+    await note(fresh);
+    await pic(2);
+    await fresh.click("[data-page='2'] [data-setup='1']");
+    await stepOn(1);
+    await fresh.click("[data-page='1'] [data-setup='2']");
+    await stepOn(2);
+    // A phone may drop the app while its person is on GitHub.
+    await fresh.reload();
+    await stepOn(2);
+    await fresh.click("[data-page='2'] [data-setup='3']");
+    await stepOn(3);
+    assert.strictEqual(await fresh.inputValue("#ghRepo"), "task-center-data");
+    await note(fresh);
+    await pic(3);
+    await fresh.click("#setupBack");
+    await stepOn(2);
+    await at("", fresh);
     await fresh.click("#start-sync");
-    await until("the sync setup", () => fresh.isVisible("#ghForm"));
+    await stepOn(2);
     await at("", fresh);
     await fresh.click("#startHide");
     await until("hidden", async () => !(await fresh.isVisible("#start")) && !(await start(fresh)).on);
@@ -248,6 +292,12 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
     await page.click("input[data-id=o1]");
     await until("no tick", async () => !(await data()).ticks.o1);
     assert.strictEqual(await kept(), "1");
+  });
+  it("takes the loading note away again when a reload was stopped", async () => {
+    await page.evaluate(() => dispatchEvent(new Event("beforeunload")));
+    assert.ok(await page.isVisible("#loading"));
+    await page.clock.runFor(16000);
+    assert.ok(await page.isHidden("#loading"));
   });
   it("adds a task with every field, after saying what's wrong with it", async () => {
     await page.click("#addTask");
@@ -388,6 +438,89 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
     await until("saved with it", async () => Object.values((await data()).items).some((i) => i.title === "A task with a step" && Object.values(i.subtasks)[0].title === "First step"));
     await undo();
     await tab("today");
+  });
+  it("saves task templates and adds from them: tiles, suggestions, the bar on Today", async () => {
+    const tpls = async () => Object.values((await data()).meta.prefs?.templates || {}).sort((a, b) => a.n - b.n);
+    const titled = async (t) => Object.values((await data()).items).filter((i) => i.title === t);
+    const field = (k) => page.inputValue("#ed-" + k);
+    // A template starts from what's typed, and the add form comes back with it.
+    await page.click("#addTask");
+    await page.fill("#ed-title", "Laundry");
+    await page.click("#ed-tpls [data-tplnew]");
+    assert.strictEqual(await field("title"), "Laundry");
+    await page.click("[data-ic=laundry]");
+    await page.selectOption("#ed-type", "errand");
+    await page.fill("#ed-course", "Home");
+    await page.click("[data-ea=addsub]");
+    await page.keyboard.type("Hang it up");
+    await save();
+    await until("a template", async () => (await tpls()).length === 1);
+    assert.strictEqual((await tpls())[0].icon, "laundry");
+    assert.strictEqual(await field("title"), "Laundry");
+    await page.fill("#ed-title", "");
+    await page.click("#ed-tpls [data-tplnew]");
+    await page.fill("#ed-title", "לקנות אוכל לשבוע הקרוב ומתנה ליום ההולדת");
+    await page.click("[data-ic=cart]");
+    await save();
+    await until("two templates", async () => (await tpls()).length === 2);
+    // A tile fills the form and leaves the date that was picked.
+    await page.fill("#ed-date", "2027-01-08");
+    await page.click("#ed-tpls [data-tpl]");
+    assert.deepStrictEqual([await field("title"), await field("type"), await field("course"), await field("date"), await page.inputValue("[data-sf]")], ["Laundry", "errand", "Home", "2027-01-08", "Hang it up"]);
+    await save();
+    await until("added from it", async () => (await titled("Laundry")).length === 1);
+    assert.strictEqual(Object.values((await titled("Laundry"))[0].subtasks)[0].title, "Hang it up");
+    await undo();
+    await until("and undone", async () => !(await titled("Laundry")).length);
+    // The pencil: rename one, remove one, bring it back.
+    await page.click("#addTask");
+    await page.click("#ed-tpls [data-tplmode]");
+    await page.click("#ed-tpls [data-tpled]");
+    await page.fill("#ed-title", "Do the laundry");
+    await save();
+    await until("renamed", async () => (await tpls())[0].task.title === "Do the laundry");
+    await page.locator("#ed-tpls [data-tpled]").nth(1).click();
+    await page.click("[data-ea=rmtpl]");
+    await until("removed", async () => (await tpls()).length === 1);
+    await undo();
+    await until("back", async () => (await tpls()).length === 2);
+    await page.click("#ed-tpls [data-tplmode]");
+    // A day in the title is offered as the date.
+    await page.fill("#ed-title", "Dentist Friday 10:30");
+    await page.click("[data-ea=usedate]");
+    assert.deepStrictEqual([await field("title"), await field("date"), await field("time")], ["Dentist", "2027-01-01", "10:30"]);
+    await page.click("[data-ea=cancel]");
+    await at("#settings");
+    for (const k of ["tpltiles", "tplbar", "tpltype"]) await page.click(`[data-feature=${k}]`);
+    await at("#");
+    await page.click("#addTask");
+    assert.strictEqual(await page.locator("#ed-tpls").count(), 0);
+    await page.fill("#ed-title", "la");
+    assert.strictEqual(await page.locator(".sugg [data-tpl]").count(), 1);
+    await page.click(".sugg [data-tpled]");
+    await page.click("[data-ea=cancel]");
+    await page.click(".sugg [data-tpl]");
+    assert.strictEqual(await field("title"), "Do the laundry");
+    await page.click("[data-ea=cancel]");
+    // The bar: a line with a day in it, a template by name, and one tap.
+    const quick = async (t) => { await page.fill("#quickText", t); await page.click("#quickForm button"); };
+    await quick("רופא שיניים מחר ב-10:30");
+    await until("a quick task", async () => (await titled("רופא שיניים"))[0]?.due === "2026-12-30T10:30");
+    assert.strictEqual(await page.inputValue("#quickText"), "");
+    await undo();
+    await quick("do the laundry tomorrow");
+    await until("the template's own", async () => (await titled("Do the laundry"))[0]?.course === "Home");
+    await undo();
+    await page.click("#quickTpls [data-tpl]");
+    await until("due today", async () => (await titled("Do the laundry"))[0]?.due === "2026-12-29");
+    await undo();
+    await page.click("#quickTpls [data-tplnew]");
+    await page.click("[data-ea=cancel]");
+    await until("the form gone", async () => !(await page.locator(".edf").count()));
+    await at("#settings");
+    for (const k of ["tpltiles", "tplbar", "tpltype"]) await page.click(`[data-feature=${k}]`);
+    await at("#");
+    assert.ok(!(await page.isVisible("#quick")));
   });
   it("keeps Moodle's own fields under an edit, and restores each", async () => {
     await tab("university");
@@ -666,7 +799,7 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
     await at("#settings");
     for (const k of ["idleon", "courses", "tracker"]) await flip(k);
     for (const k of ["exams", "lectures", "repeat", "subbar", "subtasks"]) { await flip(k); await flip(k); }
-    await until("all back on", async () => Object.values((await data()).meta.prefs.features).every(Boolean));
+    await until("all back on", async () => Object.entries((await data()).meta.prefs.features).every(([k, on]) => on || ["tplbar", "tpltype"].includes(k)));
     assert.deepStrictEqual((await data()).items, before);
   });
   it("says why it can't connect: no token, a refused one, no network, a wrong or public repo", async () => {
@@ -678,6 +811,8 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
       await until(what, async () => !(await page.isDisabled("#ghGo")) && (await text("#ghMsg")) && (await text("#ghMsg")) !== was);
       assert.ok(await page.isVisible("#syncOff"), what);
     };
+    for (const n of [1, 2, 3]) await page.click(`[data-page]:not([hidden]) [data-setup="${n}"]`);
+    await until("the form", () => page.isVisible("#ghRepo"));
     await tryIt("no token", "", "data");
     github.refuse = true;
     await tryIt("refused", TOKEN, "data");
@@ -731,6 +866,7 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
     camera = await chromium.launch({ channel: "chromium", args: ["--use-fake-device-for-media-stream", "--use-file-for-fake-video-capture=" + film] });
     third = await device(PHONE, "", camera);
     await third.goto(base + "#settings");
+    await third.click("[data-page=ask] [data-setup=scan]");
     await third.click("#scanGo");
     await until("told the camera is refused", () => third.locator("#scanMsg.bad").count());
     assert.ok(await third.isVisible("#scanGo"));
@@ -888,6 +1024,24 @@ async function release(browser, android) {
     await shown("1.1.0");
     assert.ok(await page.isHidden("#update"));
   });
+  // Only Chromium can be slowed down.
+  if (BROWSER !== "webkit") await check("a reload from the cache says it's loading, on a slow computer too", async () => {
+    await page.addInitScript(() => requestAnimationFrame(function look() {
+      const note = document.getElementById("loading");
+      if (note && !note.hidden) sessionStorage.setItem("noted", "1");
+      requestAnimationFrame(look);
+    }));
+    await page.reload();
+    const cdp = await context.newCDPSession(page);
+    await cdp.send("Emulation.setCPUThrottlingRate", { rate: 6 });
+    for (let n = 0; n < 4; n++) {
+      await page.evaluate(() => sessionStorage.removeItem("noted"));
+      await page.reload();
+      await shown("1.1.0");
+      assert.ok(await page.evaluate(() => sessionStorage.getItem("noted")), "reload " + n + " said nothing");
+    }
+    await cdp.send("Emulation.setCPUThrottlingRate", { rate: 1 });
+  });
   await check("an app left open finds it on coming back, and Not now closes the bar", async () => {
     version = "1.2.0";
     await page.evaluate(() => {
@@ -936,6 +1090,10 @@ async function reload(browser, base) {
     const context = await browser.newContext({ viewport: { width: 1280, height: 860 }, colorScheme: c.scheme, locale: "en-GB", serviceWorkers: "block" });
     try {
       let slow = false, held = 0;
+      await context.route(base, async (route) => {
+        if (slow) await new Promise((done) => setTimeout(done, 200));
+        await route.continue();
+      });
       await context.route("**/*.js?*", async (route) => {
         const ms = slow && c.wait[new URL(route.request().url()).pathname.split("/").pop()];
         if (ms) { held++; await new Promise((done) => setTimeout(done, ms)); }
@@ -956,6 +1114,8 @@ async function reload(browser, base) {
         window.painted = [];
         requestAnimationFrame(function look() {
           const { theme } = document.documentElement.dataset;
+          const note = document.getElementById("loading");
+          if (note && !note.hidden) return sessionStorage.setItem("noted", note.textContent);
           window.painted.push(JSON.stringify([theme, document.dir, text("headline"), text("tabs"), document.querySelectorAll("#list .row").length]));
           requestAnimationFrame(look);
         });
@@ -982,6 +1142,9 @@ async function reload(browser, base) {
       const after = film.filter((f) => f.at > start);
       assert.ok(held && after.length, "nothing was held back or filmed");
       assert.deepStrictEqual(await shown(), [full], "a frame showed an unfinished page");
+      const note = await page.evaluate(() => sessionStorage.getItem("noted"));
+      assert.ok(note && /[֐-׿]/.test(note) === (c.lang === "he"), "the old page didn't say it's loading: " + note);
+      assert.ok(await page.isHidden("#loading"), "the new page still says it's loading");
       after.forEach((f, n) => {
         if (process.env.PICTURES) fs.writeFileSync(path.join(process.env.PICTURES, `reload-${c.scheme}${c.theme || ""}${c.lang || ""}-${n}.png`), Buffer.from(f.png, "base64"));
         const now = PNG.sync.read(Buffer.from(f.png, "base64"));
