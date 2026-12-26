@@ -38,7 +38,7 @@
       answered();
       remember({ sync: "yes" });
       settings.scanPage();
-      location.hash = "#settings";
+      location.hash = "#settings/sync";
     });
     const other = i18n.list().find((l) => l.code !== i18n.lang);
     $("wLang").textContent = other.name;
@@ -111,9 +111,9 @@
     }
     const GO = {
       "start-add": () => $("addTask").click(),
-      "start-yes": () => { remember({ sync: "yes" }); location.hash = "#settings"; },
+      "start-yes": () => { remember({ sync: "yes" }); location.hash = "#settings/sync"; },
       "start-no": () => remember({ sync: "no" }),
-      "start-sync": () => { location.hash = "#settings"; },
+      "start-sync": () => { location.hash = "#settings/sync"; },
       "start-install": async () => {
         const o = offer;
         offer = null;

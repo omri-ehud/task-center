@@ -2,7 +2,8 @@
 // dims the app except for the next thing to press, and says what to do
 // there. The person makes each change; the guide moves on when it's made.
 //
-// A step is { at, text, done, before, after, ok, field }. at() is the part to
+// A step is { at, text, done, open, before, after, ok, field }. open() goes to
+// the page it's on, when that isn't the last step's. at() is the part to
 // leave lit and text() what to do with it. With done() the step ends by
 // itself once that's true, and after() runs. Without it there's a Next
 // button, which waits for ok(). before() runs as the step begins, and
@@ -35,6 +36,7 @@
       was = "";
       since = Date.now();
       if (n >= steps.length) quit();
+      else if (steps[n].open) steps[n].open();
     }
     function explain(step) {
       const last = n === steps.length - 1, back = n > 0 && !steps[n - 1].done, shown = steps.filter((s) => !s.press);

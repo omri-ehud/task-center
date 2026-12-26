@@ -21,7 +21,7 @@
   <body>
     <header id="hdr">
       <div class="wrap">
-        <button type="button" class="tbtn" id="boardSet" hidden data-t>Board</button><a class="tbtn" href="#tracker" id="openTracker" data-t>Tracker data</a><a class="tbtn" href="#settings" data-t>Settings</a>
+        <button type="button" class="tbtn" id="boardSet" hidden data-t>Board</button><a class="tbtn" href="#tracker" id="openTracker" data-t>Tracker data</a><a class="tbtn" href="#settings" id="setOpen" data-t>Settings</a>
         <h1 id="headline">Task Center</h1>
         <p id="sub"></p>
         <div class="stats" id="stats"></div>
@@ -145,263 +145,367 @@
         </div>
       </div>
     </div>
-    <div id="settings" hidden>
-      <div class="thead">
-        <div class="wrap">
-          <a class="back" href="#"><span aria-hidden="true" class="arr">←</span>&nbsp;<span data-t>Back to Task Center</span></a>
-          <h1 data-t>Settings</h1>
+    <div id="settings" aria-labelledby="setName" hidden>
+      <div id="setWin" tabindex="-1">
+        <div id="setNav">
+          <div class="thead">
+            <div class="wrap">
+              <a class="back" href="#"><span aria-hidden="true" class="arr">←</span>&nbsp;<span data-t>Back to Task Center</span></a>
+              <h1 id="setName" tabindex="-1" data-t>Settings</h1>
+            </div>
+          </div>
+          <div class="wrap">
+            <input
+              type="search"
+              id="setFind"
+              dir="auto"
+              autocomplete="off"
+              placeholder="Search settings"
+              aria-label="Search settings"
+              data-t-attr="placeholder,aria-label"
+            />
+            <nav id="setMenu" aria-labelledby="setName"></nav>
+            <div id="setFound" role="group" aria-label="Search results" data-t-attr="aria-label" hidden></div>
+          </div>
         </div>
-      </div>
-      <div class="wrap grid">
-        <div class="card">
-          <h2 data-t>Sync between devices</h2>
-          <p class="sync" id="syncNow" role="status"></p>
-          <div id="syncOff">
-            <p data-t>Your tasks sync through a private repo in your own GitHub account. Nobody else can read it, and it costs nothing.</p>
-            <div id="setup" class="setup">
-              <div data-page="ask">
-                <h3 tabindex="-1" data-t>Do you already use Task Center on another device?</h3>
-                <button class="choice" type="button" data-setup="scan"
-                  ><b data-t>Yes, connect this one to it</b><span data-t>Scan a code from the other device</span></button
-                ><button class="choice" type="button" data-setup="1"
-                  ><b data-t>No, this is my first</b><span data-t>Set up a private place in your own GitHub account, for free</span></button>
+        <div id="setPane">
+          <section class="setp" data-part="look" hidden>
+            <div class="thead">
+              <div class="wrap">
+                <a class="back" href="#settings"><span aria-hidden="true" class="arr">←</span>&nbsp;<span data-t>Settings</span></a>
+                <h2 tabindex="-1" data-t>Look and language</h2>
               </div>
-              <div class="bars" id="setupBars" role="img" hidden><i></i><i></i><i></i></div>
-              <div data-page="1" hidden>
-                <h3 tabindex="-1" data-t>1. Create a private place for your tasks</h3>
-                <p data-t>GitHub opens with everything filled in. Press Create repository, then come back here.</p>
-                <a class="act go" id="repoPage" target="_blank" rel="noopener" data-t>Open GitHub</a>
-                <p class="hint" data-t>No GitHub account yet? Make a free one there first, then press Open GitHub again.</p>
-                <div class="eq">
-                  <button class="act" type="button" data-setup="ask" data-t>Back</button
-                  ><button class="act" type="button" data-setup="2" data-t>I made it, next</button>
+            </div>
+            <div class="wrap">
+              <div class="card">
+                <div class="stack">
+                  <label
+                    ><span data-t>Theme</span
+                    ><select id="setTheme">
+                      <option value="" data-t>Same as this device</option>
+                      <option value="light" data-t>Light</option>
+                      <option value="dark" data-t>Dark</option>
+                    </select></label
+                  >
+                  <label
+                    ><span data-t>Language</span
+                    ><select id="setLang"></select
+                  ></label>
                 </div>
               </div>
-              <div data-page="2" hidden>
-                <h3 tabindex="-1" data-t>2. Let Task Center use it</h3>
-                <p data-t>GitHub opens the page for a token, a key that opens only this place. Choose:</p>
-                <dl class="pick">
-                  <div><dt lang="en">Repository access</dt><dd lang="en">Only select repositories</dd></div>
-                  <div><dt lang="en">Select repositories</dt><dd lang="en">task-center-data</dd></div>
-                  <div><dt lang="en">Permissions</dt><dd data-t>Filled in for you</dd></div>
-                </dl>
-                <p data-t>Then press Generate token and copy it. GitHub shows it only once.</p>
-                <a class="act go" id="tokenPage" target="_blank" rel="noopener" data-t>Open GitHub</a>
-                <div class="eq">
-                  <button class="act" type="button" data-setup="1" data-t>Back</button
-                  ><button class="act" type="button" data-setup="3" data-t>I copied it, next</button>
+            </div>
+          </section>
+          <section class="setp" data-part="boards" hidden>
+            <div class="thead">
+              <div class="wrap">
+                <a class="back" href="#settings"><span aria-hidden="true" class="arr">←</span>&nbsp;<span data-t>Settings</span></a>
+                <h2 tabindex="-1" data-t>Boards</h2>
+              </div>
+            </div>
+            <div class="wrap">
+              <div class="card">
+                <p class="hint" data-t>Keep each part of your life on its own board. Name them, pick icons, and choose what each one has.</p>
+                <div id="boardList"></div>
+              </div>
+            </div>
+          </section>
+          <section class="setp" data-part="features" hidden>
+            <div class="thead">
+              <div class="wrap">
+                <a class="back" href="#settings"><span aria-hidden="true" class="arr">←</span>&nbsp;<span data-t>Settings</span></a>
+                <h2 tabindex="-1" data-t>Features</h2>
+              </div>
+            </div>
+            <div class="wrap">
+              <div class="card">
+                <p class="hint" data-t>Switch off what you don't use. Its tasks are hidden, not deleted, and come back when you switch it on.</p>
+                <div id="featurePrefs"></div>
+              </div>
+            </div>
+          </section>
+          <section class="setp" data-part="hints" hidden>
+            <div class="thead">
+              <div class="wrap">
+                <a class="back" href="#settings"><span aria-hidden="true" class="arr">←</span>&nbsp;<span data-t>Settings</span></a>
+                <h2 id="hintName" tabindex="-1" data-t>Hints</h2>
+              </div>
+            </div>
+            <div class="wrap">
+              <div class="card">
+                <p data-t>A hint is a small tip that shows up when it can help, right beside the part of the app it's about. With many boards, for example, one suggests a shorter bar.</p>
+                <p data-t>Only one shows at a time. Closing it stops it popping up on all your devices. It stays in the list of things you can improve until you remove it there.</p>
+                <label class="swl"><b data-t>Show hints</b><input type="checkbox" class="sw" id="hintsOn" /></label>
+                <div class="stack">
+                  <label
+                    ><span data-t>How a hint looks</span
+                    ><select id="hintLook">
+                      <option value="" data-t>A note you can read right away</option>
+                      <option value="bulb" data-t>A small bulb you tap to read</option>
+                    </select></label
+                  >
                 </div>
+                <h3 data-t>Things you can improve</h3>
+                <p class="hint" data-t>Hints that fit how you use the app right now. Proceed shows you the way, one step at a time.</p>
+                <ul class="hints" id="hintList"></ul>
+                <p id="hintNone" data-t>Nothing to improve right now.</p>
+                <div class="eq"><button class="act" type="button" id="hintsBack" data-t>Reset the list</button></div>
               </div>
-              <div data-page="3" hidden>
-                <h3 tabindex="-1" data-t>3. Paste the token</h3>
-                <p data-t>It's kept on this device and sent only to GitHub.</p>
+            </div>
+          </section>
+          <section class="setp" data-part="sync" hidden>
+            <div class="thead">
+              <div class="wrap">
+                <a class="back" href="#settings"><span aria-hidden="true" class="arr">←</span>&nbsp;<span data-t>Settings</span></a>
+                <h2 tabindex="-1" data-t>Sync between devices</h2>
               </div>
-              <div data-page="scan" hidden>
-                <h3 tabindex="-1" data-t>Connect to your other device</h3>
-                <div id="scanBox">
-                  <p data-t>There, open Settings and press Add another device. Then scan the code it shows.</p>
-                  <button class="act go" type="button" id="scanGo" data-t>Scan the code</button>
-                  <div id="scanView" hidden>
-                    <video id="scanVideo" class="scan" playsinline muted aria-label="Camera" data-t-attr="aria-label"></video>
-                    <button class="act" type="button" id="scanStop" data-t>Stop the camera</button>
+            </div>
+            <div class="wrap">
+              <div class="card">
+                <p class="sync" id="syncNow" role="status"></p>
+                <div id="syncOff">
+                  <p data-t>Your tasks sync through a private repo in your own GitHub account. Nobody else can read it, and it costs nothing.</p>
+                  <div id="setup" class="setup">
+                    <div data-page="ask">
+                      <h3 tabindex="-1" data-t>Do you already use Task Center on another device?</h3>
+                      <button class="choice" type="button" data-setup="scan"
+                        ><b data-t>Yes, connect this one to it</b><span data-t>Scan a code from the other device</span></button
+                      ><button class="choice" type="button" data-setup="1"
+                        ><b data-t>No, this is my first</b><span data-t>Set up a private place in your own GitHub account, for free</span></button>
+                    </div>
+                    <div class="bars" id="setupBars" role="img" hidden><i></i><i></i><i></i></div>
+                    <div data-page="1" hidden>
+                      <h3 tabindex="-1" data-t>1. Create a private place for your tasks</h3>
+                      <p data-t>GitHub opens with everything filled in. Press Create repository, then come back here.</p>
+                      <a class="act go" id="repoPage" target="_blank" rel="noopener" data-t>Open GitHub</a>
+                      <p class="hint" data-t>No GitHub account yet? Make a free one there first, then press Open GitHub again.</p>
+                      <div class="eq">
+                        <button class="act" type="button" data-setup="ask" data-t>Back</button
+                        ><button class="act" type="button" data-setup="2" data-t>I made it, next</button>
+                      </div>
+                    </div>
+                    <div data-page="2" hidden>
+                      <h3 tabindex="-1" data-t>2. Let Task Center use it</h3>
+                      <p data-t>GitHub opens the page for a token, a key that opens only this place. Choose:</p>
+                      <dl class="pick">
+                        <div><dt lang="en">Repository access</dt><dd lang="en">Only select repositories</dd></div>
+                        <div><dt lang="en">Select repositories</dt><dd lang="en">task-center-data</dd></div>
+                        <div><dt lang="en">Permissions</dt><dd data-t>Filled in for you</dd></div>
+                      </dl>
+                      <p data-t>Then press Generate token and copy it. GitHub shows it only once.</p>
+                      <a class="act go" id="tokenPage" target="_blank" rel="noopener" data-t>Open GitHub</a>
+                      <div class="eq">
+                        <button class="act" type="button" data-setup="1" data-t>Back</button
+                        ><button class="act" type="button" data-setup="3" data-t>I copied it, next</button>
+                      </div>
+                    </div>
+                    <div data-page="3" hidden>
+                      <h3 tabindex="-1" data-t>3. Paste the token</h3>
+                      <p data-t>It's kept on this device and sent only to GitHub.</p>
+                    </div>
+                    <div data-page="scan" hidden>
+                      <h3 tabindex="-1" data-t>Connect to your other device</h3>
+                      <div id="scanBox">
+                        <p data-t>There, open Settings and press Add another device. Then scan the code it shows.</p>
+                        <button class="act go" type="button" id="scanGo" data-t>Scan the code</button>
+                        <div id="scanView" hidden>
+                          <video id="scanVideo" class="scan" playsinline muted aria-label="Camera" data-t-attr="aria-label"></video>
+                          <button class="act" type="button" id="scanStop" data-t>Stop the camera</button>
+                        </div>
+                        <p class="msg" id="scanMsg" role="status"></p>
+                        <p class="hint" data-t>Your phone's own camera app works too. If it opens the link in another browser, scan with the button here instead.</p>
+                      </div>
+                    </div>
+                    <form id="ghForm" class="stack" hidden>
+                      <label
+                        ><span id="ghTokenName"></span><input type="password" id="ghToken" autocomplete="off" spellcheck="false" dir="ltr"
+                      /></label>
+                      <label id="ghRepoBox"
+                        ><span data-t>Repo</span
+                        ><input type="text" id="ghRepo" value="task-center-data" autocomplete="off" autocapitalize="none" spellcheck="false" dir="ltr"
+                      /></label>
+                      <div class="eq">
+                        <button class="act" type="button" id="setupBack" data-t>Back</button
+                        ><button class="act go" type="submit" id="ghGo" data-t>Connect</button>
+                      </div>
+                    </form>
                   </div>
-                  <p class="msg" id="scanMsg" role="status"></p>
-                  <p class="hint" data-t>Your phone's own camera app works too. If it opens the link in another browser, scan with the button here instead.</p>
+                  <p class="msg" id="ghMsg" role="status"></p>
+                </div>
+                <div id="syncOn" hidden>
+                  <p><span data-t>Connected to</span> <a id="syncRepo" target="_blank" rel="noopener" dir="ltr"></a></p>
+                  <div id="syncMissing" class="warnbox" hidden>
+                    <p id="missText"></p>
+                    <div class="eq">
+                      <button class="act go" type="button" id="missKeep" data-t>Bring them back</button
+                      ><button class="act warn" type="button" id="missRemove" data-t>Remove everywhere</button>
+                    </div>
+                  </div>
+                  <div class="eq">
+                    <button class="act" type="button" id="ghNow" data-t>Sync now</button
+                    ><button class="act" type="button" id="ghShare" data-t>Add another device</button
+                    ><button class="act warn" type="button" id="ghOff" data-t>Disconnect</button>
+                  </div>
+                  <div id="share" hidden>
+                    <p data-t>Scan this with the other device's camera, or open the link there. It holds your token, so don't send it to anyone else.</p>
+                    <div id="shareQr" class="qr"></div>
+                    <div class="eq">
+                      <input type="text" id="shareLink" readonly dir="ltr" aria-label="Setup link" data-t-attr="aria-label" /><button
+                        class="act"
+                        type="button"
+                        id="shareCopy"
+                        data-t
+                      >
+                        Copy link
+                      </button>
+                    </div>
+                    <p class="msg" id="shareMsg" role="status"></p>
+                  </div>
                 </div>
               </div>
-              <form id="ghForm" class="stack" hidden>
-                <label
-                  ><span id="ghTokenName"></span><input type="password" id="ghToken" autocomplete="off" spellcheck="false" dir="ltr"
-                /></label>
-                <label id="ghRepoBox"
-                  ><span data-t>Repo</span
-                  ><input type="text" id="ghRepo" value="task-center-data" autocomplete="off" autocapitalize="none" spellcheck="false" dir="ltr"
-                /></label>
+            </div>
+          </section>
+          <section id="history" class="setp page" data-part="history" hidden>
+            <div class="thead">
+              <div class="wrap">
+                <a class="back" href="#settings"><span aria-hidden="true" class="arr">←</span>&nbsp;<span data-t>Settings</span></a>
+                <h2 tabindex="-1" data-t>Earlier versions</h2>
+                <p data-t>Every change to your tasks, newest first.</p>
+              </div>
+            </div>
+            <div class="wrap">
+              <p id="hisOff" data-t>Earlier versions come from your private repo. Connect sync in Settings, and every change from then on shows here.</p>
+              <div id="hisOn" hidden>
+                <div class="stack">
+                  <label><span data-t>Search the changes</span><input type="search" id="hisFind" dir="auto" autocomplete="off" /></label>
+                </div>
                 <div class="eq">
-                  <button class="act" type="button" id="setupBack" data-t>Back</button
-                  ><button class="act go" type="submit" id="ghGo" data-t>Connect</button>
+                  <button class="act" type="button" id="hisFilt" aria-expanded="false" aria-controls="hisFilters">
+                    <span id="hisFiltText" data-t>Advanced Filter</span>
+                    <svg class="ic arr" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg></button
+                  ><button class="act" type="button" id="hisClear" hidden data-t>Clear filters</button>
                 </div>
-              </form>
-            </div>
-            <p class="msg" id="ghMsg" role="status"></p>
-          </div>
-          <div id="syncOn" hidden>
-            <p><span data-t>Connected to</span> <a id="syncRepo" target="_blank" rel="noopener" dir="ltr"></a></p>
-            <div id="syncMissing" class="warnbox" hidden>
-              <p id="missText"></p>
-              <div class="eq">
-                <button class="act go" type="button" id="missKeep" data-t>Bring them back</button
-                ><button class="act warn" type="button" id="missRemove" data-t>Remove everywhere</button>
+                <div id="hisFilters" class="stack" hidden>
+                  <label><span data-t>Board</span><select id="hisBoard"></select></label>
+                  <label><span data-t>Tag</span><select id="hisTag"></select></label>
+                  <label><span data-t>Category</span><select id="hisCourse"></select></label>
+                  <label><span data-t>Day</span><input type="date" id="hisDay" /></label>
+                </div>
+                <div id="hisList"></div>
+                <p class="msg" id="hisMsg" role="status"></p>
+                <div class="eq"><button class="act" type="button" id="hisMore" hidden data-t>Show older</button></div>
               </div>
             </div>
-            <div class="eq">
-              <button class="act" type="button" id="ghNow" data-t>Sync now</button
-              ><button class="act" type="button" id="ghShare" data-t>Add another device</button
-              ><button class="act warn" type="button" id="ghOff" data-t>Disconnect</button>
+          </section>
+          <section class="setp" data-part="copy" hidden>
+            <div class="thead">
+              <div class="wrap">
+                <a class="back" href="#settings"><span aria-hidden="true" class="arr">←</span>&nbsp;<span data-t>Settings</span></a>
+                <h2 tabindex="-1" data-t>Copy of your tasks</h2>
+              </div>
             </div>
-            <div id="share" hidden>
-              <p data-t>Scan this with the other device's camera, or open the link there. It holds your token, so don't send it to anyone else.</p>
-              <div id="shareQr" class="qr"></div>
-              <div class="eq">
-                <input type="text" id="shareLink" readonly dir="ltr" aria-label="Setup link" data-t-attr="aria-label" /><button
-                  class="act"
-                  type="button"
-                  id="shareCopy"
-                  data-t
+            <div class="wrap">
+              <div class="card">
+                <p class="hint" data-t>Opening a copy adds what's missing here. It never replaces a task you already have.</p>
+                <div class="eq">
+                  <button class="act" type="button" id="saveCopy" data-t>Save a copy</button
+                  ><label class="act file"><span data-t>Open a copy</span><input type="file" id="openCopy" accept="application/json,.json" /></label>
+                </div>
+                <p class="msg" id="copyMsg" role="status"></p>
+              </div>
+            </div>
+          </section>
+          <section class="setp" data-part="privacy" hidden>
+            <div class="thead">
+              <div class="wrap">
+                <a class="back" href="#settings"><span aria-hidden="true" class="arr">←</span>&nbsp;<span data-t>Settings</span></a>
+                <h2 tabindex="-1" data-t>Your privacy</h2>
+              </div>
+            </div>
+            <div class="wrap">
+              <div class="card">
+                <ul class="facts">
+                  <li data-t>Your tasks are kept on this device. The app has no ads and no tracking.</li>
+                  <li data-t>With sync on, they're also in your own private GitHub repo. Tasks you remove stay in its history.</li>
+                  <li data-t>Your token is kept on this device and sent only to GitHub. The code for adding another device holds it too, so don't share that code.</li>
+                  <li data-t>GitHub hosts this app, so it sees visits, as any website's host does.</li>
+                  <li data-t>Other pages on omri-ehud.github.io could read what's stored here. They all belong to the person who runs this app.</li>
+                </ul>
+              </div>
+            </div>
+          </section>
+          <section class="setp" data-part="help" hidden>
+            <div class="thead">
+              <div class="wrap">
+                <a class="back" href="#settings"><span aria-hidden="true" class="arr">←</span>&nbsp;<span data-t>Settings</span></a>
+                <h2 tabindex="-1" data-t>Help</h2>
+              </div>
+            </div>
+            <div class="wrap">
+              <div class="card">
+                <p class="hint" data-t>Something wrong? See what the app noted on this device, and send it if you want.</p>
+                <div class="eq"><a class="act" href="#report" data-t>Reporting and Debugging</a></div>
+                <p class="hint" data-t>Want the first steps again? They come back to the Today board.</p>
+                <div class="eq"><button class="act" type="button" id="startShow" data-t>Show Get started</button></div>
+              </div>
+            </div>
+          </section>
+          <section id="report" class="setp page" data-part="report" hidden>
+            <div class="thead">
+              <div class="wrap">
+                <a class="back" href="#settings/help"><span aria-hidden="true" class="arr">←</span>&nbsp;<span data-t>Help</span></a>
+                <h2 tabindex="-1" data-t>Reporting and Debugging</h2>
+                <p data-t>The app notes its errors and what it did, on this device only. Nothing is sent unless you send it.</p>
+              </div>
+            </div>
+            <div class="wrap">
+              <div class="stack">
+                <label
+                  ><span data-t>The report. Add what happened, and take out anything private.</span
+                  ><textarea id="repText" rows="16" dir="auto" spellcheck="false"></textarea></label
                 >
-                  Copy link
-                </button>
               </div>
-              <p class="msg" id="shareMsg" role="status"></p>
+              <label class="pref"><input type="checkbox" id="repLog" checked /><span data-t>Include the activity log</span></label>
+              <div class="eq">
+                <span class="joined"
+                  ><button class="act go" type="button" id="repSave" data-t>Download report</button
+                  ><button class="act go" type="button" id="repShare" hidden aria-label="Share report" title="Share report" data-t-attr="aria-label,title">
+                    <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V4M8 8l4-4 4 4M6 12H5v8h14v-8h-1" /></svg></button></span
+                ><button class="act" type="button" id="repPost" data-t>Post on GitHub</button>
+              </div>
+              <div class="warnbox" id="repWarn" role="alertdialog" aria-labelledby="repWarnTitle" aria-describedby="repWarnText" hidden>
+                <h3 id="repWarnTitle" data-t>Publish your activity log?</h3>
+                <p id="repWarnText" data-t>Anyone on the internet will be able to read it, and see when you used the app over the last three days. Deleting it later doesn't remove copies in emails or that other people made.</p>
+                <div class="eq">
+                  <button class="act warn" type="button" id="repWith" data-t>Publish with the log</button
+                  ><button class="act" type="button" id="repWithout" data-t>Post without the log</button
+                  ><button class="act" type="button" id="repCancel" data-t>Cancel</button>
+                </div>
+              </div>
+              <p class="msg" id="repMsg" role="status"></p>
+              <p class="hint" data-t>Post on GitHub opens a public page with the report filled in, and you press Create there. To send the report privately, download or share it.</p>
             </div>
-          </div>
+          </section>
+          <section class="setp" data-part="about" hidden>
+            <div class="thead">
+              <div class="wrap">
+                <a class="back" href="#settings"><span aria-hidden="true" class="arr">←</span>&nbsp;<span data-t>Settings</span></a>
+                <h2 tabindex="-1" data-t>About</h2>
+              </div>
+            </div>
+            <div class="wrap">
+              <div class="card">
+                <p id="version"></p>
+                <p class="hint" data-t>Free, with no ads. Its code is open for anyone to read.</p>
+                <div class="eq">
+                  <a class="act" href="https://github.com/omri-ehud/task-center/blob/main/CHANGELOG.md" target="_blank" rel="noopener" data-t>What's new</a>
+                </div>
+              </div>
+            </div>
+          </section>
         </div>
-        <div class="card">
-          <h2 data-t>Boards</h2>
-          <p class="hint" data-t>Keep each part of your life on its own board. Name them, pick icons, and choose what each one has.</p>
-          <div id="boardList"></div>
-        </div>
-        <div class="card">
-          <h2 data-t>Features</h2>
-          <p class="hint" data-t>Switch off what you don't use. Its tasks are hidden, not deleted, and come back when you switch it on.</p>
-          <div id="featurePrefs"></div>
-        </div>
-        <div class="card" id="hintCard">
-          <h2 id="hintName" tabindex="-1" data-t>Hints</h2>
-          <p data-t>A hint is a small tip that shows up when it can help, right beside the part of the app it's about. With many boards, for example, one suggests a shorter bar.</p>
-          <p data-t>Only one shows at a time. Closing it stops it popping up on all your devices. It stays in the list of things you can improve until you remove it there.</p>
-          <label class="swl"><b data-t>Show hints</b><input type="checkbox" class="sw" id="hintsOn" /></label>
-          <div class="stack">
-            <label
-              ><span data-t>How a hint looks</span
-              ><select id="hintLook">
-                <option value="" data-t>A note you can read right away</option>
-                <option value="bulb" data-t>A small bulb you tap to read</option>
-              </select></label
-            >
-          </div>
-          <h3 data-t>Things you can improve</h3>
-          <p class="hint" data-t>Hints that fit how you use the app right now. Proceed shows you the way, one step at a time.</p>
-          <ul class="hints" id="hintList"></ul>
-          <p id="hintNone" data-t>Nothing to improve right now.</p>
-          <div class="eq"><button class="act" type="button" id="hintsBack" data-t>Reset the list</button></div>
-        </div>
-        <div class="card">
-          <h2 data-t>Look and language</h2>
-          <div class="stack">
-            <label
-              ><span data-t>Theme</span
-              ><select id="setTheme">
-                <option value="" data-t>Same as this device</option>
-                <option value="light" data-t>Light</option>
-                <option value="dark" data-t>Dark</option>
-              </select></label
-            >
-            <label
-              ><span data-t>Language</span
-              ><select id="setLang"></select
-            ></label>
-          </div>
-        </div>
-        <div class="card">
-          <h2 data-t>Your privacy</h2>
-          <ul class="facts">
-            <li data-t>Your tasks are kept on this device. The app has no ads and no tracking.</li>
-            <li data-t>With sync on, they're also in your own private GitHub repo. Tasks you remove stay in its history.</li>
-            <li data-t>Your token is kept on this device and sent only to GitHub. The code for adding another device holds it too, so don't share that code.</li>
-            <li data-t>GitHub hosts this app, so it sees visits, as any website's host does.</li>
-            <li data-t>Other pages on omri-ehud.github.io could read what's stored here. They all belong to the person who runs this app.</li>
-          </ul>
-        </div>
-        <div class="card">
-          <h2 data-t>Copy of your tasks</h2>
-          <p class="hint" data-t>Opening a copy adds what's missing here. It never replaces a task you already have.</p>
-          <div class="eq">
-            <button class="act" type="button" id="saveCopy" data-t>Save a copy</button
-            ><label class="act file"><span data-t>Open a copy</span><input type="file" id="openCopy" accept="application/json,.json" /></label>
-          </div>
-          <p class="msg" id="copyMsg" role="status"></p>
-          <div class="eq"><button class="act" type="button" id="startShow" data-t>Show Get started</button></div>
-        </div>
-        <div class="card">
-          <h2 data-t>Earlier versions</h2>
-          <p class="hint" data-t>See what changed in your tasks, and undo it.</p>
-          <div class="eq"><a class="act" href="#history" data-t>Open earlier versions</a></div>
-        </div>
-        <div class="card">
-          <h2 data-t>Help</h2>
-          <p class="hint" data-t>Something wrong? See what the app noted on this device, and send it if you want.</p>
-          <div class="eq"><a class="act" href="#report" data-t>Reporting and Debugging</a></div>
-          <p class="hint" id="version"></p>
-        </div>
-      </div>
-    </div>
-    <div id="history" class="page" hidden>
-      <div class="thead">
-        <div class="wrap">
-          <a class="back" href="#settings"><span aria-hidden="true" class="arr">←</span>&nbsp;<span data-t>Back to Settings</span></a>
-          <h1 data-t>Earlier versions</h1>
-          <p data-t>Every change to your tasks, newest first.</p>
-        </div>
-      </div>
-      <div class="wrap">
-        <p id="hisOff" data-t>Earlier versions come from your private repo. Connect sync in Settings, and every change from then on shows here.</p>
-        <div id="hisOn" hidden>
-          <div class="stack">
-            <label><span data-t>Search the changes</span><input type="search" id="hisFind" dir="auto" autocomplete="off" /></label>
-          </div>
-          <div class="eq">
-            <button class="act" type="button" id="hisFilt" aria-expanded="false" aria-controls="hisFilters">
-              <span id="hisFiltText" data-t>Advanced Filter</span>
-              <svg class="ic arr" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg></button
-            ><button class="act" type="button" id="hisClear" hidden data-t>Clear filters</button>
-          </div>
-          <div id="hisFilters" class="stack" hidden>
-            <label><span data-t>Board</span><select id="hisBoard"></select></label>
-            <label><span data-t>Tag</span><select id="hisTag"></select></label>
-            <label><span data-t>Category</span><select id="hisCourse"></select></label>
-            <label><span data-t>Day</span><input type="date" id="hisDay" /></label>
-          </div>
-          <div id="hisList"></div>
-          <p class="msg" id="hisMsg" role="status"></p>
-          <div class="eq"><button class="act" type="button" id="hisMore" hidden data-t>Show older</button></div>
-        </div>
-      </div>
-    </div>
-    <div id="report" class="page" hidden>
-      <div class="thead">
-        <div class="wrap">
-          <a class="back" href="#settings"><span aria-hidden="true" class="arr">←</span>&nbsp;<span data-t>Back to Settings</span></a>
-          <h1 data-t>Reporting and Debugging</h1>
-          <p data-t>The app notes its errors and what it did, on this device only. Nothing is sent unless you send it.</p>
-        </div>
-      </div>
-      <div class="wrap">
-        <div class="stack">
-          <label
-            ><span data-t>The report. Add what happened, and take out anything private.</span
-            ><textarea id="repText" rows="16" dir="auto" spellcheck="false"></textarea></label
-          >
-        </div>
-        <label class="pref"><input type="checkbox" id="repLog" checked /><span data-t>Include the activity log</span></label>
-        <div class="eq">
-          <span class="joined"
-            ><button class="act go" type="button" id="repSave" data-t>Download report</button
-            ><button class="act go" type="button" id="repShare" hidden aria-label="Share report" title="Share report" data-t-attr="aria-label,title">
-              <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V4M8 8l4-4 4 4M6 12H5v8h14v-8h-1" /></svg></button></span
-          ><button class="act" type="button" id="repPost" data-t>Post on GitHub</button>
-        </div>
-        <div class="warnbox" id="repWarn" role="alertdialog" aria-labelledby="repWarnTitle" aria-describedby="repWarnText" hidden>
-          <h3 id="repWarnTitle" data-t>Publish your activity log?</h3>
-          <p id="repWarnText" data-t>Anyone on the internet will be able to read it, and see when you used the app over the last three days. Deleting it later doesn't remove copies in emails or that other people made.</p>
-          <div class="eq">
-            <button class="act warn" type="button" id="repWith" data-t>Publish with the log</button
-            ><button class="act" type="button" id="repWithout" data-t>Post without the log</button
-            ><button class="act" type="button" id="repCancel" data-t>Cancel</button>
-          </div>
-        </div>
-        <p class="msg" id="repMsg" role="status"></p>
-        <p class="hint" data-t>Post on GitHub opens a public page with the report filled in, and you press Create there. To send the report privately, download or share it.</p>
+        <button type="button" id="setX" class="setx" aria-label="Close Settings" title="Close Settings" data-t-attr="aria-label,title">
+          <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
+        </button>
       </div>
     </div>
     <div id="exampage" hidden>
@@ -484,6 +588,7 @@
     <script src="src/tasks.js?v=0.15.0"></script>
     <script src="src/scan.js?v=0.15.0"></script>
     <script src="src/settings.js?v=0.15.0"></script>
+    <script src="src/setmenu.js?v=0.15.0"></script>
     <script src="src/welcome.js?v=0.15.0"></script>
     <script src="src/guide.js?v=0.15.0"></script>
     <script src="src/hints.js?v=0.15.0"></script>

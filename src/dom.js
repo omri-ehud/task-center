@@ -15,5 +15,7 @@
     setTimeout(() => URL.revokeObjectURL(a.href), 10000);
   };
   window.TaskCenter = window.TaskCenter || {};
-  window.TaskCenter.dom = { $, say, download };
+  // Room for Settings as a window over the app. On less, a phone lying on its side too, it's pages.
+  const wide = matchMedia("(min-width: 700px) and (min-height: 480px)");
+  window.TaskCenter.dom = { $, say, download, wide };
 })();

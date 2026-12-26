@@ -10,7 +10,7 @@
   window.TaskCenter.startTasks = startTasks;
 
   function startTasks({ i18n, motion, store: db, expect }) {
-    const { $, say } = window.TaskCenter.dom;
+    const { $, say, wide } = window.TaskCenter.dom;
     const { repeat, createWeek, quickAdd, createTemplates, createBoards, createTags } = window.TaskCenter;
     const LOC = i18n.lang === "he" ? "he-IL" : "en-GB";
     let UPDATED = "";
@@ -960,14 +960,13 @@
       }
       const h = location.hash;
       const t = h === "#tracker" && isOn("tracker"),
-        page = h === "#hints" ? "#settings" : ["#settings", "#history", "#report"].find((p) => p === h); // #hints is a part of Settings
+        page = !wide.matches && /^#(settings|hints|history|report)(\/|$)/.test(h); // setmenu.js shows it. With room, it's a window over the list.
       const m = h.match(/^#exam\/(.+)$/);
       curExam = m ? decodeURIComponent(m[1]) : null;
       $("tracker").hidden = !t;
       $("exampage").hidden = !curExam;
-      for (const id of ["settings", "history", "report"]) $(id).hidden = page !== "#" + id;
-      for (const id of ["hdr", "tabs", "bar", "tools", "startBox", "quick", "list", "foot"]) $(id).hidden = t || !!page || !!curExam;
-      if (t || page || curExam) window.scrollTo(0, 0);
+      for (const id of ["hdr", "tabs", "bar", "tools", "startBox", "quick", "list", "foot"]) $(id).hidden = t || page || !!curExam;
+      if (t || curExam) window.scrollTo(0, 0);
       if (t) renderTracker();
       if (curExam) renderExam();
       if (!t && !page && !curExam) render();
@@ -1137,6 +1136,7 @@ ${infRows.length || usesSkills() ? `<div class="xinfo">${infRows.length ? `<dl>$
       renderExam();
     });
     window.addEventListener("hashchange", route);
+    wide.addEventListener("change", route);
     async function act(fn, el, ok) {
       try {
         await fn();
