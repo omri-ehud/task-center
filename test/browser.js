@@ -96,8 +96,8 @@ async function finger(thing) {
         // Chrome can still take a tap for something else, such as the start of a scroll: only a click counts.
         await page.evaluate(() => { window.tapped = false; window.addEventListener("click", () => (window.tapped = true), { capture: true, once: true }); });
         await page.touchscreen.tap(at.x, at.y);
-        // Any other error is the page having moved on, which a click did.
-        const clicked = await page.waitForFunction(() => window.tapped, null, { timeout: 3000 }).then(() => true, (e) => e.name !== "TimeoutError");
+        // A page that never heard of the tap is a new one, which the click opened.
+        const clicked = await page.waitForFunction(() => window.tapped !== false, null, { timeout: 3000 }).then(() => true, (e) => e.name !== "TimeoutError");
         if (clicked) return;
         console.log("    (tapped again: no click came from " + thing + ")");
         missed = "a tap at " + JSON.stringify(at) + " made no click";
