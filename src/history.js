@@ -57,16 +57,9 @@
 
   function startHistory({ i18n, store, sync, tasks }) {
     const { t, tn } = i18n;
-    const { $, say } = window.TaskCenter.dom;
+    const { $, say, el, bdi } = window.TaskCenter.dom;
     let rows = [], next = null, more = false, turn = 0, busy = false, readTo = null;
 
-    const el = (tag, cls, text) => {
-      const e = document.createElement(tag);
-      if (cls) e.className = cls;
-      if (text != null) e.textContent = text;
-      return e;
-    };
-    const bdi = (s) => "\u2068" + s + "\u2069"; // a Hebrew title in an English line, or the other way round, keeps its place
     const { about, locale } = tasks;
     const info = (r) => about(r.id, r.kind === "removed" ? r.before : r.after || r.before);
     const nameOf = (r) => (r.past ? info(r).title + ", " + r.past : info(r).title);
