@@ -1,4 +1,8 @@
 {
+ "Credits, in Settings under About: who made the app, and the code, fonts and services it's built with.": {
+  "en": "Credits: who made the app, and what it's built with, in Settings under About.",
+  "he": "קרדיטים: מי בנה את האפליקציה ועם מה, בהגדרות תחת ״על האפליקציה״."
+ },
  "Tasks glide to their new place when you add, tick, sort or filter, new ones grow in, and ticked ones slide away. Ticking never waits for it.": {
   "en": "Smooth motion: tasks glide to their new place, new ones grow in, and ticked ones slide away.",
   "he": "תנועה חלקה: משימות מחליקות למקום החדש, חדשות נפתחות ומסומנות זזות הצידה."

@@ -2222,6 +2222,17 @@ body:not([data-tab="today"]) .news {
   flex: none;
   color: var(--mut);
 }
+.setrow > small {
+  flex: none;
+}
+.credh {
+  margin: 22px 0 8px;
+  font-size: 14px;
+  color: var(--mut);
+}
+.credh:first-child {
+  margin-top: 0;
+}
 .setrows .msg:empty {
   display: none;
 }

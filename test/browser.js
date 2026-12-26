@@ -282,6 +282,11 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
     await page.click("#unrel");
     await until("why the switch stays off", async () => !!(await text("#unrelMsg")).trim() && !(await page.isChecked("#unrel")) && (await page.isEnabled("#unrel")));
     await note(page);
+    // Everything credited is a way out of the app, never away from it.
+    await page.click(".setp[data-part=about] a[href='#settings/credits']");
+    await until("the credits", () => page.isVisible(".setp[data-part=credits]"));
+    assert.ok(await page.locator(".setp[data-part=credits] .setrow").evaluateAll((rows) => rows.length > 5 && rows.every((r) => r.target === "_blank" && r.href.startsWith("https://"))));
+    await note(page);
     await at("settings/tests");
     await page.click("#testAgain");
     await until("an empty list that says so", async () => !!(await text("#testMsg")).trim() && (await page.locator("#testList li").count()) === 0);
@@ -1930,7 +1935,7 @@ async function newRelease(browser, android) {
   const context = android ? await android.launchBrowser({ reducedMotion: "reduce", hasTouch: true }) : await browser.newContext({ viewport: PHONE, reducedMotion: "reduce" });
   const page = await context.newPage();
   if (android) useFinger(page);
-  page.setDefaultTimeout(10000);
+  page.setDefaultTimeout(android ? 20000 : 10000);
   // Which version the page runs, and how far the next one got.
   const state = () => page.evaluate(async () => {
     const reg = await navigator.serviceWorker.getRegistration(), of = (w) => (w ? w.state : "none");

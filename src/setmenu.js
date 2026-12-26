@@ -9,7 +9,7 @@
 (function () {
   const OWN = ["hints", "history", "report"];
   // Pages inside a part, and which: Back goes there, and the menu marks it.
-  const INSIDE = { report: "help", tests: "about", news: "about" };
+  const INSIDE = { report: "help", tests: "about", news: "about", credits: "about" };
   const LIT = 2000; // ms a found row stays marked
   const ICONS = {
     look: '<path d="M12 4a8 8 0 1 0 0 16c1.500 0 1.500-1.500 1-2.500s0-2 1.500-2H17a3 3 0 0 0 3-3C20 8 16.500 4 12 4zM8 12v.01M10 8.500v.01M14.500 8.500v.01"/>',
