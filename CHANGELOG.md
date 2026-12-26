@@ -4,6 +4,12 @@ Every release of Task Center, newest first, in words a person using it would
 use. Written only by `node tools/release.js x.y.z`, from the notes in
 `changes/`.
 
+## [0.31.0] - 2026-12-26
+
+### Added
+- A task connects with its event in Google Calendar: add it, attach one you already have, open it, and see when the task changed and the event didn't.
+- With the Claude skills, a checkbox asks Claude to make the event, and Open Claude starts it right away.
+
 ## [0.30.0] - 2026-12-26
 
 ### Added
