@@ -730,4 +730,9 @@ Keel.i18n.strings("he", {
   "The same, about that task only.": "אותו דבר, רק על המשימה הזאת.",
   "The same, with ready questions above your tasks.": "אותו דבר, עם שאלות מוכנות מעל המשימות.",
   "Claude can give you a link that fills in the form. You press Add task yourself.": "מאפשר ל־Claude לתת קישור שממלא את הטופס. על ״הוספת משימה״ לוחצים לבד.",
+  "Suggestion": "הצעה",
+  "Where": "איפה",
+  "Boards bar": "סרגל הלוחות",
+  "Add form": "טופס ההוספה",
+  "Exam page": "דף המבחן",
 });

@@ -1155,7 +1155,9 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
     await at("#hints", p);
     await until("the list", async () => (await rows()) === "exam,repeat,subtasks,date,backup");
     await note(p);
-    if (process.env.PICTURES) await p.locator("#hintList").screenshot({ path: path.join(process.env.PICTURES, name + "-hint-list.png") });
+    const cells = await p.locator("#hintList tr").evaluateAll((a) => a.map((r) => [r.cells.length, r.cells[1].checkVisibility(), r.cells[1].textContent].join()));
+    assert.ok(cells.every((c) => new RegExp("^4," + (viewport.width > 700) + ",.").test(c)), cells.join(" / "));
+    if (process.env.PICTURES) await p.locator("#hintTable").screenshot({ path: path.join(process.env.PICTURES, name + "-hint-list.png") });
     await p.click("[data-hintrm=repeat]");
     await until("removed", async () => (await rows()) === "exam,subtasks,date,backup");
     await p.click("#toast button");
