@@ -4,7 +4,7 @@
 (function () {
   const PLAIN = /^(sheet|table|untitled|גיליון|גליון|лист|tabelle|hoja|feuil|foglio)?[\s_]*\d*$/i;
 
-  function createSheets({ i18n, tasks, boardsHere, kit }) {
+  function createSheets({ i18n, tasks, boardsHere, forBoard, kit }) {
     const { t, tn } = i18n;
     const { formats } = window.TaskCenter;
     const { el, bdi } = window.TaskCenter.dom;
@@ -15,15 +15,15 @@
     };
     let book = null;
 
-    // `file` is { name, sheets } as xlsx.js gives them.
+    // `file` is { name, sheets } as xlsx.js gives them. forBoard() is the new board the import was opened for, if it was: { name, look }.
     function openBook(file) {
       const sheets = file.sheets.filter((s) => s.rows.length > 1).map((s) => ({ ...s, how: formats.guess(s.rows) }));
       if (!sheets.length) throw new Error("empty");
       for (const [n, s] of sheets.entries()) {
         s.twin = sheets.find((o, k) => o !== s && !o.twin && (o.rows.length > s.rows.length || (o.rows.length === s.rows.length && k < n)) && formats.repeats(s.rows.slice(s.how.head + 1), o.rows));
         s.on = !s.twin && s.how.sure;
-        const named = PLAIN.test(s.name.trim()) ? "" : s.name.trim().slice(0, 24).trim(), here = boardsHere().find((b) => b.name.toLowerCase() === named.toLowerCase());
-        Object.assign(s, { board: named, to: here ? here.key : named ? "new" : tasks.home(), wide: false, off: n });
+        const want = forBoard(), own = PLAIN.test(s.name.trim()) ? "" : s.name, named = (own || (want ? file.name.replace(/\.[^.]*$/, "") : "")).trim().slice(0, 24).trim(), here = boardsHere().find((b) => b.name.toLowerCase() === named.toLowerCase());
+        Object.assign(s, { board: named, to: want && want.name ? "typed" : here && !want ? here.key : named ? "new" : tasks.home(), wide: false, off: n });
         recount(s);
       }
       if (!sheets.some((s) => s.on)) sheets[0].on = true;
@@ -64,7 +64,7 @@
       box.append(l);
       if (!s.on) return box;
       const to = el("select");
-      to.append(...boardsHere().map((b) => new Option(b.name, b.key)), ...(s.board ? [new Option(t("New board: {b}", { b: bdi(s.board) }), "new")] : []));
+      to.append(...boardsHere().map((b) => new Option(b.name, b.key)), ...((forBoard() || {}).name ? [new Option(t("New board: {b}", { b: bdi(forBoard().name) }), "typed")] : []), ...(s.board && s.board !== (forBoard() || {}).name ? [new Option(t("New board: {b}", { b: bdi(s.board) }), "new")] : []));
       to.value = s.to;
       to.dataset.xto = s.off;
       box.append(labelled(t("Add them to"), to));
@@ -101,7 +101,7 @@
       return true;
     }
     // The sheets that are on, with their tasks and where they go.
-    const takenSheets = () => book.sheets.filter((s) => s.on && s.got).map((s) => ({ name: s.name, to: s.to, board: s.board, colored: s.numbers.filter((n, k) => k > s.how.head && s.colored.includes(n)).length, rows: s.rows.length - s.how.head - 1, ...s.got }));
+    const takenSheets = () => book.sheets.filter((s) => s.on && s.got).map((s) => ({ name: s.name, to: s.to, board: s.to === "typed" ? forBoard().name : s.board, colored: s.numbers.filter((n, k) => k > s.how.head && s.colored.includes(n)).length, rows: s.rows.length - s.how.head - 1, ...s.got }));
     return { open: openBook, draw: drawBook, control, chosen: takenSheets, close: () => { book = null; }, get name() { return book.name; } };
   }
 

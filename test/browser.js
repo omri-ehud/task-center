@@ -2227,6 +2227,58 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
     await until("taken out", async () => Object.keys((await data()).items).length === before && !(await made()).length);
     await page.click("[data-way=out]");
   });
+  it("imports a board from the window that adds one, with the name and settings typed there", async () => {
+    const before = Object.keys((await data()).items).length, made = async (n) => Object.entries(((await data()).meta.prefs || {}).tabs || {}).filter(([, b]) => b.name === n);
+    const start = async (name) => {
+      await at("");
+      await page.click(".addb");
+      if (name) await page.fill("#bd-name", name);
+      await page.click("#boardBox [data-ic=music]");
+      await page.click("#bd-in");
+      await note(page);
+      await page.click("[data-bd=import]");
+      await until("Import", async () => (await page.isVisible("#xFor")) && !(await page.isVisible("#boardBox")));
+    };
+    const bring = async (name, type, body) => {
+      await page.setInputFiles("#openCopy", { name, mimeType: type, buffer: Buffer.from(body) });
+      await until("the page after it", async () => (await page.isVisible("#xRead")) || page.isVisible("#xAdd"));
+    };
+    const undone = async () => {
+      await page.click("#xUndo");
+      await until("taken out", async () => Object.keys((await data()).items).length === before);
+    };
+    await start("Evening club");
+    assert.match(await text("#xFor"), /Evening club/);
+    await page.click("[data-xt=todoist]");
+    await bring("Home.csv", "text/csv", "TYPE,CONTENT,PRIORITY,INDENT,DATE\ntask,Bring snacks,4,1,\n");
+    assert.strictEqual(await page.inputValue("#xBoard"), "new");
+    await page.click("#xAdd");
+    await until("added", async () => (await made("Evening club")).length);
+    const [[key, club]] = await made("Evening club");
+    assert.deepStrictEqual([club.icon, club.away, (await itemNamed("Bring snacks"))[1].tab], ["music", true, key]);
+    await undone();
+    assert.strictEqual((await made("Evening club")).length, 0);
+    // All of a file's sheets go to the board that was named.
+    await start("Evening club");
+    await page.click("[data-xt=sheet]");
+    await bring("Study.xlsx", "application/zip", zip(workbook()));
+    await page.click("#xRead");
+    await until("the tasks", () => page.isVisible("#xAdd"));
+    await page.click("#xAdd");
+    await until("added", async () => (await made("Evening club")).length);
+    assert.deepStrictEqual([(await made("Evening club")).length, (await made("Plan")).length], [1, 0]);
+    assert.strictEqual((await itemNamed("Pick a topic"))[1].tab, (await itemNamed("לקרוא מאמר"))[1].tab);
+    await undone();
+    // With no name it takes the file's, and leaving the page forgets it.
+    await start("");
+    await page.click("[data-xt=todoist]");
+    await bring("Home.csv", "text/csv", "TYPE,CONTENT,PRIORITY,INDENT,DATE\ntask,Bring snacks,4,1,\n");
+    assert.match(await page.locator("#xBoard option:checked").textContent(), /Home/);
+    await at("");
+    await at("#settings/copy");
+    assert.strictEqual(await page.isVisible("#xFor"), false);
+    await page.click("[data-way=out]");
+  });
   it("shows what each version changed, and undoes one change without the later ones", async () => {
     const sent = async (what, ok) => { await page.evaluate(() => { location.hash = "#settings/sync"; }); await page.click("#ghNow"); await until(what, ok); };
     const add = async (title, course) => {

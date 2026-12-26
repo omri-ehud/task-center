@@ -17,7 +17,7 @@ const css = fs.readFileSync(path.join(__dirname, "..", "src", "styles.css"), "ut
 const THEMES = Object.fromEntries([...css.matchAll(/^\[data-theme="([a-z]+)"\] \{/gm)].map((m) => [m[1], `[data-theme="${m[1]}"]`]));
 const PAIRS = [
   ["ink", "bg"], ["ink", "card"], ["mut", "bg"], ["mut", "card"], ["late", "bg"], ["late", "card"], ["bg", "late"],
-  ["mail", "bg"], ["ok", "bg"], ["brand", "bg"], ["on-g", "g"], ["on-lime", "lime"], ["on-head", "head"], ["soft", "head"], ["on-p1", "p1"], ["on-p2", "p2"], ["on-toast", "toast"], ["ok", "card"], ["mail", "card"], ["brand", "card"],
+  ["mail", "bg"], ["ok", "bg"], ["brand", "bg"], ["on-g", "g"], ["on-lime", "lime"], ["on-coral", "coral"], ["on-head", "head"], ["soft", "head"], ["on-p1", "p1"], ["on-p2", "p2"], ["on-toast", "toast"], ["ok", "card"], ["mail", "card"], ["brand", "card"],
   ["hot", "head", "ui"], ["field", "bg", "ui"], ["field", "card", "ui"],
   // --line only divides rows, so nothing depends on seeing it.
 ];
