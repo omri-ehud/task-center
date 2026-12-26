@@ -1,7 +1,7 @@
 // Task Center: starts the app. keel's files (src/keel/) load before it,
 // then the app's own: merge.js, store.js, sync.js, tasks.js, settings.js.
 (function () {
-  const APP_VERSION = "0.4.0";
+  const APP_VERSION = "0.5.0";
   const K = window.Keel, TC = window.TaskCenter;
   const { $ } = TC.dom;
 
@@ -29,10 +29,34 @@
   })();
 
   // The web copy works offline through sw.js. A bundled app (phone,
-  // desktop) has its files on the device and no service worker.
-  if ("serviceWorker" in navigator && location.protocol === "https:" && !K.platform.bundled) {
-    navigator.serviceWorker.register("sw.js").catch((e) => K.errlog.note("sw", String(e)));
+  // desktop) has its files on the device and no service worker. A new
+  // release's worker takes over while this page still runs the old files,
+  // so the update bar offers a reload. The first worker of all replaces
+  // nothing, so it says nothing. An app left open for days isn't loaded
+  // again by itself: coming back to it looks for a release, once an hour.
+  const CHECK_EVERY = 3600000;
+  function watchVersion() {
+    const sw = navigator.serviceWorker;
+    let had = !!sw.controller, checked = Date.now();
+    sw.addEventListener("controllerchange", () => {
+      if (had) {
+        $("updateText").textContent = t("A new version is ready.");
+        $("updateBtn").textContent = t("Reload");
+        $("updateBtn").onclick = () => location.reload();
+        $("updateClose").onclick = () => { $("update").hidden = true; };
+        $("update").hidden = false;
+      }
+      had = true;
+    });
+    sw.register("sw.js").then((reg) => {
+      document.addEventListener("visibilitychange", () => {
+        if (document.visibilityState !== "visible" || Date.now() - checked < CHECK_EVERY) return;
+        checked = Date.now();
+        reg.update().catch(() => { /* offline: the next time */ });
+      });
+    }).catch((e) => K.errlog.note("sw", String(e)));
   }
+  if ("serviceWorker" in navigator && location.protocol === "https:" && !K.platform.bundled) i18n.ready.then(watchVersion);
 
   // A newer release on GitHub, for the apps; the web copy updates itself.
   // Its name is the one on the release's assets (TaskCenter.apk) and in
@@ -54,6 +78,22 @@
     }).catch(() => { /* offline: ask again next launch */ });
   }
 
+  // Browsers may clear a site's storage when space runs short or the site
+  // goes unused, unless it asked them not to. Chrome and Safari decide by
+  // themselves; Firefox asks the person, so it waits for the first change
+  // made here. A refusal is asked again next launch, as browsers grant it to
+  // sites that get used.
+  function keepData(store) {
+    const s = navigator.storage;
+    if (!s || !s.persist || K.platform.bundled) return;
+    let asked = false;
+    store.onEdit(async () => {
+      if (asked) return;
+      asked = true;
+      try { if (!(await s.persisted())) await s.persist(); } catch (e) { K.errlog.note("storage", String(e)); }
+    });
+  }
+
   // Motion: keel's moves, for the add form's sheet and the toast.
   const motion = K.motion.create();
 
@@ -61,6 +101,7 @@
   i18n.ready.then(() => {
     i18n.apply();
     const store = TC.createStore({ key: "task-center.data" });
+    keepData(store);
     const sync = TC.createSync({ store });
     const tasks = TC.startTasks({ i18n, motion, store });
     TC.startSettings({ i18n, store, sync, theme, tasks, version: APP_VERSION });

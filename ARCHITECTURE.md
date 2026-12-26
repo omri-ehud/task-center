@@ -10,7 +10,7 @@ index.html           the page: its Content-Security-Policy first, then the scrip
 manifest.json        the web app manifest
 icon.svg             the app icon
 sw.js                the web copy's service worker: offline, test builds (keel's sw-preview.js)
-src/app.js           starts everything; APP_VERSION, the theme, updates
+src/app.js           starts everything; APP_VERSION, the theme, updates, asking the browser to keep the data
 src/dom.js           two helpers every page uses
 src/merge.js         three-way merge of two devices' tasks
 src/store.js         the tasks on this device (localStorage)
@@ -66,7 +66,9 @@ here: fix them in keel, release it, then `node tools/keel-sync.js v<x.y.z>`.
 The store holds `{ items, ticks, meta, awaiting, skipped, past, exams }`,
 each `{ id: doc }`, in localStorage under `task-center.data`. Everything on
 screen is drawn from its snapshots, so the app works the same with no
-connection and no sync.
+connection and no sync. The first change made here asks the browser to
+keep that storage (`keepData` in app.js). The browser may say no, so sync
+or a saved copy is still the safe one.
 
 With sync on, each collection is `tasks/<collection>.json` in the person's
 own private repo, and `task-center.json` there holds the format number.
@@ -85,6 +87,14 @@ and a `due`. Ticking it writes no tick: it moves `due` to the next date,
 sets `lastDone`, and keeps the day of the month in `repeatDay` when a
 short month cut it. Idleon's dailies and weeklies are the exception: they
 clear themselves by the clock, ticked or not.
+
+## A new release on the web
+
+sw.js serves the files it stored, so opening the app after a release still
+runs the old one while the new files are fetched. When the new service
+worker takes over, `watchVersion` in app.js shows the update bar with
+Reload. It follows `CACHE` in sw.js, which only a release changes, so a
+merge without a version bump isn't announced.
 
 ## Trade-offs
 
