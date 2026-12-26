@@ -1,7 +1,10 @@
 /* Task Center's styles. Colours are tokens, set per theme here;
    test/contrast.test.js checks every theme's pairs. The fonts are served
    from here (src/vendor/fonts/), so a page load tells no one else. */
-:root {
+/* A theme is any element with its data-theme: the whole page, or one small
+   picture in Settings. So each sets every colour a picture shows. */
+:root,
+[data-theme="light"] {
   --bg: #ffffff;
   --card: #f6f9f7;
   --ink: #10201c;
@@ -28,9 +31,16 @@
   --mail: #7a5f06;
   --ok: #2e7d50;
   --shade: #051914a8;
+  --ring: var(--lime);
   color-scheme: light;
 }
-:root[data-theme="dark"] {
+[data-theme="dark"] {
+  --g: #00463c;
+  --on-g: #ffffff;
+  --lime: #e6f5c8;
+  --on-lime: #00463c;
+  --head: #00463c;
+  --on-head: #ffffff;
   --bg: #0d1714;
   --card: #13211d;
   --ink: #e8f0ec;
@@ -44,7 +54,7 @@
   --shade: #000000b3;
   color-scheme: dark;
 }
-:root[data-theme="paper"] {
+[data-theme="paper"] {
   --bg: #faf4e6;
   --card: #f3ead6;
   --ink: #2b2418;
@@ -66,7 +76,7 @@
   --hot: #ff9d7e;
   color-scheme: light;
 }
-:root[data-theme="ocean"] {
+[data-theme="ocean"] {
   --bg: #f7fbfe;
   --card: #eaf4fa;
   --ink: #0c2233;
@@ -88,7 +98,7 @@
   --hot: #ffb199;
   color-scheme: light;
 }
-:root[data-theme="blossom"] {
+[data-theme="blossom"] {
   --bg: #fff8fa;
   --card: #fdecf1;
   --ink: #331420;
@@ -110,7 +120,7 @@
   --hot: #ffd166;
   color-scheme: light;
 }
-:root[data-theme="lavender"] {
+[data-theme="lavender"] {
   --bg: #faf8ff;
   --card: #f1edfc;
   --ink: #211a38;
@@ -132,7 +142,7 @@
   --hot: #ffc59e;
   color-scheme: light;
 }
-:root[data-theme="lemon"] {
+[data-theme="lemon"] {
   --bg: #fffdf5;
   --card: #fbf5dc;
   --ink: #1f1b0c;
@@ -152,9 +162,10 @@
   --on-head: #1f1b0c;
   --soft: #4a3f12;
   --hot: #b3261e;
+  --ring: var(--g);
   color-scheme: light;
 }
-:root[data-theme="contrast"] {
+[data-theme="contrast"] {
   --bg: #ffffff;
   --card: #ffffff;
   --ink: #000000;
@@ -182,7 +193,7 @@
   --on-toast: #ffffff;
   color-scheme: light;
 }
-:root[data-theme="black"] {
+[data-theme="black"] {
   --bg: #000000;
   --card: #0e0f0c;
   --ink: #f2f3ee;
@@ -204,9 +215,10 @@
   --hot: #ff8a78;
   --p1: #d23f30;
   --toast: #26281f;
+  --ring: var(--g);
   color-scheme: dark;
 }
-:root[data-theme="midnight"] {
+[data-theme="midnight"] {
   --bg: #0b1020;
   --card: #131a2e;
   --ink: #e7ebf7;
@@ -229,7 +241,7 @@
   --toast: #2a3560;
   color-scheme: dark;
 }
-:root[data-theme="arcade"] {
+[data-theme="arcade"] {
   --bg: #150a26;
   --card: #201138;
   --ink: #f4eaff;
@@ -252,7 +264,7 @@
   --toast: #3d2461;
   color-scheme: dark;
 }
-:root[data-theme="coffee"] {
+[data-theme="coffee"] {
   --bg: #1b1411;
   --card: #261c17;
   --ink: #f5e9dc;
@@ -2837,7 +2849,7 @@ input.sw:checked::after {
 .tipb #hintGo {
   border-color: var(--lime);
   background: var(--lime);
-  color: #00463c;
+  color: var(--on-lime);
 }
 .tipx {
   display: grid;
@@ -2892,7 +2904,7 @@ input.sw:checked::after {
   transform: rotate(45deg);
 }
 .tipb .tipx {
-  color: var(--lime);
+  color: var(--on-g);
 }
 .bulb {
   position: absolute;
@@ -2914,7 +2926,7 @@ input.sw:checked::after {
   height: 28px;
   border-radius: 50%;
   background: var(--lime);
-  color: #00463c;
+  color: var(--on-lime);
   box-shadow: 0 2px 6px #001e194d;
 }
 .bulb .ic {
@@ -3008,7 +3020,7 @@ input.sw:checked::after {
 .gring {
   position: absolute;
   border-radius: 12px;
-  outline: 3px solid var(--lime);
+  outline: 3px solid var(--ring);
   box-shadow: 0 0 0 200vmax var(--shade);
 }
 #hintName:focus {
@@ -3171,4 +3183,88 @@ input.sw:checked::after {
 .taghow small {
   color: var(--mut);
   font-size: 13px;
+}
+
+/* The theme picker: a small picture of the app in each theme's own colours */
+#themes h3 {
+  margin: 10px 0 8px;
+  font-size: 15px;
+}
+.ths {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(88px, 1fr));
+  gap: 10px;
+  margin-bottom: 18px;
+}
+.th {
+  display: grid;
+  gap: 6px;
+  align-content: start;
+  padding: 0;
+  border: 0;
+  border-radius: 12px;
+  background: none;
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 600;
+  text-align: center;
+}
+.th[aria-pressed="true"] .thp {
+  box-shadow:
+    0 0 0 2px var(--card),
+    0 0 0 5px var(--brand);
+}
+.thp {
+  border-radius: 12px;
+}
+.thp > span {
+  position: relative;
+  display: block;
+  height: 64px;
+  overflow: hidden;
+  border: 1px solid var(--field);
+  border-radius: 12px;
+  background: var(--bg);
+}
+.thp i {
+  position: absolute;
+  inset-inline-start: 8px;
+  height: 5px;
+  border-radius: 3px;
+  background: var(--ink);
+}
+.thp i:nth-child(1) {
+  inset: 0 0 auto;
+  height: 22px;
+  border-radius: 0;
+  background: var(--head);
+}
+.thp i:nth-child(2) {
+  top: 8px;
+  width: 44%;
+  height: 7px;
+  background: var(--on-head);
+}
+.thp i:nth-child(3) {
+  top: 31px;
+  width: 50%;
+}
+.thp i:nth-child(4) {
+  top: 42px;
+  width: 34%;
+  background: var(--mut);
+}
+.thp i:nth-child(5) {
+  top: 52px;
+  width: 20px;
+  height: 7px;
+  background: var(--lime);
+}
+.thp i:nth-child(6) {
+  inset-inline: auto 8px;
+  top: 34px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--g);
 }

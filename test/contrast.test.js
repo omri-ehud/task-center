@@ -14,8 +14,7 @@ function test(name, fn) {
 }
 
 const css = fs.readFileSync(path.join(__dirname, "..", "src", "styles.css"), "utf8");
-const THEMES = { light: ":root", dark: ":root[data-theme=\"dark\"]" };
-for (const n of ["paper", "ocean", "blossom", "lavender", "lemon", "contrast", "black", "midnight", "arcade", "coffee"]) THEMES[n] = `:root[data-theme="${n}"]`;
+const THEMES = Object.fromEntries([...css.matchAll(/^\[data-theme="([a-z]+)"\] \{/gm)].map((m) => [m[1], `[data-theme="${m[1]}"]`]));
 const PAIRS = [
   ["ink", "bg"], ["ink", "card"], ["mut", "bg"], ["mut", "card"], ["late", "bg"], ["late", "card"], ["bg", "late"],
   ["mail", "bg"], ["ok", "bg"], ["brand", "bg"], ["on-g", "g"], ["on-lime", "lime"], ["on-head", "head"], ["soft", "head"], ["on-p1", "p1"], ["on-p2", "p2"], ["on-toast", "toast"], ["ok", "card"], ["mail", "card"], ["brand", "card"],
@@ -24,7 +23,20 @@ const PAIRS = [
 ];
 
 test("every theme's pairs pass WCAG AA", () => {
-  assert.deepStrictEqual(contrast.check(contrast.themes(css, { base: ":root", themes: THEMES }), PAIRS), []);
+  assert.deepStrictEqual(contrast.check(contrast.themes(css, { base: THEMES.light, themes: THEMES }), PAIRS), []);
+});
+
+test("the themes to pick are the ones with colours", () => {
+  const start = fs.readFileSync(path.join(__dirname, "..", "src", "start.js"), "utf8");
+  const listed = start.match(/const THEMES = \{([\s\S]*?)\};/)[1].match(/"[a-z]+"/g).map((n) => n.slice(1, -1));
+  assert.deepStrictEqual(listed.sort(), Object.keys(THEMES).sort());
+});
+
+// A small picture in Settings sits inside the page's own theme, so what its theme leaves out would come from there.
+test("every theme sets the colours its picture shows", () => {
+  for (const [name, sel] of Object.entries(THEMES))
+    for (const token of ["bg", "ink", "mut", "head", "on-head", "g", "lime", "field"])
+      assert.ok(contrast.block(css, sel)[token], name + " has no --" + token);
 });
 
 console.log(passed + " passed");

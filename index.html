@@ -288,15 +288,14 @@
         </div>
         <div class="card">
           <h2 data-t>Look and language</h2>
+          <div id="themes">
+            <label class="swl"><b data-t>Change with this device</b><input type="checkbox" class="sw" id="themeAuto" /></label>
+            <h3 id="lightName"></h3>
+            <div class="ths" id="lightThemes" role="group" aria-labelledby="lightName"></div>
+            <h3 id="darkName"></h3>
+            <div class="ths" id="darkThemes" role="group" aria-labelledby="darkName"></div>
+          </div>
           <div class="stack">
-            <label
-              ><span data-t>Theme</span
-              ><select id="setTheme">
-                <option value="" data-t>Same as this device</option>
-                <option value="light" data-t>Light</option>
-                <option value="dark" data-t>Dark</option>
-              </select></label
-            >
             <label
               ><span data-t>Language</span
               ><select id="setLang"></select
