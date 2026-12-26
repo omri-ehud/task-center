@@ -50,6 +50,43 @@ const cleanChrome = () => {
 // Playwright's taps miss while it holds the page up, so only its own step has it.
 const onScreenKeyboard = (on) => adb("shell", "settings", "put", "secure", "show_ime_with_hard_keyboard", on ? "1" : "0");
 const keyboardShown = () => /mInputShown=true/.test(adb("shell", "dumpsys", "input_method"));
+// A finger on the phone. Playwright's own tap misreads where things are once
+// Chrome moves the page under its toolbar, so this one taps where the thing is
+// on the screen, and fails if anything else got the touch.
+async function finger(thing) {
+  const page = thing.page(), end = Date.now() + 15000;
+  await thing.waitFor({ state: "visible" });
+  for (;;) {
+    const at = await thing.evaluate(async (el) => {
+      const view = window.visualViewport, frame = () => new Promise((done) => requestAnimationFrame(done));
+      const place = () => { const b = el.getBoundingClientRect(); return { x: b.x + b.width / 2, y: b.y + b.height / 2 }; };
+      const inside = (p) => p.y > view.offsetTop && p.y < view.offsetTop + view.height && p.x > view.offsetLeft && p.x < view.offsetLeft + view.width;
+      if (!inside(place())) el.scrollIntoView({ block: "center", inline: "center", behavior: "instant" });
+      const before = place();
+      await frame(); await frame();
+      const p = place(), mine = (x) => !!x && (el.contains(x) || (x.closest("label") || {}).control === el);
+      const top = document.elementFromPoint(p.x, p.y);
+      if (el.disabled || !inside(p) || p.x !== before.x || p.y !== before.y || !mine(top)) return { wait: el.disabled ? "it's off" : !inside(p) ? "it's off the screen" : mine(top) ? "it's moving" : "covered by " + (top ? top.outerHTML.slice(0, 90) : "nothing") };
+      window.touched = null;
+      window.addEventListener("pointerdown", (e) => { window.touched = mine(e.target) ? "it" : e.target.outerHTML.slice(0, 90); }, { capture: true, once: true });
+      return { x: (p.x - view.offsetLeft) * view.scale, y: (p.y - view.offsetTop) * view.scale, screen: [view.offsetTop, view.height, view.scale, window.innerHeight, window.scrollY] };
+    });
+    if (!at.wait) {
+      await page.touchscreen.tap(at.x, at.y);
+      // Gone with its page: the tap opened another one.
+      const got = await page.evaluate(() => window.touched).catch(() => "it");
+      if (got === "it" || got === undefined) return;
+      throw new Error("a tap on " + thing + " at " + JSON.stringify(at) + " touched " + got);
+    }
+    if (Date.now() > end) throw new Error("couldn't tap " + thing + ": " + at.wait);
+    await page.waitForTimeout(100);
+  }
+}
+const useFinger = (page) => {
+  page.click = (what) => finger(page.locator(what).first());
+  const things = Object.getPrototypeOf(page.locator("body")), click = things.click;
+  things.click = function (...args) { return this.page() === page ? finger(this) : click.apply(this, args); };
+};
 // What the phone's screen shows when a step fails: a system window can cover the page.
 const inFront = () => {
   if (BROWSER !== "android") return "";
@@ -127,7 +164,8 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
     });
     const page = await context.newPage();
     page.setDefaultTimeout(size ? 5000 : 20000);
-    if (touch) page.click = page.tap;
+    if (!size) useFinger(page);
+    else if (touch) page.click = page.tap;
     await page.clock.install({ time: NOW });
     page.on("pageerror", (e) => problems.push(step + ": " + e.message));
     // The browser logs each refused or failed request; those are steps here.
@@ -1277,8 +1315,9 @@ async function newRelease(browser, android) {
   await new Promise((done) => server.listen(0, "127.0.0.1", done));
   let bad = 0;
   if (android) reach(server);
-  const context = android ? await android.launchBrowser({ reducedMotion: "reduce" }) : await browser.newContext({ viewport: PHONE, reducedMotion: "reduce" });
+  const context = android ? await android.launchBrowser({ reducedMotion: "reduce", hasTouch: true }) : await browser.newContext({ viewport: PHONE, reducedMotion: "reduce" });
   const page = await context.newPage();
+  if (android) useFinger(page);
   page.setDefaultTimeout(10000);
   const check = async (what, run) => {
     try { await run(); console.log("  ok - release: " + what); }
