@@ -23,7 +23,6 @@
   const EDIT_WAIT = 2000, POLL = 60000, LIMIT_WAIT = 300000;
 
   const bytes = (s) => new TextEncoder().encode(s);
-  const b64url = (s) => btoa(String.fromCharCode(...bytes(s))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
   const unb64url = (s) => new TextDecoder().decode(Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0)));
   const fail = (kind, message) => Object.assign(new Error(message), { kind });
   const NAME = /^[A-Za-z0-9._-]{1,100}$/;
@@ -38,10 +37,12 @@
 
   // The connection in a setup link (or a whole link pasted in), or null.
   function readLink(text) {
-    const m = /#connect=([A-Za-z0-9_-]+)/.exec(text || "");
+    const m = /#connect=(?:(\w+)\.([\w.-]+)\/([\w.-]+)|([\w-]+))/.exec(text || "");
     if (!m) return null;
+    if (m[1]) return NAME.test(m[2]) && NAME.test(m[3]) ? { token: m[1], owner: m[2], repo: m[3] } : null;
+    // 0.1.0's links, which were too long for a QR code.
     try {
-      const { t: token, o: owner, r: repo } = JSON.parse(unb64url(m[1]));
+      const { t: token, o: owner, r: repo } = JSON.parse(unb64url(m[4]));
       return typeof token === "string" && token && NAME.test(owner) && NAME.test(repo) ? { token, owner, repo } : null;
     } catch (e) { return null; }
   }
@@ -221,7 +222,7 @@
       get where() { return cfg && { owner: cfg.owner, repo: cfg.repo }; },
       onState(f) { subs.push(f); f(state); },
       now: run, connect, disconnect, settleMissing,
-      link: (address) => address.split("#")[0] + "#connect=" + b64url(JSON.stringify({ t: cfg.token, o: cfg.owner, r: cfg.repo })),
+      link: (address) => address.split("#")[0] + "#connect=" + cfg.token + "." + cfg.owner + "/" + cfg.repo,
     };
   }
 

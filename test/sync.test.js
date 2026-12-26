@@ -6,6 +6,7 @@ const crypto = require("crypto");
 global.window = { addEventListener() {} };
 window.TaskCenter = {};
 require("../src/keel/github.js");
+require("../src/keel/qr.js");
 window.Keel.syncguard = require("../src/keel/syncguard.js");
 window.TaskCenter.merge = require("../src/merge.js");
 require("../src/store.js");
@@ -202,6 +203,17 @@ test("a setup link carries the connection, and a broken one is nothing", async (
   await a.join();
   assert.deepStrictEqual(readLink(a.sync.link("https://x.example/app/#settings")), { token: "x", owner: "me", repo: "data" });
   assert.strictEqual(readLink("#connect=zzz"), null);
+  const old = Buffer.from(JSON.stringify({ t: "x", o: "me", r: "data" })).toString("base64url");
+  assert.deepStrictEqual(readLink("#connect=" + old), { token: "x", owner: "me", repo: "data" });
+});
+
+test("a real token's setup link fits a QR code, with the longest account name", async () => {
+  const a = device(hub());
+  const token = "github_pat_" + "a".repeat(82), owner = "o".repeat(39);
+  a.storage.setItem("task-center.sync", JSON.stringify({ token, owner, repo: "task-center-data" }));
+  const link = createSync({ store: a.store, storage: a.storage, github: real }).link("https://omri-ehud.github.io/task-center/");
+  assert.ok(window.Keel.qr.fits(link), link.length + " characters");
+  assert.deepStrictEqual(readLink(link), { token, owner, repo: "task-center-data" });
 });
 
 test("disconnecting forgets the token and keeps the tasks", async () => {
