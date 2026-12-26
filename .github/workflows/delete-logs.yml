@@ -1,0 +1,35 @@
+# Deletes the activity logs people posted with a problem report: when the
+# issue is closed, and once a day for logs older than 30 days
+# (tools/delete-logs.js). What an issue says is only ever read as text.
+name: Delete logs
+
+on:
+  issues:
+    types: [closed]
+  schedule:
+    - cron: "17 3 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: delete-logs-${{ github.event.issue.number || 'daily' }}
+
+jobs:
+  delete:
+    name: Delete logs
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node tools/delete-logs.js $ISSUE
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ISSUE: ${{ github.event.issue.number }}
