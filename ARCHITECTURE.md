@@ -136,7 +136,9 @@ typed on the tracker) aren't listed.
 sw.js serves the files it stored, so opening the app after a release still
 runs the old one while the new files are fetched. When the new service
 worker takes over, `watchVersion` in app.js shows the update bar with
-Reload. It follows `CACHE` in sw.js, which only a release changes, so a
+Reload, or loads the page again by itself if it was opened under 15 seconds
+ago and nothing was touched. An open app looks for a release every five
+minutes while it's on screen, and on coming back to it. It follows `CACHE` in sw.js, which only a release changes, so a
 merge without a version bump isn't announced.
 
 ## Trade-offs
