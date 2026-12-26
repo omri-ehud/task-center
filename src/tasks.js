@@ -29,7 +29,6 @@
       bill: '<path d="M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6"/>',
       reading: '<path d="M12 6c-2-1.500-5-2-8-1.500V18c3-.5 6 0 8 1.500 2-1.500 5-2 8-1.500V4.500C17 4 14 4.500 12 6zM12 6v13"/>',
       university: '<path d="M4 9l8-5 8 5zM6 9v8M10 9v8M14 9v8M18 9v8M4 20h16"/>',
-      debate: '<path d="M9 5a3 3 0 016 0v6a3 3 0 01-6 0zM6 11a6 6 0 0012 0M12 17v4"/>',
       idleon: '<rect x="3" y="8" width="18" height="10" rx="5"/><path d="M8 11v4M6 13h4M15 12h.01M18 14h.01"/>',
       today:
         '<circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.600 5.600L7 7M17 17l1.400 1.400M18.400 5.600L17 7M7 17l-1.400 1.400"/>',
@@ -59,7 +58,6 @@
       reading: i18n.t("Readings"),
       prep: i18n.t("Exam prep"),
       university: i18n.t("University"),
-      debate: i18n.t("Debate"),
       idleon: i18n.t("Idleon"),
     };
     // What can be switched off in Settings, meta/prefs.features: { <key>: false }. Off hides its tasks and screens and keeps the data.
@@ -1143,7 +1141,6 @@ ${infRows.length || usesSkills() ? `<div class="xinfo">${infRows.length ? `<dl>$
       reading: i18n.t("Reading"),
       prep: i18n.t("Exam prep"),
       university: i18n.t("University"),
-      debate: i18n.t("Debate"),
       idleon: i18n.t("Idleon"),
       assignment: i18n.t("Assignment"),
       quiz: i18n.t("Quiz"),
