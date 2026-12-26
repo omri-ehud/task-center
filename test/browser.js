@@ -164,7 +164,7 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
   async function device(size, seed, on = browser, more = true) {
     const real = onPhone;
     onPhone = false;
-    const options = { viewport: size || (real ? null : PHONE), colorScheme: scheme, hasTouch: touch, timezoneId: "Asia/Jerusalem", locale: "en-GB", reducedMotion: "reduce", serviceWorkers: "block" };
+    const options = { viewport: real ? null : size, colorScheme: scheme, hasTouch: touch, timezoneId: "Asia/Jerusalem", locale: "en-GB", reducedMotion: "reduce", serviceWorkers: "block" };
     const context = real ? await android.launchBrowser(options) : await on.newContext(options);
     const headers = { "access-control-allow-origin": "*", "access-control-allow-headers": "*", "access-control-allow-methods": "*" };
     await context.route("https://api.github.com/**", async (route) => {
@@ -1041,7 +1041,7 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
     }, [n, of]));
     await p.waitForTimeout(80);
     const at = await p.evaluate(() => { const box = document.querySelector(".gbox").getBoundingClientRect(), ring = document.querySelector(".gring").getBoundingClientRect(); return { box: [box.left, box.top, innerWidth - box.right, innerHeight - box.bottom], ring: [ring.top, innerHeight - ring.bottom], over: ring.height < innerHeight / 2 && box.top < ring.bottom && box.bottom > ring.top }; });
-    assert.ok(at.box.every((x) => x >= -1) && at.ring[1] < (viewport || PHONE).height && at.ring[0] < (viewport || PHONE).height && !at.over, `step ${n}: ${JSON.stringify(at)}`);
+    assert.ok(at.box.every((x) => x >= -1) && at.ring[1] < viewport.height && at.ring[0] < viewport.height && !at.over, `step ${n}: ${JSON.stringify(at)}`);
   };
   it("shows one page for all boards, opens a board from its tile, and renames and hides from Settings", async () => {
     await page.click(".addb");
@@ -2123,7 +2123,7 @@ async function reload(browser, base) {
     for (const how of [{ name: "phone", lang: "he", scheme: "light" }, { name: "phone-english", lang: "", scheme: "dark" }]) {
       if (!wanted(how.name)) continue;
       cleanChrome();
-      bad.push(await tour(browser, base, { ...how, viewport: null, touch: true, android }));
+      bad.push(await tour(browser, base, { ...how, viewport: PHONE, touch: true, android }));
     }
     cleanChrome();
     if (wanted("release")) bad.push(await newRelease(browser, android));
