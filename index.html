@@ -35,6 +35,7 @@
       <div class="wrap">
         <div class="chips" id="types"></div>
         <div class="chips" id="courses"></div>
+        <div class="chips" id="people"></div>
         <p class="sync" id="sync" role="status" aria-live="polite"></p>
       </div>
     </div>
@@ -99,6 +100,7 @@
     </div>
     <main class="wrap" id="list"></main>
     <dialog id="boardBox"></dialog>
+    <dialog id="shareBox"></dialog>
     <dialog id="askBox"></dialog>
     <div id="settings" aria-labelledby="setName" hidden>
       <div id="setWin" tabindex="-1">
@@ -420,6 +422,7 @@
                   <li data-t>Your tasks are kept on this device. The app has no ads and no tracking.</li>
                   <li data-t>With sync on, they're also in your own private GitHub repo. Tasks you remove stay in its history.</li>
                   <li data-t>Your token is kept on this device and sent only to GitHub. The code for adding another device holds it too, so don't share that code.</li>
+                  <li data-t>Group boards are kept locked in secret gists on GitHub, and open only for the people on them. GitHub can see who shares a board with whom, and when it changes.</li>
                   <li data-t>Ask Claude is off until you switch it on. It opens Claude with the text you see, and nothing goes before you press Open Claude.</li>
                   <li data-t>GitHub hosts this app, so it sees visits, as any website's host does.</li>
                   <li data-t>Other pages on omri-ehud.github.io could read what's stored here. They all belong to the person who runs this app.</li>
@@ -614,6 +617,10 @@
     <script src="src/merge.js?v=0.24.0"></script>
     <script src="src/store.js?v=0.24.0"></script>
     <script src="src/sync.js?v=0.24.0"></script>
+    <script src="src/locks.js?v=0.24.0"></script>
+    <script src="src/together.js?v=0.24.0"></script>
+    <script src="src/groups.js?v=0.24.0"></script>
+    <script src="src/sharing.js?v=0.24.0"></script>
     <script src="src/repeat.js?v=0.24.0"></script>
     <script src="src/week.js?v=0.24.0"></script>
     <script src="src/quickadd.js?v=0.24.0"></script>

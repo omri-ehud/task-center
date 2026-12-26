@@ -162,7 +162,7 @@
       }
       $("xCard").replaceChildren(...card);
     }
-    const boardsHere = () => tasks.tabs().filter((b) => !b.view);
+    const boardsHere = () => tasks.tabs().filter((b) => !b.view && !b.group);
 
     // ---- Out ----
     const fileName = (end) => "task-center-" + new Date().toLocaleDateString("en-CA") + "." + end;
@@ -173,8 +173,10 @@
       todoist: (its) => download("todoist-" + fileName("csv"), "text/csv", formats.write.todoist(its)),
       list: (its) => download(fileName("md"), "text/markdown", formats.write.list(its, { md: true })),
     };
+    // Without what opens the group boards, as a copy may be given to someone. Those boards' own tasks aren't in it.
     function saveFull() {
-      download(fileName("json"), "application/json", JSON.stringify({ app: "Task Center", format: 1, saved: new Date().toISOString(), tasks: store.all() }, null, 1));
+      const { groups, ...meta } = store.all().meta;
+      download(fileName("json"), "application/json", JSON.stringify({ app: "Task Center", format: 1, saved: new Date().toISOString(), tasks: { ...store.all(), meta } }, null, 1));
     }
     // The page to print is put together only then, and styles.css prints nothing else.
     function printTasks() {

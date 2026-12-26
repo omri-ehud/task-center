@@ -1,4 +1,12 @@
 {
+ "Group boards: share a board you added with someone else. You both see and change its tasks, and your other boards stay yours. Open the board, press Board, then Share with someone.": {
+  "en": "Group boards: share a board with someone, and both of you see and change its tasks.",
+  "he": "לוחות משותפים: משתפים לוח עם מישהו, ושני הצדדים רואים ומשנים את המשימות שבו."
+ },
+ "On a group board, a task can say who it's for, and a row of names filters by person. A card at the top shows who's on the board and what happened last.": {
+  "en": "Who it's for: pick people for a task on a group board, and filter by person.",
+  "he": "בשביל מי: בלוח משותף בוחרים למי מיועדת כל משימה, ומסננים לפי אנשים."
+ },
  "Settings, Claude skills: answer what the skills found, with Add or Don't offer again. Today shows a line while something waits.": {
   "en": "Claude skills in Settings: add or turn down what the skills found for you.",
   "he": "הסקילים של Claude בהגדרות: מוסיפים או דוחים את מה שהם מצאו בשבילך."

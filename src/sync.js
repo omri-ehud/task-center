@@ -24,6 +24,9 @@
 //   sync.expect(n)      the person asked for n tasks to go, so the next sync
 //                       doesn't stop to ask about them
 //   sync.link(address)  a link that connects another device
+//   sync.api(method, path, { body, etag })  GitHub outside the repo, for group
+//                       boards: { data, etag }, null for a 404, or { same: true }
+//                       when what `etag` names hasn't changed
 (function () {
   const FORMAT = 1, MARK = "task-center.json", DIR = "tasks/";
   const EDIT_WAIT = 2000, POLL = 60000, LIMIT_WAIT = 300000;
@@ -253,6 +256,15 @@
       return out;
     }
 
+    async function api(method, path, { body, etag } = {}) {
+      if (!cfg) throw fail("device", "not connected");
+      const r = await gh.request(github.API + path, { method, body, etag });
+      if (r.status === 304) return { same: true };
+      if (r.status === 404) return null;
+      if (!r.ok) throw github.httpError(r.status, await r.text(), r);
+      return { data: r.status === 204 ? null : await r.json(), etag: r.headers.get("etag") };
+    }
+
     store.onEdit(soon);
     if (typeof document !== "undefined") {
       document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" || state.mode === "syncing") run(); });
@@ -264,7 +276,7 @@
       get state() { return state; },
       get where() { return cfg && { owner: cfg.owner, repo: cfg.repo }; },
       onState(f) { subs.push(f); f(state); },
-      now: run, connect, disconnect, settleMissing, versions, tasksAt,
+      now: run, connect, disconnect, settleMissing, versions, tasksAt, api,
       expect: (n) => { allow = Math.max(allow, n); },
       link: (address) => address.split("#")[0] + "#connect=" + cfg.token + "." + cfg.owner + "/" + cfg.repo,
     };
