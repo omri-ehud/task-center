@@ -1,4 +1,8 @@
 {
+ "The checkbox that hides grayed out tasks hides only the ones that can't be done yet: not open, or waiting for something. Completed tasks stay, and it's now called \"Hide tasks you can't do yet\".": {
+  "en": "Hiding grayed out tasks now leaves completed ones in the list.",
+  "he": "הסתרת המשימות האפורות משאירה עכשיו ברשימה את המשימות שהושלמו."
+ },
  "A checkbox among a board's filters hides grayed out tasks: done, submitted, or not open yet. It shows when the board has at least one, and each board remembers its own choice.": {
   "en": "Hide a board's grayed out tasks with a checkbox among its filters.",
   "he": "אפשר להסתיר את המשימות האפורות בלוח עם תיבת סימון ליד המסננים."
@@ -329,6 +333,15 @@
  "A board's window says so when its tasks would show only in a search, because it's out of the bar and out of Today and Week.": {
   "en": "A board's window tells you when its tasks would show only in a search.",
   "he": "החלון של לוח אומר מתי המשימות שלו יופיעו רק בחיפוש."
+ },
+ "Credits says that Keel and Waypage are danielnoam's work, used with permission.": {
+  "he": "בקרדיטים כתוב שהאפליקציות Keel ו-Waypage הן עבודה של danielnoam, והשימוש בהן ברשות."
+ },
+ "Your privacy says that some pages on the app's address, such as Waypage, are other people's code.": {
+  "he": "בעמוד הפרטיות כתוב שחלק מהדפים בכתובת של האפליקציה, כמו Waypage, הם קוד של אנשים אחרים."
+ },
+ "Debate is no longer a ready-made tag. Anyone who wants it can add it as a tag of their own.": {
+  "he": "דיבייט כבר לא תגית מוכנה מראש. מי שרוצה אותה יכול להוסיף אותה כתגית משלו."
  },
  "Import an Excel file (.xlsx) as it is: pick the sheets, the board for each one, or a new board, and check what every column is before you see the tasks. It opens on your device, without a server.": {
   "en": "Import Excel files (.xlsx): pick the sheets and boards, and check every column first.",
