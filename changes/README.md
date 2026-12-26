@@ -16,3 +16,5 @@ The headings are `### Added`, `### Changed`, `### Fixed` and `### Removed`.
 Only a release touches CHANGELOG.md: `node tools/release.js x.y.z` folds
 every note here into the new version's entry and deletes the files. Two
 branches never write the same file, so their notes never clash.
+
+Each line needs its Hebrew in `src/lang/news.json` too (CONTRIBUTING.md).
