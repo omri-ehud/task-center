@@ -164,8 +164,8 @@ adds a line here.
   whole report is shown first and can be edited.
   activity.js's log says which kinds of things and fields changed, and when,
   but no task's words, so it shows when the person used the app. Post on
-  GitHub always leaves it out; it goes only into a report that's shared or
-  downloaded, and one tick leaves it out there too.
+  GitHub asks each time before it publishes the log, and can post without
+  it. Sharing or downloading keeps the report private.
 - **Removed tasks stay in the data repo's history.** So does every older
   version of a task.
 - **Two devices changing the same field**: the one that syncs last wins it.

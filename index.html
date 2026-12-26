@@ -364,12 +364,23 @@
         </div>
         <label class="pref"><input type="checkbox" id="repLog" checked /><span data-t>Include the activity log</span></label>
         <div class="eq">
-          <button class="act go" type="button" id="repShare" hidden data-t>Share report</button
-          ><button class="act" type="button" id="repSave" data-t>Download report</button
+          <span class="joined"
+            ><button class="act go" type="button" id="repSave" data-t>Download report</button
+            ><button class="act go" type="button" id="repShare" hidden aria-label="Share report" title="Share report" data-t-attr="aria-label,title">
+              <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V4M8 8l4-4 4 4M6 12H5v8h14v-8h-1" /></svg></button></span
           ><button class="act" type="button" id="repPost" data-t>Post on GitHub</button>
         </div>
+        <div class="warnbox" id="repWarn" role="alertdialog" aria-labelledby="repWarnTitle" aria-describedby="repWarnText" hidden>
+          <h3 id="repWarnTitle" data-t>Publish your activity log?</h3>
+          <p id="repWarnText" data-t>Anyone on the internet will be able to read it, and see when you used the app over the last three days. Deleting it later doesn't remove copies in emails or that other people made.</p>
+          <div class="eq">
+            <button class="act warn" type="button" id="repWith" data-t>Publish with the log</button
+            ><button class="act" type="button" id="repWithout" data-t>Post without the log</button
+            ><button class="act" type="button" id="repCancel" data-t>Cancel</button>
+          </div>
+        </div>
         <p class="msg" id="repMsg" role="status"></p>
-        <p class="hint" data-t>Post on GitHub opens a public page with the report filled in, and you press Create there. Anyone can read it, so the activity log is left out. To send the log too, share or download the report.</p>
+        <p class="hint" data-t>Post on GitHub opens a public page with the report filled in, and you press Create there. To send the report privately, download or share it.</p>
       </div>
     </div>
     <div id="exampage" hidden>

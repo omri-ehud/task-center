@@ -1489,6 +1489,26 @@ a.act {
 #hisList .li .act {
   flex: none;
 }
+.joined {
+  display: inline-flex;
+}
+.joined .act + .act:not([hidden]) {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  padding: 0;
+  border-inline-start-color: rgb(255 255 255 / 0.35);
+  border-start-start-radius: 0;
+  border-end-start-radius: 0;
+}
+.joined .act:has(+ .act:not([hidden])) {
+  border-start-end-radius: 0;
+  border-end-end-radius: 0;
+}
+#repWarn h3 {
+  margin: 8px 0 4px;
+  font-size: 16px;
+}
 #repText {
   resize: vertical;
   field-sizing: content;

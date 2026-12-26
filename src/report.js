@@ -9,7 +9,7 @@
   const START = "Task Center "; // the line the app's own part starts with
 
   // Where Post on GitHub goes: the person's words first, then the app's part
-  // as it is. What doesn't fit is left out from the end, the oldest errors first (`cut`).
+  // as it is. What doesn't fit is left out from the end, the oldest activity first (`cut`).
   function issueUrl(text) {
     const lines = text.trim().split("\n");
     const at = lines.findIndex((l) => l.startsWith(START));
@@ -53,13 +53,14 @@
     async function openReport() {
       if (location.hash !== "#report") return;
       say("repMsg", "");
+      $("repWarn").hidden = true;
       if (touched) return;
       const text = await compose();
       if (!touched) $("repText").value = text;
     }
     // What was typed stays until the app is opened again, or the box is emptied.
     $("repText").addEventListener("input", () => { touched = !!$("repText").value.trim(); });
-    $("repLog").addEventListener("change", () => { $("repText").value = logged($("repText").value); });
+    $("repLog").addEventListener("change", () => { $("repWarn").hidden = true; $("repText").value = logged($("repText").value); });
     const asFile = () => ({ name: "task-center-report-" + new Date().toLocaleDateString("en-CA") + ".txt", type: "text/plain", text: $("repText").value });
     const asShare = ({ name, type, text }) => ({ files: [new File([text], name, { type })] });
     // The device's own share menu, where there is one that takes a file.
@@ -74,12 +75,25 @@
       download(name, type, text);
       say("repMsg", t("Report downloaded"));
     });
-    // A post is public, so the log never goes with it.
-    $("repPost").addEventListener("click", () => {
-      const { url, cut } = issueUrl(withActivity($("repText").value, ""));
+    // A post is public, so the log goes with it only once the person has
+    // been told what that means and agreed, every time.
+    const warn = (on) => { $("repWarn").hidden = !on; };
+    const hasLog = () => withActivity($("repText").value, "") !== $("repText").value;
+    function post(text) {
+      warn(false);
+      const { url, cut } = issueUrl(text);
       window.open(url, "_blank", "noopener");
       say("repMsg", cut ? t("The report is too long for GitHub's page, so its end was left out.") : "");
+    }
+    $("repPost").addEventListener("click", () => {
+      if (!hasLog()) return post($("repText").value);
+      say("repMsg", "");
+      warn(true);
+      $("repCancel").focus();
     });
+    $("repWith").addEventListener("click", () => post($("repText").value));
+    $("repWithout").addEventListener("click", () => post(withActivity($("repText").value, "")));
+    $("repCancel").addEventListener("click", () => { warn(false); $("repPost").focus(); });
     window.addEventListener("hashchange", openReport);
     openReport();
   }
