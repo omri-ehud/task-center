@@ -29,7 +29,6 @@
     const part = (id) => pane.querySelector(`[data-part="${id}"]`);
     const titleOf = (id) => part(id).querySelector("h2").textContent;
     const link = (id) => (OWN.includes(id) ? "#" + id : "#settings/" + id);
-    const pickedText = (id) => $(id).selectedOptions[0].textContent;
     const savedPrefs = () => (store.all().meta || {}).prefs || {};
     let mode = "device";
 
@@ -40,7 +39,7 @@
     const hints = () => ((savedPrefs().hints || {}).off ? t("Off") : t("On"));
     const GROUPS = [
       {
-        look: { note: () => t("Theme and language"), state: () => ($("setTheme").value ? pickedText("setTheme") : t("Auto")) },
+        look: { note: () => t("Theme and language"), state: () => ($("themeAuto").checked ? t("Auto") : $("themes").querySelector("[aria-pressed=true]").textContent) },
         boards: { note: () => i18n.tn(boards(), "{n} board", "{n} boards"), state: () => String(boards()) },
         features: { note: () => t("Switch off what you don't use"), state: () => { const all = tasks.features(); return t("{a} of {b}", { a: all.filter((f) => f.on).length, b: all.length }); } },
         hints: { note: () => t("Tips where they help"), state: hints },
@@ -243,7 +242,7 @@
     sync.onState((s) => { mode = s.mode; redraw(); });
     store.doc("meta/prefs").onSnapshot(redraw);
     store.collection("items").onSnapshot(redraw);
-    $("setTheme").addEventListener("change", redraw);
+    for (const what of ["click", "change"]) $("themes").addEventListener(what, redraw);
     $("setX").addEventListener("click", () => { location.hash = ""; });
     openPart();
   }
