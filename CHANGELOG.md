@@ -4,13 +4,19 @@ Every release of Task Center, newest first, in words a person using it would
 use. Written only by `node tools/release.js x.y.z`, from the notes in
 `changes/`.
 
-## [0.29.0] - 2026-12-26
+## [0.30.0] - 2026-12-26
 
 ### Added
 - A board's window says so when its tasks would show only in a search, because it's out of the bar and out of Today and Week.
 
 ### Changed
 - In Settings, Features: choices that do the same job are one strip where you pick one, such as templates as tiles, as you type, or off. Ones that go together, such as the boxes on Today, are chips with tick boxes, where you can pick several.
+
+## [0.29.0] - 2026-12-26
+
+### Added
+- Group boards: share a board you added with someone else. You both see and change its tasks, and your other boards stay yours. Open the board, press Board, then Share with someone.
+- On a group board, a task can say who it's for, and a row of names filters by person. A card at the top shows who's on the board and what happened last.
 
 ## [0.28.0] - 2026-12-26
 

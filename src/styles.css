@@ -1418,6 +1418,7 @@ button.tbtn {
 [data-tab="find"] #types,
 [data-tab="week"] #courses,
 [data-tab="find"] #courses,
+[data-tab="find"] #people,
 [data-tab="today"] .srt label,
 [data-tab="week"] .srt label,
 [data-tab="boards"] .srt label {
@@ -1470,6 +1471,7 @@ button.tbtn {
   }
   body:not(.filters) #types,
   body:not(.filters) #courses,
+  body:not(.filters) #people,
   body:not(.filters) .srt label {
     display: none;
   }
@@ -1704,6 +1706,7 @@ a.act {
 .stack input,
 .stack select,
 #boardBox input[type="text"],
+#shareBox input[type="text"],
 #askBox textarea,
 #boardBox select,
 .stack textarea,
@@ -2748,6 +2751,7 @@ input.sw:checked::after {
   inset-inline-start: 23px;
 }
 #boardBox,
+#shareBox,
 #askBox {
   width: min(480px, 100% - 32px);
   max-height: 90dvh;
@@ -2759,15 +2763,18 @@ input.sw:checked::after {
   color: var(--ink);
 }
 #boardBox::backdrop,
+#shareBox::backdrop,
 #askBox::backdrop {
   background: #001e1999;
   transition: opacity var(--spring-control-ms) var(--spring-control-edge);
 }
-#boardBox.leaving::backdrop {
+#boardBox.leaving::backdrop,
+#shareBox.leaving::backdrop {
   opacity: 0;
 }
 @media (prefers-reduced-motion: reduce) {
-  #boardBox::backdrop {
+  #boardBox::backdrop,
+  #shareBox::backdrop {
     transition: none;
   }
 }
@@ -2775,15 +2782,18 @@ input.sw:checked::after {
   display: flow-root;
 }
 #boardBox h2,
+#shareBox h2,
 #askBox h2 {
   outline: 0;
   margin-bottom: 14px;
 }
 #boardBox .ef,
+#shareBox .ef,
 #askBox .ef {
   margin-bottom: 12px;
 }
 #boardBox .eq,
+#shareBox .eq,
 #askBox .eq {
   margin-top: 14px;
 }
@@ -2887,6 +2897,7 @@ input.sw:checked::after {
     justify-content: center;
   }
   #boardBox,
+  #shareBox,
   #askBox {
     width: 100%;
     max-width: none;
@@ -4236,4 +4247,80 @@ select.opened {
 .side-dragging {
   cursor: grabbing;
   user-select: none;
+}
+
+/* Group boards (sharing.js): who is on one, and the window about it */
+.pcard {
+  margin-top: 14px;
+  padding: 14px;
+}
+.pcard small {
+  display: block;
+  margin-top: 8px;
+  color: var(--mut);
+  font-size: 13px;
+}
+.pcard small.bad {
+  color: var(--late);
+}
+.pline {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  justify-content: space-between;
+}
+.pwho {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  text-align: start;
+}
+.pwho b {
+  overflow-wrap: anywhere;
+}
+.pline .act {
+  flex: none;
+}
+.av {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: var(--lime);
+  color: var(--on-lime);
+  font-size: 13px;
+  font-weight: 700;
+}
+.av.me {
+  background: var(--g);
+  color: var(--on-g);
+}
+.brow .av {
+  width: 36px;
+  height: 36px;
+}
+#shareBox .act {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  text-decoration: none;
+}
+#shareBox h3 {
+  margin: 0 0 4px;
+  font-size: 15px;
+}
+.found {
+  color: var(--brand);
+  font-weight: 700;
 }

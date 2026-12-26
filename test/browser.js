@@ -28,7 +28,7 @@ const path = require("path");
 const { chromium, webkit, _android } = require("playwright");
 const jsQR = require("jsqr");
 const { PNG } = require("pngjs");
-const { hub } = require("./fixtures/fake-github.js");
+const { hub, town } = require("./fixtures/fake-github.js");
 
 const ROOT = path.join(__dirname, "..");
 const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml", ".png": "image/png", ".woff2": "font/woff2", ".json": "application/json", ".webmanifest": "application/json" };
@@ -134,12 +134,13 @@ const SAMPLE = fs.readFileSync(path.join(__dirname, "fixtures", "sample-tasks.js
 function watchControls() {
   const name = (el) => {
     if (el.closest("#update")) return null;
-    for (const k of ["ea", "s", "sf", "k", "restore", "q", "wk", "wl", "setup", "bd", "way"]) if (el.dataset[k]) return k + "=" + el.dataset[k];
+    for (const k of ["ea", "s", "sf", "k", "restore", "q", "wk", "wl", "setup", "bd", "sh", "way"]) if (el.dataset[k]) return k + "=" + el.dataset[k];
     for (const k of ["ask", "do", "cancel"]) if (el.dataset[k]) return k + "=" + el.dataset[k].split(":")[0];
-    for (const k of ["ed", "p", "id", "pe", "score", "tab", "sugyes", "sugno", "again", "rmprep", "undo", "before", "found", "feature", "subs", "sub", "day", "ic", "tpl", "tpled", "tplnew", "tplmode", "board", "tg", "tgnew", "tgadd", "hintgo", "th", "hintrm", "xt", "xr", "askt", "askq", "set", "base"]) if (el.dataset[k] !== undefined) return k;
+    for (const k of ["ed", "p", "id", "pe", "score", "tab", "sugyes", "sugno", "again", "rmprep", "undo", "before", "found", "feature", "subs", "sub", "day", "ic", "tpl", "tpled", "tplnew", "tplmode", "board", "tg", "tgnew", "tgadd", "hintgo", "th", "hintrm", "xt", "xr", "askt", "askq", "set", "who", "base"]) if (el.dataset[k] !== undefined) return k;
     if (el.id) return "#" + el.id;
     if (el.closest(".edf") && el.type === "submit") return "save task";
     if (el.closest("#boardBox") && el.type === "submit") return "save board";
+    if (el.closest("#shareBox") && el.type === "submit") return "share on";
     if (el.closest("form")) return "submit " + el.closest("form").id;
     return el.outerHTML.slice(0, 80);
   };
@@ -173,7 +174,7 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
 
   // The phone holds one browser, for the tour's own page. Every other device is a window here.
   let onPhone = !!android;
-  async function device(size, seed, on = browser, more = true) {
+  async function device(size, seed, on = browser, more = true, account = github) {
     const real = onPhone;
     onPhone = false;
     const options = { viewport: real ? null : size, colorScheme: scheme, hasTouch: touch, timezoneId: "Asia/Jerusalem", locale: "en-GB", reducedMotion: "reduce", serviceWorkers: "block" };
@@ -183,7 +184,7 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
       const q = route.request();
       if (q.method() === "OPTIONS") return route.fulfill({ status: 204, headers });
       try {
-        const r = await github.fetch(q.url(), { method: q.method(), body: q.postData() });
+        const r = await account.fetch(q.url(), { method: q.method(), body: q.postData() });
         await route.fulfill({ status: r.status, headers, contentType: "application/json", body: await r.text() });
       } catch (e) { await route.abort(); }
     });
@@ -2131,6 +2132,171 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
     await until("an emptied report written again", async () => /What happened: \n[\s\S]*It broke/.test(await box()));
     await page.click("#report .back");
     await until("Help again", () => page.isVisible("a[href='#report']"));
+  });
+  it("shares a board with another person: turning it on, inviting, joining, and who a task is for", async () => {
+    const place = town({ "Dana-L": "Dana", noa: "Noa" }), hubs = ["Dana-L", "noa"].map((me) => hub({ me, town: place }));
+    const seed = (items, tabs, more = "") => `window.TaskSample = ${JSON.stringify({ items, ticks: {}, meta: { prefs: { tabs, hints: { off: true } } }, awaiting: {}, skipped: {}, past: {}, exams: {} })};${more}`;
+    const flat = { bflat: { made: true, name: "Our flat", icon: "home", n: 4 }, btrip: { made: true, name: "Trip", icon: "star", n: 5 } };
+    const dana = await device(viewport, seed({ f1: { ...T("Buy dish soap", { due: "2026-12-29" }), tab: "bflat" }, f2: { ...T("Pay the electricity bill", { due: "2026-12-31" }), tab: "bflat" }, f3: { ...T("Read chapter 3", { source: "moodle" }), tab: "bflat" }, t1: { ...T("Book the train"), tab: "btrip" }, p1: T("Private thing") }, flat), browser, false, hubs[0]);
+    const synced = `localStorage.setItem("task-center.sync", ${JSON.stringify(JSON.stringify({ token: TOKEN, owner: "me", repo: "data", branch: "main" }))});`;
+    const noa = await device(viewport, seed({ n1: T("Noa's own") }, {}, synced), browser, false, hubs[1]);
+    const does = (p, what) => p.click(`#shareBox [data-sh=${what}]`), send = (p) => p.click("#shareBox [type=submit]");
+    const sees = (p, sel) => until(sel, () => p.locator(sel).first().isVisible());
+    const gone = (p) => until("the window gone", () => p.evaluate(() => !document.getElementById("shareBox").open));
+    const msg = (p) => until("why not", async () => !!(await text("#sh-msg", p)));
+    const pic = async (p, what) => { await note(p); if (!process.env.PICTURES) return; await p.waitForFunction(() => !document.getAnimations().length); await p.screenshot({ path: path.join(process.env.PICTURES, `${name}-group-${what}.png`) }); };
+    const open = (p, k) => p.click(`.tab[data-tab=${k}]`);
+    const board = (p, n) => p.evaluate((x) => { const b = [...document.querySelectorAll("#tabs .tab")].find((e) => e.textContent.includes(x)); return b && b.dataset.tab; }, n);
+    // Both apps look for news, as they do whenever they're opened.
+    const until2 = async (what, ok) => until(what, async () => {
+      if (await ok()) return true;
+      for (const p of [dana, noa]) await p.evaluate(() => window.dispatchEvent(new Event("online")));
+      await page.waitForTimeout(150);
+      return ok();
+    });
+    const share = async (k) => { await open(dana, k); await dana.click("#boardSet"); await pic(dana, "board"); await dana.click("#boardBox [data-sh=open]"); };
+    await dana.goto(base);
+    await until("the app", () => dana.isVisible("#tabs .tab"));
+    // Sync first, and it goes on to sharing by itself.
+    await share("bflat");
+    await sees(dana, "#shareBox [data-sh=setup]");
+    await pic(dana, "sync");
+    await does(dana, "setup");
+    await until("the way to sync", () => dana.isVisible("#settings"));
+    for (const n of [1, 2, 3]) await dana.click(`[data-page]:not([hidden]) [data-setup="${n}"]`);
+    await dana.fill("#ghToken", TOKEN);
+    await dana.fill("#ghRepo", "me/data");
+    await dana.click("#ghGo");
+    await sees(dana, "#sh-name");
+    await pic(dana, "on");
+    place.refuse.add("Dana-L");
+    await send(dana);
+    await msg(dana);
+    await pic(dana, "refused");
+    place.refuse.clear();
+    await dana.fill("#sh-name", "Dana");
+    await send(dana);
+    await dana.fill("#sh-who", "nobody-here");
+    await send(dana);
+    await msg(dana);
+    await dana.fill("#sh-who", "@noa");
+    await send(dana);
+    await sees(dana, "#shareBox .found");
+    await pic(dana, "found");
+    await send(dana);
+    await sees(dana, "#sh-link");
+    await pic(dana, "link");
+    const link = await dana.inputValue("#sh-link");
+    assert.strictEqual(new URL(link).hash.toLowerCase(), "#join=dana-l");
+    await does(dana, "copy");
+    await does(dana, "close");
+    await gone(dana);
+    // What came from Moodle stays on the old board.
+    const k = await dana.evaluate(() => document.querySelector(".tab[aria-selected=true]").dataset.tab);
+    assert.notStrictEqual(k, "bflat");
+    assert.deepStrictEqual([await dana.locator("#list [data-id=f1]").count() > 0, (await data(dana)).items.f1, (await data(dana)).items.f3.tab], [true, undefined, "bflat"]);
+    await pic(dana, "waiting");
+
+    // Noa opens the link.
+    await noa.goto(link);
+    await sees(noa, "#sh-name");
+    await send(noa);
+    await sees(noa, "#shareBox [data-sh=look]");
+    await pic(noa, "invited");
+    await does(noa, "look");
+    await until2("the invitation", () => noa.isVisible("#shareBox [data-sh=join]"));
+    await pic(noa, "join");
+    await does(noa, "join");
+    await until2("Dana's tasks", () => noa.isVisible(`#list [data-id=f1]`));
+    assert.ok(!(await data(noa)).items.f1, "a group board's task is among Noa's own");
+    assert.ok(!JSON.stringify(place.gists).includes("dish soap"), "a gist holds readable tasks");
+    await gone(noa);
+
+    // A task for Noa, and the filter by person.
+    await until2("Noa on the board", async () => (await dana.locator(".pwho .av").count()) === 2);
+    await dana.click("#list [data-ed=f1]");
+    await dana.click("[data-who=noa]");
+    await dana.click("[data-who='dana-l']");
+    await dana.click("[data-who='dana-l']");
+    await pic(dana, "form");
+    await dana.click(".edf [type=submit]");
+    await until2("whose it is", async () => (await noa.locator("#list .src").count()) === 1);
+    if (viewport.width < 700) await dana.click("#filt");
+    await dana.click("#people [data-v=noa]");
+    await until("only Noa's", async () => (await dana.locator("#list .row").count()) === 1);
+    await pic(dana, "filter");
+    await dana.click("#people [data-v='']");
+    await until("nobody's", async () => (await dana.locator("#list [data-id=f1]").count()) === 0 && (await dana.locator("#list [data-id=f2]").count()) > 0);
+    await dana.click("#people [data-v=all]");
+    await noa.click("#list input[data-id=f2]");
+    await until2("Noa's tick", async () => (await dana.locator("#list input[data-id=f2]:checked").count()) === 1 || (await dana.locator(".done input[data-id=f2]").count()) === 1 || /Noa/.test(await text(".pcard small", dana)));
+    await pic(dana, "ticked");
+    await pic(noa, "theirs");
+    await open(noa, "today");
+    await pic(noa, "today");
+    await open(noa, k);
+
+    // The second board takes two presses, and can be turned down.
+    await share("btrip");
+    await sees(dana, "#shareBox [data-sh=ask]");
+    await dana.click("#shareBox [data-sh=new]");
+    await sees(dana, "#sh-who");
+    await pic(dana, "again");
+    await does(dana, "ask");
+    await gone(dana);
+    await until2("the second invitation", () => noa.isVisible(".pcard [data-sh=no]"));
+    await pic(noa, "card");
+    await noa.click(".pcard [data-sh=no]");
+    await until("turned down", async () => !(await noa.locator(".pcard [data-sh=no]").count()));
+
+    // The people on it: the link again, adding, and taking someone off.
+    await dana.click(".pwho");
+    await sees(dana, "#shareBox [data-sh=end]");
+    await pic(dana, "people");
+    if (await dana.locator("#shareBox [data-sh=link]").count()) { await does(dana, "link"); await does(dana, "close"); await gone(dana); await dana.click(".pwho"); }
+    await does(dana, "add");
+    await does(dana, "close");
+    await gone(dana);
+    await dana.click(".pcard [data-sh=more]");
+    await sees(dana, "#sh-who");
+    await does(dana, "close");
+    await gone(dana);
+    await open(dana, k);
+    await dana.click(".pwho");
+    await does(dana, "off");
+    await pic(dana, "sure");
+    await does(dana, "back");
+    await does(dana, "off");
+    await does(dana, "yes");
+    await until("only Dana", async () => (await dana.locator("#shareBox .av").count()) === 1);
+    await does(dana, "close");
+    await until2("Noa told", () => noa.isVisible(".pcard [data-sh=keep]"));
+    await pic(noa, "removed");
+    await noa.click(".pcard [data-sh=keep]");
+    await until("a copy of Noa's own", async () => Object.values((await data(noa)).items).some((i) => i.title === "Buy dish soap"));
+
+    // Stopping gives the board back as it was; a board someone left can be taken off.
+    await gone(dana);
+    await dana.click(".pcard [data-sh=more]");
+    await dana.fill("#sh-who", "noa");
+    await send(dana);
+    await sees(dana, "#shareBox .found");
+    await send(dana);
+    await does(dana, "close");
+    await gone(dana);
+    await until2("Noa asked back", () => noa.isVisible(".pcard [data-sh=join]"));
+    await noa.click(".pcard [data-sh=join]");
+    await until2("both on it again", async () => (await dana.locator(".pwho .av").count()) === 2);
+    await dana.click(".pwho");
+    await does(dana, "end");
+    await does(dana, "yes");
+    await until("Dana's own again", async () => Object.values((await data(dana)).items).some((i) => i.title === "Buy dish soap"));
+    await gone(dana);
+    assert.ok(await board(dana, "Our flat"));
+    await until2("Noa told it ended", () => noa.isVisible(".pcard [data-sh=drop]"));
+    await noa.click(".pcard [data-sh=drop]");
+    await until("the board gone, the copy kept", async () => !(await noa.locator(`.tab[data-tab=${k}]`).count()) && !!(await board(noa, "Our flat")));
+    for (const p of [dana, noa]) await p.context().close();
   });
   it("disconnects on the second press, forgets the token and keeps the tasks", async () => {
     await at("#settings/sync");

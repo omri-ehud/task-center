@@ -9,9 +9,10 @@
   window.TaskCenter = window.TaskCenter || {};
   window.TaskCenter.startTasks = startTasks;
 
-  function startTasks({ i18n, motion, moves, store: db, expect }) {
-    const { $, say, wide, setCover } = window.TaskCenter.dom;
-    const { repeat, createWeek, quickAdd, createTemplates, createBoards, createTags, createAsk, createSkills, addLink } = window.TaskCenter;
+  function startTasks({ i18n, motion, moves, groups, expect }) {
+    const { $, say, esc, wide, setCover } = window.TaskCenter.dom;
+    const db = groups.db; // the person's own tasks and the group boards'
+    const { repeat, createWeek, quickAdd, createTemplates, createBoards, createTags, createAsk, createSkills, addLink, createCards } = window.TaskCenter;
     const LOC = i18n.lang === "he" ? "he-IL" : "en-GB";
     let UPDATED = "";
     const IC = {
@@ -157,6 +158,7 @@
     };
     const canShow = (k) => bar().some((b) => b.key === k) || (isOn("boardpage") && boards.list().some((b) => b.key === k));
     const tabOf = (i) => boards.keyOf(i.tab);
+    const isGroup = groups.isGroup;
     const isCourses = (k) => isOn("courses") && !!(boards.get(k) || {}).courses;
     const hasExams = (k) => isCourses(k) && isOn("exams");
     const onHome = (i) => !boards.get(tabOf(i)).away; // in Today and Week
@@ -297,7 +299,7 @@
       stored = []; // every task, the switched-off ones too
     let ticked = {};
     const iso = (d) => d.toLocaleDateString("en-CA");
-    const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+    const cards = createCards({ i18n, groups });
     const templates = createTemplates({ i18n, esc, icon });
     let tpls = {},
       tplEdit = false; // the templates' pencil is on
@@ -422,7 +424,8 @@
     }
     clock();
     let fType = "all",
-      fCourse = "all";
+      fCourse = "all",
+      fWho = "all"; // on a group board: a person's GitHub name, or "" for tasks that are for nobody yet
     const SORTA = { date: i18n.t("Date"), prio: i18n.t("Priority"), course: i18n.t("Category"), type: i18n.t("Tag") },
       SORTB = {
         prio: i18n.t("Priority"),
@@ -510,6 +513,7 @@
 <input type="checkbox" data-id="${esc(i.id)}" ${isDone(i) ? "checked" : ""} ${i.moodleDone ? `disabled title="${esc(i18n.t("Submitted on Moodle"))}"` : no ? `disabled title="${esc(i.waitingFor ? opensTxt(i) : i18n.t("{when}: can't be done yet", { when: opensTxt(i) }))}"` : ""} aria-label="${esc(i18n.t("Done: {t}", { t: i.title }))}">
 <div><div class="t" dir="auto">${prTag(i)}${EMO[i.type] || ""} ${nameBtn(i)}${isStudy(i) ? `<span class="kind">${STUDY[i.type]}</span>` : ""}${i.flag && !isDone(i) ? `<span class="flag">${esc(i.flag)}</span>` : ""}${no ? `<span class="soon">${esc(opensTxt(i))}</span>` : ""}${calTag(i)}</div>
 <div class="m">${[i.course ? `<span dir="auto">${esc(i.course)}</span>` : "", isPrep(i) ? `<a href="#exam/${esc(i.examId || "")}">${i18n.t("exam prep")}</a>` : "", i.url ? `<a target="_blank" rel="noopener" href="${esc(safeUrl(i.url))}">${isMoodleUrl(i.url) ? i18n.t("Open in Moodle") : i18n.t("Open link")}</a>` : "", i.moodleDone ? i18n.t("submitted") : "", movesOn(i) ? esc(REPEATS[i.repeat]) + (i.lastDone ? ", " + i18n.t("last done {d}", { d: fmt(parse(i.lastDone)) }) : "") : ""].filter(Boolean).join(" · ")}${(() => {
+        if (isGroup(tabOf(i))) return forTag(i);
         const s = usesSkills() && SRC[srcOf(i)];
         return s ? `<span class="src ${s[1]}">${s[0]}</span>` : "";
       })()}</div>${tagRow(i)}${offDue(i)}${i.note ? `<div class="note" dir="auto">${esc(i.note)}</div>` : ""}${subsHtml(i)}</div>
@@ -557,10 +561,19 @@
         titles: [...ex.map(exName), ...[...open, ...later].map((i) => i.title)],
       };
     }
+    // Who a group board's task is for. Someone who left the board doesn't count.
+    const whoOf = (i) => (isGroup(tabOf(i)) ? groups.about(tabOf(i)).people.filter((p) => (i.who || {})[p.login]) : []);
+    const isFor = (i) => fWho === "all" || !isGroup(tab) || (fWho ? whoOf(i).some((p) => p.login === fWho) : !whoOf(i).length);
+    function forTag(i) {
+      const who = whoOf(i),
+        them = cards.namesOf(who.filter((p) => !p.me).map((p) => p.name));
+      if (!who.length) return "";
+      return `<span class="src chat" dir="auto">${esc(!them ? i18n.t("for you") : who[0].me ? i18n.t("for you and {who}", { who: them }) : i18n.t("for {who}", { who: them }))}</span>`;
+    }
     const passes = (i) =>
       find
         ? [i.title, i.course, i.note, ...tagsOf(i).map(tagN), ...(isOn("subtasks") ? subsOf(i).map((s) => s.title) : [])].join(" ").toLowerCase().includes(find)
-        : inTabF(i) && (fType === "all" || kindsOf(i).includes(fType)) && (fCourse === "all" || i.course === fCourse);
+        : inTabF(i) && (fType === "all" || kindsOf(i).includes(fType)) && (fCourse === "all" || i.course === fCourse) && isFor(i);
     function miscSec(ms) {
       if (!ms.length) return "";
       return `<section class="misc"><h2>${i18n.t("Misc")}<small>${ms.length}</small></h2>${ms.map(row).join("")}</section>`;
@@ -617,6 +630,7 @@
       } catch (e) {}
       fType = "all";
       fCourse = "all";
+      fWho = "all";
       find = "";
       $("find").value = "";
       chips();
@@ -677,7 +691,9 @@
       const exams = board && sA === "date" ? vis.filter(isExam) : [],
         withExams = exams.length > 0 || (!!board && sA === "date" && hasExams(tab));
       const html =
+        cards.invited() +
         (board && isOn("boardpage") ? `<button type="button" class="act toboards" data-tab="boards"><span aria-hidden="true" class="arr">←</span> ${i18n.t("Boards")}</button>` : "") +
+        (isGroup(tab) ? cards.peopleOf(tab) : "") +
         ((find
           ? secH("", i18n.t("Search results"), vis.length, vis.map((i) => (isExam(i) ? exCard(i) : row(i))).join(""))
           : tab === "week"
@@ -774,6 +790,12 @@
           .join("");
       const tH = types.length > 2 || (types.length > 1 && ti.some((i) => !kindsOf(i).length)) ? mk(types, fType, "t") : "",
         cH = courses.length > 2 ? mk(courses, fCourse, "c") : "";
+      const people = isGroup(tab) ? groups.about(tab).people : [];
+      if (fWho && !people.some((p) => p.login === fWho)) fWho = "all";
+      $("people").innerHTML = [["all", i18n.t("Everyone")], ...people.map((p) => [p.login, p.me ? i18n.t("You") : p.name]), ["", i18n.t("Nobody yet")]]
+        .filter(() => people.length > 1)
+        .map(([v, name]) => `<button class="chip" data-k="w" data-v="${esc(v)}" aria-pressed="${v === fWho}" dir="auto">${esc(name)}</button>`)
+        .join("");
       $("types").innerHTML = tH;
       $("courses").innerHTML = cH;
     }
@@ -794,6 +816,7 @@
       const b = e.target.closest(".chip");
       if (!b) return;
       if (b.dataset.k === "t") fType = b.dataset.v;
+      else if (b.dataset.k === "w") fWho = b.dataset.v;
       else fCourse = b.dataset.v;
       chips();
       render();
@@ -1113,8 +1136,9 @@ ${infRows.length || usesSkills() ? `<div class="xinfo">${infRows.length ? `<dl>$
     const placeOf = (i) => (isMisc(i) ? "misc" : tabOf(i));
     const placeP = (p) => (p === "misc" ? { tab: "university", category: "misc" } : { tab: p, category: undefined });
     const placeN = (p) => (p === "misc" ? i18n.t("{b}, Misc", { b: boards.get("university").name }) : boards.get(p).name);
-    const places = (now) =>
-      Object.fromEntries([...new Set([...boards.list().flatMap((b) => (b.key === "university" ? [b.key, "misc"] : [b.key])), now])].map((p) => [p, placeN(p)]));
+    const canShare = (i) => kindOf(i._raw) === "own" && i.type !== "prep"; // Moodle's tasks and exams don't go on group boards
+    const places = (now, shared) =>
+      Object.fromEntries([...new Set([...boards.list().filter((b) => shared || !b.group).flatMap((b) => (b.key === "university" ? [b.key, "misc"] : [b.key])), now])].map((p) => [p, placeN(p)]));
     const examBoards = () => boards.list().filter((b) => hasExams(b.key));
     const kindOf = (r) => (r.type === "exam" || (r.mine || {}).type === "exam" ? "exam" : r.weeklyFor ? "weekly" : srcOf(r) === "moodle" ? "moodle" : "own");
     const inDays = (n) => {
@@ -1136,6 +1160,7 @@ ${infRows.length || usesSkills() ? `<div class="xinfo">${infRows.length ? `<dl>$
         prio: s(i.prio),
         type: s(i.type),
         tags: tagsOf(i).join("\n"),
+        who: Object.keys(i.who || {}).join("\n"),
         place: placeOf(i),
         cat: tabOf(i) === "idleon" ? catOf(i) : "other",
         course: s(i.course),
@@ -1169,7 +1194,7 @@ ${infRows.length || usesSkills() ? `<div class="xinfo">${infRows.length ? `<dl>$
     function edHtml(v, k, isNew) {
       const where =
         k !== "exam"
-          ? places(v.place)
+          ? places(v.place, (k === "own" || k === "template") && v.type !== "prep")
           : examBoards().length > 1
             ? Object.fromEntries([...new Set([v.place, ...examBoards().map((b) => b.key)])].map((p) => [p, placeN(p)]))
             : null;
@@ -1178,6 +1203,7 @@ ${k === "template" ? `<div class="ef ew"><span class="elb" id="ed-il">${i18n.t("
 <div class="ef ew"><span class="elb" id="ed-pl">${i18n.t("Priority (1 is most important)")}</span><div class="epr" role="group" aria-labelledby="ed-pl">${["1", "2", "3", "4", "5", ""].map((p) => `<button type="button" data-p="${p}" aria-pressed="${p === v.prio}">${p || i18n.t("None")}</button>`).join("")}</div></div>
 ${k === "template" || k === "weekly" ? "" : `<label class="swl ew" id="ed-exl"><span><b>${i18n.t("This is an exam")}</b><small>${i18n.t("Gives it sittings and its own prep page")}</small></span><input type="checkbox" class="sw" id="ed-exam"${k === "exam" ? " checked" : ""}></label>`}
 ${v.type === "prep" ? "" : `<div class="ef ew"><span class="elb" id="ed-tl">${i18n.t("Tags")}</span><input type="hidden" id="ed-tags" value="${esc(v.tags)}"><div id="ed-tagbox" role="group" aria-labelledby="ed-tl"></div><div class="ehint" id="eh-tags"></div></div>`}
+${k !== "own" ? "" : `<div class="ef ew" id="ed-whobox" hidden><span class="elb" id="ed-wl">${i18n.t("Who it's for")}</span><input type="hidden" id="ed-who" value="${esc(v.who)}"><div class="tagsin" role="group" aria-labelledby="ed-wl"></div><div class="ehint">${i18n.t("Pick one or more, or leave it for anyone.")}</div></div>`}
 ${where ? edF("place", i18n.t("Show in"), edS("place", v.place, where), k === "exam") : ""}${k === "exam" ? "" : edF("cat", i18n.t("Idleon section"), edS("cat", v.cat, Object.fromEntries(catKeys().map((c) => [c, catN(c)]))), 1)}${edF("course", i18n.t("Category"), edI("course", v.course, "", 'list="ed-courses"') + '<datalist id="ed-courses"></datalist>', k === "exam")}
 ${
   k === "exam"
@@ -1220,9 +1246,27 @@ ${k === "weekly" ? edF("scope", i18n.t("Apply changes to"), edS("scope", "week",
       $e("tagbox").innerHTML = tags.picker(edBoardKey(), tagList(), { typing: isOn("tagtype"), adding });
       afterDraw();
     }
+    const whoList = () => $e("who").value.split("\n").filter(Boolean);
+    function drawWho() {
+      const k = edBoardKey(),
+        box = $e("whobox");
+      if (!box) return;
+      box.hidden = !isGroup(k);
+      box.querySelector(".tagsin").innerHTML = isGroup(k)
+        ? groups.about(k).people.map((p) => `<button type="button" class="tagb" data-who="${esc(p.login)}" aria-pressed="${whoList().includes(p.login)}" dir="auto">${esc(p.me ? i18n.t("You") : p.name)}</button>`).join("")
+        : "";
+    }
+    // A task that's about to be seen by others, or to go from them, says so before it's saved.
+    function placeHint(k) {
+      const was = ed.start.place;
+      if (isGroup(k) && (ed.isNew || k !== was)) return i18n.t("Everyone on {b} sees this task and can change it.", { b: boards.get(k).name });
+      return !ed.isNew && isGroup(was) && k !== was ? i18n.t("It goes from {b} for everyone.", { b: boards.get(was).name }) : "";
+    }
     function edBoard() {
       const k = edBoardKey();
       drawTags();
+      drawWho();
+      if ($e("place") && ed.kind === "own") ed.node.querySelector("#eh-place").textContent = placeHint(k);
       ed.node.querySelector("label[for=ed-course]").textContent = isCourses(k) ? i18n.t("Course") : i18n.t("Category");
       $e("courses").innerHTML = tags.offered(k, "cats").map((c) => `<option value="${esc(c)}">`).join("");
     }
@@ -1692,6 +1736,7 @@ ${k === "weekly" ? edF("scope", i18n.t("Apply changes to"), edS("scope", "week",
         f.tags = rest.length ? rest : undefined;
       }
       if (has("place")) Object.assign(f, placeP(v.place));
+      if (has("who")) f.who = v.who ? Object.fromEntries(v.who.split("\n").map((p) => [p, true])) : undefined;
       if (has("date") || has("time") || (day && has("cat"))) f.due = due;
       if (kind === "own" && (has("cat") || has("place"))) f.cat = v.place === "idleon" ? v.cat || "other" : undefined;
       if (ownExam && has("course")) f.course = v.course || v.title;
@@ -1885,7 +1930,7 @@ ${k === "weekly" ? edF("scope", i18n.t("Apply changes to"), edS("scope", "week",
         name = v.title;
       if (ed.isNew) {
         const raw = { source: "page", ...(kind === "exam" ? { type: "exam" } : {}) };
-        const all = ["title", "tags", "course", "url", "note", "place", "cat", "prio", ...(kind === "exam" ? ["format", "material", "coverage"] : ["date", "repeat"])];
+        const all = ["title", "tags", "course", "url", "note", "place", "who", "cat", "prio", ...(kind === "exam" ? ["format", "material", "coverage"] : ["date", "repeat"])];
         const doc = patched(raw, buildPatch(raw, kind, v, new Set(all), rows));
         if (subs.length) doc.subtasks = subsSaved({}, subs);
         me.busy = true;
@@ -2026,15 +2071,15 @@ ${k === "weekly" ? edF("scope", i18n.t("Apply changes to"), edS("scope", "week",
         raw = await db.doc("items/" + id).get();
       const doc = { ...raw.data() },
         tk = tickDocs[id],
-        prep = isPrep(it);
+        noSkip = isPrep(it) || isGroup(tabOf(it)); // a run offers neither again
       const evs = evIds(doc);
-      if (!prep) await db.doc("skipped/" + id).set(skipOf(doc, it.title || id));
+      if (!noSkip) await db.doc("skipped/" + id).set(skipOf(doc, it.title || id));
       await db.doc("items/" + id).delete();
       if (tk) await db.doc("ticks/" + id).delete();
       return async () => {
         await db.doc("items/" + id).set(doc);
         if (tk) await db.doc("ticks/" + id).set(tk);
-        if (!prep) await db.doc("skipped/" + id).delete();
+        if (!noSkip) await db.doc("skipped/" + id).delete();
       };
     }
     async function removeItem(id) {
@@ -2141,6 +2186,11 @@ ${k === "weekly" ? edF("scope", i18n.t("Apply changes to"), edS("scope", "week",
           on = its.includes(d.tg);
         setTags(on ? its.filter((t) => t !== d.tg) : [...its, d.tg]);
         (ed.node.querySelector(`button[data-tg="${CSS.escape(d.tg)}"][aria-pressed]`) || ed.node.querySelector("#tg-text")).focus();
+      } else if (d.who) {
+        const its = whoList();
+        $e("who").value = (its.includes(d.who) ? its.filter((p) => p !== d.who) : [...its, d.who]).join("\n");
+        drawWho();
+        ed.node.querySelector(`[data-who="${CSS.escape(d.who)}"]`).focus();
       } else if (d.tgnew) {
         drawTags(true);
         ed.node.querySelector("#tg-text").focus();
@@ -2299,6 +2349,16 @@ ${k === "weekly" ? edF("scope", i18n.t("Apply changes to"), edS("scope", "week",
       }
       paint();
     });
+    // Makes a board a group board, with the tasks on it that can go. Gives its new key.
+    async function shareBoard(k) {
+      const its = stored.filter((i) => tabOf(i) === k),
+        goes = its.filter(canShare),
+        left = its.length - goes.length,
+        to = await boards.toGroup(k, (b) => groups.begin(b, goes.map((i) => i.id)), left);
+      showTab(to);
+      if (left) toast(i18n.tn(left, "{n} task stayed on your own board. Tasks from Moodle and exams can't be shared.", "{n} tasks stayed on your own board. Tasks from Moodle and exams can't be shared."));
+      return to;
+    }
     // Every task that shows, as formats.js writes one. An exam is a task for each of its sittings.
     function forFiles() {
       return items.flatMap((i) => {
@@ -2318,7 +2378,7 @@ ${k === "weekly" ? edF("scope", i18n.t("Apply changes to"), edS("scope", "week",
         low = (s) => s.toLowerCase(),
         known = Object.keys(TLAB).filter((k) => !NOTAG.includes(k) && k !== "idleon");
       list.forEach((x, n) => {
-        const own = x.board && boards.list().find((b) => low(b.name) === low(x.board)),
+        const own = x.board && boards.list().find((b) => !b.group && low(b.name) === low(x.board)),
           its = (x.tags || []).map((g) => known.find((k) => low(TLAB[k]) === low(g) || k === low(g)) || g),
           type = its.find((g) => known.includes(g)) || "task",
           rest = [...new Set(its)].filter((g) => g !== type),
@@ -2365,6 +2425,6 @@ ${k === "weekly" ? edF("scope", i18n.t("Apply changes to"), edS("scope", "week",
       };
     }
     // Today, Week and the boards, for the history page: `view` marks the first two, which hold no tasks of their own.
-    return { toast, tabs: () => [...boards.views(), ...boards.list()], boardRows: boards.rows, features, boxes: BOXES, onCount, about, putBack, forFiles, fromFiles, repeats: REPEATS, home: boards.home, facts, skills, show: showTab, onDraw: (f) => { afterDraw = f; }, locale: LOC };
+    return { toast, usesSkills, shareBoard, boardName: (k) => boards.get(k).name, tabs: () => [...boards.views(), ...boards.list()], boardRows: boards.rows, features, boxes: BOXES, onCount, about, putBack, forFiles, fromFiles, repeats: REPEATS, home: boards.home, facts, skills, show: showTab, onDraw: (f) => { afterDraw = f; }, locale: LOC };
   }
 })();
