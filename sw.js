@@ -6,7 +6,7 @@
 //
 // CACHE goes up with every release (tools/release.js). A file added to or
 // removed from the app goes in or out of ASSETS (test/app.test.js checks).
-const CACHE = "task-center-v10";
+const CACHE = "task-center-v11";
 const ASSETS = [
   "./", "./index.html", "./manifest.json", "./icon.svg",
   "./src/styles.css", "./src/start.js", "./src/dom.js", "./src/merge.js", "./src/store.js", "./src/sync.js", "./src/repeat.js", "./src/week.js", "./src/quickadd.js", "./src/templates.js", "./src/boards.js", "./src/tasks.js", "./src/scan.js", "./src/settings.js", "./src/welcome.js", "./src/app.js",
@@ -39,10 +39,15 @@ importScripts("src/keel/sw-preview.js");
 const PREVIEW = "TaskCenter".toLowerCase() + "-preview";
 const preview = self.KeelPreview.create(PREVIEW);
 
+const NOTE_MS = 60;
 self.addEventListener("fetch", (e) => {
   const url = new URL(e.request.url);
   if (e.request.method !== "GET" || url.origin !== self.location.origin) return;
-  e.respondWith(preview.respond(e, fromRelease));
+  const page = preview.respond(e, fromRelease);
+  // The answer comes from the cache so fast that a slow computer never got
+  // to show "New data loading…" (app.js) before the old page froze.
+  const noted = e.request.isReloadNavigation ? new Promise((done) => setTimeout(done, NOTE_MS)) : null;
+  e.respondWith(noted ? noted.then(() => page) : page);
 });
 
 function fromRelease(e) {

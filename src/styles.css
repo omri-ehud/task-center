@@ -1584,6 +1584,29 @@ button.tbtn {
 .xsec .elinks {
   margin-top: 10px;
 }
+/* On the side, clear of the phone's tab bar and its Add button. */
+.loading {
+  position: fixed;
+  z-index: 14;
+  inset-inline-end: 16px;
+  bottom: 16px;
+  padding: 8px 16px;
+  border: 1px solid var(--field);
+  border-radius: 999px;
+  background: var(--card);
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 600;
+}
+.loading[hidden] {
+  display: none;
+}
+@media (max-width: 600px) {
+  .loading {
+    inset-inline: 16px auto;
+    bottom: calc(94px + env(safe-area-inset-bottom, 0px));
+  }
+}
 .update {
   position: fixed;
   z-index: 13;

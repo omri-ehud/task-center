@@ -2,7 +2,7 @@
 // the head; keel's files (src/keel/) load before this,
 // then the app's own: merge.js, store.js, sync.js, tasks.js, settings.js, welcome.js.
 (function () {
-  const APP_VERSION = "0.8.0";
+  const APP_VERSION = "0.9.0";
   const K = window.Keel, TC = window.TaskCenter;
   const { $ } = TC.dom;
 
@@ -77,6 +77,18 @@
 
   // Motion: keel's moves, for the add form's sheet and the toast.
   const motion = K.motion.create();
+
+  // A reload leaves this page on screen until the new one is drawn, so it
+  // says so. Shown with no animation: on a fast reload there's time for one
+  // frame at most. It goes again if the page is still here after all: the
+  // reload was stopped, or Back brought the page out of the browser's cache.
+  const LOADING_FOR = 15000;
+  const loading = (on) => { $("loading").hidden = !on; };
+  window.addEventListener("beforeunload", () => {
+    loading(true);
+    setTimeout(() => loading(false), LOADING_FOR);
+  });
+  window.addEventListener("pageshow", () => loading(false));
 
   // The page itself, once its words are in.
   wordsReady.then(() => {

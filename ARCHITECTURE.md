@@ -163,3 +163,7 @@ Things that broke once and would again.
   app.js starting and the first draw may wait on a timer, a request or a
   frame. Firefox ignores the hold and shows the empty page in the right
   colours. `node test/browser.js reload` checks all of it.
+- **"New data loading…" needs a moment to show.** app.js puts it on the old
+  page in `beforeunload`, and that page freezes as soon as the new one
+  answers. From the cache that's instant, so sw.js holds a reload's answer
+  for 60 ms. Without it, a slow computer never shows the note.
