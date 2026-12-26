@@ -1,4 +1,12 @@
 {
+ "Press a task to edit it, in a window over the page. The pencil button is a switch in Settings, off at first": {
+  "en": "Press a task to edit it, in a window over the page. The pencil button is now a switch in Settings.",
+  "he": "לחיצה על משימה פותחת אותה לעריכה בחלון מעל הדף. כפתור העיפרון הוא עכשיו מתג בהגדרות."
+ },
+ "A board lists the boards it shares names with, and each can be changed or removed": {
+  "en": "A board's settings list the boards it shares names with. Press one to change or remove it.",
+  "he": "בהגדרות של לוח מופיעים הלוחות שחולקים איתו שמות. לחיצה על לוח משנה או מסירה אותו."
+ },
  "Credits, in Settings under About: the code, fonts and services the app is built with.": {
   "en": "Credits: the code, fonts and services the app is built with, in Settings under About.",
   "he": "קרדיטים: הקוד, הגופנים והשירותים שהאפליקציה בנויה מהם, בהגדרות תחת ״על האפליקציה״."

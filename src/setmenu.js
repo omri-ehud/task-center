@@ -25,7 +25,7 @@
 
   function startSetMenu({ i18n, motion, store, sync, tasks, version }) {
     const { t } = i18n;
-    const { $, wide } = window.TaskCenter.dom;
+    const { $, wide, setCover } = window.TaskCenter.dom;
     const root = $("settings"), win = $("setWin"), menu = $("setMenu"), pane = $("setPane"), find = $("setFind"), found = $("setFound");
     const part = (id) => pane.querySelector(`[data-part="${id}"]`);
     const titleOf = (id) => part(id).querySelector("h2").textContent;
@@ -117,7 +117,8 @@
         if (row.dataset.to === (INSIDE[id] || id)) row.setAttribute("aria-current", "true");
         else row.removeAttribute("aria-current");
       }
-      behind(over);
+      setModal(over);
+      setCover(root, true, !over);
       if (first || from !== at) clear();
       drawStates();
       if (over) {
@@ -137,16 +138,15 @@
       if (over && at === "hints" && location.hash === "#hints") part(at).querySelector("h2").focus({ preventScroll: true });
     }
     // The window keeps the app in view, but out of reach.
-    function behind(on) {
+    function setModal(on) {
       root.setAttribute("role", on ? "dialog" : "region");
       if (on) root.setAttribute("aria-modal", "true");
       else root.removeAttribute("aria-modal");
-      for (const el of document.body.children) if (el.tagName !== "DIALOG" && !["settings", "toast", "update", "loading", "welcome"].includes(el.id) && !el.classList.contains("guide")) el.inert = on;
-      document.documentElement.classList.toggle("held", on && document.documentElement.scrollHeight > innerHeight);
     }
     async function close() {
       const over = root.classList.contains("over");
-      behind(false);
+      setModal(false);
+      setCover(root, false);
       if (over) {
         root.classList.add("leaving");
         const back = opener && opener.isConnected && opener !== document.body && opener.getClientRects().length ? opener : $("setOpen");

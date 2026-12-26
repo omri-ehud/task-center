@@ -11,13 +11,13 @@
     <link rel="manifest" href="manifest.json" />
     <link rel="icon" href="icon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="assets/icon-180.png" />
-    <script src="src/keel/errlog.js?v=0.27.0" data-key="task-center.log" data-keep="50" data-console></script>
-    <link rel="stylesheet" href="src/styles.css?v=0.27.0" />
-    <script src="src/keel/platform.js?v=0.27.0"></script>
-    <script src="src/keel/i18n.js?v=0.27.0"></script>
-    <script src="src/start.js?v=0.27.0"></script>
+    <script src="src/keel/errlog.js?v=0.28.0" data-key="task-center.log" data-keep="50" data-console></script>
+    <link rel="stylesheet" href="src/styles.css?v=0.28.0" />
+    <script src="src/keel/platform.js?v=0.28.0"></script>
+    <script src="src/keel/i18n.js?v=0.28.0"></script>
+    <script src="src/start.js?v=0.28.0"></script>
     <!-- Runs last, after the scripts at the end of the body. Nothing is painted until it has drawn the page. -->
-    <script src="src/app.js?v=0.27.0" defer blocking="render"></script>
+    <script src="src/app.js?v=0.28.0" defer blocking="render"></script>
   </head>
   <body>
     <header id="hdr">
@@ -52,7 +52,6 @@
         ><button class="act" type="button" id="sortDef" hidden data-t>Default order</button
         ><button class="act go" type="button" id="addTask"><span aria-hidden="true">+</span> <span data-t>Add task</span></button>
       </div>
-      <div id="edTop"></div>
     </div>
     <div class="wrap" id="startBox">
       <section class="news" id="news" aria-labelledby="newsName" hidden>
@@ -581,6 +580,25 @@
         </button>
       </div>
     </div>
+    <div id="edBox" role="dialog" aria-modal="true" aria-labelledby="edName" hidden>
+      <div id="edWin" tabindex="-1">
+        <div class="edh">
+          <h2 id="edName"></h2>
+          <button type="button" id="edX" class="cross" aria-label="Close" title="Close" data-t-attr="aria-label,title">
+            <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
+          </button>
+        </div>
+        <div id="edIn"></div>
+        <div id="edAsk" role="alertdialog" aria-labelledby="edAskT" hidden>
+          <b id="edAskT" data-t>Save your changes?</b>
+          <div class="eq">
+            <button type="button" class="act go" id="edSave" data-t>Save</button>
+            <button type="button" class="act" id="edDrop" data-t>Don't save</button>
+            <button type="button" class="act eend" id="edKeep" data-t>Keep editing</button>
+          </div>
+        </div>
+      </div>
+    </div>
     <div id="exampage" hidden>
       <div class="exhead">
         <div class="wrap">
@@ -592,7 +610,6 @@
         </div>
       </div>
       <div class="wrap">
-        <div id="exEd"></div>
         <div id="exTop"></div>
         <div class="xsec">
           <div class="xsh">
@@ -643,43 +660,43 @@
       <button class="update-btn" id="updateBtn" type="button"></button>
       <button class="update-close" id="updateClose" type="button" aria-label="Not now" title="Not now" data-t-attr="aria-label,title">×</button>
     </div>
-    <script src="src/keel/releases.js?v=0.27.0"></script>
-    <script src="src/keel/update.js?v=0.27.0"></script>
-    <script src="src/keel/changelog.js?v=0.27.0"></script>
-    <script src="src/keel/motion.js?v=0.27.0"></script>
-    <script src="src/keel/place.js?v=0.27.0"></script>
-    <script src="src/keel/github.js?v=0.27.0"></script>
-    <script src="src/keel/syncguard.js?v=0.27.0"></script>
-    <script src="src/keel/qr.js?v=0.27.0"></script>
-    <script src="src/dom.js?v=0.27.0"></script>
-    <script src="src/merge.js?v=0.27.0"></script>
-    <script src="src/store.js?v=0.27.0"></script>
-    <script src="src/sync.js?v=0.27.0"></script>
-    <script src="src/repeat.js?v=0.27.0"></script>
-    <script src="src/week.js?v=0.27.0"></script>
-    <script src="src/quickadd.js?v=0.27.0"></script>
-    <script src="src/addlink.js?v=0.27.0"></script>
-    <script src="src/askclaude.js?v=0.27.0"></script>
-    <script src="src/templates.js?v=0.27.0"></script>
-    <script src="src/tags.js?v=0.27.0"></script>
-    <script src="src/boards.js?v=0.27.0"></script>
-    <script src="src/moves.js?v=0.27.0"></script>
-    <script src="src/menu.js?v=0.27.0"></script>
-    <script src="src/skills.js?v=0.27.0"></script>
-    <script src="src/tasks.js?v=0.27.0"></script>
-    <script src="src/scan.js?v=0.27.0"></script>
-    <script src="src/formats.js?v=0.27.0"></script>
-    <script src="src/transfer.js?v=0.27.0"></script>
-    <script src="src/settings.js?v=0.27.0"></script>
-    <script src="src/features.js?v=0.27.0"></script>
-    <script src="src/setmenu.js?v=0.27.0"></script>
-    <script src="src/welcome.js?v=0.27.0"></script>
-    <script src="src/guide.js?v=0.27.0"></script>
-    <script src="src/hints.js?v=0.27.0"></script>
-    <script src="src/news.js?v=0.27.0"></script>
-    <script src="src/builds.js?v=0.27.0"></script>
-    <script src="src/history.js?v=0.27.0"></script>
-    <script src="src/activity.js?v=0.27.0"></script>
-    <script src="src/report.js?v=0.27.0"></script>
+    <script src="src/keel/releases.js?v=0.28.0"></script>
+    <script src="src/keel/update.js?v=0.28.0"></script>
+    <script src="src/keel/changelog.js?v=0.28.0"></script>
+    <script src="src/keel/motion.js?v=0.28.0"></script>
+    <script src="src/keel/place.js?v=0.28.0"></script>
+    <script src="src/keel/github.js?v=0.28.0"></script>
+    <script src="src/keel/syncguard.js?v=0.28.0"></script>
+    <script src="src/keel/qr.js?v=0.28.0"></script>
+    <script src="src/dom.js?v=0.28.0"></script>
+    <script src="src/merge.js?v=0.28.0"></script>
+    <script src="src/store.js?v=0.28.0"></script>
+    <script src="src/sync.js?v=0.28.0"></script>
+    <script src="src/repeat.js?v=0.28.0"></script>
+    <script src="src/week.js?v=0.28.0"></script>
+    <script src="src/quickadd.js?v=0.28.0"></script>
+    <script src="src/addlink.js?v=0.28.0"></script>
+    <script src="src/askclaude.js?v=0.28.0"></script>
+    <script src="src/templates.js?v=0.28.0"></script>
+    <script src="src/tags.js?v=0.28.0"></script>
+    <script src="src/boards.js?v=0.28.0"></script>
+    <script src="src/moves.js?v=0.28.0"></script>
+    <script src="src/menu.js?v=0.28.0"></script>
+    <script src="src/skills.js?v=0.28.0"></script>
+    <script src="src/tasks.js?v=0.28.0"></script>
+    <script src="src/scan.js?v=0.28.0"></script>
+    <script src="src/formats.js?v=0.28.0"></script>
+    <script src="src/transfer.js?v=0.28.0"></script>
+    <script src="src/settings.js?v=0.28.0"></script>
+    <script src="src/features.js?v=0.28.0"></script>
+    <script src="src/setmenu.js?v=0.28.0"></script>
+    <script src="src/welcome.js?v=0.28.0"></script>
+    <script src="src/guide.js?v=0.28.0"></script>
+    <script src="src/hints.js?v=0.28.0"></script>
+    <script src="src/news.js?v=0.28.0"></script>
+    <script src="src/builds.js?v=0.28.0"></script>
+    <script src="src/history.js?v=0.28.0"></script>
+    <script src="src/activity.js?v=0.28.0"></script>
+    <script src="src/report.js?v=0.28.0"></script>
   </body>
 </html>
