@@ -194,6 +194,27 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch }) {
     await undo();
     await until("back", async () => (await item("o1")) && !(await data()).skipped.o1);
   });
+  it("repeats a task: a tick moves it on, and undo brings it back", async () => {
+    await page.click("[data-ed=o1]");
+    await page.click("[data-q=x]");
+    await page.selectOption("#ed-repeat", "monthly");
+    await save();
+    assert.ok(await text("#ee-date"));
+    await page.fill("#ed-date", "2026-12-30");
+    await save();
+    await until("the repeat", async () => (await item("o1")).repeat === "monthly");
+    await page.click("input[data-id=o1]");
+    await until("the next date", async () => (await item("o1")).due === "2027-01-30");
+    assert.ok(!(await data()).ticks.o1);
+    assert.strictEqual((await item("o1")).lastDone, "2026-12-29");
+    await undo();
+    await until("undone", async () => (await item("o1")).due === "2026-12-30" && !(await item("o1")).lastDone);
+    await page.click("[data-ed=o1]");
+    await page.selectOption("#ed-repeat", "");
+    await page.fill("#ed-date", "2026-12-29");
+    await save();
+    await until("no repeat", async () => !(await item("o1")).repeat);
+  });
   it("keeps Moodle's own fields under an edit, and restores each", async () => {
     await tab("university");
     await page.click("[data-ed=a4]");
@@ -377,7 +398,7 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch }) {
     assert.ok(!(await page.isVisible("#tracker")));
     await at("#settings");
     for (const k of ["idleon", "courses", "tracker"]) await flip(k);
-    for (const k of ["exams", "lectures"]) { await flip(k); await flip(k); }
+    for (const k of ["exams", "lectures", "repeat"]) { await flip(k); await flip(k); }
     await until("all back on", async () => Object.values((await data()).meta.prefs.features).every(Boolean));
     assert.deepStrictEqual((await data()).items, before);
   });
