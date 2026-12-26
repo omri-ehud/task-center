@@ -789,17 +789,17 @@
       }
       const h = location.hash;
       const t = h === "#tracker" && isOn("tracker"),
-        set = h === "#settings";
+        page = ["#settings", "#report"].find((p) => p === h);
       const m = h.match(/^#exam\/(.+)$/);
       curExam = m ? decodeURIComponent(m[1]) : null;
       $("tracker").hidden = !t;
       $("exampage").hidden = !curExam;
-      $("settings").hidden = !set;
-      for (const id of ["hdr", "tabs", "bar", "tools", "list", "foot"]) $(id).hidden = t || set || !!curExam;
-      if (t || set || curExam) window.scrollTo(0, 0);
+      for (const id of ["settings", "report"]) $(id).hidden = page !== "#" + id;
+      for (const id of ["hdr", "tabs", "bar", "tools", "list", "foot"]) $(id).hidden = t || !!page || !!curExam;
+      if (t || page || curExam) window.scrollTo(0, 0);
       if (t) renderTracker();
       if (curExam) renderExam();
-      if (!t && !set && !curExam) render();
+      if (!t && !page && !curExam) render();
       if (ed) {
         place();
         pens();

@@ -18,6 +18,7 @@ src/sync.js          this device and the private repo kept the same
 src/repeat.js        a repeating task's next date
 src/tasks.js         the lists, exam pages, tracker, and the add and edit form
 src/settings.js      sync setup, tabs, looks, backup
+src/report.js        the Reporting and Debugging page: this device's errors in a box to copy or post
 src/scan.js          reads the setup QR code with the camera, on the device
 src/vendor/jsqr/     jsQR 1.4.0, the QR reader scan.js loads, with its licence
 src/vendor/fonts/    Inter, Inter Tight and Rubik (Hebrew), with their licences
@@ -111,6 +112,11 @@ adds a line here.
 - **Scanning uses the camera**, only after Scan the code is pressed, and it
   goes off when a code is read, the page changes or the app is hidden.
   Frames are read on the device and dropped.
+- **A problem report is public once it's posted.** Post on GitHub opens a
+  new issue with the report in the address, so GitHub sees the text when the
+  page opens, before Create is pressed. errlog.js cuts out tokens and the
+  end of addresses; an error can still quote a word from a task, so the
+  whole report is shown first and can be edited.
 - **Removed tasks stay in the data repo's history.** So does every older
   version of a task.
 - **Two devices changing the same field**: the one that syncs last wins it.

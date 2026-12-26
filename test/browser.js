@@ -591,12 +591,37 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch }) {
     await open(JSON.stringify(copy));
     await until("brought back", async () => (await item("old")) && !(await page.locator("#copyMsg.bad").count()));
   });
+  it("writes a problem report that can be edited, copied and posted, with no token in it", async () => {
+    await page.evaluate((k) => window.Keel.errlog.note("test", "It broke with " + k), TOKEN);
+    await page.click("a[href='#report']");
+    const box = () => page.inputValue("#repText");
+    await until("the report", async () => /It broke with github_pat_…/.test(await box()));
+    assert.ok(!(await box()).includes(TOKEN));
+    assert.match(await box(), /Sync: synced/);
+    await page.locator("#repText").fill((await box()).replace("What happened: ", "What happened: הכפתור לא עובד"));
+    await at("#settings");
+    await at("#report");
+    assert.match(await box(), /הכפתור/, "what was typed is gone");
+    await page.click("#repCopy");
+    await until("copied", () => text("#repMsg"));
+    assert.strictEqual(await page.evaluate(() => navigator.clipboard.readText()), await box());
+    await page.evaluate(() => { window.open = (url) => { window.opened = url; }; });
+    await page.click("#repPost");
+    const url = new URL(await page.evaluate(() => window.opened));
+    assert.strictEqual(url.origin + url.pathname, "https://github.com/omri-ehud/task-center/issues/new");
+    assert.strictEqual(url.searchParams.get("title"), "הכפתור לא עובד");
+    assert.match(url.searchParams.get("body"), /```\nTask Center [\s\S]*It broke/);
+    await page.click("#repReset");
+    await until("written again", async () => !/הכפתור/.test(await box()));
+    await page.click("#report .back");
+    await until("Settings again", () => page.isVisible("#settings"));
+  });
   it("disconnects on the second press, forgets the token and keeps the tasks", async () => {
     await page.click("#ghOff");
     assert.ok(await page.isVisible("#syncOn"));
     await page.click("#ghOff");
     await until("disconnected", () => page.isVisible("#syncOff"));
-    assert.ok(!(await page.evaluate(() => JSON.stringify(localStorage))).includes("github_"));
+    assert.ok(!(await page.evaluate(() => JSON.stringify(localStorage))).includes(TOKEN));
     assert.ok(await item("old"));
   });
   it("changes language", async () => {

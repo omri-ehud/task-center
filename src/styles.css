@@ -1371,11 +1371,25 @@ button.tbtn {
 }
 
 /* Settings, and what the tracker and exam pages needed without style attributes */
-#settings {
+#settings,
+.page {
   padding: 0 0 60px;
 }
-#settings[hidden] {
-  display: none;
+.page .hint {
+  font-size: 13px;
+  color: var(--mut);
+}
+.page .eq {
+  margin-top: 12px;
+}
+a.act {
+  display: inline-flex;
+  align-items: center;
+  text-decoration: none;
+}
+#repText {
+  resize: vertical;
+  font-size: 15px;
 }
 #settings p {
   margin: 8px 0;
@@ -1393,6 +1407,7 @@ button.tbtn {
 }
 .stack input,
 .stack select,
+.stack textarea,
 .tabpref input[type="text"],
 #shareLink {
   font: inherit;
@@ -1421,7 +1436,8 @@ button.tbtn {
 .card .eq {
   margin-top: 10px;
 }
-.card .act {
+.card .act,
+.page .act {
   min-height: 44px;
 }
 .warnbox {
