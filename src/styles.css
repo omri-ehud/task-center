@@ -3106,7 +3106,16 @@ html.held {
   background: var(--card);
 }
 .over #setPane {
-  padding: 22px 28px 28px;
+  padding: 0 28px 28px;
+  scroll-padding-top: 90px;
+}
+/* What scrolls goes under the part's name, clear of the cross. */
+.over .setp > .thead {
+  position: sticky;
+  z-index: 1;
+  top: 0;
+  padding: 22px 0 10px;
+  background: var(--bg);
 }
 .over .wrap {
   max-width: none;
@@ -3138,7 +3147,7 @@ html.held {
   color: var(--brand);
 }
 .over .setp > .wrap {
-  padding-top: 14px;
+  padding-top: 4px;
 }
 .over .setp > .wrap > .card {
   padding: 0;
