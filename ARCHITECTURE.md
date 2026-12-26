@@ -461,6 +461,10 @@ Things that broke once and would again.
   but `inert`; elsewhere the menu and each part are pages of their own. To
   send someone to a setting, set `location.hash`; a guide's step does it in
   `open()`. A new part needs a section, and a row and icon in setmenu.js.
+  A page inside a part (the Changelog in About) needs a line in `INSIDE`
+  there and a `.back` link to the part. Opening one is a step in the
+  browser's history, in the window too, and its arrow undoes that step, so
+  the arrow and the browser's Back never disagree.
 - **Whatever opens over the app goes through `setCover` in dom.js.** It makes
   everything under it `inert` and stops the page from scrolling. The task
   form is in `#edBox`, a plain element and not a `<dialog>`, because the

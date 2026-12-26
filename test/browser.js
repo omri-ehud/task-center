@@ -1823,8 +1823,39 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
     await at("#settings/about");
     await page.click(".setp[data-part=about] .setrows:last-child .setrow");
     await until("your privacy, from About's last row", () => open("privacy"));
-    if (!wide) await page.click("[data-part=privacy] .back");
-    if (!wide) await until("About again", () => open("about"));
+    // A page inside a part has an arrow to it, at the start of its top edge. The browser's Back is the same step.
+    const lists = { about: ["tests", "news", "credits", "privacy"], help: ["report"], sync: ["history"] };
+    for (const [up, inside] of Object.entries(lists)) {
+      await at("#settings/" + up);
+      await until(up, () => open(up));
+      for (const id of inside) {
+        const row = page.locator(`[data-part=${up}] a[href$="${id}"]`), arrow = page.locator(`[data-part=${id}] .back`);
+        if (!(await row.isVisible())) continue; // earlier versions, before sync is on
+        for (const way of ["arrow", "browser"]) {
+          await row.scrollIntoViewIfNeeded();
+          const steps = await page.evaluate(() => history.length);
+          await row.click();
+          await until(id, () => open(id));
+          await arrow.waitFor();
+          await until("the arrow in its corner", () => arrow.evaluate((a) => {
+            const pane = document.getElementById("setPane").getBoundingClientRect(), box = a.getBoundingClientRect(), rtl = document.dir === "rtl";
+            return box.top - Math.max(0, pane.top) < 60 && (rtl ? pane.right - box.right : box.left - pane.left) < 40;
+          }));
+          if (way === "arrow") await arrow.click();
+          else await page.goBack();
+          await until(up + " again", () => open(up));
+          assert.strictEqual(await page.evaluate(() => document.activeElement.getAttribute("href")), await row.getAttribute("href"), "lost the place");
+          assert.ok((await page.evaluate(() => history.length)) <= steps + 1, "the arrow left a step behind");
+        }
+      }
+    }
+    // Opened from outside Settings, the arrow still leads to About, and Back then leaves.
+    await at("");
+    await at("#settings/news");
+    await page.click("[data-part=news] .back");
+    await until("About, above the changelog", () => open("about"));
+    await page.goBack();
+    await until("the list", async () => (await page.isVisible("#list")) && !(await page.isVisible("#settings")));
     // The state beside a name follows the setting.
     await at("#settings/features");
     const before = await state("features");
