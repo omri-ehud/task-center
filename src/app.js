@@ -1,7 +1,7 @@
 // Task Center: starts the app. keel's files (src/keel/) load before it,
-// then the app's own: merge.js, store.js, sync.js, tasks.js, settings.js.
+// then the app's own: merge.js, store.js, sync.js, tasks.js, settings.js, welcome.js.
 (function () {
-  const APP_VERSION = "0.5.0";
+  const APP_VERSION = "0.6.0";
   const K = window.Keel, TC = window.TaskCenter;
   const { $ } = TC.dom;
 
@@ -105,6 +105,7 @@
     const sync = TC.createSync({ store });
     const tasks = TC.startTasks({ i18n, motion, store });
     TC.startSettings({ i18n, store, sync, theme, tasks, version: APP_VERSION });
+    TC.startWelcome({ i18n, motion, store, sync });
     sync.now();
   });
 })();

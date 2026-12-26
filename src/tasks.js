@@ -67,8 +67,11 @@
       tracker: i18n.t("Tracker data"),
     };
     const PARTS = { exams: "courses", lectures: "courses" }; // off whenever this one is
-    let switches = {};
-    const isOn = (k) => switches[k] !== false && (!PARTS[k] || isOn(PARTS[k]));
+    let switches = {},
+      skillRan = false; // meta/run is there: a Claude skill keeps this list
+    // Without the skills, what only they fill in stays out of the way.
+    const usesSkills = () => skillRan || stored.some((i) => ["moodle", "email"].includes(i.source));
+    const isOn = (k) => (switches[k] == null ? k !== "tracker" || usesSkills() : switches[k]) && (!PARTS[k] || isOn(PARTS[k]));
     const features = () => Object.keys(FEATURES).map((k) => ({ key: k, name: FEATURES[k], on: isOn(k), locked: !!PARTS[k] && !isOn(PARTS[k]) }));
     const tabFeature = { university: "courses", idleon: "idleon" };
     const tabOn = (k) => !tabFeature[k] || isOn(tabFeature[k]);
@@ -354,7 +357,7 @@
 <input type="checkbox" data-id="${esc(i.id)}" ${isDone(i) ? "checked" : ""} ${i.moodleDone ? `disabled title="${esc(i18n.t("Submitted on Moodle"))}"` : no ? `disabled title="${esc(i.waitingFor ? opensTxt(i) : i18n.t("{when}: can't be done yet", { when: opensTxt(i) }))}"` : ""} aria-label="${esc(i18n.t("Done: {t}", { t: i.title }))}">
 <div><div class="t" dir="auto">${prTag(i)}${EMO[i.type] || ""} ${esc(i.title)}${isStudy(i) ? `<span class="kind">${STUDY[i.type]}</span>` : ""}${i.flag && !isDone(i) ? `<span class="flag">${esc(i.flag)}</span>` : ""}${no ? `<span class="soon">${esc(opensTxt(i))}</span>` : ""}${calTag(i)}</div>
 <div class="m">${[i.course ? `<span dir="auto">${esc(i.course)}</span>` : "", isPrep(i) ? `<a href="#exam/${esc(i.examId || "")}">${i18n.t("exam prep")}</a>` : "", i.url ? `<a target="_blank" rel="noopener" href="${esc(safeUrl(i.url))}">${isMoodleUrl(i.url) ? i18n.t("Open in Moodle") : i18n.t("Open link")}</a>` : "", i.moodleDone ? i18n.t("submitted") : "", movesOn(i) ? esc(REPEATS[i.repeat]) + (i.lastDone ? ", " + i18n.t("last done {d}", { d: fmt(parse(i.lastDone)) }) : "") : ""].filter(Boolean).join(" · ")}${(() => {
-        const s = SRC[srcOf(i)];
+        const s = usesSkills() && SRC[srcOf(i)];
         return s ? `<span class="src ${s[1]}">${s[0]}</span>` : "";
       })()}</div>${offDue(i)}${i.note ? `<div class="note" dir="auto">${esc(i.note)}</div>` : ""}</div>
 <div class="due">${isDaily(i) ? `<b>${i18n.t("every day")}</b>${isDone(i) ? i18n.t("back at") : i18n.t("resets at")} ${nextReset(i).toLocaleTimeString(LOC, { hour: "2-digit", minute: "2-digit" })}` : d ? (isStudy(i) ? `<b>${fmt(d)}</b>${myDue(i) ? i18n.t("your date") : i.est ? i18n.t("estimated date") : i18n.t("class date")}` : `<b>${left(d)}</b>${myDue(i) ? i18n.t("your target:") + " " : isWeekly(i) ? (isDone(i) ? i18n.t("every week, back") + " " : i18n.t("every week, until") + " ") : tabOf(i) === "idleon" ? i18n.t("until") + " " : ""}${fmt(d)} ${time(i, d)}`) : `<b>${i18n.t("no date")}</b>`}</div>${pen(i)}</div>${slot(i)}`;
@@ -446,6 +449,7 @@
       clock();
       items.forEach(roll);
       if (loaded && tabHidden(tab)) tab = "today";
+      $("openTracker").hidden = !isOn("tracker");
       document.body.dataset.tab = find ? "find" : tab;
       const vis = items.filter(passes);
       const open = vis.filter((i) => !isDone(i) && !isExam(i) && !(isPrep(i) && !i.due)).sort(cmpS);
@@ -795,7 +799,7 @@
       $("tracker").hidden = !t;
       $("exampage").hidden = !curExam;
       $("settings").hidden = !set;
-      for (const id of ["hdr", "tabs", "bar", "tools", "list", "foot"]) $(id).hidden = t || set || !!curExam;
+      for (const id of ["hdr", "tabs", "bar", "tools", "startBox", "list", "foot"]) $(id).hidden = t || set || !!curExam;
       if (t || set || curExam) window.scrollTo(0, 0);
       if (t) renderTracker();
       if (curExam) renderExam();
@@ -863,11 +867,11 @@
             const d = sDay(s),
               past = d < new Date(),
               tm = String(s.date).includes("T") ? String(s.date).slice(11, 16) : s.time || "";
-            return `<div class="sit${past ? " past" : ""}"><span class="moed${s === nx ? " next" : ""}" dir="auto">מועד ${esc(s.moed)}</span><span>${esc(d.toLocaleDateString(LOC, { weekday: "short", day: "numeric", month: "short", year: "numeric" }))} · ${tm ? esc(tm) : i18n.t("time not announced")}${s.room ? " · " + esc(s.room) : ""}${s.note ? " · " + esc(s.note) : ""}</span>${s.eventId ? `<a class="lk" target="_blank" rel="noopener" href="${esc(cl(s.eventId))}">${i18n.t("Calendar")}</a>` : `<span class="note">${i18n.t("not on calendar")}</span>`}</div>`;
+            return `<div class="sit${past ? " past" : ""}"><span class="moed${s === nx ? " next" : ""}" dir="auto">מועד ${esc(s.moed)}</span><span>${esc(d.toLocaleDateString(LOC, { weekday: "short", day: "numeric", month: "short", year: "numeric" }))} · ${tm ? esc(tm) : i18n.t("time not announced")}${s.room ? " · " + esc(s.room) : ""}${s.note ? " · " + esc(s.note) : ""}</span>${s.eventId ? `<a class="lk" target="_blank" rel="noopener" href="${esc(cl(s.eventId))}">${i18n.t("Calendar")}</a>` : usesSkills() ? `<span class="note">${i18n.t("not on calendar")}</span>` : ""}</div>`;
           })
           .join("") || `<p class="empty">${i18n.t("No dates yet.")}</p>`
       }
-<div class="xinfo">${infRows.length ? `<dl>${infRows.map((r) => `<dt>${esc(r[0])}</dt><dd dir="auto">${esc(r[1])}</dd>`).join("")}</dl>` : i18n.t("Exam format, allowed material and what it covers: not announced on Moodle yet. They appear here once a run finds them.")}</div></div>`;
+${infRows.length || usesSkills() ? `<div class="xinfo">${infRows.length ? `<dl>${infRows.map((r) => `<dt>${esc(r[0])}</dt><dd dir="auto">${esc(r[1])}</dd>`).join("")}</dl>` : i18n.t("Exam format, allowed material and what it covers: not announced on Moodle yet. They appear here once a run finds them.")}</div>` : ""}</div>`;
       const prS = pr.slice().sort((a, b) => isDone(a) - isDone(b) || cmpS(a, b));
       $("exPrep").innerHTML = prS.length
         ? prS
@@ -892,8 +896,8 @@
       const stOpen = stS.filter((i) => !isDone(i));
       const links = [{ title: i18n.t("Course page"), url: x.url }, ...(Array.isArray(x.links) ? x.links : [])].filter((l) => l && l.url);
       $("exRest").innerHTML =
-        `<div class="xsec"><div class="xsh"><h2>${i18n.t("Past exams")}</h2><small>${i18n.t("tick when solved, score is optional")}</small></div>${pe.length ? yKeys.map((k) => `<div class="yr">${esc(k)}</div>${byY[k].map(peRow).join("")}`).join("") : `<p class="empty">${i18n.t("No past exams on Moodle for this course yet. A run adds them when they appear.")}</p>`}</div>` +
-        `<div class="xsec"><div class="xsh"><h2>${i18n.t("Material to go over")}</h2><small>${st.length ? i18n.t("{a} of {b} gone over, ticks sync with the main list", { a: st.length - stOpen.length, b: st.length }) : i18n.t("from your lecture list")}</small></div>${stOpen.length ? stOpen.map(row).join("") : `<p class="empty">${st.length ? i18n.t("All lectures and recitations gone over.") : i18n.t("No lectures tracked for this course.")}</p>`}</div>` +
+        (pe.length || usesSkills() ? `<div class="xsec"><div class="xsh"><h2>${i18n.t("Past exams")}</h2><small>${i18n.t("tick when solved, score is optional")}</small></div>${pe.length ? yKeys.map((k) => `<div class="yr">${esc(k)}</div>${byY[k].map(peRow).join("")}`).join("") : `<p class="empty">${i18n.t("No past exams on Moodle for this course yet. A run adds them when they appear.")}</p>`}</div>` : "") +
+        (st.length || usesSkills() ? `<div class="xsec"><div class="xsh"><h2>${i18n.t("Material to go over")}</h2><small>${st.length ? i18n.t("{a} of {b} gone over, ticks sync with the main list", { a: st.length - stOpen.length, b: st.length }) : i18n.t("from your lecture list")}</small></div>${stOpen.length ? stOpen.map(row).join("") : `<p class="empty">${st.length ? i18n.t("All lectures and recitations gone over.") : i18n.t("No lectures tracked for this course.")}</p>`}</div>` : "") +
         (links.length || x.note ? `<div class="xsec"><div class="xsh"><h2>${i18n.t("Links")}</h2></div><div class="elinks">${links.map((l) => `<a target="_blank" rel="noopener" href="${esc(safeUrl(l.url))}" dir="auto">${esc(l.title)}</a>`).join("")}</div>${x.note ? `<div class="xinfo" dir="auto">${esc(x.note)}</div>` : ""}</div>` : "");
       if (ed) {
         place();
@@ -1741,6 +1745,7 @@ ${k === "weekly" ? edF("scope", i18n.t("Apply changes to"), edS("scope", "week",
     });
     db.doc("meta/run").onSnapshot((sn) => {
       T.meta = sn.exists ? sn.data() : null;
+      skillRan = sn.exists;
       if (T.meta && /^\d\d:\d\d$/.test(T.meta.idleonReset || "")) resetUTC = T.meta.idleonReset;
       UPDATED = (T.meta && T.meta.lastRun) || "";
       foot();
@@ -1750,7 +1755,6 @@ ${k === "weekly" ? edF("scope", i18n.t("Apply changes to"), edS("scope", "week",
       prefs = (sn.exists && sn.data().tabs) || {};
       switches = (sn.exists && sn.data().features) || {};
       items = stored.filter(isShown);
-      $("openTracker").hidden = !isOn("tracker");
       $("cExams").hidden = !isOn("exams");
       calm(paint)();
     });
