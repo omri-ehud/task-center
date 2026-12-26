@@ -1239,6 +1239,8 @@ async function reload(browser, base) {
       await page.goto(base);
       await page.waitForSelector("#list .row");
       await page.evaluate(() => document.fonts.ready);
+      // On a busy computer the tasks can be there before the first frame is.
+      await page.waitForFunction(() => window.painted.length);
       const shown = () => page.evaluate(() => [...new Set(window.painted)]);
       const full = (await shown()).pop();
       const film = [], cdp = await context.newCDPSession(page);
