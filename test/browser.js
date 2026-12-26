@@ -2672,20 +2672,26 @@ async function moving(browser, base, { name, viewport, lang, touch, android }) {
     assert.ok(await page.isVisible("#setLang"), "Escape closed Settings too");
     await page.evaluate(() => { location.hash = ""; });
 
-    if (!touch) {
-      step = "a menu goes with its select when the screen gets lower, as a phone's does with its keyboard";
+    if (!android) {
+      step = "a menu goes with its select when the screen's height changes, as when a phone's keyboard goes away";
       await page.waitForFunction(() => document.getElementById("settings").hidden);
       await press("#addTask");
       await menuOf("#ed-place");
-      await page.setViewportSize({ width: 1280, height: 780 });
-      await page.waitForFunction(() => {
-        const m = document.querySelector(".menu:not([inert])"), s = document.getElementById("ed-place").getBoundingClientRect(), r = m.getBoundingClientRect();
-        return innerHeight === 780 && !document.getAnimations().length && [r.top - s.bottom, s.top - r.bottom].some((x) => Math.abs(x - 4) < 1);
-      });
+      const full = page.viewportSize();
+      await page.setViewportSize({ ...full, height: full.height - 80 });
+      // By its select, or as low as fits when there's no room for it there.
+      await page.waitForFunction((high) => {
+        const m = document.querySelector(".menu:not([inert])"), s = document.getElementById("ed-place").getBoundingClientRect(), r = m && m.getBoundingClientRect();
+        return m && innerHeight === high && ([r.top - s.bottom, s.top - r.bottom].some((x) => Math.abs(x - 4) < 1) || Math.abs(high - 8 - r.bottom) < 1) && r.top >= 0 && r.bottom <= high;
+      }, full.height - 80);
       await page.keyboard.press("Escape");
       await gone();
+      await page.setViewportSize(full);
       await press(".edf [data-ea=cancel]");
       await page.waitForSelector(".edf", { state: "detached" });
+      await page.evaluate(() => window.scrollTo(0, 0));
+    }
+    if (!touch) {
       step = "the wheel and a drag move the board bar";
       await page.setViewportSize({ width: 800, height: 860 });
       await page.waitForFunction(() => document.getElementById("settings").hidden);

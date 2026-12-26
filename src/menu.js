@@ -102,8 +102,10 @@
     }, true);
     window.addEventListener("resize", () => {
       if (innerWidth !== across) return shutMenu();
+      if (!menu) return;
       const on = Date.now() - since <= 1000;
       since = Date.now();
+      place.menu(menu, from.getBoundingClientRect()); // the room it has changed too
       if (!on) stayBy();
     });
     document.addEventListener("scroll", (e) => { if (menu && !menu.contains(e.target) && Date.now() - since > 1000 && Math.abs(from.getBoundingClientRect().top - top) > 4) shutMenu(); }, true);
