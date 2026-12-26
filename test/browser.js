@@ -871,6 +871,133 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
     await save();
     await until("the mark", async () => (await item("a3")).calPending);
   });
+  it("connects a task with its calendar event: Claude's checkbox, or the button for someone without the skills", async () => {
+    const pic = async (p, n) => { if (process.env.PICTURES) { await p.locator("#ed-calbox").scrollIntoViewIfNeeded(); await p.waitForTimeout(80); await p.screenshot({ path: path.join(process.env.PICTURES, name + "-cal-" + n + ".png") }); } };
+    const link = (p, sel) => p.locator("#ed-calbox " + sel).first().getAttribute("href").then((h) => new URL(h));
+    // With the skills: the checkbox is saved with the task, and Claude is asked with the mark in the words.
+    await tab("other");
+    await page.click("[data-ed=o2]");
+    await page.click("#ed-cal");
+    await pic(page, "claude");
+    const q = (await link(page, "a.act")).searchParams.get("q");
+    assert.ok((await link(page, "a.act")).origin === "https://claude.ai" && /Dentist\n2027-01-06 10:30/.test(q) && q.includes("taskcenter:o2\nAdded by task-center"), q);
+    await save();
+    await until("asked", async () => (await item("o2")).calAsked?.by === "claude" && (await item("o2")).calAsked.due === "2027-01-06T10:30");
+    await page.click("[data-ed=o2]");
+    assert.ok(await page.isChecked("#ed-cal"));
+    await page.fill("#ed-date", "2027-01-08");
+    await save();
+    await until("its date follows", async () => (await item("o2")).calAsked.due === "2027-01-08T10:30" && !(await item("o2")).calPending);
+    await undo();
+    await until("back", async () => (await item("o2")).calAsked.due === "2027-01-06T10:30");
+    await page.click("[data-ed=o2]");
+    await page.click("#ed-cal");
+    await save();
+    await until("not asked any more", async () => !(await item("o2")).calAsked);
+    // An event Claude made, for the task the last step renamed.
+    await tab("university");
+    await page.click("[data-ed=a3]");
+    await pic(page, "claude-moved");
+    await page.click("[data-ea=caldone]");
+    await until("done", async () => !(await item("a3")).calPending);
+    await page.click(".edf [data-ea=cancel]");
+    // Lectures and Idleon tasks have no such part.
+    for (const [t, id] of [["university", "l1"], ["idleon", "i4"]]) {
+      await tab(t);
+      await page.click(`[data-ed=${id}]`);
+      assert.ok(!(await page.isVisible("#ed-calbox")), id);
+      await page.click(".edf [data-ea=cancel]");
+    }
+    await tab("university");
+
+    // Without them: Google Calendar opens filled in, and the app asks if it was saved.
+    const p = await device(viewport, `window.TaskSample = { items: { t1: { tab: "other", type: "appointment", source: "page", title: "Dentist", due: "2027-01-06T10:30" }, t2: { tab: "other", type: "bill", source: "page", title: "Rent", due: "2026-12-31", repeat: "monthly" }, x1: { tab: "university", type: "exam", source: "page", title: "Biology", course: "Biology", due: "2027-02-03", sittings: [{ moed: "א", date: "2027-02-03" }, { moed: "ב", date: "2027-03-03T09:00" }] } }, ticks: {}, meta: {}, awaiting: {}, skipped: {}, past: {}, exams: {} };`, browser, false);
+    const it2 = async (id) => (await data(p)).items[id], shows = (sel) => until(sel, () => p.isVisible("#ed-calbox " + sel));
+    const shut = () => p.click(".edf [data-ea=cancel]");
+    await p.context().route(/calendar\.google\.com/, (r) => r.fulfill({ contentType: "text/html", body: "Google Calendar" }));
+    const toGoogle = async (sel = "[data-cal]") => { const [g] = await Promise.all([p.context().waitForEvent("page"), p.locator("#ed-calbox " + sel).first().click()]); await g.close(); };
+    // Not even a set of features gives them Claude's checkbox: nobody would answer it.
+    await p.goto(base + "#settings/features");
+    await p.click("[data-set=all]");
+    await until("everything on", async () => (await data(p)).meta.prefs?.features?.asktask);
+    assert.ok(!(await data(p)).meta.prefs.features.calclaude && !(await p.isVisible("[data-feature=calclaude]")));
+    await p.click("[data-set=studies]");
+    await p.goto(base);
+    await p.click(".tab[data-tab=other]");
+    await p.click("[data-ed=t1]");
+    await shows("[data-cal]");
+    await pic(p, "button");
+    const g = (await link(p, "[data-cal]")).searchParams;
+    assert.deepStrictEqual([g.get("text"), g.get("dates"), g.get("ctz")], ["Dentist", "20270106T103000/20270106T113000", "Asia/Jerusalem"]);
+    await toGoogle();
+    await shows("[data-ea=calyes]");
+    await pic(p, "saved");
+    await p.click("[data-ea=calback]");
+    await toGoogle();
+    await p.click("[data-ea=calyes]");
+    await until("saved", async () => (await it2("t1")).calAsked?.by === "me");
+    await shows("[data-ea=calunlink]");
+    // Another date leaves the event behind, but only once it's saved.
+    await p.fill("#ed-date", "2027-01-07");
+    assert.ok(!(await p.locator("#ed-calbox .act").count()));
+    await p.click(".edf [type=submit]");
+    await until("the mark", async () => (await it2("t1")).calPending);
+    await until("on the row", () => p.locator("#list .calp").count());
+    await p.click("[data-ed=t1]");
+    await pic(p, "moved");
+    await p.click("[data-ea=caldone]");
+    await until("updated", async () => !(await it2("t1")).calPending && (await it2("t1")).calAsked.due === "2027-01-07T10:30");
+    // An event that was there already.
+    await p.click("[data-ea=calpaste]");
+    await p.fill("#ed-calurl", "https://example.com/calendar/event?eid=abc");
+    await pic(p, "attach");
+    await p.click("[data-ea=calattach]");
+    assert.ok(await p.textContent("#ee-cal"));
+    await p.fill("#ed-calurl", "https://calendar.google.com/calendar/u/0/r/eventedit/" + Buffer.from("abc123def456 someone@example.test").toString("base64").replace(/=+$/, ""));
+    await p.click("[data-ea=calattach]");
+    await until("attached", async () => (await it2("t1")).eventId === "abc123def456" && !(await it2("t1")).calAsked);
+    assert.strictEqual((await link(p, "a.act")).pathname, "/calendar/event");
+    await pic(p, "attached");
+    await p.click("[data-ea=calunlink]");
+    await until("unlinked", async () => !(await it2("t1")).eventId);
+    await p.click("#undoBtn");
+    await until("linked again", async () => (await it2("t1")).eventId);
+    await shut();
+    // A repeating task is one event that repeats, so a tick doesn't leave it behind.
+    await p.click("[data-ed=t2]");
+    assert.match((await link(p, "[data-cal]")).searchParams.get("recur"), /^RRULE:FREQ=MONTHLY/);
+    await toGoogle();
+    await p.click("[data-ea=calyes]");
+    await until("saved", async () => (await it2("t2")).calSeries);
+    await shut();
+    await p.click("input[data-id=t2]");
+    await until("moved on", async () => (await it2("t2")).due === "2027-01-31" && !(await it2("t2")).calPending);
+    // An exam has a button for each sitting.
+    await at("#exam/x1", p);
+    await p.locator("[data-ed=x1]").first().click();
+    await shows(".calsit");
+    await toGoogle();
+    await p.click("[data-ea=calyes]");
+    await until("one of two", async () => (await it2("x1")).calAsked?.sits.join() === "א" && (await p.locator("#ed-calbox [data-cal]").count()) === 1);
+    await pic(p, "exam");
+    await toGoogle();
+    await p.click("[data-ea=calyes]");
+    await until("both", async () => (await it2("x1")).calAsked.sits.length === 2);
+    await shut();
+    // Removing keeps the mark, for whoever cleans the calendar.
+    await at("", p);
+    await p.click(".tab[data-tab=other]");
+    await p.click("[data-ed=t2]");
+    await p.click(".edf [data-ea=remove]");
+    await until("removed", async () => (await data(p)).skipped.t2?.calAsked.by === "me");
+    await at("#settings/features", p);
+    assert.ok(!(await p.isChecked("[data-feature=calclaude]")));
+    await p.click("[data-feature=calendar]");
+    await at("", p);
+    await p.click("[data-ed=t1]");
+    assert.ok(!(await p.isVisible("#ed-calbox")));
+    await p.context().close();
+  });
   it("edits a weekly task for this week, then for every week", async () => {
     await page.click("[data-ed=w1]");
     await page.fill("#ed-wait", "The new episode");
@@ -1074,7 +1201,7 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
     await tab("university");
     assert.ok(!(await page.isVisible("#skLine")), "only on Today");
     await page.click("[data-ed=a3]");
-    assert.match(await page.getAttribute(".edcal", "href"), /^https:\/\/www\.google\.com\/calendar\/event\?eid=/);
+    assert.match(await page.getAttribute("#ed-calbox a.act", "href"), /^https:\/\/calendar\.google\.com\/calendar\/$/, "no calendar is known, so no guess at the event");
     await note(page);
     await page.click("[data-ea=cancel]");
     await until("the form gone", async () => !(await page.locator(".edf").count()));
@@ -2215,6 +2342,11 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
     // A task for Noa, and the filter by person.
     await until2("Noa on the board", async () => (await dana.locator(".pwho .av").count()) === 2);
     await dana.click("#list [data-ed=f1]");
+    // Claude doesn't see this board, so it's the button, even for someone with the skills, and the event has no mark.
+    const cal = new URL(await dana.getAttribute("#ed-calbox a.act", "href"));
+    assert.deepStrictEqual([cal.hostname, cal.searchParams.get("text"), cal.searchParams.get("details"), await dana.locator("#ed-cal").count()], ["calendar.google.com", "Buy dish soap", "", 0]);
+    await dana.locator("#ed-calbox").scrollIntoViewIfNeeded();
+    await pic(dana, "calendar");
     await dana.click("[data-who=noa]");
     await dana.click("[data-who='dana-l']");
     await dana.click("[data-who='dana-l']");

@@ -29,7 +29,15 @@
     return { due: at[0] + "-" + pad(at[1]) + "-" + pad(at[2]) + (time ? "T" + time : ""), day: at[2] < day ? day : undefined };
   }
 
-  const api = { EVERY, next };
+  // A repeat as calendars write it (an iCalendar RRULE).
+  const RULE = { daily: "FREQ=DAILY", weekly: "FREQ=WEEKLY", "2weeks": "FREQ=WEEKLY;INTERVAL=2", monthly: "FREQ=MONTHLY", yearly: "FREQ=YEARLY" };
+  function ruleOf({ due, repeat }) {
+    const day = +due.slice(8, 10);
+    // The 31st is the last day of a shorter month, as it is in the app.
+    return RULE[repeat] + (repeat === "monthly" && day > 28 ? ";BYMONTHDAY=" + [28, 29, 30, 31].filter((d) => d <= day).join(",") + ";BYSETPOS=-1" : "");
+  }
+
+  const api = { EVERY, next, RULE, ruleOf };
   if (typeof window !== "undefined") { window.TaskCenter = window.TaskCenter || {}; window.TaskCenter.repeat = api; }
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })();

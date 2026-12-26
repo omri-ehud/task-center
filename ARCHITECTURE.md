@@ -24,6 +24,7 @@ src/repeat.js        a repeating task's next date
 src/week.js          the Week view: seven days, a list of every day, or a month
 src/quickadd.js      finds the day and time in a typed line, English or Hebrew
 src/addlink.js       reads a link that fills in the add form (#add?title=...); its format is at the top of the file
+src/calendar.js      a task's event in Google Calendar: the address that fills one in, and reading one that's there
 src/askclaude.js     Ask Claude: the window with the question, message and tasks, its templates, and the bar on Today
 src/templates.js     task templates: their icons, tiles, chips and suggestions
 src/tags.js          tag and category names per board, sharing them, and picking tags
@@ -170,6 +171,27 @@ tasks.js. What the person did with them is in `meta/prefs.hints`: `off`, `look`
 the list either), so it follows them between devices. How many days each has
 shown is only this device's (`task-center.hints` in localStorage).
 
+## Calendar events
+
+A task's form has a Calendar part, drawn by `drawCal` in tasks.js from the
+task as it's stored. The app never asks Google for anything. It opens Google
+Calendar with the event filled in, the person saves it there, and the app
+asks if they did. Someone with the Claude skills (`calclaude`, on when a
+skill has run) gets a checkbox instead, and Claude makes the event.
+
+`eventId` is the event, and `eventCal` the calendar it's in when it was
+attached by its address. `calAsked` is `{ by, at, due, sits }`: `me` saved an
+event the app can't name, `claude` is asked to make one. The skills look for
+the event by the mark in its description, store `eventId` and clear
+`calAsked`, so there's never a second event. The marks are in calendar.js and
+the skills hold the same ones. `sits` are the sittings of an exam that are
+on the calendar. `calSeries` says the event repeats by itself, so moving
+the task on doesn't set `calPending`, which otherwise says that the task
+changed and its event didn't. Lectures, recitations, exam prep and Idleon
+tasks have no Calendar part. A removed task keeps `calAsked` in `skipped`.
+On a group board it's only the button, with no mark: the task is everyone's
+and the calendar is one person's, so nothing about it is stored.
+
 ## Group boards
 
 A board shared with other people. It isn't in anyone's private repo: it's in
@@ -238,7 +260,8 @@ line on Today while something waits. Add makes a suggestion an item under
 the same id, and Don't offer again puts it in `skipped`. Only a plain new
 task can be answered there (`canAnswer`): a changed date, an exam date or a
 calendar change goes through a chat, because turning one down would hide its
-task from every later check. A calendar event is never made from the app.
+task from every later check. The app itself never makes a calendar
+event (Calendar events, above).
 Offer again deletes the `skipped` doc, no more. The whole part is the switch
 `tracker`, on by itself only for someone who uses the skills.
 
@@ -358,6 +381,12 @@ adds a line here.
   Claude's app. The whole text is shown first and can be edited. That
   claude.ai fills in the text from an address isn't documented for phones,
   so Copy is beside it.
+- **Add to calendar sends the task to Google**, when it's pressed: the title,
+  date, link, and the note's first 500 letters, in the address of Google
+  Calendar. The Calendar part's Open Claude does the same with claude.ai, without
+  the note. Google doesn't document that address, so it could stop working.
+  The app holds no Google sign-in, so it can't see whether the event was
+  saved or moved.
 - **Anyone can write a link that fills in the add form.** Off until it's
   switched on; it's read as plain text, sits after the #, and only fills in
   the form. Adding is the person's press.

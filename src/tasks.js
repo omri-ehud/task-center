@@ -12,7 +12,7 @@
   function startTasks({ i18n, motion, moves, groups, expect }) {
     const { $, say, esc, wide, setCover } = window.TaskCenter.dom;
     const db = groups.db; // the person's own tasks and the group boards'
-    const { repeat, createWeek, quickAdd, createTemplates, createBoards, createTags, createAsk, createSkills, addLink, createCards } = window.TaskCenter;
+    const { repeat, createWeek, quickAdd, createTemplates, createBoards, createTags, createAsk, createSkills, addLink, createCards, calendar } = window.TaskCenter;
     const LOC = i18n.lang === "he" ? "he-IL" : "en-GB";
     let UPDATED = "";
     const IC = {
@@ -77,12 +77,16 @@
       boardpage: i18n.t("One page for all boards"),
       pencil: i18n.t("Pencil button on tasks"),
       tracker: i18n.t("Claude skills"),
+      calendar: i18n.t("Calendar on each task"),
+      calclaude: i18n.t("Claude makes calendar events"),
       asktop: i18n.t("Ask Claude button at the top"),
       asktask: i18n.t("Ask Claude on each task"),
       askbar: i18n.t("Ask Claude bar on Today"),
       addlink: i18n.t("Links that fill in a new task"),
     };
     const NOTES = {
+      calendar: i18n.t("Connects a task with its event in Google Calendar, from the task's form."),
+      calclaude: i18n.t("A checkbox instead of the button. It needs the Claude skills, and Claude asks you first."),
       courses: i18n.t("Boards for your studies, with exams and lectures."),
       exams: i18n.t("A page for each exam, with its dates and prep tasks."),
       lectures: i18n.t("What to go over after each class."),
@@ -105,7 +109,7 @@
     // Where Settings lists each one: a part right after what it needs.
     const GROUPS = [
       [i18n.t("Adding a task"), ["tpltiles", "tpltype", "tagtype", "tplbar", "askbar"]],
-      [i18n.t("Your tasks"), ["repeat", "subtasks", "subbar", "pencil", "asktask"]],
+      [i18n.t("Your tasks"), ["repeat", "subtasks", "subbar", "pencil", "asktask", "calendar", "calclaude"]],
       [i18n.t("Boards"), ["boardpage", "idleon"]],
       [i18n.t("Studies"), ["courses", "exams", "lectures", "tracker"]],
       [i18n.t("Claude"), ["asktop", "addlink"]],
@@ -122,16 +126,16 @@
     ];
     const LOOKS = ["tagtype", "boardpage", "tpltype"]; // how something shows, not a feature more: not counted, and no set changes them
     const OFF = ["tplbar", "tpltype", "tagtype", "boardpage", "pencil", "asktop", "asktask", "askbar", "addlink"]; // off until they're switched on
-    const PARTS = { exams: "courses", lectures: "courses", subbar: "subtasks" }; // off whenever this one is
+    const PARTS = { exams: "courses", lectures: "courses", subbar: "subtasks", calclaude: "calendar" }; // off whenever this one is
     let switches = {},
       skillRan = false; // meta/run is there: a Claude skill keeps this list
     // Without the skills, what only they fill in stays out of the way.
     const usesSkills = () => skillRan || stored.some((i) => ["moodle", "email"].includes(i.source));
-    const usual = (k) => !OFF.includes(k) && (k !== "tracker" || usesSkills());
+    const usual = (k) => !OFF.includes(k) && (!["tracker", "calclaude"].includes(k) || usesSkills());
     const isSet = (k) => (switches[k] == null ? usual(k) : switches[k]);
     const isOn = (k) => isSet(k) && (!PARTS[k] || isOn(PARTS[k])) && !(k === "tpltype" && isSet("tpltiles"));
-    // Idleon and the skills' page are listed once there's something for them, or they were switched on.
-    const isListed = (k) => switches[k] === true || (k === "tracker" ? usesSkills() : k !== "idleon" || stored.some((i) => i.tab === "idleon"));
+    // Idleon and what the skills do are listed once there's something for them, or they were switched on.
+    const isListed = (k) => switches[k] === true || (["tracker", "calclaude"].includes(k) ? usesSkills() : k !== "idleon" || stored.some((i) => i.tab === "idleon"));
     // on: how it is now, set: its own switch, whatever it needs, usual: how it came. Templates count once, however they show.
     const features = () =>
       GROUPS.flatMap(([group, keys]) =>
@@ -892,14 +896,7 @@
     setInterval(render, 60000);
 
     let runInfo = null; // meta/run
-    function calLink(eventId) {
-      const em = (runInfo && runInfo.calendarEmail) || "";
-      try {
-        return "https://www.google.com/calendar/event?eid=" + btoa(eventId + " " + em).replace(/=+$/, "");
-      } catch (e) {
-        return "https://calendar.google.com/";
-      }
-    }
+    const calLink = (eventId, cal) => calendar.seeEvent(eventId, cal || (runInfo && runInfo.calendarEmail));
     const dshort = (d) => {
       if (!d) return i18n.t("no date");
       const x = parse(d);
@@ -1171,6 +1168,7 @@ ${infRows.length || usesSkills() ? `<div class="xinfo">${infRows.length ? `<dl>$
         wait: s(i.waitingFor),
         url: s(i.url),
         note: s(i.note),
+        cal: asksClaude(i) ? "1" : "",
         format: s(inf.format),
         material: s(inf.material),
         coverage: s(inf.coverage),
@@ -1211,6 +1209,7 @@ ${
     : k === "template" ? "" : `${edF("date", k === "moodle" && !STUDY[v.type] ? i18n.t("Your target date") : i18n.t("Date"), edI("date", v.date, "date"))}${edF("time", i18n.t("Time (optional)"), edI("time", v.time, "time"))}<div class="ew eq"><button type="button" class="act" data-q="1">${i18n.t("Tomorrow")}</button><button type="button" class="act" data-q="7">${i18n.t("+1 week")}</button><button type="button" class="act" data-q="x">${i18n.t("No date")}</button></div>${k === "own" && (isOn("repeat") || v.repeat) ? edF("repeat", i18n.t("Repeats"), edS("repeat", v.repeat, { "": i18n.t("Never"), ...REPEATS }), 1) : ""}`
 }
 ${k === "moodle" && !STUDY[v.type] ? edF("opens", i18n.t("Opens"), edI("opens", v.opens, "datetime-local"), 1) : ""}${k === "weekly" || v.wait ? edF("wait", i18n.t("Waiting for (locks the checkbox)"), edI("wait", v.wait), 1) : ""}
+<div id="ed-calbox" class="ef ew" hidden></div>
 ${k !== "exam" && isOn("subtasks") ? `<div class="ef ew"><span class="elb">${i18n.t("Subtasks")}</span><div id="ed-subs"></div><div><button type="button" class="act" data-ea="addsub">+ ${i18n.t("Add subtask")}</button></div></div>` : ""}
 ${edF("url", i18n.t("Link"), edI("url", v.url, "url", 'placeholder="https://"'), 1)}${edF("note", i18n.t("Note"), `<textarea id="ed-note" rows="3" dir="auto" aria-describedby="ee-note eh-note">${esc(v.note)}</textarea>`, 1)}
 ${k === "weekly" ? edF("scope", i18n.t("Apply changes to"), edS("scope", "week", { week: i18n.t("This week only"), all: i18n.t("Every week") }), 1) : ""}</div>
@@ -1221,7 +1220,7 @@ ${k === "weekly" ? edF("scope", i18n.t("Apply changes to"), edS("scope", "week",
       const o = {};
       for (const k of Object.keys(ed.start)) {
         const f = $e(k);
-        o[k] = k === "prio" ? ed.node.querySelector(".epr [aria-pressed=true]").dataset.p : f ? f.value.trim() : ed.start[k];
+        o[k] = k === "prio" ? ed.node.querySelector(".epr [aria-pressed=true]").dataset.p : f ? (f.type === "checkbox" ? (f.checked ? "1" : "") : f.value.trim()) : ed.start[k];
       }
       return o;
     }
@@ -1370,9 +1369,122 @@ ${k === "weekly" ? edF("scope", i18n.t("Apply changes to"), edS("scope", "week",
             ? i18n.t("Moves on by itself each week, done or not.")
             : i18n.t("Ticking it moves it to the next date. A missed one stays overdue.");
     }
+    // ---- The form's Calendar part: a button that opens Google Calendar with the event filled in, or, for someone with
+    // the Claude skills, a checkbox that asks Claude to make it (calendar.js).
+    const savedByMe = (i) => !!i.calAsked && i.calAsked.by === "me",
+      asksClaude = (i) => !!i.calAsked && i.calAsked.by === "claude";
+    const calDay = (due) => (due ? shortDue(due) : i18n.t("no date"));
+    const calTitle = (i) => (tabOf(i) === "university" && i.course ? i.course + ": " + i.title : i.title);
+    // What goes on the calendar: the task, or each sitting that's still ahead.
+    const calThings = (i) =>
+      isExam(i)
+        ? sits(i)
+            .filter((s) => s.date && sDay(s) >= sod)
+            .map((s) => ({ moed: s.moed, name: sitName(s.moed), title: exName(i) + ", " + i18n.t("Exam") + ", " + sitName(s.moed), due: s.date + (s.time && !s.date.includes("T") ? "T" + s.time : ""), starts: true, on: !!s.eventId || (savedByMe(i) && (i.calAsked.sits || []).includes(s.moed)), tag: calendar.tagOf(i.id, i._raw, s.moed) }))
+        : i.due ? [{ title: calTitle(i), due: i.due, starts: i.type === "appointment", on: !!i.eventId || savedByMe(i), tag: calendar.tagOf(i.id, i._raw) }] : [];
+    const calNew = (i, x) => calendar.newEvent({ ...x, note: i.note, url: i.url && safeUrl(i.url), repeat: movesOn(i) ? i.repeat : "", zone: Intl.DateTimeFormat().resolvedOptions().timeZone });
+    // The words Claude opens with. The tag is what keeps it from making a second event.
+    const calSay = (i, all) =>
+      [
+        i.calPending ? i18n.t("Move this task's event in my Google Calendar to the date here. Show me the change first and wait for my OK.") : i18n.t("Put this on my Google Calendar. Show me the event first and wait for my OK."),
+        ...all.map((x) => [x.title, x.due.replace("T", " "), movesOn(i) ? REPEATS[i.repeat] : "", i18n.t("In the event's description, exactly as it is:") + "\n" + calendar.signOf(x.tag)].filter(Boolean).join("\n")),
+        i18n.t("Look for an event with that description first, so there's only one."),
+      ].join("\n\n");
+    const calHead = (b, small) => `<div class="brow"><span class="bico">${icon("appointment")}</span><div><b>${b}</b><small>${small}</small></div></div>`;
+    const calA = (href, words, go, more) => `<a class="act${go ? " go" : ""}" target="_blank" rel="noopener noreferrer" href="${esc(href)}"${more || ""}>${words}</a>`;
+    const calB = (ea, words, go) => `<button type="button" class="act${go ? " go" : ""}" data-ea="${ea}">${words}</button>`;
+    function calHtml(i) {
+      const claude = isOn("calclaude"),
+        open = i.eventId ? calA(calLink(i.eventId, i.eventCal), i18n.t("Open the event")) : savedByMe(i) && !isExam(i) && i.calAsked.due ? calA(calendar.seeDay(i.calAsked.due), i18n.t("Open that day")) : "",
+        all = calThings(i),
+        left = all.filter((x) => !x.on),
+        toClaude = () => calA(createAsk.CLAUDE + encodeURIComponent(calSay(i, i.calPending ? all : left)), i18n.t("Open Claude")),
+        moved = () => (i.calPending ? calHead(i18n.t("Calendar not updated yet"), claude ? i18n.t("The task changed. Claude offers to change its event when you talk about your tasks.") : i18n.t("The task changed. Change its event in Google Calendar too, then press It's done.")) : "");
+      if (ed.calPaste)
+        return `${calHead(i18n.t("Attach an event you already have"), i18n.t("On a computer, open the event for editing in Google Calendar and copy the page's address."))}<input type="url" id="ed-calurl" aria-label="${i18n.t("The event's address")}" aria-describedby="ee-cal" placeholder="https://calendar.google.com/"><div class="eerr" id="ee-cal" aria-live="polite"></div><div class="eq">${calB("calattach", i18n.t("Attach"), 1)}${calB("calback", i18n.t("Back"))}</div>`;
+      if (ed.calWait) {
+        const x = all.find((y) => y.tag === ed.calWait);
+        if (x) return `${calHead(i18n.t("Did you save it in Google Calendar?"), esc((x.name ? x.name + ", " : "") + calDay(x.due)))}<div class="eq">${calB("calyes", i18n.t("Yes, saved"), 1)}${calB("calback", i18n.t("Not saved"))}</div>`;
+      }
+      if (i.calPending)
+        return `${moved()}<div class="eq">${open}${claude ? toClaude() : ""}${calB("caldone", i18n.t("It's done"))}</div>`;
+      if (!all.length) return calHead(i18n.t("Not on your calendar"), isExam(i) ? i18n.t("Add a sitting that's still ahead first, and save.") : i18n.t("Pick a date first, and save."));
+      if (!left.length)
+        return `${calHead(i18n.t("On your calendar"), esc(all.map((x) => calDay(x.due)).join(", ")))}<div class="eq">${open}${savedByMe(i) && !isExam(i) && !claude ? calB("calpaste", i18n.t("Attach an event")) : ""}${i.eventCal || savedByMe(i) || (i.eventId && !claude) ? calB("calunlink", i18n.t("Unlink")) : ""}</div>`;
+      if (claude) return `${calBox(i)}<div class="eq">${toClaude()}</div><p class="ehint">${i18n.t("Opens the Claude app with this written out. You press send there.")}</p>`;
+      const toGoogle = (x, words) => calA(calNew(i, x), words, !isExam(i), ` data-cal="${esc(x.tag)}"`);
+      if (isExam(i))
+        return `${calHead(i18n.t("Add each sitting to your calendar"), i18n.t("Opens Google Calendar filled in. You press Save there."))}${all.map((x) => `<div class="calsit"><span>${esc(x.name)}<small>${esc(calDay(x.due))}</small></span>${x.on ? `<small>${i18n.t("On your calendar")}</small>` : toGoogle(x, i18n.t("Add to calendar"))}</div>`).join("")}`;
+      return `${calHead(i18n.t("Not on your calendar"), i18n.t("Opens Google Calendar filled in. You press Save there."))}<div class="eq">${toGoogle(all[0], i18n.t("Add to calendar"))}${calB("calpaste", i18n.t("Attach an event"))}</div>`;
+    }
+    const calBox = (i) => `<label class="swl"><span><b>${i18n.t("Put this on my calendar")}</b><small>${i18n.t("Claude makes the event the next time you talk about your tasks, and shows it to you first.")}</small></span><input type="checkbox" class="sw" id="ed-cal"${asksClaude(i) ? " checked" : ""}></label>`;
+    // A group board's task has only the button. What's on a calendar is one person's, and the task is everyone's.
+    const calGroup = (i) => {
+      const [x] = calThings(i);
+      return x ? `${calHead(i18n.t("Add it to your own calendar"), i18n.t("Opens Google Calendar filled in. You press Save there."))}<div class="eq">${calA(calNew(i, { ...x, tag: "" }), i18n.t("Add to calendar"), 1)}</div>` : calHead(i18n.t("Add it to your own calendar"), i18n.t("Pick a date first, and save."));
+    };
+    // Drawn from the task as it's stored, so a date that isn't saved yet never reaches the calendar.
+    function drawCal() {
+      const box = ed && ed.node.querySelector("#ed-calbox");
+      if (!box) return;
+      const v = edRead(),
+        i = ed.isNew ? null : items.find((x) => x.id === ed.id) || ed.item,
+        type = i ? i.type : v.type;
+      const group = isGroup(v.place) || (!!i && isGroup(tabOf(i)));
+      const never = !isOn("calendar") || ed.kind === "template" || STUDY[type] || type === "prep" || v.place === "idleon" || (ed.isNew && (group || !isOn("calclaude")));
+      box.hidden = never;
+      if (never) return box.replaceChildren();
+      const was = $e("cal") ? $e("cal").checked : null,
+        dirty = i && ["title", "date", "time", "repeat", "tags", "course"].some((k) => v[k] !== ed.start[k]) && !(isOn("calclaude") && !group && !i.calPending && !i.eventId && !savedByMe(i));
+      const html = dirty ? calHead(i18n.t("Calendar"), i18n.t("Save your changes first.")) : !i ? calBox({}) : group ? calGroup(i) : calHtml(i);
+      if (box.dataset.now === html) return;
+      box.dataset.now = html;
+      box.innerHTML = `<span class="elb">${i18n.t("Calendar")}</span><div class="calb">${html}</div>`;
+      if (was !== null && $e("cal")) $e("cal").checked = was;
+    }
+    // These save at once, apart from the form's own fields, and can be undone.
+    async function calSave(make, said) {
+      const id = ed.id;
+      try {
+        const inv = await writePatch(id, make);
+        if (ed && ed.id === id) {
+          ed.calWait = ed.calPaste = null;
+          drawCal();
+        }
+        toast(said, async () => {
+          await writePatch(id, () => inv);
+          drawCal();
+        });
+      } catch (e) {
+        toast(i18n.t("That didn't save. Try again."));
+      }
+    }
+    async function calDo(ea) {
+      const i = items.find((x) => x.id === ed.id);
+      if (!i) return;
+      const at = new Date().toISOString(), due = i.due || "", series = (on) => (on && movesOn(i) ? true : undefined);
+      if (ea === "calpaste") ed.calPaste = true;
+      else if (ea === "calback") ed.calWait = ed.calPaste = null;
+      else if (ea === "calyes") {
+        const x = calThings(i).find((y) => y.tag === ed.calWait);
+        if (x) await calSave((raw) => ({ calAsked: { by: "me", at, due, ...(x.moed ? { sits: [...new Set([...((savedByMe(raw) && raw.calAsked.sits) || []), x.moed])] } : {}) }, calSeries: series(true) }), i18n.t("On your calendar"));
+      } else if (ea === "calattach") {
+        const got = calendar.readEvent($e("calurl").value);
+        if (!got) {
+          ed.node.querySelector("#ee-cal").textContent = i18n.t("That isn't an event's address. It starts with https://calendar.google.com/ and is long.");
+          return $e("calurl").focus();
+        }
+        await calSave(() => ({ eventId: got.id, eventCal: got.cal, calAsked: undefined, calPending: undefined, calSeries: undefined }), i18n.t("Event attached"));
+      } else if (ea === "caldone") await calSave((raw) => ({ calPending: undefined, ...(savedByMe(raw) ? { calAsked: { ...raw.calAsked, due } } : {}) }), i18n.t("Marked as updated"));
+      else if (ea === "calunlink") await calSave(() => ({ eventId: undefined, eventCal: undefined, calAsked: undefined, calPending: undefined, calSeries: undefined }), i18n.t("Unlinked. The event is still in your calendar."));
+      drawCal();
+      const f = ed && ed.node.querySelector("#ed-calurl, #ed-calbox .act");
+      if (f) f.focus();
+    }
     function edHints() {
       edCat();
       if (ed) edExam();
+      drawCal();
       if (!ed || ed.isNew || ed.kind === "weekly" || ed.kind === "own" || isOwnExam(ed.item._raw)) return;
       const raw = ed.item._raw,
         o = vals({ ...raw, _raw: null }, ed.kind),
@@ -1646,7 +1758,6 @@ ${k === "weekly" ? edF("scope", i18n.t("Apply changes to"), edS("scope", "week",
         edBoard();
         if (kind === "exam") $e("sits").innerHTML = ed.sits.map(sitForm).join("");
         else drawSubs();
-        if (it.eventId) ed.node.querySelector(".eg").insertAdjacentHTML("beforeend", `<div class="ef ew"><a class="act edcal" target="_blank" rel="noopener" href="${esc(calLink(it.eventId))}">${i18n.t("Open its calendar event")}</a></div>`);
         place();
         ed.sig = edSig();
         edHints();
@@ -1723,6 +1834,7 @@ ${k === "weekly" ? edF("scope", i18n.t("Apply changes to"), edS("scope", "week",
         has = (k) => ch.has(k);
       if (has("prio")) p.prio = v.prio ? +v.prio : undefined;
       if (has("wait")) p.waitingFor = v.wait || undefined;
+      if (has("cal")) p.calAsked = v.cal ? { by: "claude", at: new Date().toISOString(), due: "" } : undefined; // markCal puts the date
       const f = {};
       for (const k of ["title", "course", "url", "note", "opens"]) if (has(k)) f[k] = v[k] || undefined;
       if (has("tags")) {
@@ -1845,11 +1957,14 @@ ${k === "weekly" ? edF("scope", i18n.t("Apply changes to"), edS("scope", "week",
       await ref.set(next);
       return inv;
     }
-    // A change to a task on the calendar marks it, until a skill's run updates the event.
+    // A change to a task on the calendar marks it, until its event is changed too. What Claude is asked to make follows the task.
     function markCal(id, raw, p, kind) {
-      if (!raw.eventId && !(Array.isArray(raw.sittings) && raw.sittings.some((s) => s.eventId))) return p;
+      const next = eff({ id, ...patched(raw, p) }),
+        asked = "calAsked" in p ? p.calAsked : raw.calAsked;
+      if (asked && asked.by === "claude" && asked.due !== (next.due || "")) p.calAsked = { ...asked, due: next.due || "" };
+      if (!raw.eventId && !savedByMe(raw) && !(Array.isArray(raw.sittings) && raw.sittings.some((s) => s.eventId))) return p;
       const was = calSig(eff({ id, ...raw }), kind),
-        is = calSig(eff({ id, ...patched(raw, p) }), kind),
+        is = calSig(next, kind),
         from = raw.calPending ? raw.calPending.from : was;
       if (is !== was) p.calPending = is === from ? undefined : { from, at: new Date().toISOString() };
       return p;
@@ -1859,7 +1974,8 @@ ${k === "weekly" ? edF("scope", i18n.t("Apply changes to"), edS("scope", "week",
         const inv = await writePatch(id, (raw) => {
           const n = repeat.next(raw, new Date());
           const subs = Object.fromEntries(Object.entries(subsRaw(raw)).map(([k, s]) => [k, patched(s, { done: undefined })]));
-          return markCal(id, raw, { due: n.due, repeatDay: n.day, lastDone: iso(new Date()), ...subsPatch(raw, subs) }, "own");
+          const p = { due: n.due, repeatDay: n.day, lastDone: iso(new Date()), ...subsPatch(raw, subs) };
+          return raw.calSeries ? p : markCal(id, raw, p, "own"); // an event that repeats is on the next date already
         });
         const { due } = (await db.doc("items/" + id).get()).data();
         toast(i18n.t("Done. Next: {d}", { d: shortDue(due) }), () => writePatch(id, () => inv));
@@ -1930,9 +2046,10 @@ ${k === "weekly" ? edF("scope", i18n.t("Apply changes to"), edS("scope", "week",
         name = v.title;
       if (ed.isNew) {
         const raw = { source: "page", ...(kind === "exam" ? { type: "exam" } : {}) };
-        const all = ["title", "tags", "course", "url", "note", "place", "who", "cat", "prio", ...(kind === "exam" ? ["format", "material", "coverage"] : ["date", "repeat"])];
+        const all = ["title", "tags", "course", "url", "note", "place", "who", "cat", "prio", "cal", ...(kind === "exam" ? ["format", "material", "coverage"] : ["date", "repeat"])];
         const doc = patched(raw, buildPatch(raw, kind, v, new Set(all), rows));
         if (subs.length) doc.subtasks = subsSaved({}, subs);
+        if (doc.calAsked) doc.calAsked.due = doc.due || "";
         me.busy = true;
         let tell;
         try {
@@ -1992,6 +2109,7 @@ ${k === "weekly" ? edF("scope", i18n.t("Apply changes to"), edS("scope", "week",
       skipped: iso(new Date()),
       reason: "removed from page",
       eventId: doc.eventId || null,
+      ...(savedByMe(doc) ? { calAsked: doc.calAsked } : {}),
       ...(evIds(doc).length ? { eventIds: evIds(doc) } : {}),
     });
     // How a stored task shows, for the Earlier versions page. A board that's gone still groups its tasks.
@@ -2085,9 +2203,9 @@ ${k === "weekly" ? edF("scope", i18n.t("Apply changes to"), edS("scope", "week",
     async function removeItem(id) {
       const it = items.find((i) => i.id === id);
       if (!it) return;
-      const onCal = it.eventId || sits(it).some((s) => s.eventId),
+      const onCal = it.eventId || savedByMe(it) || sits(it).some((s) => s.eventId),
         undo = await takeOut(id);
-      toast(onCal ? i18n.t("Removed. Its calendar event stays until a run asks you.") : i18n.t("Removed"), undo);
+      toast(onCal ? (usesSkills() ? i18n.t("Removed. Its calendar event stays until a run asks you.") : i18n.t("Removed. Its event is still in your calendar.")) : i18n.t("Removed"), undo);
     }
     document.addEventListener("click", async (e) => {
       const b = e.target.closest("button");
@@ -2195,6 +2313,7 @@ ${k === "weekly" ? edF("scope", i18n.t("Apply changes to"), edS("scope", "week",
         drawTags(true);
         ed.node.querySelector("#tg-text").focus();
       } else if (d.tgadd) addTag();
+      else if (/^cal/.test(d.ea || "")) calDo(d.ea);
       else if (d.ea === "addsub") addSub();
       else if (d.ea === "rmsub") b.closest(".esub").remove();
       else if (d.ea === "rmsit") b.closest(".esit").remove();
@@ -2210,6 +2329,13 @@ ${k === "weekly" ? edF("scope", i18n.t("Apply changes to"), edS("scope", "week",
           edErr("form", i18n.t("That didn't work. Try again."));
         }
       }
+    });
+    // Google Calendar opens beside the app, and only the person knows whether they saved the event there.
+    document.addEventListener("click", (e) => {
+      const a = e.target.closest("a[data-cal]");
+      if (!a || !ed) return;
+      ed.calWait = a.dataset.cal;
+      setTimeout(drawCal);
     });
     let down = null;
     document.addEventListener("pointerdown", (e) => { down = e; });

@@ -17,7 +17,7 @@
 // A file is someone else's words: a link that isn't https goes to the note,
 // and what a task can't hold is counted in `lost`, never dropped in silence.
 (function () {
-  const { quickAdd } = typeof module !== "undefined" && module.exports ? { quickAdd: require("./quickadd.js") } : window.TaskCenter;
+  const { quickAdd, repeat: { RULE, ruleOf } } = typeof module !== "undefined" && module.exports ? { quickAdd: require("./quickadd.js"), repeat: require("./repeat.js") } : window.TaskCenter;
   const { two } = quickAdd;
   const dayText = (d) => d.getFullYear() + "-" + two(d.getMonth() + 1) + "-" + two(d.getDate());
   const localOf = (d) => dayText(d) + "T" + two(d.getHours()) + ":" + two(d.getMinutes());
@@ -31,13 +31,6 @@
   };
 
   // ---- Repeats, as calendars write them ----
-  const RULE = { daily: "FREQ=DAILY", weekly: "FREQ=WEEKLY", "2weeks": "FREQ=WEEKLY;INTERVAL=2", monthly: "FREQ=MONTHLY", yearly: "FREQ=YEARLY" };
-  function ruleOf(t) {
-    const day = +t.due.slice(8, 10);
-    // The 31st is the last day of a shorter month, as it is in the app.
-    const end = t.repeat === "monthly" && day > 28 ? ";BYMONTHDAY=" + [28, 29, 30, 31].filter((d) => d <= day).join(",") + ";BYSETPOS=-1" : "";
-    return RULE[t.repeat] + end;
-  }
   const DAYNAME = ["SU", "MO", "TU", "WE", "TH", "FR", "SA"];
   // The app's own repeat for a rule, or "" for one it doesn't have (every 3 days, Mondays and Thursdays, ten times).
   function repeatOf(rule, due) {

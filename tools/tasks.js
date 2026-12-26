@@ -165,6 +165,7 @@ function lay(doc, data) {
 }
 const eventsOf = (doc) => (Array.isArray(doc.sittings) ? doc.sittings : []).map((s) => s.eventId).filter(Boolean);
 // What the calendar holds of a task, written as tasks.js's calSig writes it.
+const savedByMe = (doc) => !!doc.calAsked && doc.calAsked.by === "me";
 const calendarOf = (x) => JSON.stringify([x.title, x.course, x.type, x.due || "", 0]);
 
 function change(docs, op, now) {
@@ -185,7 +186,7 @@ function change(docs, op, now) {
     if (op.op === "remove") {
       if (!(x.type === "prep" && x.examId)) {
         const evs = eventsOf(raw);
-        put("skipped", id, { course: raw.course || "", type: raw.type || "", title: x.title || id, url: raw.url || "", due: raw.due || "", skipped: day(now), reason: "removed from page", eventId: raw.eventId || null, ...(evs.length ? { eventIds: evs } : {}) });
+        put("skipped", id, { course: raw.course || "", type: raw.type || "", title: x.title || id, url: raw.url || "", due: raw.due || "", skipped: day(now), reason: "removed from page", eventId: raw.eventId || null, ...(savedByMe(raw) ? { calAsked: raw.calAsked } : {}), ...(evs.length ? { eventIds: evs } : {}) });
       }
       put("items", id);
       put("ticks", id);
@@ -198,7 +199,9 @@ function change(docs, op, now) {
       if (n.day) to.repeatDay = n.day;
       else delete to.repeatDay;
       if (raw.subtasks) to.subtasks = Object.fromEntries(Object.entries(raw.subtasks).map(([k, s]) => [k, lay(s, { done: { __delete__: true } })]));
-      if (raw.eventId) to.calPending = { from: raw.calPending ? raw.calPending.from : calendarOf(x), at: now.toISOString() };
+      // An event that repeats is on the next date already, and what Claude is asked to make follows the task.
+      if (raw.calAsked && raw.calAsked.by === "claude") to.calAsked = { ...raw.calAsked, due: n.due };
+      if ((raw.eventId || savedByMe(raw)) && !raw.calSeries) to.calPending = { from: raw.calPending ? raw.calPending.from : calendarOf(x), at: now.toISOString() };
       put("items", id, to);
     } else stop(what + ": it can't be ticked (" + can + ")");
     return next;

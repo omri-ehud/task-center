@@ -139,6 +139,16 @@ test("remove leaves what the app leaves, so it isn't offered again", async () =>
   assert.deepStrictEqual([h.tasks("skipped").x.reason, h.tasks("skipped").x.eventId], ["removed from page", "e1"]);
 });
 
+test("a repeating task's event is left behind unless it repeats too, and a removed task keeps the mark", async () => {
+  const me = { by: "me", at: "2026-12-20T00:00:00Z", due: "2026-12-31" }, rent = { title: "Rent", tab: "other", repeat: "monthly", due: "2026-12-31" };
+  const h = start({ items: { one: { ...rent, calAsked: me }, series: { ...rent, calAsked: me, calSeries: true }, claude: { ...rent, calAsked: { ...me, by: "claude" } } } });
+  await apply(h, [{ op: "done", id: "one" }, { op: "done", id: "series" }, { op: "done", id: "claude" }]);
+  const { one, series, claude } = h.tasks("items");
+  assert.deepStrictEqual([!!one.calPending, !!series.calPending, !!claude.calPending, claude.calAsked.due], [true, false, false, "2027-01-31"]);
+  await apply(h, [{ op: "remove", id: "one" }]);
+  assert.deepStrictEqual(h.tasks("skipped").one.calAsked, me);
+});
+
 test("nested fields merge, and __delete__ takes one away", async () => {
   const h = start({ items: { x: { title: "x", mine: { due: "2027-01-01", note: "n" } } }, meta: { run: { courseShort: { 1: "LA" } } } });
   await apply(h, [{ op: "merge", path: "items/x", data: { mine: { due: { __delete__: true } } } }, { op: "merge", path: "meta/run", data: { courseShort: { 2: "PH" } } }]);

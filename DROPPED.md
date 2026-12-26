@@ -7,6 +7,12 @@ each: the idea, the date, and the reason.
   Omri's other Pages sites share omri-ehud.github.io, so a page there can
   read the stored token. Omri chose not to make an organization. The token
   reaches one private repo, and ARCHITECTURE.md's Trade-offs says the rest.
+- **Signing in to Google to read and write the calendar** (Omri, 2026-12-26,
+  who chose the button and Claude's checkbox). Without a server the sign-in
+  lasts about an hour, friends get Google's "unverified app" warning, and
+  Omri's other Pages sites could read a stored one.
+- **A calendar feed of the tasks** (2026-12-26). Google has to reach it with no
+  sign-in, so its address would show the tasks to anyone who has it.
 - **Sharing a board through a private repo, a public repo or an organization**
   (Omri, 2026-12-26). A collaborator's narrow token can't reach someone else's
   private repo, so it would take a key to all their repos. Omri chose secret

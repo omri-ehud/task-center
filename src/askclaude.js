@@ -198,6 +198,7 @@
     });
   }
 
+  createAsk.CLAUDE = CLAUDE;
   createAsk.ICONS = {
     ask: '<path d="M5 5h14a1 1 0 011 1v9a1 1 0 01-1 1h-7l-5 4v-4H5a1 1 0 01-1-1V6a1 1 0 011-1z"/>',
     more: '<path d="M6 9l6 6 6-6"/>',
