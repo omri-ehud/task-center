@@ -17,6 +17,7 @@ src/store.js         the tasks on this device (localStorage)
 src/sync.js          this device and the private repo kept the same
 src/tasks.js         the lists, exam pages, tracker, and the add and edit form
 src/settings.js      sync setup, tabs, looks, backup
+src/welcome.js       the welcome page and the Get started card, for a device with no tasks yet
 src/scan.js          reads the setup QR code with the camera, on the device
 src/vendor/jsqr/     jsQR 1.4.0, the QR reader scan.js loads, with its licence
 src/vendor/fonts/    Inter, Inter Tight and Rubik (Hebrew), with their licences
