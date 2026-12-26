@@ -2,7 +2,7 @@
 // the head; keel's files (src/keel/) load before this,
 // then the app's own: merge.js, store.js, sync.js, tasks.js, settings.js, welcome.js.
 (function () {
-  const APP_VERSION = "0.17.1";
+  const APP_VERSION = "0.19.0";
   const K = window.Keel, TC = window.TaskCenter;
   const { $ } = TC.dom;
 
