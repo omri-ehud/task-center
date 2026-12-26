@@ -36,7 +36,7 @@ const SAMPLE = fs.readFileSync(path.join(__dirname, "fixtures", "sample-tasks.js
 function watchControls() {
   const name = (el) => {
     if (el.closest("#update")) return null;
-    for (const k of ["ea", "s", "sf", "k", "restore", "q", "wk", "wl"]) if (el.dataset[k]) return k + "=" + el.dataset[k];
+    for (const k of ["ea", "s", "sf", "k", "restore", "q", "wk", "wl", "setup"]) if (el.dataset[k]) return k + "=" + el.dataset[k];
     for (const k of ["ask", "do", "cancel"]) if (el.dataset[k]) return k + "=" + el.dataset[k].split(":")[0];
     for (const k of ["ed", "p", "id", "pe", "score", "tab", "unskip", "rmprep", "undo", "before", "feature", "subs", "sub", "day", "ic", "tpl", "tpled", "tplnew", "tplmode"]) if (el.dataset[k] !== undefined) return k;
     if (el.id) return "#" + el.id;
@@ -164,8 +164,52 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch }) {
     await until("the first step ticked", async () => (await fresh.locator("#startSteps .done").count()) === 1);
     await until("the form gone", async () => !(await fresh.locator(".edf").count()));
     if (process.env.PICTURES) await fresh.screenshot({ path: path.join(process.env.PICTURES, name + "-first.png") });
+    await fresh.click("#start-no");
+    await until("the question gone", async () => !(await fresh.isVisible("#start-yes")) && (await start(fresh)).sync === "no");
+    await at("#settings", fresh);
+    await fresh.click("#startShow");
+    await fresh.click("#start-yes");
+    await until("the first question", () => fresh.isVisible("[data-page=ask]"));
+    const pic = async (n) => { if (process.env.PICTURES) await fresh.screenshot({ path: path.join(process.env.PICTURES, name + "-setup-" + n + ".png") }); };
+    const stepOn = (n) => until("setup page " + n, () => fresh.isVisible(`[data-page="${n}"]`));
+    await note(fresh);
+    await pic("ask");
+    await fresh.click("[data-page=ask] [data-setup=scan]");
+    await stepOn("scan");
+    await note(fresh);
+    await pic("scan");
+    await fresh.click("#setupBack");
+    await stepOn("ask");
+    await fresh.click("[data-page=ask] [data-setup='1']");
+    await stepOn(1);
+    await note(fresh);
+    await pic(1);
+    await fresh.click("[data-page='1'] [data-setup=ask]");
+    await stepOn("ask");
+    await fresh.click("[data-page=ask] [data-setup='1']");
+    await stepOn(1);
+    assert.match(await fresh.getAttribute("#repoPage", "href"), /visibility=private/);
+    await fresh.click("[data-page='1'] [data-setup='2']");
+    await stepOn(2);
+    await note(fresh);
+    await pic(2);
+    await fresh.click("[data-page='2'] [data-setup='1']");
+    await stepOn(1);
+    await fresh.click("[data-page='1'] [data-setup='2']");
+    await stepOn(2);
+    // A phone may drop the app while its person is on GitHub.
+    await fresh.reload();
+    await stepOn(2);
+    await fresh.click("[data-page='2'] [data-setup='3']");
+    await stepOn(3);
+    assert.strictEqual(await fresh.inputValue("#ghRepo"), "task-center-data");
+    await note(fresh);
+    await pic(3);
+    await fresh.click("#setupBack");
+    await stepOn(2);
+    await at("", fresh);
     await fresh.click("#start-sync");
-    await until("the sync setup", () => fresh.isVisible("#ghForm"));
+    await stepOn(2);
     await at("", fresh);
     await fresh.click("#startHide");
     await until("hidden", async () => !(await fresh.isVisible("#start")) && !(await start(fresh)).on);
@@ -194,6 +238,12 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch }) {
     await page.click("input[data-id=o1]");
     await until("no tick", async () => !(await data()).ticks.o1);
     assert.strictEqual(await kept(), "1");
+  });
+  it("takes the loading note away again when a reload was stopped", async () => {
+    await page.evaluate(() => dispatchEvent(new Event("beforeunload")));
+    assert.ok(await page.isVisible("#loading"));
+    await page.clock.runFor(16000);
+    assert.ok(await page.isHidden("#loading"));
   });
   it("adds a task with every field, after saying what's wrong with it", async () => {
     await page.click("#addTask");
@@ -707,6 +757,8 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch }) {
       await until(what, async () => !(await page.isDisabled("#ghGo")) && (await text("#ghMsg")) && (await text("#ghMsg")) !== was);
       assert.ok(await page.isVisible("#syncOff"), what);
     };
+    for (const n of [1, 2, 3]) await page.click(`[data-page]:not([hidden]) [data-setup="${n}"]`);
+    await until("the form", () => page.isVisible("#ghRepo"));
     await tryIt("no token", "", "data");
     github.refuse = true;
     await tryIt("refused", TOKEN, "data");
@@ -759,6 +811,7 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch }) {
     camera = await chromium.launch({ channel: "chromium", args: ["--use-fake-device-for-media-stream", "--use-file-for-fake-video-capture=" + film] });
     third = await device({ width: 390, height: 844 }, "", camera);
     await third.goto(base + "#settings");
+    await third.click("[data-page=ask] [data-setup=scan]");
     await third.click("#scanGo");
     await until("told the camera is refused", () => third.locator("#scanMsg.bad").count());
     assert.ok(await third.isVisible("#scanGo"));
@@ -1068,6 +1121,23 @@ async function release(browser) {
     await shown("1.1.0");
     assert.ok(await page.isHidden("#update"));
   });
+  await check("a reload from the cache says it's loading, on a slow computer too", async () => {
+    await page.addInitScript(() => requestAnimationFrame(function look() {
+      const note = document.getElementById("loading");
+      if (note && !note.hidden) sessionStorage.setItem("noted", "1");
+      requestAnimationFrame(look);
+    }));
+    await page.reload();
+    const cdp = await context.newCDPSession(page);
+    await cdp.send("Emulation.setCPUThrottlingRate", { rate: 6 });
+    for (let n = 0; n < 4; n++) {
+      await page.evaluate(() => sessionStorage.removeItem("noted"));
+      await page.reload();
+      await shown("1.1.0");
+      assert.ok(await page.evaluate(() => sessionStorage.getItem("noted")), "reload " + n + " said nothing");
+    }
+    await cdp.send("Emulation.setCPUThrottlingRate", { rate: 1 });
+  });
   await check("an app left open finds it on coming back, and Not now closes the bar", async () => {
     version = "1.2.0";
     await page.evaluate(() => {
@@ -1101,6 +1171,10 @@ async function reload(browser, base) {
     const context = await browser.newContext({ viewport: { width: 1280, height: 860 }, colorScheme: c.scheme, locale: "en-GB", serviceWorkers: "block" });
     try {
       let slow = false, held = 0;
+      await context.route(base, async (route) => {
+        if (slow) await new Promise((done) => setTimeout(done, 200));
+        await route.continue();
+      });
       await context.route("**/*.js?*", async (route) => {
         const ms = slow && c.wait[new URL(route.request().url()).pathname.split("/").pop()];
         if (ms) { held++; await new Promise((done) => setTimeout(done, ms)); }
@@ -1121,6 +1195,8 @@ async function reload(browser, base) {
         window.painted = [];
         requestAnimationFrame(function look() {
           const { theme } = document.documentElement.dataset;
+          const note = document.getElementById("loading");
+          if (note && !note.hidden) return sessionStorage.setItem("noted", note.textContent);
           window.painted.push(JSON.stringify([theme, document.dir, text("headline"), text("tabs"), document.querySelectorAll("#list .row").length]));
           requestAnimationFrame(look);
         });
@@ -1150,6 +1226,9 @@ async function reload(browser, base) {
       const after = filmed();
       assert.ok(held && after.length, "nothing was held back or filmed");
       assert.deepStrictEqual(await shown(), [full], "a frame showed an unfinished page");
+      const note = await page.evaluate(() => sessionStorage.getItem("noted"));
+      assert.ok(note && /[֐-׿]/.test(note) === (c.lang === "he"), "the old page didn't say it's loading: " + note);
+      assert.ok(await page.isHidden("#loading"), "the new page still says it's loading");
       after.forEach((f, n) => {
         if (process.env.PICTURES) fs.writeFileSync(path.join(process.env.PICTURES, `reload-${c.scheme}${c.theme || ""}${c.lang || ""}-${n}.png`), Buffer.from(f.png, "base64"));
         const now = PNG.sync.read(Buffer.from(f.png, "base64"));

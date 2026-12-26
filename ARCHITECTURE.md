@@ -21,7 +21,7 @@ src/week.js          the Week tab: seven days, a list of every day, or a month
 src/quickadd.js      finds the day and time in a typed line, English or Hebrew
 src/templates.js     task templates: their icons, tiles, chips and suggestions
 src/tasks.js         the lists, exam pages, tracker, and the add and edit form
-src/settings.js      sync setup, tabs, looks, backup
+src/settings.js      sync setup a page at a time, tabs, looks, backup
 src/history.js       the Earlier versions page: what each sync changed, and putting it back
 src/report.js        the Reporting and Debugging page: this device's errors in a box to copy or post
 src/welcome.js       the welcome page and the Get started card, for a device with no tasks yet
@@ -168,3 +168,7 @@ Things that broke once and would again.
   app.js starting and the first draw may wait on a timer, a request or a
   frame. Firefox ignores the hold and shows the empty page in the right
   colours. `node test/browser.js reload` checks all of it.
+- **"New data loading…" needs a moment to show.** app.js puts it on the old
+  page in `beforeunload`, and that page freezes as soon as the new one
+  answers. From the cache that's instant, so sw.js holds a reload's answer
+  for 60 ms. Without it, a slow computer never shows the note.

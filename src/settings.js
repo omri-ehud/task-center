@@ -6,7 +6,7 @@
   const TOKEN_PAGE = "https://github.com/settings/personal-access-tokens/new?name=Task+Center&description=Lets+Task+Center+keep+tasks+in+one+private+repo&expires_in=none&contents=write";
   const REPO_PAGE = "https://github.com/new?name=task-center-data&visibility=private&description=My+Task+Center+tasks";
 
-  function startSettings({ i18n, store, sync, theme, tasks, version }) {
+  function startSettings({ i18n, motion, store, sync, theme, tasks, version }) {
     const { t } = i18n;
     const { readLink, scan, tidy } = window.TaskCenter;
     const { $, say } = window.TaskCenter.dom;
@@ -52,6 +52,57 @@
       ratelimit: () => t("GitHub asked for a pause. Try again in a few minutes."),
     };
     let owner = "";
+
+    // Setting sync up, a page at a time: "ask", then "scan" (another device
+    // has it) or 1 to 3 (the first device). The form sits under "scan" and 3.
+    // A phone may reload the app while its person is on GitHub, so the step
+    // is kept on this device. The token never is, before Connect.
+    const STEP = "task-center.setup";
+    const ORDER = ["ask", "scan", "1", "2", "3"];
+    let at = "ask";
+    function drawStep(filled) {
+      const n = Number(at) || 0;
+      for (const el of $("setup").querySelectorAll("[data-page]")) el.hidden = el.dataset.page !== at;
+      $("setupBars").hidden = !n;
+      $("setupBars").setAttribute("aria-label", t("Step {n} of {of}", { n, of: 3 }));
+      [...$("setupBars").children].forEach((bar, i) => bar.classList.toggle("on", i < n));
+      $("ghForm").hidden = at !== "scan" && at !== "3";
+      $("ghRepoBox").hidden = at !== "3";
+      $("ghTokenName").textContent = at === "3" ? t("Token") : t("Link from the other device");
+      // The phone and desktop builds don't ask for the camera.
+      $("scanBox").hidden = filled || window.Keel.platform.bundled;
+    }
+    function turnTo(page, filled) {
+      at = page;
+      try {
+        if (Number(at)) localStorage.setItem(STEP, at);
+        else localStorage.removeItem(STEP);
+      } catch (e) { /* private window: a reload starts over */ }
+      if (at === "ask") {
+        owner = $("ghToken").value = "";
+        $("ghRepo").value = $("ghRepo").defaultValue;
+      }
+      say("ghMsg", "");
+      say("scanMsg", "");
+      drawStep(filled);
+    }
+    async function turn(page) {
+      const dir = ORDER.indexOf(page) > ORDER.indexOf(at) ? 1 : -1;
+      endScan();
+      await motion.pageOut($("setup"), true, dir);
+      turnTo(page);
+      $("setup").querySelector(`[data-page="${page}"] h3`).focus({ preventScroll: true });
+      if ($("syncOff").getBoundingClientRect().top < 0) $("syncOff").scrollIntoView();
+      motion.pageIn($("setup"), true, dir);
+    }
+    try { at = ORDER.find((p) => p === localStorage.getItem(STEP)) || at; } catch (e) { /* starts at the question */ }
+    drawStep();
+    $("setup").addEventListener("click", (e) => {
+      const b = e.target.closest("[data-setup]");
+      if (b) turn(b.dataset.setup);
+    });
+    $("setupBack").addEventListener("click", () => turn(at === "3" ? "2" : "ask"));
+
     function fill(link) {
       owner = link.owner;
       $("ghToken").value = link.token;
@@ -86,9 +137,9 @@
         onCode(text) {
           const link = readLink(text);
           if (!link) { say("scanMsg", t("That isn't a Task Center code. Scan the one under Add another device."), true); return false; }
-          say("scanMsg", "");
-          fill(link);
           endScan();
+          turnTo("scan", true);
+          fill(link);
           $("ghGo").scrollIntoView({ block: "center" });
           $("ghGo").focus({ preventScroll: true });
           return true;
@@ -99,8 +150,6 @@
     $("scanStop").addEventListener("click", endScan);
     window.addEventListener("hashchange", endScan);
     document.addEventListener("visibilitychange", () => { if (document.hidden) endScan(); });
-    // The phone and desktop builds don't ask for the camera.
-    $("scanBox").hidden = window.Keel.platform.bundled;
     $("tokenPage").href = TOKEN_PAGE;
     $("repoPage").href = REPO_PAGE;
     $("ghForm").addEventListener("submit", async (e) => {
@@ -113,9 +162,7 @@
       say("ghMsg", t("Connecting…"));
       try {
         await sync.connect({ token, repo, owner });
-        $("ghToken").value = "";
-        owner = "";
-        say("ghMsg", "");
+        turnTo("ask");
       } catch (err) {
         say("ghMsg", (WHY[err.kind] || (() => t("Couldn't connect: {why}", { why: err.detail || err.message })))(), true);
       }
@@ -260,10 +307,13 @@
       if (!link) return;
       history.replaceState(null, "", location.pathname + location.search + "#settings");
       window.dispatchEvent(new HashChangeEvent("hashchange"));
+      turnTo("scan", true);
       fill(link);
     }
     window.addEventListener("hashchange", openLink);
     openLink();
+    // For the welcome page, whose person said they have it on another device.
+    return { scanPage: () => turnTo("scan") };
   }
 
   window.TaskCenter = window.TaskCenter || {};
