@@ -102,10 +102,11 @@ built-in board comes back when a task turns up in it, and a task whose board
 was removed on another device shows on Other tasks. `today` and `week` are
 views, not boards, so no task has them as its `tab`.
 
-A task's tags are `tags`, a list of names, and its category is `course`,
-because the skills write that field. `type` is still kept: it's the first tag
-the skills know, or the one it was, and a task without `tags` shows its type
-as its only tag. A board's names are in `meta/prefs.tabs.<board>`, as `tags`
+A task's tags are its `type` and the names in `tags`, shown together. `type`
+is the first of them, because the skills write it and it picks the icon;
+`task`, `exam` and `prep` are types that show no tag. `tags` holds only the
+others, so changing the type is a change to `type` alone. The category is
+`course`, which the skills write too. A board's names are in `meta/prefs.tabs.<board>`, as `tags`
 and `cats`: `{ <name>: its order, or false when taken off the list }`. Names
 its tasks use are offered too, without being stored. `share` is the key of the
 board whose names this one uses, so names kept in sync are stored once. A
