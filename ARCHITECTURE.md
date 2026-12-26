@@ -36,7 +36,7 @@ src/keel/motion.js   springs and moves, made in app.js (from keel)
 src/keel/sw-preview.js  the service worker's half of a test build (from keel)
 test/run-all.js      runs every test/*.test.js (browser.js runs on its own: it needs Playwright)
 test/sync.test.js    two devices on one repo, against a stand-in for GitHub
-test/browser.js      uses the whole app in a browser, in both languages, and names any control no step used
+test/browser.js      uses the whole app in a browser, in both languages, and names any control no step used (BROWSER=webkit or android runs it there)
 test/private.test.js no email, Moodle address or token in this public repo
 test/fixtures/       made-up tasks, and the stand-in for GitHub
 test/app.test.js     index.html, sw.js's ASSETS and the version agree

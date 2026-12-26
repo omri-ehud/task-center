@@ -60,9 +60,14 @@ jobs:
 
   # The same, in Chrome on a virtual Android phone.
   android-phone:
-    name: Android phone
+    name: Android phone (${{ matrix.part }})
     runs-on: ubuntu-latest
     timeout-minutes: 25
+    # A phone does one thing at a time, so each part gets its own.
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [phone, phone-english, release]
     env:
       NODE_PATH: ${{ github.workspace }}/../browser-tools/node_modules
       IMAGE: system-images;android-35;google_apis;x86_64
@@ -99,7 +104,7 @@ jobs:
           adb shell settings put secure show_ime_with_hard_keyboard 1
           adb shell wm dismiss-keyguard
           adb shell dumpsys package com.android.chrome | grep -m1 versionName
-      - run: node test/browser.js
+      - run: node test/browser.js ${{ matrix.part }}
         timeout-minutes: 12
         env:
           BROWSER: android
@@ -110,7 +115,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: pictures-android
+          name: pictures-android-${{ matrix.part }}
           path: |
             ${{ runner.temp }}/*.png
             ${{ runner.temp }}/emulator.log
