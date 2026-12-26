@@ -4,6 +4,11 @@ Every release of Task Center, newest first, in words a person using it would
 use. Written only by `node tools/release.js x.y.z`, from the notes in
 `changes/`.
 
+## [0.7.1] - 2026-12-26
+
+### Fixed
+- Reloading no longer flashes a white, empty page: the tasks and the dark theme are there from the first moment.
+
 ## [0.7.0] - 2026-12-26
 
 ### Added

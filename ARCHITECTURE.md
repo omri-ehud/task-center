@@ -10,7 +10,8 @@ index.html           the page: its Content-Security-Policy first, then the scrip
 manifest.json        the web app manifest
 icon.svg             the app icon
 sw.js                the web copy's service worker: offline, test builds (keel's sw-preview.js)
-src/app.js           starts everything; APP_VERSION, the theme, updates, asking the browser to keep the data
+src/start.js         in the head, before the first paint: the theme, the language and its words
+src/app.js           starts everything; APP_VERSION, updates, asking the browser to keep the data
 src/dom.js           two helpers every page uses
 src/merge.js         three-way merge of two devices' tasks
 src/store.js         the tasks on this device (localStorage)
@@ -151,3 +152,12 @@ adds a line here.
 ## Traps
 
 Things that broke once and would again.
+
+- **The first paint is the finished page.** The scripts are at the end of
+  the body, so the browser once painted a white page with no tasks before
+  they ran. start.js sets the theme and language in the head, and app.js is
+  there too, with `defer blocking="render"`: it runs after every other
+  script, and nothing is painted until it has drawn. So nothing between
+  app.js starting and the first draw may wait on a timer, a request or a
+  frame. Firefox ignores the hold and shows the empty page in the right
+  colours. `node test/browser.js reload` checks all of it.
