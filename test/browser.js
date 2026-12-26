@@ -476,6 +476,64 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
     await until("the edit", async () => (await item("o1")).title === "Pay the bill");
     await undo();
     await until("the edit undone", async () => (await item("o1")).title !== "Pay the bill");
+    // A press anywhere on the row opens it, over the page and with nothing under it in reach. What does something else doesn't.
+    const open = () => page.locator(".edf").count(), row = page.locator("#list .row:has([data-id=o1])"), shut = () => until("the form gone", async () => !(await open()));
+    await row.locator(".due").click({ trial: true }); // brings it into view
+    const before = (await row.boundingBox()).y;
+    await row.locator(".due").click();
+    assert.strictEqual(await page.inputValue("#ed-title"), (await item("o1")).title);
+    assert.strictEqual((await row.boundingBox()).y, before, "the list moved");
+    assert.ok(await page.evaluate(() => document.getElementById("list").inert && !document.getElementById("edBox").inert));
+    await page.keyboard.press("Escape");
+    await shut();
+    assert.ok(await page.evaluate(() => document.activeElement.matches("[data-ed=o1]") && !document.getElementById("list").inert));
+    await page.keyboard.press("Enter");
+    // Changes aren't lost by leaving: the cross, a press beside it and Escape all ask.
+    await page.fill("#ed-note", "Ask about the discount");
+    await page.click("#edX");
+    await note(page);
+    if (process.env.PICTURES) await page.screenshot({ path: path.join(process.env.PICTURES, name + "-edit-ask.png") });
+    await page.click("#edKeep");
+    assert.strictEqual(await page.inputValue("#ed-note"), "Ask about the discount");
+    await page.mouse.click(5, 5);
+    assert.ok(await page.isVisible("#edAsk"));
+    await page.keyboard.press("Escape");
+    assert.ok(!(await page.isVisible("#edAsk")) && (await open()));
+    await page.keyboard.press("Escape");
+    await page.click("#edSave");
+    await until("saved", async () => (await item("o1")).note === "Ask about the discount");
+    await shut();
+    await row.locator(".topen").click();
+    await page.fill("#ed-note", "");
+    await page.keyboard.press("Escape");
+    await page.click("#edDrop");
+    await shut();
+    assert.strictEqual((await item("o1")).note, "Ask about the discount");
+    await undo();
+    await until("the note undone", async () => (await item("o1")).note !== "Ask about the discount");
+    // Marking its text isn't a press, from its first letter too (the browser may mark nothing there).
+    await row.scrollIntoViewIfNeeded();
+    const at1 = await row.locator(".topen").boundingBox();
+    for (const from of [3, at1.width / 2]) {
+      await page.mouse.move(at1.x + from, at1.y + at1.height / 2);
+      await page.mouse.down();
+      await page.mouse.move(at1.x + at1.width - 3, at1.y + at1.height / 2, { steps: 4 });
+      await page.mouse.up();
+      assert.ok(!(await open()), "marking text opened it");
+    }
+    assert.ok(await page.evaluate(() => String(getSelection())));
+    await page.evaluate(() => getSelection().removeAllRanges());
+    // The pencil comes back with its switch.
+    assert.strictEqual(await page.locator("#list .pen").count(), 0);
+    await at("#settings/features");
+    await page.click("[data-feature=pencil]");
+    await at("");
+    await row.locator(".pen").click();
+    await page.click("[data-ea=cancel]");
+    await shut();
+    await at("#settings/features");
+    await page.click("[data-feature=pencil]");
+    await at("");
     await page.click("[data-ed=o1]");
     await page.click("[data-ea=remove]");
     await until("removed", async () => !(await item("o1")) && (await data()).skipped.o1);
@@ -1358,6 +1416,7 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
     const [health] = Object.entries((await data()).meta.prefs.tabs).find(([, b]) => b.name === "Health");
     const names = async (k) => { await tab(k); await page.click("#boardSet"); await page.click(".names summary"); };
     const add = async (w, n) => { await page.click(`[data-bd=namenew][data-w=${w}]`); await page.fill("#bn-text", n); await page.press("#bn-text", "Enter"); };
+    const links = () => page.locator("[data-bd=namelink]").evaluateAll((o) => o.map((x) => x.dataset.w));
     const keep = async () => { await page.click("#boardBox [type=submit]"); await until("closed", async () => !(await page.isVisible("#boardBox"))); };
     const offers = async (k) => {
       await tab(k);
@@ -1383,17 +1442,19 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
     got = await offers("other");
     assert.ok(got.includes("Medicine") && got.includes("Dentist visits"), String(got));
     await names("other");
-    assert.strictEqual(await page.inputValue("#bn-with"), health);
+    assert.deepStrictEqual(await links(), [health]);
     await add("tags", "Urgent");
     await keep();
     assert.ok((await offers(health)).includes("Urgent"));
     // Apart again: both keep the names, and the next change stays on its own board.
     await names(health);
-    await page.selectOption("#bn-with", "");
+    await page.click("[data-bd=namelink][data-w=other]");
+    await page.click("[data-bd=namerm]");
     await page.click("[data-bd=nameoff][data-n=Urgent]");
     await add("tags", "Only here");
     await keep();
-    assert.ok((await offers(health)).includes("Quick") && !(await offers("other")).includes("Only here"));
+    got = await offers("other");
+    assert.ok((await offers(health)).includes("Quick") && got.includes("Urgent") && !got.includes("Only here"));
     // Copied: the names come once.
     await names("idleon");
     await page.selectOption("#bn-with", health);
@@ -1403,10 +1464,40 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
     await keep();
     assert.ok((await offers("idleon")).includes("Only here"));
     await names("idleon");
-    assert.strictEqual(await page.inputValue("#bn-with"), "");
+    assert.deepStrictEqual(await links(), [health]);
+    assert.match(await text(".lkb small"), /29/);
     await add("tags", "Just Idleon");
     await keep();
     assert.ok(!(await offers(health)).includes("Just Idleon"));
+    await names(health);
+    await add("tags", "Later");
+    await keep();
+    assert.ok(!(await offers("idleon")).includes("Later"));
+    await names("idleon");
+    await page.click("[data-bd=namelink]");
+    await note(page);
+    await page.click("[data-bd=nameagain]");
+    await keep();
+    assert.ok((await offers("idleon")).includes("Later"));
+    // A second board on the list. Three in sync share one list, and taking one out leaves the other two together.
+    await names("idleon");
+    await page.click("[data-bd=namelink]");
+    await page.click("#bn-sync");
+    await page.selectOption("#bn-with", "other");
+    await note(page);
+    if (process.env.PICTURES) await page.screenshot({ path: path.join(process.env.PICTURES, name + "-share.png") });
+    await keep();
+    assert.ok((await offers("other")).includes("Just Idleon") && (await offers(health)).includes("Urgent"));
+    await names("other");
+    assert.deepStrictEqual((await links()).sort(), [health, "idleon"].sort());
+    await page.click(`[data-bd=namelink][data-w=${health}]`);
+    await page.click("[data-bd=namerm]");
+    await keep();
+    await names("idleon");
+    assert.deepStrictEqual(await links(), ["other"]);
+    await add("tags", "For two");
+    await keep();
+    assert.ok((await offers("other")).includes("For two") && !(await offers(health)).includes("For two"));
   });
   it("keeps the skills' parts away from someone without them", async () => {
     assert.ok(await page.evaluate(() => !document.getElementById("openTracker").hidden));
@@ -1525,7 +1616,7 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
     await at("#settings/features");
     for (const k of ["idleon", "courses", "tracker"]) await flip(k);
     for (const k of ["exams", "lectures", "repeat", "subbar", "subtasks"]) { await flip(k); await flip(k); }
-    await until("all back on", async () => Object.entries((await data()).meta.prefs.features).every(([k, on]) => on || ["tplbar", "tpltype", "tagtype", "boardpage", "asktop", "asktask", "askbar", "addlink"].includes(k)));
+    await until("all back on", async () => Object.entries((await data()).meta.prefs.features).every(([k, on]) => on || ["tplbar", "tpltype", "tagtype", "boardpage", "pencil", "asktop", "asktask", "askbar", "addlink"].includes(k)));
     assert.deepStrictEqual((await data()).items, before);
   });
   it("picks a ready set of features, finds one, and goes back to the person's own", async () => {
