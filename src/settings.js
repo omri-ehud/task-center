@@ -9,7 +9,7 @@
   function startSettings({ i18n, motion, store, sync, theme, tasks, version }) {
     const { t } = i18n;
     const { readLink, scan, tidy } = window.TaskCenter;
-    const { $, say } = window.TaskCenter.dom;
+    const { $, say, download } = window.TaskCenter.dom;
 
     // ---- Sync ----
     const line = (s) => ({
@@ -259,12 +259,8 @@
 
     // ---- Backup ----
     $("saveCopy").addEventListener("click", () => {
-      const blob = new Blob([JSON.stringify({ app: "Task Center", format: 1, saved: new Date().toISOString(), tasks: store.all() }, null, 1)], { type: "application/json" });
-      const a = document.createElement("a");
-      a.href = URL.createObjectURL(blob);
-      a.download = "task-center-" + new Date().toLocaleDateString("en-CA") + ".json";
-      a.click();
-      setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+      download("task-center-" + new Date().toLocaleDateString("en-CA") + ".json", "application/json",
+        JSON.stringify({ app: "Task Center", format: 1, saved: new Date().toISOString(), tasks: store.all() }, null, 1));
     });
     // A copy adds to what's here, and what's here wins, so opening an old
     // copy never undoes newer work.

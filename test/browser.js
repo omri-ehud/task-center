@@ -94,6 +94,9 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch }) {
     await page.addInitScript(watchControls);
     // Whether a browser keeps the data is its own choice, so a stand-in says no until it's asked.
     await page.addInitScript(() => {
+      // Stands in for the device's share menu, which this browser may not have.
+      navigator.canShare = () => true;
+      navigator.share = async ({ files: [f] }) => { window.shared = { name: f.name, text: await f.text() }; };
       navigator.storage.persisted = async () => !!localStorage.getItem("kept");
       navigator.storage.persist = async () => { localStorage.setItem("kept", 1 + Number(localStorage.getItem("kept"))); return true; };
     });
@@ -1441,28 +1444,60 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch }) {
     await page.click("#ghNow");
     await until("synced", async () => / ok/.test(await mode()));
   });
-  it("writes a problem report that can be edited, copied and posted, with no token in it", async () => {
+  it("writes a problem report that can be edited, shared, downloaded and posted, with no token in it", async () => {
     await page.evaluate((k) => window.Keel.errlog.note("test", "It broke with " + k), TOKEN);
     await page.click("a[href='#report']");
     const box = () => page.inputValue("#repText");
     await until("the report", async () => /It broke with github_pat_…/.test(await box()));
     assert.ok(!(await box()).includes(TOKEN));
     assert.match(await box(), /Sync: synced/);
+    assert.match(await box(), /Activity, newest first[\s\S]* synced: sent [\s\S]* opened the app, /);
+    const names = await page.evaluate(() => Object.values(JSON.parse(localStorage.getItem("task-center.data")).items).map((i) => i.title));
+    const log = (await box()).split("Activity, newest first")[1];
+    assert.ok(names.length && !names.some((n) => log.includes(n)), "a task's name is in the log");
     await page.locator("#repText").fill((await box()).replace("What happened: ", "What happened: הכפתור לא עובד"));
     await at("#settings");
     await at("#report");
     assert.match(await box(), /הכפתור/, "what was typed is gone");
-    await page.click("#repCopy");
-    await until("copied", () => text("#repMsg"));
-    assert.strictEqual(await page.evaluate(() => navigator.clipboard.readText()), await box());
+    await page.uncheck("#repLog");
+    assert.ok(!/Activity|opened the app/.test(await box()) && /הכפתור/.test(await box()) && /It broke/.test(await box()));
+    await page.check("#repLog");
+    assert.match(await box(), /הכפתור[\s\S]*It broke[\s\S]*opened the app/);
+    await page.click("#repShare");
+    await until("shared", () => page.evaluate(() => window.shared));
+    const shared = await page.evaluate(() => window.shared);
+    assert.match(shared.name, /^task-center-report-.*\.txt$/);
+    assert.strictEqual(shared.text, await box());
+    const [file] = await Promise.all([page.waitForEvent("download"), page.click("#repSave")]);
+    assert.match(file.suggestedFilename(), /^task-center-report-\d{4}-\d\d-\d\d\.txt$/);
+    assert.strictEqual(fs.readFileSync(await file.path(), "utf8"), await box());
     await page.evaluate(() => { window.open = (url) => { window.opened = url; }; });
     await page.click("#repPost");
+    assert.ok(await page.isVisible("#repWarn") && !(await page.evaluate(() => window.opened)), "the log was posted without asking");
+    if (process.env.PICTURES) await page.screenshot({ path: path.join(process.env.PICTURES, name + "-report-warning.png"), fullPage: true });
+    await page.click("#repCancel");
+    assert.ok(await page.isHidden("#repWarn") && !(await page.evaluate(() => window.opened)));
+    await page.click("#repPost");
+    await page.click("#repWith");
+    await until("told to paste it", () => text("#repMsg"));
+    assert.match(await page.evaluate(() => navigator.clipboard.readText()), /^<!-- task-center-log -->\n```\nActivity, newest first[\s\S]*opened the app[\s\S]*```$/);
+    assert.ok(!/opened the app/.test(new URL(await page.evaluate(() => window.opened)).searchParams.get("body")), "the log is in the issue's own text");
+    await page.click("#repPost");
+    await page.click("#repWithout");
     const url = new URL(await page.evaluate(() => window.opened));
     assert.strictEqual(url.origin + url.pathname, "https://github.com/omri-ehud/task-center/issues/new");
     assert.strictEqual(url.searchParams.get("title"), "הכפתור לא עובד");
     assert.match(url.searchParams.get("body"), /```\nTask Center [\s\S]*It broke/);
-    await page.click("#repReset");
-    await until("written again", async () => !/הכפתור/.test(await box()));
+    assert.ok(!/Activity|opened the app/.test(url.searchParams.get("body")), "the log went to a public page");
+    await page.uncheck("#repLog");
+    await page.evaluate(() => { window.opened = ""; });
+    await page.click("#repPost");
+    assert.ok(await page.isHidden("#repWarn") && (await page.evaluate(() => window.opened)), "asked about a log that isn't there");
+    await page.check("#repLog");
+    await page.fill("#repText", "");
+    await at("#settings");
+    await at("#report");
+    await until("an emptied report written again", async () => /What happened: \n[\s\S]*It broke/.test(await box()));
     await page.click("#report .back");
     await until("Settings again", () => page.isVisible("#settings"));
   });
