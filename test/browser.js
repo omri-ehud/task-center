@@ -38,7 +38,7 @@ function watchControls() {
     if (el.closest("#update")) return null;
     for (const k of ["ea", "s", "sf", "k", "restore", "q", "wk", "wl", "setup", "bd"]) if (el.dataset[k]) return k + "=" + el.dataset[k];
     for (const k of ["ask", "do", "cancel"]) if (el.dataset[k]) return k + "=" + el.dataset[k].split(":")[0];
-    for (const k of ["ed", "p", "id", "pe", "score", "tab", "unskip", "rmprep", "undo", "before", "feature", "subs", "sub", "day", "ic", "tpl", "tpled", "tplnew", "tplmode", "board", "tg", "tgnew", "tgadd", "hintgo", "th", "hintrm"]) if (el.dataset[k] !== undefined) return k;
+    for (const k of ["ed", "p", "id", "pe", "score", "tab", "unskip", "rmprep", "undo", "before", "found", "feature", "subs", "sub", "day", "ic", "tpl", "tpled", "tplnew", "tplmode", "board", "tg", "tgnew", "tgadd", "hintgo", "th", "hintrm"]) if (el.dataset[k] !== undefined) return k;
     if (el.id) return "#" + el.id;
     if (el.closest(".edf") && el.type === "submit") return "save task";
     if (el.closest("#boardBox") && el.type === "submit") return "save board";
@@ -169,7 +169,7 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch }) {
     if (process.env.PICTURES) await fresh.screenshot({ path: path.join(process.env.PICTURES, name + "-first.png") });
     await fresh.click("#start-no");
     await until("the question gone", async () => !(await fresh.isVisible("#start-yes")) && (await start(fresh)).sync === "no");
-    await at("#settings", fresh);
+    await at("#settings/help", fresh);
     await fresh.click("#startShow");
     await fresh.click("#start-yes");
     await until("the first question", () => fresh.isVisible("[data-page=ask]"));
@@ -219,7 +219,7 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch }) {
     await fresh.reload();
     await until("the task", () => fresh.locator("#tabs .tab").first().isVisible());
     assert.ok(!(await fresh.isVisible("#welcome")) && !(await fresh.isVisible("#start")));
-    await at("#settings", fresh);
+    await at("#settings/help", fresh);
     await fresh.click("#startShow");
     await until("shown again", () => fresh.isVisible("#start"));
     const second = await device(viewport, "");
@@ -440,7 +440,7 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch }) {
     await page.click("[data-ea=usedate]");
     assert.deepStrictEqual([await field("title"), await field("date"), await field("time")], ["Dentist", "2027-01-01", "10:30"]);
     await page.click("[data-ea=cancel]");
-    await at("#settings");
+    await at("#settings/features");
     for (const k of ["tpltiles", "tplbar", "tpltype"]) await page.click(`[data-feature=${k}]`);
     await at("#");
     await page.click("#addTask");
@@ -467,7 +467,7 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch }) {
     await page.click("#quickTpls [data-tplnew]");
     await page.click("[data-ea=cancel]");
     await until("the form gone", async () => !(await page.locator(".edf").count()));
-    await at("#settings");
+    await at("#settings/features");
     for (const k of ["tpltiles", "tplbar", "tpltype"]) await page.click(`[data-feature=${k}]`);
     await at("#");
     assert.ok(!(await page.isVisible("#quick")));
@@ -819,8 +819,9 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch }) {
     await page.click(".btile[data-tab=other]");
     await until("the board", () => page.isVisible("#boardSet"));
     await page.click(".toboards");
-    await at("#settings");
+    await at("#settings/features");
     await page.click("[data-feature=boardpage]");
+    await at("#settings/boards");
     await page.click("#boardList [data-board=other]");
     await page.fill("#bd-name", "Home");
     await page.click("#boardBox [type=submit]");
@@ -833,6 +834,7 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch }) {
     await page.click("#bd-show");
     await page.click("#boardBox [type=submit]");
     await until("back", async () => page.locator("#tabs [data-tab=idleon]").count());
+    await at("#settings/look");
     // Themes: one for a light device and one for a dark one, or one for always.
     const looks = () => page.evaluate(() => ({
       theme: document.documentElement.dataset.theme,
@@ -1073,7 +1075,7 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch }) {
     await page.click("#types .chip[data-v=Quick]");
     assert.strictEqual(await page.locator("#list .row").count(), 1);
     await page.click("#types .chip[data-v=all]");
-    await at("#settings");
+    await at("#settings/features");
     await page.click("[data-feature=tagtype]");
   });
   it("changes a board's tags and categories, and shares the names in sync or copied", async () => {
@@ -1142,17 +1144,89 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch }) {
     await until("the exam", async () => (await text("#exTitle", plain)) === "Biology");
     assert.strictEqual(await plain.locator("#exRest .xsec").count(), 0);
     if (process.env.PICTURES) await plain.screenshot({ path: path.join(process.env.PICTURES, name + "-plain-exam.png") });
-    await at("#settings", plain);
+    await at("#settings/features", plain);
     assert.ok(!(await plain.isChecked("[data-feature=tracker]")));
     await plain.click("[data-feature=tracker]");
     await at("", plain);
     await until("the tracker button", () => plain.isVisible("#openTracker"));
     await plain.context().close();
   });
+  it("goes around Settings: its parts, its search and its ways out", async () => {
+    const wide = viewport.width >= 700, open = (id) => page.isVisible(`#settings [data-part=${id}]`);
+    const state = (id) => page.locator(`#setMenu [data-to=${id}] ${wide ? ".setstate" : ".setnote"}`).textContent();
+    await at("");
+    await page.click("#setOpen");
+    await until("Settings", () => page.isVisible("#setMenu"));
+    await note(page);
+    if (process.env.PICTURES) await page.screenshot({ path: path.join(process.env.PICTURES, name + "-settings.png") });
+    assert.strictEqual(await page.isVisible("#list"), wide, "the app stays in view only behind the window");
+    assert.strictEqual(await page.evaluate(() => document.getElementById("hdr").inert), wide);
+    assert.strictEqual(await open("look"), wide);
+    // Every part opens from the menu, alone.
+    const parts = await page.locator("#setMenu a").evaluateAll((all) => all.map((a) => a.dataset.to));
+    assert.strictEqual(parts.length, 10);
+    for (const id of parts) {
+      await page.click(`#setMenu [data-to=${id}]`);
+      await until(id, () => open(id));
+      assert.strictEqual(await page.locator(".setp:visible").count(), 1);
+      assert.strictEqual(await page.locator("#setMenu [aria-current]").count(), 1);
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth && document.getElementById("setPane").scrollWidth <= document.getElementById("setPane").clientWidth), id + " is too wide");
+      await note(page);
+      if (wide) continue;
+      await page.click(`[data-part=${id}] .back`);
+      await until("the menu", () => page.isVisible("#setMenu"));
+      assert.strictEqual(await page.evaluate(() => document.activeElement.dataset.to), id, "Back lost the place");
+    }
+    // The state beside a name follows the setting.
+    await at("#settings/features");
+    const before = await state("features");
+    await page.click("[data-feature=subtasks]");
+    if (wide) await until("the count", async () => (await state("features")) !== before);
+    // Searching finds a switch by its name, and shows it.
+    await at("#settings");
+    const word = (await page.locator("label:has([data-feature=subtasks]) b").textContent()).slice(0, 6);
+    await page.fill("#setFind", "zzz");
+    assert.strictEqual(await page.locator("#setFound button").count(), 0);
+    assert.ok(await page.isVisible("#setFound .setnone"));
+    await page.fill("#setFind", word);
+    await note(page);
+    if (process.env.PICTURES) await page.screenshot({ path: path.join(process.env.PICTURES, name + "-settings-search.png") });
+    await page.press("#setFind", "Enter");
+    await until("the switch", () => page.evaluate(() => { const s = document.activeElement; return s.dataset.feature === "subtasks" && !!s.closest(".setlit"); }));
+    await page.click("[data-feature=subtasks]");
+    await until("on again", async () => (await data()).meta.prefs.features.subtasks);
+    await at("#settings");
+    await page.fill("#setFind", word);
+    await page.locator("#setFound button").first().click();
+    await until("the features", () => open("features"));
+    if (!wide) return at("");
+    // The window's own ways out: the cross, a press beside it, and Escape, which empties the search first.
+    const gone = () => until("closed", async () => !(await page.isVisible("#settings")) && !(await page.evaluate(() => document.getElementById("hdr").inert)));
+    await page.click("#setX");
+    await gone();
+    await page.click("#setOpen");
+    await until("the window", () => page.isVisible("#setX"));
+    await page.mouse.click(5, 5);
+    await gone();
+    await page.click("#setOpen");
+    await page.fill("#setFind", word);
+    await page.keyboard.press("Escape");
+    assert.ok(await page.isVisible("#setMenu"));
+    await page.keyboard.press("Escape");
+    await gone();
+    assert.strictEqual(await page.evaluate(() => document.activeElement.id), "setOpen");
+    // Turned to a phone's size, it's a page, and back.
+    await at("#settings/boards");
+    await page.setViewportSize({ width: 390, height: 844 });
+    await until("a page", async () => !(await page.isVisible("#list")) && !(await page.isVisible("#setMenu")) && (await open("boards")));
+    await page.setViewportSize(viewport);
+    await until("a window", async () => (await page.isVisible("#list")) && (await page.isVisible("#setMenu")));
+    await at("");
+  });
   it("switches features off and on, hiding their tasks and keeping them", async () => {
     const flip = (k) => page.click(`[data-feature=${k}]`);
     const before = (await data()).items;
-    await at("#settings");
+    await at("#settings/features");
     await flip("idleon");
     await until("no Idleon tab", async () => !(await page.locator(".tab[data-tab=idleon]").count()));
     await flip("courses");
@@ -1171,13 +1245,14 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch }) {
     await page.click("[data-ea=cancel]");
     await at("#tracker");
     assert.ok(!(await page.isVisible("#tracker")));
-    await at("#settings");
+    await at("#settings/features");
     for (const k of ["idleon", "courses", "tracker"]) await flip(k);
     for (const k of ["exams", "lectures", "repeat", "subbar", "subtasks"]) { await flip(k); await flip(k); }
     await until("all back on", async () => Object.entries((await data()).meta.prefs.features).every(([k, on]) => on || ["tplbar", "tpltype", "tagtype", "boardpage"].includes(k)));
     assert.deepStrictEqual((await data()).items, before);
   });
   it("says why it can't connect: no token, a refused one, no network, a wrong or public repo", async () => {
+    await at("#settings/sync");
     const tryIt = async (what, token, repo) => {
       await page.fill("#ghToken", token);
       await page.fill("#ghRepo", repo);
@@ -1239,7 +1314,7 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch }) {
     // The full browser: the headless-only build has no camera support.
     camera = await chromium.launch({ channel: "chromium", args: ["--use-fake-device-for-media-stream", "--use-file-for-fake-video-capture=" + film] });
     third = await device({ width: 390, height: 844 }, "", camera);
-    await third.goto(base + "#settings");
+    await third.goto(base + "#settings/sync");
     await third.click("[data-page=ask] [data-setup=scan]");
     await third.click("#scanGo");
     await until("told the camera is refused", () => third.locator("#scanMsg.bad").count());
@@ -1275,7 +1350,7 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch }) {
     await save();
     await until("offline shown", async () => / warn/.test(await mode()));
     github.online = true;
-    await at("#settings");
+    await at("#settings/sync");
     await page.click("#ghNow");
     await until("sent", () => Object.values(github.tasks("items")).some((i) => i.title === "Written offline"));
   });
@@ -1286,6 +1361,7 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch }) {
       localStorage.setItem("task-center.data", JSON.stringify(d));
     });
     const before = Object.keys(github.tasks("items")).length;
+    await at("#settings/sync");
     await lose();
     await page.reload();
     await until("asked", () => page.isVisible("#syncMissing"));
@@ -1300,7 +1376,7 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch }) {
     await until("removed everywhere", () => Object.keys(github.tasks("items")).length === 3);
   });
   it("saves a copy and opens it again, and refuses another file", async () => {
-    const [file] = await Promise.all([page.waitForEvent("download"), page.click("#saveCopy")]);
+    const [file] = await Promise.all([page.waitForEvent("download"), at("#settings/copy").then(() => page.click("#saveCopy"))]);
     const copy = JSON.parse(fs.readFileSync(await file.path(), "utf8"));
     copy.tasks.items.old = { title: "From the copy", tab: "other", type: "task" };
     const open = (body) => page.setInputFiles("#openCopy", { name: "copy.json", mimeType: "application/json", buffer: Buffer.from(body) });
@@ -1310,7 +1386,7 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch }) {
     await until("brought back", async () => (await item("old")) && !(await page.locator("#copyMsg.bad").count()));
   });
   it("shows what each version changed, and undoes one change without the later ones", async () => {
-    const sent = async (what, ok) => { await page.evaluate(() => { location.hash = "#settings"; }); await page.click("#ghNow"); await until(what, ok); };
+    const sent = async (what, ok) => { await page.evaluate(() => { location.hash = "#settings/sync"; }); await page.click("#ghNow"); await until(what, ok); };
     const add = async (title, course) => {
       await at("");
       await page.click("#addTask");
@@ -1334,6 +1410,7 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch }) {
     await page.fill("#ed-note", "Chapter 4");
     await save();
     await sent("the note sent", () => github.tasks("items")[id].note === "Chapter 4");
+    await at("#settings");
     await page.click("a[href='#history']");
     const rows = page.locator("#hisList .li"), undoOf = (kind) => page.locator(`#hisList [data-undo=${kind}]`).first();
     await until("the changes", async () => (await rows.count()) > 3);
@@ -1391,7 +1468,7 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch }) {
     await until("told there's none", () => page.isVisible("#toast"));
     assert.deepStrictEqual((await data()).items, was);
     // A day later there is, once everything from today is sent.
-    await at("#settings");
+    await at("#settings/sync");
     await page.click("#ghNow");
     await until("sent", async () => JSON.stringify(Object.keys(github.tasks("items")).sort()) === JSON.stringify(Object.keys(was).sort()) && / ok/.test(await mode()));
     const now = github.now;
@@ -1400,9 +1477,10 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch }) {
     await page.click("#addTask");
     await page.fill("#ed-title", "Tomorrow's task");
     await save();
-    await at("#settings");
+    await at("#settings/sync");
     await page.click("#ghNow");
     await until("sent", () => Object.values(github.tasks("items")).some((i) => i.title === "Tomorrow's task"));
+    await at("#settings");
     await page.click("a[href='#history']");
     const go = page.locator("#hisList [data-before='2026-12-30']");
     await go.click();
@@ -1440,12 +1518,13 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch }) {
     await at("#history");
     await until("told it's offline", () => page.locator("#hisMsg.bad").count());
     github.online = true;
-    await at("#settings");
+    await at("#settings/sync");
     await page.click("#ghNow");
     await until("synced", async () => / ok/.test(await mode()));
   });
   it("writes a problem report that can be edited, shared, downloaded and posted, with no token in it", async () => {
     await page.evaluate((k) => window.Keel.errlog.note("test", "It broke with " + k), TOKEN);
+    await at("#settings/help");
     await page.click("a[href='#report']");
     const box = () => page.inputValue("#repText");
     await until("the report", async () => /It broke with github_pat_…/.test(await box()));
@@ -1499,9 +1578,10 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch }) {
     await at("#report");
     await until("an emptied report written again", async () => /What happened: \n[\s\S]*It broke/.test(await box()));
     await page.click("#report .back");
-    await until("Settings again", () => page.isVisible("#settings"));
+    await until("Help again", () => page.isVisible("a[href='#report']"));
   });
   it("disconnects on the second press, forgets the token and keeps the tasks", async () => {
+    await at("#settings/sync");
     await page.click("#ghOff");
     assert.ok(await page.isVisible("#syncOn"));
     await page.click("#ghOff");
@@ -1510,6 +1590,7 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch }) {
     assert.ok(await item("old"));
   });
   it("changes language", async () => {
+    await at("#settings/look");
     await page.selectOption("#setLang", lang === "he" ? "en" : "he");
     await page.waitForFunction((d) => document.documentElement.dir === d && window.shownControls, lang === "he" ? "ltr" : "rtl");
   });
