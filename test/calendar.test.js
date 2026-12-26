@@ -11,7 +11,7 @@ const asked = (o) => Object.fromEntries(new URL(c.newEvent({ title: "x", tag: "t
 
 test("the marks are the ones the skills look for", () => {
   assert.strictEqual(c.tagOf("o-dentist", { source: "page" }), "taskcenter:o-dentist");
-  assert.strictEqual(c.tagOf("q148758", { source: "moodle", module: "mod_quiz", type: "assignment" }), "moodle:mod_quiz/148758");
+  assert.strictEqual(c.tagOf("q1002", { source: "moodle", module: "mod_quiz", type: "assignment" }), "moodle:mod_quiz/1002");
   assert.strictEqual(c.tagOf("a5", { source: "moodle" }), "taskcenter:a5"); // no module stored
   assert.strictEqual(c.tagOf("exam-la", {}, "ב"), "moodle:exam/exam-la-b");
   assert.strictEqual(c.signOf("taskcenter:x"), "taskcenter:x\nAdded by task-center");

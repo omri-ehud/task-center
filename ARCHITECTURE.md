@@ -373,7 +373,9 @@ adds a line here.
 
 - **The token is in localStorage**, readable by any page on the same
   address. That includes the owner's other GitHub Pages sites on
-  omri-ehud.github.io, so nothing untrusted should be published there. The
+  omri-ehud.github.io, and not all of their code is the owner's: a copy of
+  Waypage, which is danielnoam's, is there. Nothing untrusted should be
+  published there, and Your privacy says so to the person. The
   setup steps ask for a token that reaches only the data repo.
 - **A setup link holds the token.** It sits after the #, which browsers
   don't send, and leaves the address bar as soon as the app opens. The app
