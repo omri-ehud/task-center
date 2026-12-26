@@ -984,7 +984,8 @@ a.excard {
   color: var(--on-head);
   padding: 28px 0 22px;
 }
-.thead h1 {
+.thead h1,
+.thead h2 {
   font-size: clamp(28px, 4.5vw, 40px);
 }
 .thead p {
@@ -1708,8 +1709,7 @@ button.tbtn {
 }
 
 /* Settings, and what the tracker and exam pages needed without style attributes */
-#settings,
-.page {
+#settings {
   padding: 0 0 60px;
 }
 .page .hint {
@@ -3046,10 +3046,7 @@ input.sw:checked::after {
   outline: 3px solid var(--ring);
   box-shadow: 0 0 0 200vmax var(--shade);
 }
-#hintName:focus {
-  outline: none;
-}
-#hintCard h3 {
+[data-part="hints"] .card h3 {
   margin: 24px 0 4px;
 }
 .gbox {
@@ -3206,6 +3203,282 @@ input.sw:checked::after {
 .taghow small {
   color: var(--mut);
   font-size: 13px;
+}
+
+/* Settings (setmenu.js): pages on a phone, and with .over a window over the app */
+html.held {
+  overflow: hidden;
+  scrollbar-gutter: stable;
+}
+#setName:focus,
+.setp h2:focus,
+#setWin:focus {
+  outline: none;
+}
+.setp {
+  margin: 0;
+}
+.setp > .wrap {
+  padding-block: 18px 0;
+}
+.setp .thead > .wrap,
+#setNav .thead > .wrap {
+  padding-block: 0;
+}
+#settings .setp > .wrap > .card > :first-child {
+  margin-top: 0;
+}
+.setp .swl + .swl {
+  border-top: 1px solid var(--line);
+}
+#setFind {
+  width: 100%;
+  min-height: 46px;
+  margin: 18px 0 14px;
+  padding: 6px 14px;
+  border: 1px solid var(--field);
+  border-radius: 10px;
+  background: var(--bg);
+  color: var(--ink);
+  font: inherit;
+}
+#setMenu {
+  display: grid;
+  gap: 14px;
+}
+#setMenu[hidden] {
+  display: none;
+}
+.setg,
+#setFound {
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--card);
+}
+.setg a,
+#setFound button {
+  display: grid;
+  align-content: center;
+  width: 100%;
+  min-height: 64px;
+  padding: 8px 14px;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  text-align: start;
+  text-decoration: none;
+  cursor: pointer;
+}
+.setg a {
+  align-items: center;
+  grid-template-columns: 36px minmax(0, 1fr) auto;
+  column-gap: 12px;
+}
+.setg a + a,
+#setFound button + button {
+  border-top: 1px solid var(--line);
+}
+.setg a:focus-visible,
+#setFound button:focus-visible {
+  outline-offset: -3px;
+}
+.setg .bico {
+  grid-row: 1 / 3;
+}
+.setg b,
+#setFound b {
+  font-weight: 600;
+  line-height: 1.3;
+}
+.setg b {
+  align-self: end;
+}
+[dir="rtl"] #setFound b,
+[dir="rtl"] .brow b {
+  text-align: right;
+}
+.setg small,
+#setFound small {
+  color: var(--mut);
+  font-size: 13px;
+  line-height: 1.4;
+}
+.setg .setnote {
+  grid-area: 2 / 2;
+  align-self: start;
+}
+.setg .setstate {
+  display: none;
+}
+.setgo {
+  grid-area: 1 / 3 / 3;
+  color: var(--mut);
+}
+#setFound .setnone {
+  display: block;
+  padding: 16px 14px;
+}
+.setlit {
+  border-radius: 8px;
+  outline: 3px solid var(--ok);
+  outline-offset: 3px;
+}
+.setx {
+  display: none;
+}
+#settings.over {
+  position: fixed;
+  z-index: 11;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: var(--shade);
+}
+#settings.over[hidden] {
+  display: none;
+}
+#settings.leaving {
+  pointer-events: none;
+}
+.over #setWin {
+  position: relative;
+  display: grid;
+  grid-template-columns: 300px minmax(0, 1fr);
+  width: min(960px, 100%);
+  height: min(680px, 100%);
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--bg);
+}
+.over #setNav,
+.over #setPane {
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+}
+.over #setNav {
+  padding: 22px 14px 14px;
+  border-inline-end: 1px solid var(--line);
+  background: var(--card);
+}
+.over #setPane {
+  padding: 0 28px 28px;
+  scroll-padding-top: 90px;
+}
+/* What scrolls goes under the part's name, clear of the cross. */
+.over .setp > .thead {
+  position: sticky;
+  z-index: 1;
+  top: 0;
+  padding: 22px 0 10px;
+  background: var(--bg);
+}
+.over .wrap {
+  max-width: none;
+  padding-inline: 0;
+}
+.over .thead {
+  padding: 0;
+  background: none;
+  color: var(--ink);
+}
+.over .thead h1,
+.over .thead h2 {
+  font-size: 24px;
+}
+.over .thead h1 {
+  padding-inline: 10px;
+}
+.over .thead h2 {
+  padding-inline-end: 44px;
+}
+.over .thead p {
+  color: var(--mut);
+}
+.over .back {
+  display: none;
+}
+.over #report .back {
+  display: inline-flex;
+  color: var(--brand);
+}
+.over .setp > .wrap {
+  padding-top: 4px;
+}
+.over .setp > .wrap > .card {
+  padding: 0;
+  border: 0;
+  background: none;
+}
+.over #setFind {
+  min-height: 42px;
+  margin: 14px 0 10px;
+}
+.over #setMenu {
+  gap: 0;
+}
+.over .setg,
+.over #setFound {
+  padding: 8px 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+}
+.over .setg + .setg {
+  border-top: 1px solid var(--line);
+}
+.over .setg a {
+  grid-template-columns: minmax(0, 1fr) auto;
+  min-height: 42px;
+  padding: 6px 10px;
+  border: 0;
+  border-radius: 9px;
+}
+.over #setFound button {
+  min-height: 48px;
+  padding: 6px 10px;
+  border: 0;
+  border-radius: 9px;
+}
+.over .setg b {
+  align-self: center;
+  font-size: 15px;
+}
+.over .setg .bico,
+.over .setnote,
+.over .setgo {
+  display: none;
+}
+.over .setg .setstate {
+  display: block;
+}
+.over .setg a:not([aria-current]):hover,
+.over #setFound button:hover {
+  background: var(--line);
+}
+.over .setg a[aria-current],
+.over .setg a[aria-current] small {
+  background: var(--g);
+  color: var(--on-g);
+}
+.over .setx {
+  position: absolute;
+  z-index: 2;
+  inset-block-start: 12px;
+  inset-inline-end: 12px;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--bg);
+  color: var(--mut);
+  font-size: 19px;
+  cursor: pointer;
 }
 
 /* The theme picker: a small picture of the app in each theme's own colours */
