@@ -854,7 +854,7 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch }) {
       if (process.env.PICTURES) await p.screenshot({ path: path.join(process.env.PICTURES, `${name}-hint-${id}.png`) });
       if (done) await p.click("#hintGo");
       else await p.click("#hintClose");
-      await until(id + " ended", async () => ((await data(p)).meta.prefs.hints || {}).closed[id] === "2026-12-29");
+      await until(id + " ended", async () => (((await data(p)).meta.prefs.hints || {}).closed || {})[id] === "2026-12-29");
       if (done) await until("what " + id + " offers", () => done(p));
       await until(id + " gone", async () => !(await p.locator(`.tip[data-hint=${id}]`).count()));
       await p.context().close();
