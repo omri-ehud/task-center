@@ -1,4 +1,12 @@
 {
+ "A task connects with its event in Google Calendar: add it, attach one you already have, open it, and see when the task changed and the event didn't.": {
+  "en": "Calendar: add a task to Google Calendar from its form, or attach an event you already have.",
+  "he": "יומן: אפשר להוסיף משימה ליומן Google מתוך הטופס שלה, או לחבר אירוע שכבר קיים."
+ },
+ "With the Claude skills, a checkbox asks Claude to make the event, and Open Claude starts it right away.": {
+  "en": "With the Claude skills: tick a box and Claude makes the event, after you approve it.",
+  "he": "עם הסקילים של Claude: מסמנים תיבה ו-Claude יוצר את האירוע, אחרי אישור שלך."
+ },
  "Press a task to edit it, in a window over the page. The pencil button is a switch in Settings, off at first": {
   "en": "Press a task to edit it, in a window over the page. The pencil button is now a switch in Settings.",
   "he": "לחיצה על משימה פותחת אותה לעריכה בחלון מעל הדף. כפתור העיפרון הוא עכשיו מתג בהגדרות."

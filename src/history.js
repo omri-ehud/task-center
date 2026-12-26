@@ -16,7 +16,7 @@
     const past = {}; // past exams are ticked by an id of their own
     for (const v of [old, now]) for (const [id, i] of Object.entries(v.items))
       for (const p of Array.isArray(i.pastExams) ? i.pastExams : []) if (p && p.id) past[p.id] = { id, title: p.title };
-    const unmarked = ({ calPending, ...d }) => d;
+    const unmarked = ({ calPending, calAsked, ...d }) => d;
     for (const id of both(old.items, now.items)) {
       const before = old.items[id], after = now.items[id];
       const row = { id, part: "item", before, after, tickBefore: old.ticks[id], tickAfter: now.ticks[id] };
@@ -42,7 +42,7 @@
   function back(now, before, after) {
     const out = { ...now };
     for (const k of both(before, after)) {
-      if (k === "calPending" || same(before[k], after[k])) continue;
+      if (["calPending", "calAsked"].includes(k) || same(before[k], after[k])) continue;
       const v = plain(before[k]) && plain(after[k]) && plain(now[k]) ? back(now[k], before[k], after[k]) : before[k];
       if (v === undefined) delete out[k];
       else out[k] = v;

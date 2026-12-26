@@ -4028,3 +4028,34 @@ select.opened {
   cursor: grabbing;
   user-select: none;
 }
+
+/* A task's calendar event, in its form */
+.calb {
+  display: grid;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+.calb .brow {
+  padding: 0;
+  border: 0;
+}
+.calb .eq,
+.calb .swl,
+.calb .ehint {
+  margin: 0;
+}
+.calb .eerr:empty {
+  display: none;
+}
+.calsit {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.calsit small {
+  display: block;
+  color: var(--mut);
+}
