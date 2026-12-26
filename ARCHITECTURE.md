@@ -26,7 +26,8 @@ src/tags.js          tag and category names per board, sharing them, and picking
 src/boards.js        which boards there are, their settings window, list and tiles
 src/moves.js         how the list moves when it changes: rows glide, arrive and leave
 src/menu.js          the app's own menu for every <select>, which stays as it is underneath
-src/tasks.js         the lists, exam pages, tracker, and the add and edit form
+src/skills.js        what the Claude skills found: their part of Settings, the line on Today, and answering them
+src/tasks.js         the lists, exam pages, and the add and edit form
 src/hints.js         the hints: when each shows and where, their look, and the list in Settings
 src/guide.js         what a hint's Proceed starts: dims all but the next thing to press
 src/formats.js       reads and writes other apps' files (Todoist, TickTick, Google Tasks, Trello, .ics, CSV, lists, .zip); knows nothing of the page
@@ -59,6 +60,7 @@ src/keel/place.js    keeps a menu clear of the edges, and lets a mouse move side
 src/keel/sw-preview.js  the service worker's half of a test build (from keel)
 test/run-all.js      runs every test/*.test.js (browser.js runs on its own: it needs Playwright)
 test/sync.test.js    two devices on one repo, against a stand-in for GitHub
+test/skills.test.js  what answering a skill's suggestion writes
 test/tasks-tool.test.js  tools/tasks.js beside the app's own sync, on one repo
 test/browser.js      uses the whole app in a browser, in both languages, and names any control no step used (BROWSER=webkit or android runs it there)
 test/private.test.js no email, Moodle address or token in this public repo
@@ -187,6 +189,17 @@ one thing: when the person changed the same field meanwhile, theirs wins.
 It reads `eff`, `isDone`, `movesOn` and `moveOn`'s rules over again, because
 tasks.js draws the page as it goes, so a change to one of those is made in
 both. It never writes `meta/prefs`.
+
+What they find while nobody is there to answer waits in `awaiting`; what was
+turned down or removed is in `skipped`, and deadlines that went by are in
+`past`. skills.js shows the three in Settings (`#settings/claude`), with a
+line on Today while something waits. Add makes a suggestion an item under
+the same id, and Don't offer again puts it in `skipped`. Only a plain new
+task can be answered there (`canAnswer`): a changed date, an exam date or a
+calendar change goes through a chat, because turning one down would hide its
+task from every later check. A calendar event is never made from the app.
+Offer again deletes the `skipped` doc, no more. The whole part is the switch
+`tracker`, on by itself only for someone who uses the skills.
 
 ## Earlier versions
 
