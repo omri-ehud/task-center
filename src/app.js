@@ -140,6 +140,7 @@
     TC.startHistory({ i18n, store, sync, tasks });
     const activity = TC.createActivity({ store, sync, version: APP_VERSION });
     TC.startReport({ i18n, store, sync, activity, version: APP_VERSION });
+    TC.startFeatures({ i18n, motion, store, tasks });
     TC.startSetMenu({ i18n, motion, store, sync, tasks, version: APP_VERSION });
     TC.startWelcome({ i18n, motion, store, sync, settings });
     TC.startHints({ i18n, motion, store, sync, tasks });

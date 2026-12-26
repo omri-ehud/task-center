@@ -207,7 +207,18 @@
             </div>
             <div class="wrap">
               <div class="card">
-                <p class="hint" data-t>Switch off what you don't use. Its tasks are hidden, not deleted, and come back when you switch it on.</p>
+                <p class="hint" data-t>Pick a set, or switch each one yourself. What you switch off is hidden, not deleted.</p>
+                <div id="featSets" role="group" aria-label="Ready sets" data-t-attr="aria-label"></div>
+                <p class="hint" id="featAbout" role="status"></p>
+                <input
+                  type="search"
+                  id="featFind"
+                  dir="auto"
+                  autocomplete="off"
+                  placeholder="Search features"
+                  aria-label="Search features"
+                  data-t-attr="placeholder,aria-label"
+                />
                 <div id="featurePrefs"></div>
               </div>
             </div>
@@ -580,6 +591,7 @@
     <script src="src/tasks.js?v=0.19.1"></script>
     <script src="src/scan.js?v=0.19.1"></script>
     <script src="src/settings.js?v=0.19.1"></script>
+    <script src="src/features.js?v=0.19.1"></script>
     <script src="src/setmenu.js?v=0.19.1"></script>
     <script src="src/welcome.js?v=0.19.1"></script>
     <script src="src/guide.js?v=0.19.1"></script>

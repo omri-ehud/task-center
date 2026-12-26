@@ -27,7 +27,8 @@ src/boards.js        which boards there are, their settings window, list and til
 src/tasks.js         the lists, exam pages, tracker, and the add and edit form
 src/hints.js         the hints: when each shows and where, their look, and the list in Settings
 src/guide.js         what a hint's Proceed starts: dims all but the next thing to press
-src/settings.js      what the parts of Settings do: sync setup a page at a time, boards, features, looks, backup
+src/settings.js      what the parts of Settings do: sync setup a page at a time, boards, looks, backup
+src/features.js      the Features part of Settings: ready sets, a search, and the switches in groups
 src/setmenu.js       getting around Settings: its menu, its search and which part is open
 src/history.js       the Earlier versions page: what each sync changed, and putting it back
 src/activity.js      what the app did in the last three days, for that report; never a task's words
