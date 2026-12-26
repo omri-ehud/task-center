@@ -1,4 +1,8 @@
 {
+ "In the Settings window, a page inside a part, such as the Changelog, Credits or Your privacy, has an arrow at the top that goes back to where you opened it. The browser's Back does the same.": {
+  "en": "Back arrow: pages in Settings, like Changelog and Credits, take you back to where you opened them.",
+  "he": "חץ חזרה: מדפים בהגדרות, כמו יומן השינויים והקרדיטים, חוזרים למקום שממנו נפתחו."
+ },
  "The checkbox that hides grayed out tasks hides only the ones that can't be done yet: not open, or waiting for something. Completed tasks stay, and it's now called \"Hide tasks you can't do yet\".": {
   "en": "Hiding grayed out tasks now leaves completed ones in the list.",
   "he": "הסתרת המשימות האפורות משאירה עכשיו ברשימה את המשימות שהושלמו."

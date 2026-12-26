@@ -3856,12 +3856,14 @@ section:first-child > .fhead {
 .over .thead p {
   color: var(--mut);
 }
+/* The menu stands beside the parts, so only a page inside a part has an arrow, in line with the cross. */
 .over .back {
-  display: none;
-}
-.over #report .back {
-  display: inline-flex;
+  margin-top: -10px;
   color: var(--brand);
+}
+.over .back[href="#"],
+.over .back[href="#settings"] {
+  display: none;
 }
 .over .setp > .wrap {
   padding-top: 4px;
