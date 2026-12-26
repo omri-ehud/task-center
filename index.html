@@ -11,13 +11,13 @@
     <link rel="manifest" href="manifest.json" />
     <link rel="icon" href="icon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="assets/icon-180.png" />
-    <script src="src/keel/errlog.js?v=0.20.0" data-key="task-center.log" data-keep="50" data-console></script>
-    <link rel="stylesheet" href="src/styles.css?v=0.20.0" />
-    <script src="src/keel/platform.js?v=0.20.0"></script>
-    <script src="src/keel/i18n.js?v=0.20.0"></script>
-    <script src="src/start.js?v=0.20.0"></script>
+    <script src="src/keel/errlog.js?v=0.23.0" data-key="task-center.log" data-keep="50" data-console></script>
+    <link rel="stylesheet" href="src/styles.css?v=0.23.0" />
+    <script src="src/keel/platform.js?v=0.23.0"></script>
+    <script src="src/keel/i18n.js?v=0.23.0"></script>
+    <script src="src/start.js?v=0.23.0"></script>
     <!-- Runs last, after the scripts at the end of the body. Nothing is painted until it has drawn the page. -->
-    <script src="src/app.js?v=0.20.0" defer blocking="render"></script>
+    <script src="src/app.js?v=0.23.0" defer blocking="render"></script>
   </head>
   <body>
     <header id="hdr">
@@ -112,30 +112,6 @@
             <dl class="kv" id="runKv"></dl>
             <div class="confirm" id="untickBox"></div>
             <p class="msg" id="runMsg" role="status"></p>
-          </div>
-          <div class="card" id="cExams">
-            <h2><span data-t>Exam dates</span> <small id="exN"></small></h2>
-            <p class="hint" data-t>Add a מועד here. The next run adds it to that course's exam card and asks before putting it on your calendar.</p>
-            <div id="exList"></div>
-            <form class="exam" id="exForm">
-              <label
-                ><span data-t>Course</span
-                ><select id="exCourse" required></select
-              ></label>
-              <label
-                ><span data-t>Exam</span
-                ><select id="exWhich">
-                  <option>מועד א</option>
-                  <option>מועד ב</option>
-                  <option>מועד ג</option>
-                  <option>בוחן אמצע</option>
-                </select></label
-              >
-              <label><span data-t>Date</span><input type="date" id="exDate" required /></label>
-              <label><span data-t>Time (optional)</span><input type="time" id="exTime" /></label>
-              <button class="act go" type="submit" data-t>Add exam</button>
-            </form>
-            <p class="msg" id="exMsg" role="status"></p>
           </div>
         </div>
         <div class="grid">
@@ -242,7 +218,18 @@
             </div>
             <div class="wrap">
               <div class="card">
-                <p class="hint" data-t>Switch off what you don't use. Its tasks are hidden, not deleted, and come back when you switch it on.</p>
+                <p class="hint" data-t>Pick a set, or switch each one yourself. What you switch off is hidden, not deleted.</p>
+                <div id="featSets" role="group" aria-label="Ready sets" data-t-attr="aria-label"></div>
+                <p class="hint" id="featAbout" role="status"></p>
+                <input
+                  type="search"
+                  id="featFind"
+                  dir="auto"
+                  autocomplete="off"
+                  placeholder="Search features"
+                  aria-label="Search features"
+                  data-t-attr="placeholder,aria-label"
+                />
                 <div id="featurePrefs"></div>
               </div>
             </div>
@@ -429,18 +416,22 @@
             <div class="thead">
               <div class="wrap">
                 <a class="back" href="#settings"><span aria-hidden="true" class="arr">←</span>&nbsp;<span data-t>Settings</span></a>
-                <h2 tabindex="-1" data-t>Copy of your tasks</h2>
+                <h2 tabindex="-1" data-t>Export and Import</h2>
               </div>
             </div>
             <div class="wrap">
-              <div class="card">
-                <p class="hint" data-t>Opening a copy adds what's missing here. It never replaces a task you already have.</p>
-                <div class="eq">
-                  <button class="act" type="button" id="saveCopy" data-t>Save a copy</button
-                  ><label class="act file"><span data-t>Open a copy</span><input type="file" id="openCopy" accept="application/json,.json" /></label>
+              <div id="xPick">
+                <div class="seg xseg" id="xWay" role="group">
+                  <button type="button" data-way="out" aria-pressed="true" data-t>Export</button
+                  ><button type="button" data-way="in" aria-pressed="false" data-t>Import</button>
                 </div>
-                <p class="msg" id="copyMsg" role="status"></p>
+                <h3 class="xh" id="xAsk"></h3>
+                <div class="btiles" id="xTiles"></div>
+                <div class="card" id="xCard"></div>
               </div>
+              <div class="card" id="xCheck" hidden></div>
+              <p class="msg" id="copyMsg" role="status"></p>
+              <div class="eq" id="xLast" hidden><button type="button" class="act" id="xUndo"></button></div>
             </div>
           </section>
           <section class="setp" data-part="privacy" hidden>
@@ -523,6 +514,7 @@
               </div>
             </div>
             <div class="wrap">
+              <h3 class="seth" data-t>Updates</h3>
               <div class="card setrows">
                 <p class="setrow"><b id="version"></b></p>
                 <label class="swl"
@@ -532,8 +524,14 @@
                 <p class="msg" id="unrelMsg" role="status"></p>
                 <a class="setrow" href="#settings/tests"><b><span data-t>Test builds</span><small data-t>Try a change before it's merged</small></b><svg class="ic arr" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg></a>
                 <a class="setrow" href="#settings/news"><b><span data-t>Changelog</span><small data-t>What each version changed</small></b><svg class="ic arr" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg></a>
+              </div>
+              <h3 class="seth" data-t>How it's made</h3>
+              <div class="card setrows">
                 <a class="setrow" href="#settings/credits"><b><span data-t>Credits</span><small data-t>Who and what the app is built with</small></b><svg class="ic arr" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg></a>
                 <a class="setrow" href="https://github.com/omri-ehud/task-center" target="_blank" rel="noopener"><b><span data-t>Source code</span><small data-t>Free, with no ads, and open for anyone to read</small></b><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 16L17 7M9 7h8v8" /></svg></a>
+              </div>
+              <h3 class="seth" data-t>Privacy</h3>
+              <div class="card setrows">
                 <a class="setrow" href="#settings/privacy"><b><span data-t>Your privacy</span><small data-t>Where your tasks are kept</small></b><svg class="ic arr" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg></a>
               </div>
             </div>
@@ -580,23 +578,23 @@
               </div>
             </div>
             <div class="wrap">
-              <h3 class="credh" data-t>Made by</h3>
+              <h3 class="seth" data-t>Made by</h3>
               <div class="card setrows">
                 <a class="setrow" href="https://github.com/omri-ehud" target="_blank" rel="noopener"><b><bdi>omri-ehud</bdi></b><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 16L17 7M9 7h8v8" /></svg></a>
               </div>
-              <h3 class="credh" data-t>Code and design</h3>
+              <h3 class="seth" data-t>Code and design</h3>
               <div class="card setrows">
                 <a class="setrow" href="https://github.com/danielnoam/keel" target="_blank" rel="noopener"><b><bdi>Keel</bdi><small data-t>The code under the app: updates, languages, motion and builds</small></b><small dir="ltr">danielnoam</small><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 16L17 7M9 7h8v8" /></svg></a>
                 <a class="setrow" href="https://github.com/danielnoam/waypage" target="_blank" rel="noopener"><b><bdi>Waypage</bdi><small data-t>The model for Settings and this page</small></b><small dir="ltr">danielnoam</small><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 16L17 7M9 7h8v8" /></svg></a>
                 <a class="setrow" href="https://github.com/cozmo/jsQR" target="_blank" rel="noopener"><b><bdi>jsQR</bdi><small data-t>Reads the QR code that adds a device</small></b><small dir="ltr">cozmo · Apache 2.0</small><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 16L17 7M9 7h8v8" /></svg></a>
               </div>
-              <h3 class="credh" data-t>Fonts</h3>
+              <h3 class="seth" data-t>Fonts</h3>
               <div class="card setrows">
                 <a class="setrow" href="https://github.com/rsms/inter" target="_blank" rel="noopener"><b><bdi>Inter</bdi></b><small dir="ltr">rsms · OFL 1.1</small><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 16L17 7M9 7h8v8" /></svg></a>
                 <a class="setrow" href="https://github.com/rsms/inter-tight" target="_blank" rel="noopener"><b><bdi>Inter Tight</bdi></b><small dir="ltr">rsms · OFL 1.1</small><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 16L17 7M9 7h8v8" /></svg></a>
                 <a class="setrow" href="https://github.com/googlefonts/rubik" target="_blank" rel="noopener"><b><bdi>Rubik</bdi><small data-t>Hebrew letters</small></b><small dir="ltr">googlefonts · OFL 1.1</small><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 16L17 7M9 7h8v8" /></svg></a>
               </div>
-              <h3 class="credh" data-t>Services</h3>
+              <h3 class="seth" data-t>Services</h3>
               <div class="card setrows">
                 <a class="setrow" href="https://github.com" target="_blank" rel="noopener"><b><bdi>GitHub</bdi><small data-t>Hosts the app, and keeps your tasks in your private repo if you sync</small></b><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 16L17 7M9 7h8v8" /></svg></a>
                 <a class="setrow" href="https://claude.ai" target="_blank" rel="noopener"><b><bdi>Claude</bdi><small data-t>Opens with your question when you use Ask Claude</small></b><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 16L17 7M9 7h8v8" /></svg></a>
@@ -662,6 +660,7 @@
         </div>
       </div>
     </div>
+    <div id="printed" aria-hidden="true"></div>
     <div id="toast" hidden><span id="toastT" role="status"></span><button type="button" id="undoBtn" data-t>Undo</button></div>
     <div id="loading" class="loading" role="status" data-t hidden>New data loading…</div>
     <footer class="wrap" id="foot"></footer>
@@ -670,39 +669,42 @@
       <button class="update-btn" id="updateBtn" type="button"></button>
       <button class="update-close" id="updateClose" type="button" aria-label="Not now" title="Not now" data-t-attr="aria-label,title">×</button>
     </div>
-    <script src="src/keel/releases.js?v=0.20.0"></script>
-    <script src="src/keel/update.js?v=0.20.0"></script>
-    <script src="src/keel/changelog.js?v=0.20.0"></script>
-    <script src="src/keel/motion.js?v=0.20.0"></script>
-    <script src="src/keel/place.js?v=0.20.0"></script>
-    <script src="src/keel/github.js?v=0.20.0"></script>
-    <script src="src/keel/syncguard.js?v=0.20.0"></script>
-    <script src="src/keel/qr.js?v=0.20.0"></script>
-    <script src="src/dom.js?v=0.20.0"></script>
-    <script src="src/merge.js?v=0.20.0"></script>
-    <script src="src/store.js?v=0.20.0"></script>
-    <script src="src/sync.js?v=0.20.0"></script>
-    <script src="src/repeat.js?v=0.20.0"></script>
-    <script src="src/week.js?v=0.20.0"></script>
-    <script src="src/quickadd.js?v=0.20.0"></script>
-    <script src="src/addlink.js?v=0.20.0"></script>
-    <script src="src/askclaude.js?v=0.20.0"></script>
-    <script src="src/templates.js?v=0.20.0"></script>
-    <script src="src/tags.js?v=0.20.0"></script>
-    <script src="src/boards.js?v=0.20.0"></script>
-    <script src="src/moves.js?v=0.20.0"></script>
-    <script src="src/menu.js?v=0.20.0"></script>
-    <script src="src/tasks.js?v=0.20.0"></script>
-    <script src="src/scan.js?v=0.20.0"></script>
-    <script src="src/settings.js?v=0.20.0"></script>
-    <script src="src/setmenu.js?v=0.20.0"></script>
-    <script src="src/welcome.js?v=0.20.0"></script>
-    <script src="src/guide.js?v=0.20.0"></script>
-    <script src="src/hints.js?v=0.20.0"></script>
-    <script src="src/news.js?v=0.20.0"></script>
-    <script src="src/builds.js?v=0.20.0"></script>
-    <script src="src/history.js?v=0.20.0"></script>
-    <script src="src/activity.js?v=0.20.0"></script>
-    <script src="src/report.js?v=0.20.0"></script>
+    <script src="src/keel/releases.js?v=0.23.0"></script>
+    <script src="src/keel/update.js?v=0.23.0"></script>
+    <script src="src/keel/changelog.js?v=0.23.0"></script>
+    <script src="src/keel/motion.js?v=0.23.0"></script>
+    <script src="src/keel/place.js?v=0.23.0"></script>
+    <script src="src/keel/github.js?v=0.23.0"></script>
+    <script src="src/keel/syncguard.js?v=0.23.0"></script>
+    <script src="src/keel/qr.js?v=0.23.0"></script>
+    <script src="src/dom.js?v=0.23.0"></script>
+    <script src="src/merge.js?v=0.23.0"></script>
+    <script src="src/store.js?v=0.23.0"></script>
+    <script src="src/sync.js?v=0.23.0"></script>
+    <script src="src/repeat.js?v=0.23.0"></script>
+    <script src="src/week.js?v=0.23.0"></script>
+    <script src="src/quickadd.js?v=0.23.0"></script>
+    <script src="src/addlink.js?v=0.23.0"></script>
+    <script src="src/askclaude.js?v=0.23.0"></script>
+    <script src="src/templates.js?v=0.23.0"></script>
+    <script src="src/tags.js?v=0.23.0"></script>
+    <script src="src/boards.js?v=0.23.0"></script>
+    <script src="src/moves.js?v=0.23.0"></script>
+    <script src="src/menu.js?v=0.23.0"></script>
+    <script src="src/tasks.js?v=0.23.0"></script>
+    <script src="src/scan.js?v=0.23.0"></script>
+    <script src="src/formats.js?v=0.23.0"></script>
+    <script src="src/transfer.js?v=0.23.0"></script>
+    <script src="src/settings.js?v=0.23.0"></script>
+    <script src="src/features.js?v=0.23.0"></script>
+    <script src="src/setmenu.js?v=0.23.0"></script>
+    <script src="src/welcome.js?v=0.23.0"></script>
+    <script src="src/guide.js?v=0.23.0"></script>
+    <script src="src/hints.js?v=0.23.0"></script>
+    <script src="src/news.js?v=0.23.0"></script>
+    <script src="src/builds.js?v=0.23.0"></script>
+    <script src="src/history.js?v=0.23.0"></script>
+    <script src="src/activity.js?v=0.23.0"></script>
+    <script src="src/report.js?v=0.23.0"></script>
   </body>
 </html>

@@ -29,7 +29,10 @@ src/menu.js          the app's own menu for every <select>, which stays as it is
 src/tasks.js         the lists, exam pages, tracker, and the add and edit form
 src/hints.js         the hints: when each shows and where, their look, and the list in Settings
 src/guide.js         what a hint's Proceed starts: dims all but the next thing to press
-src/settings.js      what the parts of Settings do: sync setup a page at a time, boards, features, looks, backup
+src/formats.js       reads and writes other apps' files (Todoist, TickTick, Google Tasks, Trello, .ics, CSV, lists, .zip); knows nothing of the page
+src/transfer.js      Export and Import in Settings: the tiles, each app's steps, the check before adding, undo, full copies, printing
+src/settings.js      what the parts of Settings do: sync setup a page at a time, boards, looks
+src/features.js      the Features part of Settings: ready sets, a search, and the switches in groups
 src/setmenu.js       getting around Settings: its menu, its search and which part is open
 src/history.js       the Earlier versions page: what each sync changed, and putting it back
 src/activity.js      what the app did in the last three days, for that report; never a task's words
@@ -95,6 +98,10 @@ screen is drawn from its snapshots, so the app works the same with no
 connection and no sync. The first change made here asks the browser to
 keep that storage (`keepData` in app.js). The browser may say no, so sync
 or a saved copy is still the safe one.
+
+`exams` held exam dates typed in Settings, and nothing in the app writes or
+shows it now. It stays in the store so dates typed in an older version reach
+the skills, which move them onto the exam's card.
 
 With sync on, each collection is `tasks/<collection>.json` in the person's
 own private repo, and `task-center.json` there holds the format number.
@@ -187,8 +194,25 @@ fetched once, by its sha. Undo this takes one change out of the tasks as
 they are now: the fields it touched go back, later edits stay (`back`).
 Going back to before a day puts every task and tick as it was then. Both
 write through tasks.js's `putBack`, are commits themselves, and so can be
-undone here too. Other collections (what was skipped, settings, exam dates
-typed on the tracker) aren't listed.
+undone here too. Other collections (what was skipped, settings) aren't
+listed.
+
+## Export and Import
+
+formats.js turns text into task records and back, and transfer.js does the
+rest. `read` names the app a file came from by its shape, whichever tile was
+pressed, and counts what it had to leave out (`lost`), which the page says
+before anything is added. tasks.js makes the records (`forFiles`) and turns
+them into tasks (`fromFiles`), so the stored shape stays in one place.
+
+An import is one `store.replace` of new ids starting with `f-`. It never
+changes a task that's here: one with the same title and day starts unticked.
+The last import's ids are kept on this device (`task-center.lastimport`), so
+Undo works after a reload. A full copy adds what's missing and nothing else.
+
+A new app needs a reader in formats.js, its steps in `IN` in transfer.js and
+a made-up file in `test/formats.test.js`. The steps name the other app's own
+buttons, so they go stale when that app changes.
 
 ## How the list moves
 
@@ -280,6 +304,12 @@ adds a line here.
 - **Anyone can write a link that fills in the add form.** Off until it's
   switched on; it's read as plain text, sits after the #, and only fills in
   the form. Adding is the person's press.
+- **An exported file is plain text.** Anyone who has it can read the tasks.
+  Nothing is sent anywhere: files are made and read on the device.
+- **Todoist's file isn't protected from formulas.** A spreadsheet runs a cell
+  that starts with =, so the spreadsheet file puts a ' before one. In
+  Todoist's file that ' would end up in the task's name, so it's left as is,
+  and the file is meant for Todoist, not for Excel.
 - **Removed tasks stay in the data repo's history.** So does every older
   version of a task.
 - **Two devices changing the same field**: the one that syncs last wins it.

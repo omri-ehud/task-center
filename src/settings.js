@@ -1,4 +1,4 @@
-// The Settings page: sync, the boards, looks and backups. app.js starts it.
+// The Settings page: sync, the boards and looks. app.js starts it.
 // What is this device's own (theme, language, the connection) stays in
 // localStorage; the boards and features are the person's, so they
 // sync, in meta/prefs.
@@ -201,41 +201,9 @@
     twice("ghOff", t("Press again to disconnect"), () => sync.disconnect());
 
     // ---- Boards ----
-    const savePrefs = (change) => store.doc("meta/prefs").set({ ...((store.all().meta || {}).prefs || {}), ...change });
     const drawBoards = () => { $("boardList").innerHTML = tasks.boardRows(); };
     store.collection("items").onSnapshot(drawBoards);
     store.doc("meta/prefs").onSnapshot(drawBoards);
-
-    // ---- Features ----
-    function drawFeatures() {
-      const box = $("featurePrefs"), at = box.contains(document.activeElement) ? document.activeElement.dataset.feature : "";
-      box.replaceChildren(...tasks.features().map((f) => {
-        const row = document.createElement("label"), on = document.createElement("input"), name = document.createElement("b");
-        row.className = "swl";
-        on.className = "sw";
-        on.type = "checkbox";
-        on.checked = f.on;
-        on.disabled = f.locked;
-        on.dataset.feature = f.key;
-        on.addEventListener("change", () => {
-          const now = ((store.all().meta || {}).prefs || {}).features || {};
-          savePrefs({ features: { ...now, [f.key]: on.checked } });
-        });
-        name.textContent = f.name;
-        const words = document.createElement("span");
-        words.append(name);
-        if (f.note) {
-          const note = document.createElement("small");
-          note.textContent = f.note;
-          words.append(note);
-        }
-        row.append(words, on);
-        return row;
-      }));
-      if (at) box.querySelector(`[data-feature="${at}"]`).focus();
-    }
-    for (const id of ["prefs", "run"]) store.doc("meta/" + id).onSnapshot(drawFeatures);
-    store.collection("items").onSnapshot(drawFeatures);
 
     // ---- Looks ----
     $("setLang").replaceChildren(new Option(t("Same as this device"), ""), ...i18n.list().map((l) => new Option(l.name, l.code)));
@@ -264,34 +232,6 @@
       if (b) { theme.pick(b.dataset.th); drawThemes(); }
     });
     drawThemes();
-
-    // ---- Backup ----
-    $("saveCopy").addEventListener("click", () => {
-      download("task-center-" + new Date().toLocaleDateString("en-CA") + ".json", "application/json",
-        JSON.stringify({ app: "Task Center", format: 1, saved: new Date().toISOString(), tasks: store.all() }, null, 1));
-    });
-    // A copy adds to what's here, and what's here wins, so opening an old
-    // copy never undoes newer work.
-    $("openCopy").addEventListener("change", async (e) => {
-      const file = e.target.files[0];
-      e.target.value = "";
-      if (!file) return;
-      try {
-        const got = JSON.parse(await file.text());
-        if (got.app !== "Task Center" || !got.tasks) throw new Error("not a copy");
-        const from = tidy(got.tasks), was = store.all(), next = {};
-        let added = 0;
-        for (const c of Object.keys(from)) {
-          next[c] = { ...from[c], ...(was[c] || {}) };
-          added += c === "items" ? Object.keys(next[c]).length - Object.keys(was[c] || {}).length : 0;
-        }
-        store.replace(next);
-        sync.now();
-        say("copyMsg", i18n.tn(added, "Brought back {n} task.", "Brought back {n} tasks."));
-      } catch (err) {
-        say("copyMsg", t("That file isn't a Task Center copy, so nothing was changed."), true);
-      }
-    });
 
     $("version").textContent = t("Version {v}", { v: version });
 

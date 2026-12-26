@@ -59,7 +59,7 @@ const onScreenKeyboard = (on) => {
 const keyboardShown = () => /mInputShown=true/.test(adb("shell", "dumpsys", "input_method"));
 // A finger on the phone. Playwright's own tap misreads where things are once
 // Chrome moves the page under its toolbar, so this one taps where the thing is
-// on the screen, and fails if anything else got the touch.
+// on the screen, once a touch there has found it.
 async function finger(thing) {
   const page = thing.page(), end = Date.now() + 15000;
   let missed = "";
@@ -79,30 +79,33 @@ async function finger(thing) {
         el.scrollIntoView({ block: "center", inline: "center", behavior: "instant" });
         await settle(300);
       }
-      // While a field has the focus, a bar at the bottom of the phone shifts the page and taps go astray.
-      // Tapping something else leaves the field anyway, so it's left a moment sooner.
-      const field = document.activeElement;
-      if (view.offsetTop && field !== el && field.matches("input, textarea, select")) {
-        field.blur();
-        await settle(300);
-      }
-      // Chrome's toolbar moves the page for a moment after a scroll.
-      const still = await settle(view.offsetTop ? 300 : 50);
+      const still = await settle(250);
       const p = place(), top = under(p);
       if (el.disabled || !still || !clear(p)) return { wait: el.disabled ? "it's off" : !still ? "it's moving" : !inside(p) ? "it's off the screen" : "covered by " + (top ? top.outerHTML.slice(0, 90) : "nothing") };
       window.touched = null;
-      window.addEventListener("pointerdown", (e) => { window.touched = mine(e.target) ? "it" : { x: e.clientX, y: e.clientY, top: view.offsetTop, control: !!e.target.closest("a, button, input, select, textarea, label, summary"), what: e.target.outerHTML.slice(0, 90) }; }, { capture: true, once: true });
+      window.addEventListener("pointerdown", (e) => { window.touched = mine(e.target) ? "it" : { x: e.clientX, y: e.clientY, top: view.offsetTop, what: e.target.outerHTML.slice(0, 90) }; }, { capture: true, once: true });
       return { x: p.x - view.offsetLeft, y: p.y - view.offsetTop, screen: [view.offsetTop, view.height, view.scale, window.innerHeight, window.scrollY] };
     });
     if (!at.wait) {
-      await page.touchscreen.tap(at.x, at.y);
-      // Gone with its page: the tap opened another one.
-      const got = await page.waitForFunction(() => window.touched !== null, null, { timeout: 10000 }).then(() => page.evaluate(() => window.touched)).catch((e) => (/Timeout/.test(e.message) ? "nothing" : "it"));
-      if (got === "it" || got === undefined) return;
-      missed = "a tap on " + thing + " at " + JSON.stringify(at) + " touched " + JSON.stringify(got);
-      console.log("    " + missed);
-      // The page moved under the finger. Nothing was pressed, so it taps again, as a person would.
-      if (got === "nothing" || got.control || Date.now() > end) throw new Error(missed);
+      // A touch that's called off presses nothing, but makes Chrome put the page where a real one finds it.
+      const touch = page.fingers || (page.fingers = await page.context().newCDPSession(page));
+      await touch.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: at.x, y: at.y }] });
+      await touch.send("Input.dispatchTouchEvent", { type: "touchCancel", touchPoints: [] });
+      const got = await page.waitForFunction(() => window.touched, null, { timeout: 5000 }).then((h) => h.jsonValue(), () => "nothing");
+      if (got === "it") {
+        // The tap counts by where its click lands: a form still settling can move the thing away, and Chrome can take a tap for the start of a scroll.
+        await thing.evaluate((el) => {
+          window.tapped = "";
+          window.addEventListener("click", (e) => { window.tapped = el.contains(e.target) || (e.target.closest("label") || {}).control === el ? "it" : e.target.outerHTML.slice(0, 90); }, { capture: true, once: true });
+        });
+        await page.touchscreen.tap(at.x, at.y);
+        // A page that never heard of the tap is a new one, which the click opened.
+        const hit = await page.waitForFunction(() => (window.tapped === undefined ? "it" : window.tapped), null, { timeout: 3000 })
+          .then((h) => h.jsonValue()).catch((e) => (e.name === "TimeoutError" ? "nothing" : "it"));
+        if (hit === "it") return;
+        missed = "a tap at " + JSON.stringify(at) + " clicked " + hit;
+        console.log("    (tapping " + thing + " again: " + missed + ")");
+      } else missed = "a touch at " + JSON.stringify(at) + " found " + JSON.stringify(got);
     }
     if (Date.now() > end) throw new Error("couldn't tap " + thing + ": " + at.wait + " " + missed);
     await page.waitForTimeout(100);
@@ -131,9 +134,9 @@ const SAMPLE = fs.readFileSync(path.join(__dirname, "fixtures", "sample-tasks.js
 function watchControls() {
   const name = (el) => {
     if (el.closest("#update")) return null;
-    for (const k of ["ea", "s", "sf", "k", "restore", "q", "wk", "wl", "setup", "bd"]) if (el.dataset[k]) return k + "=" + el.dataset[k];
+    for (const k of ["ea", "s", "sf", "k", "restore", "q", "wk", "wl", "setup", "bd", "way"]) if (el.dataset[k]) return k + "=" + el.dataset[k];
     for (const k of ["ask", "do", "cancel"]) if (el.dataset[k]) return k + "=" + el.dataset[k].split(":")[0];
-    for (const k of ["ed", "p", "id", "pe", "score", "tab", "unskip", "rmprep", "undo", "before", "found", "feature", "subs", "sub", "day", "ic", "tpl", "tpled", "tplnew", "tplmode", "board", "tg", "tgnew", "tgadd", "hintgo", "th", "hintrm", "askt", "askq"]) if (el.dataset[k] !== undefined) return k;
+    for (const k of ["ed", "p", "id", "pe", "score", "tab", "unskip", "rmprep", "undo", "before", "found", "feature", "subs", "sub", "day", "ic", "tpl", "tpled", "tplnew", "tplmode", "board", "tg", "tgnew", "tgadd", "hintgo", "th", "hintrm", "xt", "xr", "askt", "askq", "set"]) if (el.dataset[k] !== undefined) return k;
     if (el.id) return "#" + el.id;
     if (el.closest(".edf") && el.type === "submit") return "save task";
     if (el.closest("#boardBox") && el.type === "submit") return "save board";
@@ -173,7 +176,7 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
   async function device(size, seed, on = browser, more = true) {
     const real = onPhone;
     onPhone = false;
-    const options = { viewport: size || (real ? null : PHONE), colorScheme: scheme, hasTouch: touch, timezoneId: "Asia/Jerusalem", locale: "en-GB", reducedMotion: "reduce", serviceWorkers: "block" };
+    const options = { viewport: real ? null : size, colorScheme: scheme, hasTouch: touch, timezoneId: "Asia/Jerusalem", locale: "en-GB", reducedMotion: "reduce", serviceWorkers: "block" };
     const context = real ? await android.launchBrowser(options) : await on.newContext(options);
     const headers = { "access-control-allow-origin": "*", "access-control-allow-headers": "*", "access-control-allow-methods": "*" };
     await context.route("https://api.github.com/**", async (route) => {
@@ -249,6 +252,21 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
 
   const steps = [];
   const it = (what, run) => steps.push([what, run]);
+  // The file a button saves: { name, text }. The phone keeps its own, in Download.
+  const download = async (press) => {
+    if (!android) {
+      const [file] = await Promise.all([page.waitForEvent("download"), press()]);
+      return { name: file.suggestedFilename(), text: fs.readFileSync(await file.path(), "utf8") };
+    }
+    const files = () => adb("shell", "ls", "/sdcard/Download").split("\n").map((f) => f.trim()).filter((f) => f && !/crdownload$/.test(f));
+    const before = files();
+    const phoneKeeps = await page.context().newCDPSession(page);
+    await phoneKeeps.send("Browser.setDownloadBehavior", { behavior: "default" });
+    await press();
+    let file;
+    await until("the file on the phone", () => (file = files().find((f) => !before.includes(f))));
+    return { name: file, text: adb("shell", "cat", "'/sdcard/Download/" + file + "'") };
+  };
 
   it("opens in its language, with today's tasks", async () => {
     assert.strictEqual(await page.evaluate(() => document.documentElement.dir), lang === "he" ? "rtl" : "ltr");
@@ -960,20 +978,8 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
     await until("removed", async () => !(await item(id)));
     await until("the main page", () => page.isVisible("#list"));
   });
-  it("uses the tracker: exam dates, removing, un-skipping and unticking", async () => {
+  it("uses the tracker: removing, un-skipping and unticking", async () => {
     await at("#tracker");
-    await page.selectOption("#exCourse", { index: 1 });
-    await page.selectOption("#exWhich", { index: 1 });
-    await page.fill("#exDate", "2027-02-20");
-    await page.fill("#exTime", "09:30");
-    await page.click("#exForm button");
-    await until("the exam date", async () => Object.values((await data()).exams).some((e) => e.start === "2027-02-20T09:30"));
-    await page.click("[data-ask^='ex:']");
-    await note(page);
-    await page.click("[data-cancel^='ex:']");
-    await page.click("[data-ask^='ex:']");
-    await page.click("[data-do^='ex:']");
-    await until("no exam date", async () => !Object.keys((await data()).exams).length);
     await page.click("[data-unskip=s1]");
     await until("un-skipped", async () => !(await data()).skipped.s1);
     await page.click("[data-ask='rm:a5']");
@@ -1088,7 +1094,7 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
     }, [n, of]));
     await p.waitForTimeout(80);
     const at = await p.evaluate(() => { const box = document.querySelector(".gbox").getBoundingClientRect(), ring = document.querySelector(".gring").getBoundingClientRect(); return { box: [box.left, box.top, innerWidth - box.right, innerHeight - box.bottom], ring: [ring.top, innerHeight - ring.bottom], over: ring.height < innerHeight / 2 && box.top < ring.bottom && box.bottom > ring.top }; });
-    assert.ok(at.box.every((x) => x >= -1) && at.ring[1] < (viewport || PHONE).height && at.ring[0] < (viewport || PHONE).height && !at.over, `step ${n}: ${JSON.stringify(at)}`);
+    assert.ok(at.box.every((x) => x >= -1) && at.ring[1] < viewport.height && at.ring[0] < viewport.height && !at.over, `step ${n}: ${JSON.stringify(at)}`);
   };
   it("shows one page for all boards, opens a board from its tile, and renames and hides from Settings", async () => {
     await page.click(".addb");
@@ -1105,7 +1111,7 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
     await lit(page, 2, 2);
     await page.click("#guideNext");
     await until("the guide's end", async () => !(await page.locator(".guide").count()));
-    await until("the tiles", async () => (await page.locator(".btile").count()) === 7);
+    await until("the tiles", async () => (await page.locator(".btiles:not(#xTiles) .btile").count()) === 7);
     assert.strictEqual(await page.locator("#tabs button").count(), 3);
     await page.click(".btile[data-tab=other]");
     await until("the board", () => page.isVisible("#boardSet"));
@@ -1173,7 +1179,7 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
   const items = async (p) => Object.values((await data(p)).items);
   const keep = (p) => p.click(".edf [type=submit]"), next = "next";
   const CASES = [
-    ["boards", { ...one }, { tabs: Object.fromEntries(["b1", "b2", "b3", "b4"].map((k, n) => [k, { made: true, name: "Board " + k, icon: "work", n: 4 + n }])) }, null, [(p) => p.click("[data-feature=boardpage]"), next], (p) => p.locator(".btile").count()],
+    ["boards", { ...one }, { tabs: Object.fromEntries(["b1", "b2", "b3", "b4"].map((k, n) => [k, { made: true, name: "Board " + k, icon: "work", n: 4 + n }])) }, null, [(p) => p.click("[data-feature=boardpage]"), next], (p) => p.locator(".btiles:not(#xTiles) .btile").count()],
     ["exam", { ...one }, {}, async (p) => { await addForm(p, lang === "he" ? "המבחן בפיזיקה" : "Physics midterm"); }, [(p) => p.click("#ed-exl"), next], (p) => p.locator(".esit").count(), "university"],
     ["repeat", { a: T("Water the plants", { due: "2026-12-29" }) }, {}, (p) => addForm(p, "water the plants ", "2027-01-05"), [(p) => p.selectOption("#ed-repeat", "weekly"), keep], async (p) => (await items(p)).some((i) => i.repeat === "weekly")],
     ["templates", { a: T("Buy milk"), b: T("buy milk") }, {}, (p) => addForm(p, "Buy milk"), [next, keep], async (p) => Object.values((await data(p)).meta.prefs.templates || {}).some((x) => x.task.title === "Buy milk")],
@@ -1439,6 +1445,8 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
     if (process.env.PICTURES) await plain.screenshot({ path: path.join(process.env.PICTURES, name + "-plain-exam.png") });
     await at("#settings/features", plain);
     assert.ok(!(await plain.isChecked("[data-feature=tracker]")));
+    assert.ok((await plain.isHidden("[data-feature=tracker]")) && (await plain.isHidden("[data-feature=idleon]")), "listed only for someone who uses them");
+    await plain.fill("#featFind", await plain.locator("label:has([data-feature=tracker]) b").textContent());
     await plain.click("[data-feature=tracker]");
     await at("", plain);
     await until("the tracker button", () => plain.isVisible("#openTracker"));
@@ -1471,7 +1479,7 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
       assert.strictEqual(await page.evaluate(() => document.activeElement.dataset.to), id, "Back lost the place");
     }
     await at("#settings/about");
-    await page.click(".setp[data-part=about] .setrow:last-child");
+    await page.click(".setp[data-part=about] .setrows:last-child .setrow");
     await until("your privacy, from About's last row", () => open("privacy"));
     if (!wide) await page.click("[data-part=privacy] .back");
     if (!wide) await until("About again", () => open("about"));
@@ -1549,6 +1557,43 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
     await until("all back on", async () => Object.entries((await data()).meta.prefs.features).every(([k, on]) => on || ["tplbar", "tpltype", "tagtype", "boardpage", "asktop", "asktask", "askbar", "addlink"].includes(k)));
     assert.deepStrictEqual((await data()).items, before);
   });
+  it("picks a ready set of features, finds one, and goes back to the person's own", async () => {
+    const on = () => page.$$eval("#featurePrefs input:checked", (all) => all.map((x) => x.dataset.feature).sort().join());
+    const picked = () => page.$eval("#featSets [aria-pressed=true]", (b) => b.dataset.set);
+    const kept = (await data()).items;
+    await page.evaluate(() => localStorage.setItem("task-center.features-seen", JSON.stringify(["courses"])));
+    await page.reload();
+    await at("#settings/features");
+    assert.ok(await page.locator("#featurePrefs .pill").count(), "features added since the last visit are marked");
+    await page.click("[data-set=studies]");
+    await until("how it came", async () => (await picked()) === "studies");
+    assert.ok(await page.isVisible("[data-feature=exams]"));
+    await page.click("[data-feature=addlink]");
+    await until("a choice of their own", async () => (await picked()) === "own");
+    const own = await on();
+    await page.click("[data-set=simple]");
+    await until("the simple set", async () => (await picked()) === "simple" && (await on()) === "repeat,subbar,subtasks,tpltiles");
+    await until("what needs Courses gone", () => page.isHidden("[data-feature=exams]"));
+    await note(page);
+    await page.click("[data-set=all]");
+    await until("everything", async () => (await picked()) === "all" && !(await page.locator("#featurePrefs input:not(:checked)").count()));
+    await page.click("[data-set=simple]");
+    await until("simple again", async () => (await picked()) === "simple");
+    // A search shows what's out of the way too, and says what it needs.
+    await page.fill("#featFind", (await page.locator("label:has([data-feature=exams]) b").textContent()).slice(0, 5));
+    assert.ok((await page.isVisible("[data-feature=exams]")) && (await page.isDisabled("[data-feature=exams]")) && (await page.isHidden("[data-feature=repeat]")));
+    await page.fill("#featFind", "zzz");
+    assert.strictEqual(await page.locator("#featurePrefs .swl:visible").count(), 0);
+    assert.ok(await page.isVisible("#featurePrefs > .hint"));
+    await at("#settings/boards");
+    await at("#settings/features");
+    assert.strictEqual(await page.inputValue("#featFind"), "");
+    await page.click("[data-set=own]");
+    await until("their own back", async () => (await picked()) === "own" && (await on()) === own);
+    await page.click("[data-set=studies]");
+    await until("how it came again", async () => (await picked()) === "studies");
+    assert.deepStrictEqual((await data()).items, kept);
+  });
   it("says why it can't connect: no token, a refused one, no network, a wrong or public repo", async () => {
     await at("#settings/sync");
     const tryIt = async (what, token, repo) => {
@@ -1602,7 +1647,8 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
     await until("synced", async () => / ok/.test(await mode(phone)));
     assert.deepStrictEqual((await data(phone)).items, (await data()).items);
   });
-  it("connects a third device with Scan the code, past a refusal and a wrong code", async () => {
+  // No step for the phone: this device is a browser here, with a made-up camera.
+  if (!android) it("connects a third device with Scan the code, past a refusal and a wrong code", async () => {
     await page.evaluate(() => { document.getElementById("shareQr").innerHTML = window.Keel.qr.svg("https://example.com/", { size: 220 }); });
     const shots = [await page.locator("#shareQr").screenshot()];
     await page.click("#ghShare");
@@ -1674,15 +1720,82 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
     await page.click("#missRemove");
     await until("removed everywhere", () => Object.keys(github.tasks("items")).length === 3);
   });
-  it("saves a copy and opens it again, and refuses another file", async () => {
-    const [file] = await Promise.all([page.waitForEvent("download"), at("#settings/copy").then(() => page.click("#saveCopy"))]);
-    const copy = JSON.parse(fs.readFileSync(await file.path(), "utf8"));
+  it("exports to every kind of file, and prints", async () => {
+    await at("#settings/copy");
+    const saved = (press) => download(() => page.click(press));
+    const dated = Object.values((await data()).items).filter((i) => i.due).length;
+    await page.click("[data-way=out]");
+    await page.click("[data-xt=calendar]");
+    await page.selectOption("#xWhich", "all");
+    const cal = await saved("#xSave");
+    assert.ok(cal.name.endsWith(".ics") && cal.text.match(/BEGIN:VEVENT/g).length >= dated - 2);
+    await page.click("[data-xt=sheet]");
+    const sheet = await saved("#xSave");
+    assert.ok(sheet.name.endsWith(".csv") && sheet.text.startsWith("\ufeff") && sheet.text.split("\r\n").length > 3);
+    await page.click("[data-xt=todoist]");
+    assert.ok((await saved("#xSave")).text.includes('"TYPE","CONTENT"'));
+    await page.click("[data-xt=list]");
+    assert.ok((await saved("#xSave")).text.includes("- [ ] "));
+    await page.evaluate(() => { window.wasCopy = navigator.clipboard.writeText; navigator.clipboard.writeText = async (x) => { window.copied = x; }; window.print = () => { window.printed = document.getElementById("printed").innerText || document.getElementById("printed").textContent; }; });
+    await page.click("#xCopy");
+    await until("copied", () => page.evaluate(() => /☐ /.test(window.copied)));
+    await page.click("[data-xt=print]");
+    await page.click("#xPrint");
+    await until("printed", () => page.evaluate(() => (window.printed || "").length > 40));
+    await page.evaluate(() => { navigator.clipboard.writeText = window.wasCopy; });
+    await page.selectOption("#xWhich", "open");
+    await page.click("[data-xt=full]");
+  });
+  it("saves a full copy and opens it again, and refuses another file", async () => {
+    await at("#settings/copy");
+    const copy = JSON.parse((await download(() => page.click("#saveCopy"))).text);
     copy.tasks.items.old = { title: "From the copy", tab: "other", type: "task" };
+    await page.click("[data-way=in]");
+    await page.click("[data-xt=full]");
     const open = (body) => page.setInputFiles("#openCopy", { name: "copy.json", mimeType: "application/json", buffer: Buffer.from(body) });
     await open("{}");
     await until("refused", () => page.locator("#copyMsg.bad").count());
     await open(JSON.stringify(copy));
+    await until("asked", () => page.isVisible("#xAdd"));
+    assert.ok(!(await item("old")), "nothing is added before it's asked");
+    assert.strictEqual(await page.locator("[data-xr]").count(), 1);
+    await page.click("#xAdd");
     await until("brought back", async () => (await item("old")) && !(await page.locator("#copyMsg.bad").count()));
+  });
+  it("imports from another app after asking, leaves out what's there, and takes it out again", async () => {
+    await at("#settings/copy");
+    const before = Object.keys((await data()).items).length;
+    await page.click("[data-way=in]");
+    for (const k of ["todoist", "ticktick", "google", "trello", "calendar", "sheet"]) {
+      await page.click(`[data-xt=${k}]`);
+      assert.ok((await page.locator("#xCard ol li").count()) >= 3, k + " has its steps");
+    }
+    const csv = "TYPE,CONTENT,DESCRIPTION,PRIORITY,INDENT,AUTHOR,RESPONSIBLE,DATE,DATE_LANG,TIMEZONE\ntask,<img src=x onerror=alert(1)> @errand,,1,1,,,2027-01-05 10:30,en,\ntask,לשלם ארנונה,,4,1,,,every month starting 2027-01-01,en,\ntask,Call,,4,2,,,,,\ntask,From the copy,,4,1,,,,,\nnote,hi,,,,,,,,\n";
+    await page.setInputFiles("#openCopy", { name: "Home.csv", mimeType: "text/csv", buffer: Buffer.from(csv) });
+    await until("asked", () => page.isVisible("#xAdd"));
+    assert.deepStrictEqual(await page.locator("[data-xr]").evaluateAll((l) => l.map((b) => b.checked)), [true, true, false]);
+    await page.click("#xAll");
+    await page.click("#xAll");
+    assert.strictEqual(await page.isDisabled("#xAdd"), true);
+    await page.click("[data-xr='0']");
+    await page.click("[data-xr='1']");
+    await page.selectOption("#xBoard", "other");
+    await note(page);
+    await page.click("#xAdd");
+    await until("added", async () => Object.keys((await data()).items).length === before + 2);
+    const [[, rent]] = [await itemNamed("לשלם ארנונה")];
+    assert.deepStrictEqual([rent.due, rent.repeat, rent.tab, Object.values(rent.subtasks).map((x) => x.title)], ["2027-01-01", "monthly", "other", ["Call"]]);
+    assert.strictEqual((await itemNamed("<img src=x onerror=alert(1)>"))[1].type, "errand");
+    await page.click("#xUndo");
+    await until("taken out", async () => Object.keys((await data()).items).length === before);
+    // A pasted list, looked at and left.
+    await page.click("[data-xt=list]");
+    await page.fill("#xText", "חלב מחר\n- [ ] Bread");
+    await page.click("#xSee");
+    await until("asked again", () => page.isVisible("#xCancel"));
+    await page.click("#xCancel");
+    await page.click("[data-way=out]");
+    assert.strictEqual(Object.keys((await data()).items).length, before);
   });
   it("shows what each version changed, and undoes one change without the later ones", async () => {
     const sent = async (what, ok) => { await page.evaluate(() => { location.hash = "#settings/sync"; }); await page.click("#ghNow"); await until(what, ok); };
@@ -1846,9 +1959,9 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
     const shared = await page.evaluate(() => window.shared);
     assert.match(shared.name, /^task-center-report-.*\.txt$/);
     assert.strictEqual(shared.text, await box());
-    const [file] = await Promise.all([page.waitForEvent("download"), page.click("#repSave")]);
-    assert.match(file.suggestedFilename(), /^task-center-report-\d{4}-\d\d-\d\d\.txt$/);
-    assert.strictEqual(fs.readFileSync(await file.path(), "utf8"), await box());
+    const file = await download(() => page.click("#repSave"));
+    assert.match(file.name, /^task-center-report-\d{4}-\d\d-\d\d\.txt$/);
+    assert.strictEqual(file.text, await box());
     await page.evaluate(() => { window.open = (url) => { window.opened = url; }; });
     await page.click("#repPost");
     assert.ok(await page.isVisible("#repWarn") && !(await page.evaluate(() => window.opened)), "the log was posted without asking");
@@ -1914,7 +2027,7 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
   }
   if (camera) await camera.close();
   const unused = [...seen].filter((c) => !used.has(c)).sort();
-  if (unused.length) problems.push("shown but never used by a step: " + unused.join(", "));
+  if (unused.length && !android) problems.push("shown but never used by a step: " + unused.join(", "));
   for (const p of problems) console.log("  FAIL - " + name + ": " + p);
   return failed + problems.length;
 }
@@ -2490,7 +2603,7 @@ async function moving(browser, base, { name, viewport, lang, touch, android }) {
     for (const how of [{ name: "phone", lang: "he", scheme: "light" }, { name: "phone-english", lang: "", scheme: "dark" }]) {
       if (!wanted(how.name)) continue;
       cleanChrome();
-      bad.push(await tour(browser, base, { ...how, viewport: null, touch: true, android }));
+      bad.push(await tour(browser, base, { ...how, viewport: PHONE, touch: true, android }));
     }
     cleanChrome();
     if (wanted("release")) bad.push(await newRelease(browser, android));

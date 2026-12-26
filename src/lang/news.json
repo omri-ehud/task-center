@@ -7,6 +7,25 @@
   "en": "Credits: who made the app, and what it's built with, in Settings under About.",
   "he": "קרדיטים: מי בנה את האפליקציה ועם מה, בהגדרות תחת ״על האפליקציה״."
  },
+ "A feature that needs another one sits under it, and shows while that one is on. Idleon and Tracker data are listed once you have tasks for them.": {
+  "he": "תכונה שצריכה תכונה אחרת מופיעה מתחתיה, ורק כשהאחרת דולקת. Idleon ונתוני מעקב מופיעים ברשימה כשיש משימות שלהם."
+ },
+ "Export your tasks as a calendar, a spreadsheet, a Todoist file, a checklist or a page to print, in Settings.": {
+  "en": "Export your tasks as a calendar, a spreadsheet, a Todoist file, a checklist or a page to print.",
+  "he": "ייצוא המשימות ליומן, לגיליון אלקטרוני, ל-Todoist, לרשימת סימון או לדף להדפסה."
+ },
+ "Import tasks from Todoist, TickTick, Google Tasks, Trello, a calendar or Moodle, a spreadsheet, or a list you paste, with the steps for each.": {
+  "en": "Import tasks from Todoist, TickTick, Google Tasks, Trello, a calendar, a spreadsheet or a pasted list, with steps for each.",
+  "he": "ייבוא משימות מ-Todoist,‏ TickTick,‏ Google Tasks,‏ Trello, יומן, גיליון או רשימה מודבקת, עם צעדים לכל אחד."
+ },
+ "An import shows its tasks and asks before it adds them, leaves out ones already on your list, and can be undone.": {
+  "en": "An import shows its tasks and asks first, and can be undone.",
+  "he": "ייבוא מציג את המשימות ושואל לפני שהוא מוסיף, ואפשר לבטל אותו."
+ },
+ "Copy of your tasks in Settings is now Export and Import. Full copies work as before.": {
+  "en": "Copy of your tasks is now Export and Import.",
+  "he": "החלק \"עותק של המשימות\" נקרא עכשיו ייצוא וייבוא."
+ },
  "Tasks glide to their new place when you add, tick, sort or filter, new ones grow in, and ticked ones slide away. Ticking never waits for it.": {
   "en": "Smooth motion: tasks glide to their new place, new ones grow in, and ticked ones slide away.",
   "he": "תנועה חלקה: משימות מחליקות למקום החדש, חדשות נפתחות ומסומנות זזות הצידה."
@@ -17,6 +36,14 @@
  },
  "Buttons sink a little when pressed.": {
   "he": "הכפתורים שוקעים קצת בלחיצה."
+ },
+ "The \"Exam dates\" card in Settings. Add an exam with \"Add exam\" at the bottom of a courses board instead. Dates already typed there are kept for the next run of the skills.": {
+  "en": "Exam dates card removed: add exams with \"Add exam\" at the bottom of a courses board.",
+  "he": "הכרטיס ״תאריכי מבחנים״ הוסר: מוסיפים מבחן עם ״הוספת מבחן״ בתחתית לוח קורסים."
+ },
+ "The Features page in Settings. Three ready sets on top (Simple, Studies and Everything), a search, and every switch in a group with a line on what it does. Picking a set keeps your own choice, and \"My own\" brings it back.": {
+  "en": "Features page: ready sets, a search, and every switch in a group with a line on what it does.",
+  "he": "דף התכונות: ערכות מוכנות, חיפוש, וכל תכונה בקבוצה עם שורה שמסבירה מה היא עושה."
  },
  "With a mouse, scroll or drag the board bar and the templates row sideways.": {
   "en": "Side-scrolling rows: scroll or drag the boards and templates with a mouse.",
