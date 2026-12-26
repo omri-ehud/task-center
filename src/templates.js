@@ -50,7 +50,9 @@
       },
       chips(all, editing) {
         const ts = inOrder(all);
-        return ts.map((t) => button(t, editing, "qchip")).join("") + add("qchip") + (ts.length ? pencil(editing) : "");
+        // The plus and the pencil come first, where a long row can't scroll them away.
+        const plus = `<button type="button" class="pen" data-tplnew="1" aria-label="${i18n.t("New template")}">${icon("plus")}</button>`;
+        return ts.length ? plus + pencil(editing) + ts.map((t) => button(t, editing, "qchip")).join("") : add("qchip");
       },
       suggest(all, typed) {
         const q = typed.toLowerCase(), hits = inOrder(all).filter((t) => (" " + t.task.title.toLowerCase()).includes(" " + q) && t.task.title.toLowerCase() !== q);
