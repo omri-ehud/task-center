@@ -36,9 +36,9 @@ const SAMPLE = fs.readFileSync(path.join(__dirname, "fixtures", "sample-tasks.js
 function watchControls() {
   const name = (el) => {
     if (el.closest("#update")) return null;
-    for (const k of ["ea", "s", "sf", "k", "restore", "q", "wk", "wl", "setup", "bd", "bp"]) if (el.dataset[k]) return k + "=" + el.dataset[k];
+    for (const k of ["ea", "s", "sf", "k", "restore", "q", "wk", "wl", "setup", "bd"]) if (el.dataset[k]) return k + "=" + el.dataset[k];
     for (const k of ["ask", "do", "cancel"]) if (el.dataset[k]) return k + "=" + el.dataset[k].split(":")[0];
-    for (const k of ["ed", "p", "id", "pe", "score", "tab", "unskip", "rmprep", "undo", "before", "feature", "subs", "sub", "day", "ic", "tpl", "tpled", "tplnew", "tplmode", "board", "tg", "tgnew", "tgadd", "tgset"]) if (el.dataset[k] !== undefined) return k;
+    for (const k of ["ed", "p", "id", "pe", "score", "tab", "unskip", "rmprep", "undo", "before", "feature", "subs", "sub", "day", "ic", "tpl", "tpled", "tplnew", "tplmode", "board", "tg", "tgnew", "tgadd", "hintgo", "hintrm"]) if (el.dataset[k] !== undefined) return k;
     if (el.id) return "#" + el.id;
     if (el.closest(".edf") && el.type === "submit") return "save task";
     if (el.closest("#boardBox") && el.type === "submit") return "save board";
@@ -786,17 +786,32 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch }) {
     assert.deepStrictEqual((await data()).items, before.items);
     assert.deepStrictEqual((await data()).skipped, before.skipped);
   });
-  it("suggests one page for five boards, opens a board from its tile, and renames and hides from Settings", async () => {
+  // The guide is on step n of `of`, with its lit part on the screen and clear of the guide's box.
+  const lit = async (p, n, of) => {
+    await until(`step ${n} of ${of}`, () => p.evaluate(([a, b]) => {
+      const g = document.querySelector(".guide small"), ring = document.querySelector(".gring");
+      return !!ring && ring.offsetWidth > 12 && (b === 1 ? !g && !!document.querySelector(".gbox p") : !!g && (g.textContent.match(/\d+/g) || []).join() === a + "," + b);
+    }, [n, of]));
+    await p.waitForTimeout(80);
+    const at = await p.evaluate(() => { const box = document.querySelector(".gbox").getBoundingClientRect(), ring = document.querySelector(".gring").getBoundingClientRect(); return { box: [box.left, box.top, innerWidth - box.right, innerHeight - box.bottom], ring: [ring.top, innerHeight - ring.bottom], over: ring.height < innerHeight / 2 && box.top < ring.bottom && box.bottom > ring.top }; });
+    assert.ok(at.box.every((x) => x >= -1) && at.ring[1] < viewport.height && at.ring[0] < viewport.height && !at.over, `step ${n}: ${JSON.stringify(at)}`);
+  };
+  it("shows one page for all boards, opens a board from its tile, and renames and hides from Settings", async () => {
     await page.click(".addb");
     await page.fill("#bd-name", "Health");
     await page.click("#boardBox [type=submit]");
-    await until("the tip", () => page.isVisible("[data-bp=yes]"));
-    await page.click("[data-bp=no]");
-    await until("no tip", async () => !(await page.locator(".btip").count()));
-    await page.evaluate(() => { const d = JSON.parse(localStorage["task-center.data"]); delete d.meta.prefs.features.boardpage; localStorage["task-center.data"] = JSON.stringify(d); });
-    await page.reload();
-    await page.click("[data-bp=yes]");
-    await until("the tiles", async () => (await page.locator(".btile").count()) === 6);
+    await until("the board", async () => (await page.locator("#tabs .tab").count()) === 7);
+    await page.click(".addb");
+    await page.fill("#bd-name", "Garden");
+    await page.click("#boardBox [type=submit]");
+    await until("the hint", () => page.isVisible("#hintBar #hintGo"));
+    await page.click("#hintGo");
+    await lit(page, 1, 2);
+    await page.click("[data-feature=boardpage]");
+    await lit(page, 2, 2);
+    await page.click("#guideNext");
+    await until("the guide's end", async () => !(await page.locator(".guide").count()));
+    await until("the tiles", async () => (await page.locator(".btile").count()) === 7);
     assert.strictEqual(await page.locator("#tabs button").count(), 3);
     await page.click(".btile[data-tab=other]");
     await until("the board", () => page.isVisible("#boardSet"));
@@ -819,6 +834,185 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch }) {
     assert.strictEqual(await page.evaluate(() => document.documentElement.dataset.theme), scheme === "dark" ? "light" : "dark");
     await page.selectOption("#setTheme", "");
   });
+  const T = (title, more) => ({ tab: "other", type: "task", source: "page", title, ...more });
+  const many = (n, f) => Object.fromEntries(Array.from({ length: n }, (_, k) => ["t" + k, f(k)]));
+  const hinted = async (items, prefs = {}, tabNow = "other") => {
+    const p = await device(viewport, `window.TaskSample = ${JSON.stringify({ items, ticks: {}, meta: { prefs }, awaiting: {}, skipped: {}, past: {}, exams: {} })}; localStorage.setItem("task-center-tab", ${JSON.stringify(tabNow)})`, browser, false);
+    await p.goto(base);
+    await until("the app", () => p.locator("#tabs .tab").first().isVisible());
+    return p;
+  };
+  const tip = (p, id) => until("the hint " + id, () => p.evaluate((x) => { const n = document.querySelector(".tip"); return !!n && n.dataset.hint === x && n.checkVisibility(); }, id));
+  const quiet = async (p, why) => { await p.waitForTimeout(150); assert.strictEqual(await p.locator(".tip").count(), 0, why); };
+  const addForm = async (p, title, date) => { await p.click("#addTask"); if (title) await p.fill("#ed-title", title); if (date) await p.fill("#ed-date", date); };
+  const one = { a: T("Read a book") };
+  const exam = { x1: { tab: "university", type: "exam", source: "page", title: "Biology", course: "Biology", sittings: [{ moed: "א", date: "2027-01-10" }] } };
+  // Each hint in an app of its own, with the least that brings it up: what's stored, its settings, how to get there, what to do
+  // at each step of its guide ("next" is the guide's own button), what that leaves, and the board to start on.
+  const items = async (p) => Object.values((await data(p)).items);
+  const keep = (p) => p.click(".edf [type=submit]"), next = "next";
+  const CASES = [
+    ["boards", { ...one }, { tabs: Object.fromEntries(["b1", "b2", "b3", "b4"].map((k, n) => [k, { made: true, name: "Board " + k, icon: "work", n: 4 + n }])) }, null, [(p) => p.click("[data-feature=boardpage]"), next], (p) => p.locator(".btile").count()],
+    ["exam", { ...one }, {}, async (p) => { await addForm(p, lang === "he" ? "המבחן בפיזיקה" : "Physics midterm"); }, [(p) => p.click("#ed-exl"), next], (p) => p.locator(".esit").count(), "university"],
+    ["repeat", { a: T("Water the plants", { due: "2026-12-29" }) }, {}, (p) => addForm(p, "water the plants ", "2027-01-05"), [(p) => p.selectOption("#ed-repeat", "weekly"), keep], async (p) => (await items(p)).some((i) => i.repeat === "weekly")],
+    ["templates", { a: T("Buy milk"), b: T("buy milk") }, {}, (p) => addForm(p, "Buy milk"), [next, keep], async (p) => Object.values((await data(p)).meta.prefs.templates || {}).some((x) => x.task.title === "Buy milk")],
+    ["subtasks", { ...one }, {}, async (p) => { await addForm(p, "Move flat"); await p.fill("#ed-note", "- Boxes\n\n2. להזמין הובלה\nKeys"); }, [next, keep], async (p) => (await items(p)).some((i) => JSON.stringify(Object.values(i.subtasks || {}).map((x) => x.title)) === JSON.stringify(["Boxes", "להזמין הובלה", "Keys"]))],
+    ["date", many(3, (k) => T("Dated " + k, { due: "2027-01-0" + (k + 1) })), {}, (p) => addForm(p), null],
+    ["prep", exam, {}, (p) => at("#exam/x1", p), [async (p) => { assert.ok(await p.isDisabled("#guideNext")); await p.fill("#prepTitle", "Read chapter 1"); await p.click("#guideNext"); }, next, (p) => p.click("#prepForm [type=submit]")], async (p) => (await items(p)).some((i) => i.title === "Read chapter 1")],
+    ["backup", many(10, (k) => T("Task " + k)), {}, null, [next, next], (p) => p.isVisible("#settings")],
+    ["week", many(4, (k) => T("Busy " + k, { due: "2026-12-31" })), {}, null, [next], (p) => p.locator(".strip").count()],
+    ["sort", many(16, (k) => T("Task " + k)), {}, async (p) => { await p.evaluate(() => localStorage.setItem("task-center.hints", JSON.stringify({ known: { backup: 1 } }))); await p.reload(); }, [(p) => p.selectOption("#sortA", "prio")], async (p) => (await p.inputValue("#sortA")) === "prio"],
+    ["quiet", { a: T("Old one", { added: "2026-10-01", due: "2026-10-02" }), b: { tab: "university", type: "task", source: "page", title: "Now" } }, {}, async (p) => { await p.click("input[data-id=a]"); await p.click(".tab[data-tab=university]"); await p.click(".tab[data-tab=other]"); }, [(p) => p.click("#bd-show"), (p) => p.click("#boardBox [type=submit]")], async (p) => ((await data(p)).meta.prefs.tabs || {}).other?.hidden],
+  ];
+  const walk = async (p, id, steps) => {
+    for (const [k, step] of steps.entries()) {
+      await lit(p, k + 1, steps.length);
+      if (process.env.PICTURES) await p.screenshot({ path: path.join(process.env.PICTURES, `${name}-guide-${id}-${k + 1}.png`) });
+      if (step === next) await p.click("#guideNext");
+      else await step(p);
+    }
+    await until("the guide's end", async () => !(await p.locator(".guide").count()));
+  };
+  it("shows each hint where it's about, and Proceed guides through it", async () => {
+    await Promise.all(CASES.map(async ([id, its, prefs, act, steps, done, tabNow]) => {
+      const p = await hinted(its, prefs, tabNow);
+      if (act) { if (id !== "sort") await quiet(p, id + " came too early"); await act(p); }
+      await tip(p, id);
+      await note(p);
+      if (process.env.PICTURES) await p.screenshot({ path: path.join(process.env.PICTURES, `${name}-hint-${id}.png`) });
+      if (steps) await p.click("#hintGo");
+      else await p.click("#hintClose");
+      await until(id + " ended", async () => (((await data(p)).meta.prefs.hints || {}).closed || {})[id] === "2026-12-29");
+      if (steps) {
+        await walk(p, id, steps);
+        await until("what " + id + " offers", () => done(p));
+      }
+      await until(id + " gone", async () => !(await p.locator(`.tip[data-hint=${id}]`).count()));
+      await p.context().close();
+    }));
+  });
+  it("lists what can be improved, removes, undoes and resets, and Proceed there opens the task it's about", async () => {
+    const p = await hinted({ ...many(12, (k) => T("Task " + k)), m: T("Move flat", { note: "Boxes\nVan\nKeys" }), w1: T("Water the plants", { due: "2026-12-29" }), w2: T("Water the plants", { due: "2027-01-05" }), p1: { tab: "university", type: "task", source: "page", title: "Physics exam", due: "2027-01-20" } });
+    const rows = () => p.evaluate(() => [...document.querySelectorAll("#hintList [data-hintrm]")].map((b) => b.dataset.hintrm).join());
+    await tip(p, "backup");
+    await p.click("#hintClose");
+    await at("#hints", p);
+    await until("the list", async () => (await rows()) === "exam,repeat,subtasks,date,backup");
+    await note(p);
+    if (process.env.PICTURES) await p.locator("#hintList").screenshot({ path: path.join(process.env.PICTURES, name + "-hint-list.png") });
+    await p.click("[data-hintrm=repeat]");
+    await until("removed", async () => (await rows()) === "exam,subtasks,date,backup");
+    await p.click("#toast button");
+    await until("back", async () => (await rows()) === "exam,repeat,subtasks,date,backup");
+    await p.click("[data-hintrm=repeat]");
+    await until("removed again", async () => (await rows()) === "exam,subtasks,date,backup");
+    await p.reload();
+    await until("still removed", async () => (await rows()) === "exam,subtasks,date,backup");
+    await p.click("#hintsBack");
+    await until("reset", async () => (await rows()) === "exam,repeat,subtasks,date,backup");
+    await p.click("[data-hintgo=subtasks]");
+    await walk(p, "list", [next, keep]);
+    await until("the subtasks", async () => Object.keys((await data(p)).items.m.subtasks || {}).length === 3);
+    await at("#hints", p);
+    await until("off the list", async () => (await rows()) === "exam,repeat,date,backup");
+    await p.click("[data-hintgo=exam]");
+    await lit(p, 1, 2);
+    await p.click("#ed-exl");
+    await lit(p, 2, 2);
+    await p.click("#guideStop");
+    await until("stopped", async () => !(await p.locator(".guide").count()));
+    assert.ok(await p.locator(".edf").count(), "stopping leaves the form as it is");
+    await at("#hints", p);
+    await p.click("[data-hintgo=backup]");
+    await until("the form is kept", async () => (await p.locator(".edf").count()) && !(await p.locator(".guide").count()));
+    await p.click(".edf [data-ea=cancel]");
+    await at("#hints", p);
+    await p.click("[data-hintgo=backup]");
+    await lit(p, 1, 2);
+    await p.click("#guideNext");
+    await lit(p, 2, 2);
+    await p.click("#guideBack");
+    await lit(p, 1, 2);
+    await p.keyboard.press("Escape");
+    await until("Escape stops it", async () => !(await p.locator(".guide").count()));
+    await p.context().close();
+  });
+  it("takes the person from the list to where each change is made", async () => {
+    const all = { ...many(16, (k) => T("Task " + k, k < 4 ? { due: "2026-12-31" } : {})), g1: T("Tagged", { tags: ["Red", "Green", "Blue"] }), m1: T("Buy milk"), m2: T("Buy milk"), m3: T("Buy milk"), w1: T("Water the plants", { due: "2026-12-29" }), w2: T("Water the plants", { due: "2027-01-05" }), old: { tab: "b1", type: "task", source: "page", title: "Old one", added: "2026-10-01" }, ...exam };
+    const tabs = Object.fromEntries(["b1", "b2", "b3", "b4"].map((k, n) => [k, { made: true, name: "Board " + k, icon: "work", n: 4 + n }]));
+    const PLACES = { boards: "[data-feature=boardpage]", repeat: "#ed-repeat", templates: ".edf [data-ic]", prep: "#prepTitle", backup: "#setup", week: ".strip", sort: "#sortA", quiet: "#bd-show", tags: "[data-feature=tagtype]" };
+    await Promise.all(Object.entries(PLACES).map(async ([id, sel]) => {
+      const p = await device(viewport, `window.TaskSample = ${JSON.stringify({ items: all, ticks: { old: { done: "2026-10-02" } }, meta: { prefs: { tabs } }, awaiting: {}, skipped: {}, past: {}, exams: {} })}`, browser, false);
+      await p.goto(base + "#hints");
+      await p.click(`[data-hintgo=${id}]`);
+      await until("the guide for " + id, () => p.evaluate((x) => {
+        const el = document.querySelector(x), box = document.querySelector(".gbox p"), r = document.querySelector(".gring") && document.querySelector(".gring").getBoundingClientRect();
+        if (!el || !box || !el.checkVisibility()) return false;
+        const e = el.getBoundingClientRect();
+        return e.top >= r.top - 1 && e.left >= r.left - 1 && e.right <= r.right + 1 && e.top < innerHeight;
+      }, sel));
+      if (process.env.PICTURES) await p.screenshot({ path: path.join(process.env.PICTURES, `${name}-to-${id}.png`) });
+      await p.click("#guideStop");
+      await p.context().close();
+    }));
+  });
+  it("explains hints from the question mark, keeps what was typed, and turns them into bulbs, off and back", async () => {
+    const p = await hinted({ ...one }), hints = async () => (await data(p)).meta.prefs.hints || {};
+    const typed = async () => { await tip(p, "subtasks"); };
+    await addForm(p, "Move flat");
+    await p.fill("#ed-note", "Boxes\nVan\nKeys");
+    await typed();
+    await p.click("#hintHelp");
+    await until("the card", () => p.evaluate(() => { const r = document.getElementById("hintName").getBoundingClientRect(); return r.top >= 0 && r.top < innerHeight; }));
+    await note(p);
+    assert.ok(await p.isChecked("#hintsOn"));
+    await p.selectOption("#hintLook", "bulb");
+    await until("the look", async () => (await hints()).look === "bulb");
+    await at("", p);
+    assert.strictEqual(await p.inputValue("#ed-title"), "Move flat");
+    await typed();
+    assert.strictEqual(await p.locator("#hintClose").count(), 0, "a bulb says nothing until it's pressed");
+    await p.click("#hintBulb");
+    await note(p);
+    await p.keyboard.press("Escape");
+    assert.strictEqual(await p.locator("#hintClose").count(), 0);
+    assert.ok(await p.locator(".edf").count(), "Escape closed the form too");
+    await p.click("#hintBulb");
+    await p.click("#ed-title");
+    assert.strictEqual(await p.locator("#hintClose").count(), 0, "a press beside it closes the bubble");
+    await p.click("#hintBulb");
+    await p.click("#hintClose");
+    await until("ended", async () => ((await hints()).closed || {}).subtasks);
+    await p.fill("#ed-note", "Boxes\nVan\nKeys\nLamp");
+    await quiet(p, "a closed hint came back");
+    await at("#hints", p);
+    await p.click("#hintsBack");
+    await until("cleared", async () => !Object.keys((await hints()).closed).length);
+    await p.click("#hintsOn");
+    await until("off", async () => (await hints()).off);
+    assert.ok(await p.isDisabled("#hintLook"));
+    await at("", p);
+    await quiet(p, "a hint showed with hints off");
+    await at("#hints", p);
+    await p.click("#hintsOn");
+    await until("on", async () => !(await hints()).off);
+    await at("", p);
+    await typed();
+    await p.context().close();
+  });
+  it("shows one new hint a day, and stops one that's ignored for three days", async () => {
+    const p = await hinted(many(16, (k) => T("Task " + k, k < 4 ? { due: "2027-01-2" + k } : {})));
+    const visit = async (day) => { await p.clock.setSystemTime(new Date(day + "T07:10:00Z")); await p.reload(); await until("the app", () => p.locator("#tabs .tab").first().isVisible()); };
+    await tip(p, "backup");
+    await p.click("#hintClose");
+    await until("gone", async () => !(await p.locator(".tip").count()));
+    await visit("2026-12-29");
+    await quiet(p, "a second new one the same day");
+    for (const d of ["2026-12-30", "2026-12-31", "2027-01-01"]) { await visit(d); await tip(p, "sort"); }
+    await visit("2027-01-02");
+    await quiet(p, "it showed on a fourth day");
+    await p.context().close();
+  });
   it("tags a task by tapping, by typing, and filters by a tag", async () => {
     await at("");
     await tab("other");
@@ -835,10 +1029,9 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch }) {
     await page.press("#tg-text", "Enter");
     const bill = (await page.textContent(".edf [data-tg=bill]")).slice(0, 2);
     // With more than five, the setting to type instead is one tap away, and the form waits.
-    await page.click("[data-tgset]");
-    await until("the setting", () => page.evaluate(() => document.activeElement.dataset.feature === "tagtype"));
-    await page.click("[data-feature=tagtype]");
-    await at("");
+    await tip(page, "tags");
+    await page.click("#hintGo");
+    await walk(page, "tags", [() => page.click("[data-feature=tagtype]"), next]);
     assert.strictEqual(await page.inputValue("#ed-title"), "Renew the passport");
     await page.click(".edf [data-tg='At home']");
     await page.fill("#tg-text", bill);
@@ -1459,6 +1652,8 @@ async function reload(browser, base) {
         cdp.send("Page.screencastFrameAck", { sessionId: f.sessionId }).catch(() => { /* the film ended */ });
       });
       await cdp.send("Page.startScreencast", { format: "png" });
+      // A busy computer can take a while to film the first frame.
+      for (let n = 0; n < 100 && !film.length; n++) await page.waitForTimeout(100);
       await page.waitForTimeout(300);
       const before = PNG.sync.read(Buffer.from(film[film.length - 1].png, "base64"));
       slow = true;

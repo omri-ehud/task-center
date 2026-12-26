@@ -10,13 +10,13 @@
     <link rel="manifest" href="manifest.json" />
     <link rel="icon" href="icon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="assets/icon-180.png" />
-    <script src="src/keel/errlog.js?v=0.13.0" data-key="task-center.log" data-keep="50" data-console></script>
-    <link rel="stylesheet" href="src/styles.css?v=0.13.0" />
-    <script src="src/keel/platform.js?v=0.13.0"></script>
-    <script src="src/keel/i18n.js?v=0.13.0"></script>
-    <script src="src/start.js?v=0.13.0"></script>
+    <script src="src/keel/errlog.js?v=0.14.0" data-key="task-center.log" data-keep="50" data-console></script>
+    <link rel="stylesheet" href="src/styles.css?v=0.14.0" />
+    <script src="src/keel/platform.js?v=0.14.0"></script>
+    <script src="src/keel/i18n.js?v=0.14.0"></script>
+    <script src="src/start.js?v=0.14.0"></script>
     <!-- Runs last, after the scripts at the end of the body. Nothing is painted until it has drawn the page. -->
-    <script src="src/app.js?v=0.13.0" defer blocking="render"></script>
+    <script src="src/app.js?v=0.14.0" defer blocking="render"></script>
   </head>
   <body>
     <header id="hdr">
@@ -29,6 +29,7 @@
     </header>
 
     <nav class="tabs" role="tablist" aria-label="Boards" data-t-attr="aria-label" id="tabs"></nav>
+    <div id="hintBar"></div>
     <div class="bar" id="bar">
       <div class="wrap">
         <div class="chips" id="types"></div>
@@ -265,6 +266,26 @@
           <p class="hint" data-t>Switch off what you don't use. Its tasks are hidden, not deleted, and come back when you switch it on.</p>
           <div id="featurePrefs"></div>
         </div>
+        <div class="card" id="hintCard">
+          <h2 id="hintName" tabindex="-1" data-t>Hints</h2>
+          <p data-t>A hint is a small tip that shows up when it can help, right beside the part of the app it's about. With many boards, for example, one suggests a shorter bar.</p>
+          <p data-t>Only one shows at a time. Closing it stops it popping up on all your devices. It stays in the list of things you can improve until you remove it there.</p>
+          <label class="swl"><b data-t>Show hints</b><input type="checkbox" class="sw" id="hintsOn" /></label>
+          <div class="stack">
+            <label
+              ><span data-t>How a hint looks</span
+              ><select id="hintLook">
+                <option value="" data-t>A note you can read right away</option>
+                <option value="bulb" data-t>A small bulb you tap to read</option>
+              </select></label
+            >
+          </div>
+          <h3 data-t>Things you can improve</h3>
+          <p class="hint" data-t>Hints that fit how you use the app right now. Proceed shows you the way, one step at a time.</p>
+          <ul class="hints" id="hintList"></ul>
+          <p id="hintNone" data-t>Nothing to improve right now.</p>
+          <div class="eq"><button class="act" type="button" id="hintsBack" data-t>Reset the list</button></div>
+        </div>
         <div class="card">
           <h2 data-t>Look and language</h2>
           <div class="stack">
@@ -432,27 +453,29 @@
       <button class="update-btn" id="updateBtn" type="button"></button>
       <button class="update-close" id="updateClose" type="button" aria-label="Not now" title="Not now" data-t-attr="aria-label,title">×</button>
     </div>
-    <script src="src/keel/releases.js?v=0.13.0"></script>
-    <script src="src/keel/update.js?v=0.13.0"></script>
-    <script src="src/keel/motion.js?v=0.13.0"></script>
-    <script src="src/keel/github.js?v=0.13.0"></script>
-    <script src="src/keel/syncguard.js?v=0.13.0"></script>
-    <script src="src/keel/qr.js?v=0.13.0"></script>
-    <script src="src/dom.js?v=0.13.0"></script>
-    <script src="src/merge.js?v=0.13.0"></script>
-    <script src="src/store.js?v=0.13.0"></script>
-    <script src="src/sync.js?v=0.13.0"></script>
-    <script src="src/repeat.js?v=0.13.0"></script>
-    <script src="src/week.js?v=0.13.0"></script>
-    <script src="src/quickadd.js?v=0.13.0"></script>
-    <script src="src/templates.js?v=0.13.0"></script>
-    <script src="src/tags.js?v=0.13.0"></script>
-    <script src="src/boards.js?v=0.13.0"></script>
-    <script src="src/tasks.js?v=0.13.0"></script>
-    <script src="src/scan.js?v=0.13.0"></script>
-    <script src="src/settings.js?v=0.13.0"></script>
-    <script src="src/welcome.js?v=0.13.0"></script>
-    <script src="src/history.js?v=0.13.0"></script>
-    <script src="src/report.js?v=0.13.0"></script>
+    <script src="src/keel/releases.js?v=0.14.0"></script>
+    <script src="src/keel/update.js?v=0.14.0"></script>
+    <script src="src/keel/motion.js?v=0.14.0"></script>
+    <script src="src/keel/github.js?v=0.14.0"></script>
+    <script src="src/keel/syncguard.js?v=0.14.0"></script>
+    <script src="src/keel/qr.js?v=0.14.0"></script>
+    <script src="src/dom.js?v=0.14.0"></script>
+    <script src="src/merge.js?v=0.14.0"></script>
+    <script src="src/store.js?v=0.14.0"></script>
+    <script src="src/sync.js?v=0.14.0"></script>
+    <script src="src/repeat.js?v=0.14.0"></script>
+    <script src="src/week.js?v=0.14.0"></script>
+    <script src="src/quickadd.js?v=0.14.0"></script>
+    <script src="src/templates.js?v=0.14.0"></script>
+    <script src="src/tags.js?v=0.14.0"></script>
+    <script src="src/boards.js?v=0.14.0"></script>
+    <script src="src/tasks.js?v=0.14.0"></script>
+    <script src="src/scan.js?v=0.14.0"></script>
+    <script src="src/settings.js?v=0.14.0"></script>
+    <script src="src/welcome.js?v=0.14.0"></script>
+    <script src="src/guide.js?v=0.14.0"></script>
+    <script src="src/hints.js?v=0.14.0"></script>
+    <script src="src/history.js?v=0.14.0"></script>
+    <script src="src/report.js?v=0.14.0"></script>
   </body>
 </html>
