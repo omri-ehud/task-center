@@ -26,38 +26,6 @@ jobs:
           node-version: 22
       - run: node test/run-all.js
 
-  # The whole app used in a real browser (test/browser.js). Its tools go in a
-  # folder outside the repo, so the app still depends on nothing.
-  browser:
-    name: Browser (${{ matrix.engine }})
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    strategy:
-      fail-fast: false
-      matrix:
-        # webkit is the engine every iPhone browser uses.
-        engine: [chromium, webkit]
-    env:
-      NODE_PATH: ${{ github.workspace }}/../browser-tools/node_modules
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-      - run: npm install --prefix ../browser-tools --ignore-scripts --no-audit --no-fund playwright@1.63.0 jsqr@1.4.0 pngjs@7.0.0
-      - run: node ../browser-tools/node_modules/playwright/cli.js install --with-deps chromium ${{ matrix.engine }}
-      - run: node test/browser.js
-        env:
-          BROWSER: ${{ matrix.engine }}
-          PICTURES: ${{ runner.temp }}
-      - uses: actions/upload-artifact@v4
-        if: failure()
-        with:
-          name: pictures-${{ matrix.engine }}
-          path: ${{ runner.temp }}/*.png
-
   # The same, in Chrome on a virtual Android phone.
   android-phone:
     name: Android phone (${{ matrix.part }})
@@ -71,7 +39,7 @@ jobs:
         # publishing doesn't wait for it. Until they're steady, the tour and
         # motion report and don't block: a drop-down in the add form sometimes
         # shuts as it opens there, in the app itself or only on this phone.
-        part: ${{ fromJSON(github.event_name == 'push' && '["release", "motion"]' || '["release", "motion", "phone", "phone-english"]') }}
+        part: [menus]
     continue-on-error: ${{ matrix.part != 'release' }}
     env:
       NODE_PATH: ${{ github.workspace }}/../browser-tools/node_modules

@@ -2571,6 +2571,36 @@ async function moving(browser, base, { name, viewport, lang, touch, android }) {
     if (wanted("release")) bad.push(await newRelease(browser, android));
     cleanChrome();
     reach(server);
+    if (process.argv[2] === "menus") for (const kb of [false, true, true, false]) {
+      const context = await android.launchBrowser({ hasTouch: true });
+      onScreenKeyboard(kb);
+      const page = await context.newPage();
+      page.setDefaultTimeout(15000);
+      await page.addInitScript(() => {
+        window.told = []; const say = (x) => window.told.push(Math.round(performance.now()) + " " + x + " iH" + innerHeight + " vv" + [visualViewport.offsetTop, visualViewport.height].map(Math.round) + " sy" + Math.round(scrollY));
+        for (const k of ["pointerdown", "pointerup", "pointercancel", "click", "focusin"]) addEventListener(k, (e) => say(k + " " + (e.target.id || e.target.className || e.target.tagName)), true);
+        addEventListener("resize", () => say("RESIZE"), true); document.addEventListener("scroll", (e) => say("scroll " + (e.target.id || e.target.className || e.target.nodeName) + " sel" + Math.round((document.getElementById("ed-place") || document.body).getBoundingClientRect().top)), true);
+        visualViewport.addEventListener("resize", () => say("vvresize")); visualViewport.addEventListener("scroll", () => say("vvscroll"));
+        new MutationObserver((l) => l.forEach((m) => { for (const n of m.addedNodes) if (n.className === "menu") say("MENU+"); for (const n of m.removedNodes) if (n.className === "menu") say("MENU-"); })).observe(document, { childList: true, subtree: true });
+      });
+      await page.goto(base);
+      await page.waitForSelector("#addTask");
+      for (let n = 0; n < 5; n++) {
+        try {
+          await finger(page.locator("#addTask"));
+          await page.waitForTimeout(700);
+          await finger(page.locator("#ed-title"));
+          await page.waitForTimeout(kb ? 2500 : 500);
+          await page.evaluate(() => (window.told.length = 0));
+          await finger(page.locator("#ed-place"));
+          await page.waitForTimeout(1500);
+          console.log("KB " + kb + " " + n + " open " + (await page.locator(".menu:not([inert])").count()) + " | " + (await page.evaluate(() => window.told.join(" | "))));
+        } catch (e) { console.log("KB " + kb + " " + n + " threw " + e.message.split("\n")[0] + " | " + (await page.evaluate(() => window.told.slice(-20).join(" | ")))); }
+        await page.reload(); await page.waitForSelector("#addTask");
+      }
+      onScreenKeyboard(false);
+      await context.close();
+    }
     if (wanted("motion")) bad.push(await moving(browser, base, { name: "android", lang: "he", touch: true, android }));
     await android.close();
   } else {
