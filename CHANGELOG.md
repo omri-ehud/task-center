@@ -13,6 +13,11 @@ use. Written only by `node tools/release.js x.y.z`, from the notes in
 - Setting up sync first asks if you already use Task Center on another device, then shows one step at a time and remembers the step while you're on GitHub.
 - The Get started card asks if you want your tasks on your other devices before it shows how to set that up.
 
+## [0.9.0] - 2026-12-26
+
+### Added
+- While the app reloads, a small "New data loading…" shows on the side of the screen.
+
 ## [0.8.0] - 2026-12-26
 
 ### Added
