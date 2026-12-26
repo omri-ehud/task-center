@@ -45,7 +45,7 @@ function clone(dir) {
   const git = (args, { input, env, may } = {}) => {
     const r = spawnSync("git", ["-C", dir, ...args], { input, encoding: "utf8", maxBuffer: 1 << 28, env: { ...process.env, GIT_TERMINAL_PROMPT: "0", ...env } });
     if (r.error) throw r.error;
-    if (r.status && !may) stop("git " + args[0] + " failed: " + (r.stderr || "").trim().slice(0, 400));
+    if (r.status && !may) stop("git " + args.join(" ").slice(0, 80) + " failed: " + (r.stderr || "").trim().slice(0, 400));
     return r.status ? null : r.stdout;
   };
   const head = async () => {
@@ -71,7 +71,8 @@ function clone(dir) {
       try {
         git(["read-tree", parent], { env });
         for (const f of files) git(["update-index", "--add", "--cacheinfo", "100644," + git(["hash-object", "-w", "--stdin"], { input: f.text }).trim() + "," + f.path], { env });
-        const sha = git(["commit-tree", git(["write-tree"], { env }).trim(), "-p", parent, "-m", "Update tasks (Claude)"]).trim();
+        const who = git(["config", "user.email"], { may: true }) ? [] : ["-c", "user.name=Claude", "-c", "user.email=noreply@anthropic.com"];
+        const sha = git([...who, "commit-tree", git(["write-tree"], { env }).trim(), "-p", parent, "-m", "Update tasks (Claude)"]).trim();
         try { git(["push", "-q", "origin", sha + ":refs/heads/" + branch]); }
         catch (e) {
           const now = await head();
