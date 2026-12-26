@@ -92,8 +92,16 @@ async function finger(thing) {
       await touch.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: at.x, y: at.y }] });
       await touch.send("Input.dispatchTouchEvent", { type: "touchCancel", touchPoints: [] });
       const got = await page.waitForFunction(() => window.touched, null, { timeout: 5000 }).then((h) => h.jsonValue(), () => "nothing");
-      if (got === "it") { await page.touchscreen.tap(at.x, at.y); return; }
-      missed = "a touch at " + JSON.stringify(at) + " found " + JSON.stringify(got);
+      if (got === "it") {
+        // Chrome can still take a tap for something else, such as the start of a scroll: only a click counts.
+        await page.evaluate(() => { window.tapped = false; window.addEventListener("click", () => (window.tapped = true), { capture: true, once: true }); });
+        await page.touchscreen.tap(at.x, at.y);
+        // Any other error is the page having moved on, which a click did.
+        const clicked = await page.waitForFunction(() => window.tapped, null, { timeout: 3000 }).then(() => true, (e) => e.name !== "TimeoutError");
+        if (clicked) return;
+        console.log("    (tapped again: no click came from " + thing + ")");
+        missed = "a tap at " + JSON.stringify(at) + " made no click";
+      } else missed = "a touch at " + JSON.stringify(at) + " found " + JSON.stringify(got);
     }
     if (Date.now() > end) throw new Error("couldn't tap " + thing + ": " + at.wait + " " + missed);
     await page.waitForTimeout(100);
