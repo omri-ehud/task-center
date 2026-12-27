@@ -339,7 +339,7 @@
       tasksIn: (k) => stored.filter((i) => tabOf(i) === k),
       move: (its, to) => moveTasks(its, to),
       async remove(its) {
-        expect(its.length);
+        expect(its.map((i) => "items/" + i.id));
         return undoAll(await each(its, (i) => takeOut(i.id)));
       },
       // A board added in Settings doesn't take the person out of there.
@@ -2205,7 +2205,7 @@ ${k === "weekly" ? edF("scope", i18n.t("Apply changes to"), edS("scope", "week",
         }
       }
       const write = async (list) => {
-        goes(list.filter(([c, , v]) => c !== "ticks" && v === undefined).length);
+        goes(list.filter(([, , v]) => v === undefined).map(([c, id]) => c + "/" + id));
         for (const [c, id, v] of list) await (v === undefined ? db.doc(c + "/" + id).delete() : db.doc(c + "/" + id).set(v));
       };
       try {
@@ -2633,14 +2633,14 @@ ${k === "weekly" ? edF("scope", i18n.t("Apply changes to"), edS("scope", "week",
       const its = gone.flatMap((b) => stored.filter((i) => tabOf(i) === b.key));
       const tabs = isNew ? { ...boards.choose(keys, ["university", "idleon", "other"].filter((k) => !keys.includes(k))) } : boards.choose(keys, gone.map((b) => b.key));
       if (keys.includes(W)) tabs[W] = { ...tabs[W], away: true };
-      expect(its.length);
+      expect(its.map((i) => "items/" + i.id));
       const back = await each(its, (i) => takeOut(i.id));
       await ref.set({ ...now, tabs, features: sw });
       for (const id of add) await db.doc("items/" + id).set(all[id]);
       return async () => {
         const { tabs: t, features: f, ...rest } = (await ref.get()).data();
         await ref.set({ ...rest, ...(now.tabs ? { tabs: now.tabs } : {}), ...(now.features ? { features: now.features } : {}) });
-        expect(add.length);
+        expect(add.map((id) => "items/" + id));
         for (const id of add) if (stored.some((i) => i.id === id)) await takeOut(id);
         await undoAll(back)();
       };

@@ -459,7 +459,7 @@
       for (const id of removed) delete next.items[id];
       if (boards.length) next.meta = { ...next.meta, prefs: tasks.addBoards(next.meta.prefs, boards) };
       const n = ids.filter(([c]) => c === "items").length;
-      if (removed.length) sync.expect(removed.length);
+      sync.expect(removed.map((id) => "items/" + id));
       try { store.replace(next); } catch (e) { return say("copyMsg", t("There's no room for that on this device, so nothing was added."), true); }
       try { localStorage.setItem(LAST, JSON.stringify(ids)); } catch (e) { /* no room to remember it: it can't be taken out in one press */ }
       sync.now();
@@ -489,7 +489,7 @@
       // A board made for them goes too, unless something else is on it by now.
       const empty = ids.filter(([c, key]) => c === "board" && !Object.values(next.items).some((i) => i.tab === key)).map(([, key]) => key);
       if (empty.length) next.meta = { ...next.meta, prefs: { ...next.meta.prefs, tabs: Object.fromEntries(Object.entries(next.meta.prefs.tabs).filter(([key]) => !empty.includes(key))) } };
-      sync.expect(ids.filter(([c]) => c === "items").length);
+      sync.expect(ids.filter(([c]) => !["board", "was"].includes(c)).map(([c, id]) => c + "/" + id));
       store.replace(next);
       sync.now();
       return now;
@@ -510,7 +510,10 @@
         for (const [c, id] of all) if (c === "was") {
           next.items = { ...next.items };
           if (was.items[id]) next.items[id] = was.items[id];
-          else delete next.items[id];
+          else {
+            sync.expect(["items/" + id]);
+            delete next.items[id];
+          }
         } else if (c !== "board") next[c] = { [id]: was[c][id], ...next[c] };
         const back = all.filter(([c, key]) => c === "board" && !((now.meta.prefs || {}).tabs || {})[key]).map(([, key]) => [key, was.meta.prefs.tabs[key]]);
         if (back.length) next.meta = { ...next.meta, prefs: { ...next.meta.prefs, tabs: { ...(next.meta.prefs || {}).tabs, ...Object.fromEntries(back) } } };

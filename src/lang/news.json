@@ -12,8 +12,8 @@
  "A calendar's class that repeats twice a week, ends on a date, or was moved or cancelled is now read right.": {
   "he": "שיעור ביומן שחוזר פעמיים בשבוע, נגמר בתאריך מסוים, הוזז או בוטל נקרא עכשיו נכון."
  },
- "Undoing an import while the app is syncing no longer stops the sync to ask about the missing tasks.": {
-  "he": "ביטול ייבוא בזמן שהאפליקציה מסתנכרנת כבר לא עוצר את הסנכרון כדי לשאול על המשימות החסרות."
+ "Undoing an import no longer stops the sync to ask about the tasks you just removed.": {
+  "he": "ביטול ייבוא כבר לא עוצר את הסנכרון כדי לשאול על המשימות שהרגע הוסרו."
  },
  "\"Time needed\" now shows for everyone on a group board.": {
   "he": "״זמן נדרש״ מופיע עכשיו לכל מי שנמצא בלוח קבוצתי."

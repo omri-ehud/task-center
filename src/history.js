@@ -234,7 +234,7 @@
     }
 
     // ---- Putting back ----
-    const goes = (n) => sync.expect(n);
+    const goes = (paths) => sync.expect(paths);
     // Tasks that would go are asked about first: nobody pressed Remove on them.
     const goesOk = (to) => {
       const now = store.all().items, its = Object.keys(to).filter((id) => now[id] && !to[id].item);
