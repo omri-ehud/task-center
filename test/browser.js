@@ -3000,7 +3000,7 @@ async function installed(browser, android) {
     try { adb("shell", "uiautomator", "dump", "/sdcard/screen.xml"); } catch (e) { return []; }
     return [...adb("shell", "cat", "/sdcard/screen.xml").matchAll(/<node [^>]*>/g)].map(([node]) => {
       const of = (k) => (new RegExp(" " + k + '="([^"]*)"').exec(node) || [])[1] || "", [l, t, r, b] = of("bounds").match(/\d+/g).map(Number);
-      return { says: of("text") || of("content-desc"), id: of("resource-id"), x: (l + r) / 2, y: (t + b) / 2 };
+      return { says: of("text") || of("content-desc"), id: of("resource-id"), kind: of("class"), x: (l + r) / 2, y: (t + b) / 2, left: l, top: t };
     });
   };
   const press = (what, seconds = 30) => until("the phone showing " + what, () => {
@@ -3110,9 +3110,25 @@ async function installed(browser, android) {
     adb("shell", "cmd", "connectivity", "airplane-mode", "disable");
     await until("the task sent", () => mine(github.tasks("items")), 90);
   });
-  // Playwright keeps a page thinking it's in front, so this goes by the phone's
-  // screen alone. No route answers for GitHub any more, so there's no internet
-  // either. It starts from nothing with the app's own server gone too.
+  // Playwright keeps a page thinking it's in front, so it lets go here, and each
+  // look at the page is a short one of its own. No route answers for GitHub any
+  // more, so there's no internet either. The app starts from nothing with its own
+  // server gone too.
+  const ask = async (what) => {
+    const name = /@(\S*devtools_remote\S*)/.exec(adb("shell", "cat", "/proc/net/unix"))[1];
+    const at = "127.0.0.1:" + adb("forward", "tcp:0", "localabstract:" + name).trim();
+    try {
+      const page = (await (await fetch("http://" + at + "/json")).json()).find((p) => p.type === "page" && p.url.startsWith(url));
+      const line = new WebSocket("ws://" + at + "/devtools/page/" + page.id);
+      try {
+        return await soon(new Promise((done, fail) => {
+          line.onerror = () => fail(new Error("the page's line broke"));
+          line.onopen = () => line.send(JSON.stringify({ id: 1, method: "Runtime.evaluate", params: { expression: what, returnByValue: true } }));
+          line.onmessage = (m) => { const a = JSON.parse(m.data); if (a.id === 1) done(a.result.result.value); };
+        }));
+      } finally { line.close(); }
+    } finally { adb("forward", "--remove", "tcp:" + at.split(":")[1]); }
+  };
   await context.close();
   adb("shell", "cmd", "connectivity", "airplane-mode", "enable");
   adb("reverse", "--remove-all");
@@ -3121,7 +3137,7 @@ async function installed(browser, android) {
       await home();
       await press(/^Task Center$/);
       await until("the installed app in front", inApp);
-      await until("its page drawn", () => shows().some((n) => /^Today/.test(n.says)), 60);
+      await until("its page drawn", () => ask('document.visibilityState === "visible" && !!document.querySelector("#addTask")'), 60);
     };
     await openIt();
     await home();
@@ -3130,9 +3146,14 @@ async function installed(browser, android) {
     // It looks again after a minute away.
     await wait(65000);
     await openIt();
-    await until("the bar", () => shows().some((n) => /A new version is ready/.test(n.says)), 60);
-    await press(/^Reload$/);
-    await until("the new version", () => shows().some((n) => /1\.1\.0/.test(n.says)), 60);
+    const bar = await until("the bar", () => ask(`(() => {
+      const bar = document.getElementById("update"), b = document.getElementById("updateBtn").getBoundingClientRect();
+      return !bar.hidden && b.width && [b.x + b.width / 2, b.y + b.height / 2, devicePixelRatio];
+    })()`), 60);
+    await wait(1000);
+    const page = shows().find((n) => n.says === "Web View" || n.kind === "android.webkit.WebView");
+    adb("shell", "input", "tap", String(Math.round(page.left + bar[0] * bar[2])), String(Math.round(page.top + bar[1] * bar[2])));
+    await until("the new version", () => ask('document.getElementById("version").textContent.includes("1.1.0") && document.getElementById("update").hidden'), 60);
     assert.ok(inApp());
   });
   adb("shell", "cmd", "connectivity", "airplane-mode", "disable");
