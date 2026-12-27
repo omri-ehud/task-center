@@ -67,9 +67,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # The whole tour (phone, phone-english) runs on pull requests only, so
-        # publishing doesn't wait for it.
-        part: ${{ fromJSON(github.event_name == 'push' && '["release", "motion"]' || '["release", "motion", "phone", "phone-english"]') }}
+        # The whole tour (phone, phone-english) and the installed app run on
+        # pull requests only, so publishing doesn't wait for them.
+        part: ${{ fromJSON(github.event_name == 'push' && '["release", "motion"]' || '["release", "motion", "installed", "phone", "phone-english"]') }}
     env:
       NODE_PATH: ${{ github.workspace }}/../browser-tools/node_modules
       IMAGE: system-images;android-35;google_apis;x86_64
@@ -93,7 +93,7 @@ jobs:
           echo "$SDK/platform-tools" >> "$GITHUB_PATH"
           (yes || true) | "$BIN/sdkmanager" --install emulator platform-tools "$IMAGE" > /dev/null
           echo no | "$BIN/avdmanager" create avd --name phone --package "$IMAGE" --device pixel_6
-          nohup "$SDK/emulator/emulator" -avd phone -no-window -gpu swiftshader_indirect -no-snapshot -no-audio -no-boot-anim -memory 4096 -cores 4 > "$RUNNER_TEMP/emulator.log" 2>&1 &
+          nohup "$SDK/emulator/emulator" -avd phone -no-window -camera-back virtualscene -gpu swiftshader_indirect -no-snapshot -no-audio -no-boot-anim -memory 4096 -cores 4 > "$RUNNER_TEMP/emulator.log" 2>&1 &
           for n in $(seq 150); do
             [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] && break
             if [ "$n" = 150 ] || ! kill -0 $!; then tail -40 "$RUNNER_TEMP/emulator.log"; exit 1; fi

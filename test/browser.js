@@ -2919,24 +2919,30 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
   return failed + problems.length;
 }
 
-// A release lands while the app is in use. The server says to keep files for
-// ten minutes, as GitHub Pages does, and turns the service worker on, which
-// the app does only over https.
-async function newRelease(browser, android) {
-  let version = "1.0.0", hold = null, release = null;
-  const server = http.createServer(async (q, r) => {
-    if (hold && q.url.startsWith("/sw.js")) await hold;
+// The app from a server whose version a step can move on, as a release does.
+// It says to keep files for ten minutes, as GitHub Pages does, and turns the
+// service worker on, which the app does only over https. site.hold keeps a new sw.js back until it's done.
+async function releases() {
+  const site = { version: "1.0.0", hold: null };
+  site.server = http.createServer(async (q, r) => {
+    if (site.hold && q.url.startsWith("/sw.js")) await site.hold;
     const f = path.join(ROOT, decodeURIComponent(q.url.split("?")[0]).replace(/\/$/, "/index.html"));
     fs.readFile(f, (e, body) => {
       r.writeHead(e ? 404 : 200, { "content-type": TYPES[path.extname(f)] || "text/plain", "cache-control": "max-age=600" });
-      if (/index\.html$/.test(f)) body = String(body).replace(/\?v=[\d.]+/g, "?v=" + version);
-      if (/src\/app\.js$/.test(f)) body = String(body).replace(/APP_VERSION = "[^"]+"/, `APP_VERSION = "${version}"`).replace('location.protocol === "https:"', "true");
-      if (/sw\.js$/.test(f)) body = String(body).replace(/CACHE = "[^"]+"/, `CACHE = "task-center-${version}"`);
+      if (/index\.html$/.test(f)) body = String(body).replace(/\?v=[\d.]+/g, "?v=" + site.version);
+      if (/src\/app\.js$/.test(f)) body = String(body).replace(/APP_VERSION = "[^"]+"/, `APP_VERSION = "${site.version}"`).replace('location.protocol === "https:"', "true");
+      if (/sw\.js$/.test(f)) body = String(body).replace(/CACHE = "[^"]+"/, `CACHE = "task-center-${site.version}"`);
       r.end(body);
     });
   });
-  await new Promise((done) => server.listen(0, "127.0.0.1", done));
-  let bad = 0;
+  await new Promise((done) => site.server.listen(0, "127.0.0.1", done));
+  return site;
+}
+
+// A release lands while the app is in use.
+async function newRelease(browser, android) {
+  const site = await releases(), server = site.server;
+  let bad = 0, release = null;
   if (android) reach(server);
   const context = android ? await android.launchBrowser({ reducedMotion: "reduce", hasTouch: true }) : await browser.newContext({ viewport: PHONE, reducedMotion: "reduce" });
   const page = await context.newPage();
@@ -2980,7 +2986,7 @@ async function newRelease(browser, android) {
     await page.waitForSelector("#welcome", { state: "hidden" });
   });
   await check("a release that comes while the app stays open is offered, and Reload brings it", async () => {
-    version = "1.1.0";
+    site.version = "1.1.0";
     await later(6);
     await page.waitForSelector("#update:not([hidden])");
     await shown("1.0.0");
@@ -3013,7 +3019,7 @@ async function newRelease(browser, android) {
     await cdp.send("Emulation.setCPUThrottlingRate", { rate: 1 });
   });
   await check("coming back to the app finds a release, and Not now closes the bar", async () => {
-    version = "1.2.0";
+    site.version = "1.2.0";
     await page.click("#addTask");
     await page.click("[data-ea=cancel]");
     await page.evaluate(() => { const now = Date.now() + 2 * 60000; Date.now = () => now; window.dispatchEvent(new Event("focus")); });
@@ -3025,14 +3031,14 @@ async function newRelease(browser, android) {
     assert.ok(app.includes('"1.1.0"'), "the old page got the new version's files");
   });
   await check("opening the app after a release brings it by itself when nothing was touched", async () => {
-    version = "1.3.0";
+    site.version = "1.3.0";
     await page.reload();
     await arrives("1.3.0");
     assert.ok(await page.isHidden("#update"));
   });
   await check("a page in use isn't loaded again by itself", async () => {
-    version = "1.4.0";
-    hold = new Promise((go) => { release = go; });
+    site.version = "1.4.0";
+    site.hold = new Promise((go) => { release = go; });
     await page.reload();
     await shown("1.3.0");
     await page.click("#addTask");
@@ -3041,13 +3047,13 @@ async function newRelease(browser, android) {
     await page.waitForFunction(() => !document.getElementById("update").hidden);
     assert.strictEqual(await page.inputValue("#ed-title"), "Half written");
     await shown("1.3.0");
-    hold = null;
+    site.hold = null;
   });
   await check("the add form opened from the icon's shortcut stays open", async () => {
     await page.reload();
     await arrives("1.4.0");
-    version = "1.5.0";
-    hold = new Promise((go) => { release = go; });
+    site.version = "1.5.0";
+    site.hold = new Promise((go) => { release = go; });
     await page.goto("about:blank");
     await page.goto(url + "#add");
     await page.waitForSelector(".edf");
@@ -3058,6 +3064,209 @@ async function newRelease(browser, android) {
   });
   await context.close();
   server.close();
+  return bad;
+}
+
+// The app installed on the virtual phone from Chrome's own menu, and what only
+// an installed app does. Its camera looks at a made-up room, where the setup
+// code from a computer's screen hangs on the wall. Chrome makes a shortcut
+// here: the full package, with "Add task" under the icon, needs a Google account.
+async function installed(browser, android) {
+  const site = await releases(), github = hub(), url = "http://127.0.0.1:" + site.server.address().port + "/";
+  const wait = (ms) => new Promise((go) => setTimeout(go, ms));
+  // A page in the background can be frozen, and never answers.
+  const soon = (promise) => Promise.race([promise, wait(5000).then(() => null)]);
+  const until = async (what, ok, seconds = 40) => {
+    for (const end = Date.now() + seconds * 1000; ;) {
+      const yes = await Promise.resolve().then(ok).catch(() => false);
+      if (yes) return yes;
+      if (Date.now() > end) throw new Error("never happened: " + what);
+      await wait(400);
+    }
+  };
+  const answer = (context) => context.route("https://api.github.com/**", async (route) => {
+    const q = route.request(), headers = { "access-control-allow-origin": "*", "access-control-allow-headers": "*", "access-control-allow-methods": "*" };
+    if (q.method() === "OPTIONS") return route.fulfill({ status: 204, headers });
+    try {
+      const a = await github.fetch(q.url(), { method: q.method(), body: q.postData() });
+      await route.fulfill({ status: a.status, headers, contentType: "application/json", body: await a.text() });
+    } catch (e) { await route.abort(); }
+  });
+  const tasks = (p) => p.evaluate(() => JSON.parse(localStorage.getItem("task-center.data") || "{}"));
+  const synced = (p) => p.evaluate(() => / ok/.test(document.getElementById("syncNow").className));
+  // The phone's own screen, outside the page: menus, questions, the home screen.
+  const shows = () => {
+    try { adb("shell", "uiautomator", "dump", "/sdcard/screen.xml"); } catch (e) { return []; }
+    return [...adb("shell", "cat", "/sdcard/screen.xml").matchAll(/<node [^>]*>/g)].map(([node]) => {
+      const of = (k) => (new RegExp(" " + k + '="([^"]*)"').exec(node) || [])[1] || "", [l, t, r, b] = of("bounds").match(/\d+/g).map(Number);
+      return { says: of("text") || of("content-desc"), id: of("resource-id"), kind: of("class"), x: (l + r) / 2, y: (t + b) / 2, left: l, top: t };
+    });
+  };
+  const press = (what, seconds = 30) => until("the phone showing " + what, () => {
+    const hit = shows().find((n) => what.test(n.says) || what.test(n.id));
+    if (hit) adb("shell", "input", "tap", String(Math.round(hit.x)), String(Math.round(hit.y)));
+    return hit;
+  }, seconds);
+  // The home screen, on the page with the app's icon: that can be its second one.
+  const home = async () => {
+    adb("shell", "input", "keyevent", "HOME");
+    await wait(1500);
+    if (!shows().some((n) => n.says === "Task Center")) adb("shell", "input", "swipe", "900", "1200", "150", "1200", "200");
+  };
+  const inApp = () => /mCurrentFocus=.*WebappActivity/.test(adb("shell", "dumpsys", "window"));
+
+  reach(site.server);
+  adb("shell", "cmd", "connectivity", "airplane-mode", "disable");
+  const desk = await browser.newContext({ viewport: { width: 1280, height: 860 }, deviceScaleFactor: 3, reducedMotion: "reduce", serviceWorkers: "block" });
+  const context = await android.launchBrowser({ reducedMotion: "reduce", hasTouch: true });
+  for (const c of [desk, context]) await answer(c);
+  const computer = await desk.newPage(), tab = await context.newPage();
+  let app = null, bad = 0, asked = "";
+  const openApp = async () => {
+    await home();
+    await press(/^Task Center$/);
+    await until("the installed app in front", inApp);
+    app = await until("its page", async () => {
+      for (const p of context.pages()) if (await soon(p.evaluate(() => matchMedia("(display-mode: standalone)").matches && document.visibilityState === "visible").catch(() => false))) return p;
+      return null;
+    });
+    app.setDefaultTimeout(20000);
+    // Android is still growing the window as it opens, and a tap would miss.
+    let was = "", same = 0;
+    await until("the app's window still", async () => {
+      const now = await app.evaluate(() => [innerWidth, innerHeight, visualViewport.height, document.documentElement.scrollHeight].map(Math.round).join());
+      same = now === was && +now.split(",")[2] <= +now.split(",")[1] + 1 ? same + 1 : 0;
+      was = now;
+      return same >= 3;
+    });
+    app.click = (what) => finger(app.locator(what).first());
+  };
+  const step = async (what, run) => {
+    try { await run(); console.log("  ok - installed: " + what); }
+    catch (e) {
+      bad++;
+      console.log("  FAIL - installed: " + what + "\n    " + String(e.message).split("\n").slice(0, 12).join("\n    ") + inFront());
+      console.log("    Shown: " + shows().map((n) => n.says).filter(Boolean).join(" | ").slice(0, 900));
+      console.log("    Pages: " + (await Promise.all(context.pages().map((p) => soon(p.evaluate(() => location.href + " " + document.visibilityState + " standalone " + matchMedia("(display-mode: standalone)").matches + " " + document.getElementById("version").textContent + " bar " + !document.getElementById("update").hidden + " online " + navigator.onLine).catch((x) => x.message.split("\n")[0]))))).join(" / ") + asked);
+    }
+  };
+  await step("installs from Chrome's menu, and opens from its icon with no address bar", async () => {
+    await tab.goto(url);
+    await tab.waitForFunction(() => navigator.serviceWorker.controller);
+    await press(/menu_button$/);
+    await press(/^(Install app|Add to home screen)$/i);
+    await press(/^(Install|Add)$/);
+    await press(/^Add to home screen$/i);
+    await wait(2000);
+    await openApp();
+    assert.ok(!shows().some((n) => /url_bar/.test(n.id)), "there's an address bar");
+    await tab.close();
+  });
+  await step("connects with its camera, from the code on a computer's screen", async () => {
+    await computer.addInitScript((code) => { if (localStorage.getItem("task-center.data")) return; (0, Function)(code)(); localStorage.setItem("task-center.data", JSON.stringify(window.TaskSample)); }, SAMPLE);
+    await computer.goto(url + "#settings/sync");
+    for (const n of [1, 2, 3]) await computer.click(`[data-page]:not([hidden]) [data-setup="${n}"]`);
+    await computer.fill("#ghToken", TOKEN);
+    await computer.fill("#ghRepo", "me/data");
+    await computer.click("#ghGo");
+    await until("the computer connected", () => synced(computer));
+    await computer.click("#ghShare");
+    const code = path.join(os.tmpdir(), "task-center-code.png");
+    await computer.locator("#shareQr").screenshot({ path: code });
+    console.log("    " + adb("emu", "virtualscene-image", "wall", code).trim());
+    adb("emu", "automation", "play", path.join(process.env.ANDROID_HOME, "emulator/resources/macros/Reset_position"));
+    await app.click("#wConnect");
+    await app.click("#scanGo");
+    // The site asks, then Android asks for Chrome.
+    await press(/^(Allow|Allow while visiting the site|While using the app)$/i);
+    await press(/^(While using the app|Allow|Allow while visiting the site)$/i, 6).catch(() => {});
+    await until("the camera's picture", () => app.evaluate(() => document.getElementById("scanVideo").videoWidth > 0));
+    adb("emu", "automation", "play", path.join(process.env.ANDROID_HOME, "emulator/resources/macros/Walk_to_image_room"));
+    await until("the code read", () => app.evaluate((t) => document.getElementById("ghToken").value === t, TOKEN), 60);
+    assert.ok(await app.evaluate(() => !document.getElementById("scanVideo").srcObject), "the camera is still on");
+    await app.click("#ghGo");
+    await until("the phone connected", () => synced(app));
+    assert.deepStrictEqual((await tasks(app)).items, (await tasks(computer)).items);
+  });
+  await step("opens with no internet, keeps a new task, and sends it later", async () => {
+    github.online = false;
+    adb("shell", "cmd", "connectivity", "airplane-mode", "enable");
+    adb("reverse", "--remove", "tcp:" + site.server.address().port);
+    await until("offline", () => app.evaluate(() => !navigator.onLine));
+    await app.close();
+    await openApp();
+    await app.waitForSelector("#addTask");
+    await app.click("#addTask");
+    await app.fill("#ed-title", "Written on a plane");
+    await app.click(".edf [type=submit]");
+    const mine = (all) => Object.values(all || {}).some((i) => i.title === "Written on a plane");
+    await until("the task kept", async () => mine((await tasks(app)).items));
+    assert.ok(!mine(github.tasks("items")));
+    github.online = true;
+    reach(site.server);
+    adb("shell", "cmd", "connectivity", "airplane-mode", "disable");
+    await until("the task sent", () => mine(github.tasks("items")), 90);
+  });
+  // Playwright keeps a page thinking it's in front, so it lets go here, and each
+  // look at the page is a short one of its own. No route answers for GitHub any
+  // more, so there's no internet either. The app starts from nothing with its own
+  // server gone too.
+  const askAt = async (line, what) => {
+    try {
+      return await soon(new Promise((done, fail) => {
+        line.onerror = () => fail(new Error("the page's line broke"));
+        line.onopen = () => line.send(JSON.stringify({ id: 1, method: "Runtime.evaluate", params: { expression: what, returnByValue: true } }));
+        line.onmessage = (m) => { const a = JSON.parse(m.data); if (a.id === 1) done((a.result.result || {}).value); };
+      }));
+    } finally { line.close(); }
+  };
+  // Chrome can still list the page from before, so it asks the one in front.
+  const ask = async (what) => {
+    asked = "";
+    for (const name of new Set(adb("shell", "cat", "/proc/net/unix").match(/(?<=@)\S*devtools_remote\S*/g))) {
+      const port = adb("forward", "tcp:0", "localabstract:" + name).trim(), at = "127.0.0.1:" + port;
+      try {
+        for (const p of await (await fetch("http://" + at + "/json", { signal: AbortSignal.timeout(5000) })).json()) {
+          asked += " " + name + " " + p.type + " " + p.url;
+          if (p.type !== "page" || !p.url.startsWith(url)) continue;
+          const to = () => new WebSocket("ws://" + at + "/devtools/page/" + p.id), front = await askAt(to(), "document.visibilityState");
+          asked += " " + front;
+          if (front === "visible") return await askAt(to(), what);
+        }
+      } catch (e) { asked += " " + name + ": " + e.message; } finally { adb("forward", "--remove", "tcp:" + port); }
+    }
+    return null;
+  };
+  await context.close();
+  adb("shell", "cmd", "connectivity", "airplane-mode", "enable");
+  adb("reverse", "--remove-all");
+  await step("comes back from the background to a new version, and Reload brings it", async () => {
+    const openIt = async () => {
+      await home();
+      await press(/^Task Center$/);
+      await until("the installed app in front", inApp);
+      await until("its page drawn", () => ask('!!document.querySelector("#addTask")'), 60);
+    };
+    await openIt();
+    await home();
+    reach(site.server);
+    site.version = "1.1.0";
+    // It looks again after a minute away.
+    await wait(65000);
+    await openIt();
+    const bar = await until("the bar", () => ask(`(() => {
+      const bar = document.getElementById("update"), b = document.getElementById("updateBtn").getBoundingClientRect();
+      return !bar.hidden && b.width && [b.x + b.width / 2, b.y + b.height / 2, devicePixelRatio];
+    })()`), 60);
+    await wait(1000);
+    const page = shows().find((n) => n.says === "Web View" || n.kind === "android.webkit.WebView");
+    adb("shell", "input", "tap", String(Math.round(page.left + bar[0] * bar[2])), String(Math.round(page.top + bar[1] * bar[2])));
+    await until("the new version", () => ask('document.getElementById("version").textContent.includes("1.1.0") && document.getElementById("update").hidden'), 60);
+    assert.ok(inApp());
+  });
+  adb("shell", "cmd", "connectivity", "airplane-mode", "disable");
+  await desk.close();
+  site.server.close();
   return bad;
 }
 
@@ -3517,6 +3726,8 @@ async function moving(browser, base, { name, viewport, lang, touch, android }) {
     }
     cleanChrome();
     if (wanted("release")) bad.push(await newRelease(browser, android));
+    cleanChrome();
+    if (wanted("installed")) bad.push(await installed(browser, android));
     cleanChrome();
     reach(server);
     if (wanted("motion")) bad.push(await moving(browser, base, { name: "android", lang: "he", touch: true, android }));
