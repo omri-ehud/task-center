@@ -2975,6 +2975,8 @@ async function newRelease(browser, android) {
 async function installed(browser, android) {
   const site = await releases(), github = hub(), url = "http://127.0.0.1:" + site.server.address().port + "/";
   const wait = (ms) => new Promise((go) => setTimeout(go, ms));
+  // A page in the background can be frozen, and never answers.
+  const soon = (promise) => Promise.race([promise, wait(5000).then(() => null)]);
   const until = async (what, ok, seconds = 40) => {
     for (const end = Date.now() + seconds * 1000; ;) {
       const yes = await Promise.resolve().then(ok).catch(() => false);
@@ -3018,10 +3020,12 @@ async function installed(browser, android) {
   let app = null, bad = 0;
   const openApp = async () => {
     await home();
+    // The icon may be on the home screen's next page.
+    if (!shows().some((n) => n.says === "Task Center")) adb("shell", "input", "swipe", "900", "1200", "150", "1200", "200");
     await press(/^Task Center$/);
     await until("the installed app in front", inApp);
     app = await until("its page", async () => {
-      for (const p of context.pages()) if (await p.evaluate(() => matchMedia("(display-mode: standalone)").matches && document.visibilityState === "visible").catch(() => false)) return p;
+      for (const p of context.pages()) if (await soon(p.evaluate(() => matchMedia("(display-mode: standalone)").matches && document.visibilityState === "visible").catch(() => false))) return p;
       return null;
     });
     app.setDefaultTimeout(20000);
@@ -3032,7 +3036,7 @@ async function installed(browser, android) {
     catch (e) {
       bad++;
       console.log("  FAIL - installed: " + what + "\n    " + String(e.message).split("\n").slice(0, 12).join("\n    ") + inFront());
-      console.log("    Pages: " + (await Promise.all(context.pages().map((p) => p.evaluate(() => location.href + " " + document.visibilityState + " standalone " + matchMedia("(display-mode: standalone)").matches + " " + document.getElementById("version").textContent + " bar " + !document.getElementById("update").hidden + " online " + navigator.onLine).catch((x) => x.message.split("\n")[0])))).join(" / "));
+      console.log("    Pages: " + (await Promise.all(context.pages().map((p) => soon(p.evaluate(() => location.href + " " + document.visibilityState + " standalone " + matchMedia("(display-mode: standalone)").matches + " " + document.getElementById("version").textContent + " bar " + !document.getElementById("update").hidden + " online " + navigator.onLine).catch((x) => x.message.split("\n")[0]))))).join(" / "));
     }
   };
   await step("installs from Chrome's menu, and opens from its icon with no address bar", async () => {
@@ -3061,7 +3065,6 @@ async function installed(browser, android) {
     console.log("    " + adb("emu", "virtualscene-image", "wall", code).trim());
     adb("emu", "automation", "play", path.join(process.env.ANDROID_HOME, "emulator/resources/macros/Reset_position"));
     await app.click("#wConnect");
-    await app.click("[data-page=ask] [data-setup=scan]");
     await app.click("#scanGo");
     // The site asks, then Android asks for Chrome.
     await press(/^(Allow|Allow while visiting the site|While using the app)$/i);
