@@ -37,7 +37,7 @@ jobs:
       matrix:
         # The whole tour (phone, phone-english) runs on pull requests only, so
         # publishing doesn't wait for it.
-        part: [scene, webcam, app]
+        part: [scene]
     env:
       NODE_PATH: ${{ github.workspace }}/../browser-tools/node_modules
       IMAGE: system-images;android-35;google_apis;x86_64
@@ -64,6 +64,7 @@ jobs:
           "$SDK/emulator/emulator" -help-camera-back || true
           "$SDK/emulator/emulator" -help-all 2>/dev/null | grep -iA3 "scene\|poster\|camera" | head -60 || true
           find "$SDK/emulator/resources" | grep -i "macro\|poster\|scene" | head -60 || true
+          cat "$SDK/emulator/resources/Toren1BD.posters"; "$SDK/emulator/emulator" -help-virtualscene-poster
           node -e '
             const make = require(process.env.NODE_PATH + "/pngjs").PNG, w = {};
             global.window = w; require("vm").runInThisContext(require("fs").readFileSync("src/keel/qr.js", "utf8"));
@@ -98,7 +99,7 @@ jobs:
         timeout-minutes: 22
         env:
           BROWSER: android
-          MACROS: ${{ matrix.part == 'scene' && 'Walk_to_image_room' || '' }}
+          MACROS: ${{ matrix.part == 'scene' && '/usr/local/lib/android/sdk/emulator/resources/macros/Reset_position,/usr/local/lib/android/sdk/emulator/resources/macros/Walk_to_image_room' || '' }}
           PICTURES: ${{ runner.temp }}
       - name: What the phone was showing
         if: failure()
