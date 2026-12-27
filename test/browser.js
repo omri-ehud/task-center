@@ -3008,7 +3008,12 @@ async function installed(browser, android) {
     if (hit) adb("shell", "input", "tap", String(Math.round(hit.x)), String(Math.round(hit.y)));
     return hit;
   }, seconds);
-  const home = () => { adb("shell", "input", "keyevent", "HOME"); return wait(1500); };
+  // The home screen, on the page with the app's icon: that can be its second one.
+  const home = async () => {
+    adb("shell", "input", "keyevent", "HOME");
+    await wait(1500);
+    if (!shows().some((n) => n.says === "Task Center")) adb("shell", "input", "swipe", "900", "1200", "150", "1200", "200");
+  };
   const inApp = () => /mCurrentFocus=.*WebappActivity/.test(adb("shell", "dumpsys", "window"));
 
   reach(site.server);
@@ -3020,8 +3025,6 @@ async function installed(browser, android) {
   let app = null, bad = 0;
   const openApp = async () => {
     await home();
-    // The icon may be on the home screen's next page.
-    if (!shows().some((n) => n.says === "Task Center")) adb("shell", "input", "swipe", "900", "1200", "150", "1200", "200");
     await press(/^Task Center$/);
     await until("the installed app in front", inApp);
     app = await until("its page", async () => {
@@ -3036,6 +3039,7 @@ async function installed(browser, android) {
     catch (e) {
       bad++;
       console.log("  FAIL - installed: " + what + "\n    " + String(e.message).split("\n").slice(0, 12).join("\n    ") + inFront());
+      console.log("    Shown: " + shows().map((n) => n.says).filter(Boolean).join(" | ").slice(0, 900));
       console.log("    Pages: " + (await Promise.all(context.pages().map((p) => soon(p.evaluate(() => location.href + " " + document.visibilityState + " standalone " + matchMedia("(display-mode: standalone)").matches + " " + document.getElementById("version").textContent + " bar " + !document.getElementById("update").hidden + " online " + navigator.onLine).catch((x) => x.message.split("\n")[0]))))).join(" / "));
     }
   };
@@ -3096,19 +3100,30 @@ async function installed(browser, android) {
     adb("shell", "cmd", "connectivity", "airplane-mode", "disable");
     await until("the task sent", () => mine(github.tasks("items")), 90);
   });
+  // Playwright keeps a page thinking it's in front, so this goes by the phone's
+  // screen alone. No route answers for GitHub any more, so there's no internet
+  // either; the phone still reaches the app's own server.
+  await context.close();
+  adb("shell", "cmd", "connectivity", "airplane-mode", "enable");
   await step("comes back from the background to a new version, and Reload brings it", async () => {
+    const openIt = async () => {
+      await home();
+      await press(/^Task Center$/);
+      await until("the installed app in front", inApp);
+      await until("its page drawn", () => shows().some((n) => /^Today$/.test(n.says)), 60);
+    };
+    await openIt();
     await home();
     site.version = "1.1.0";
     // It looks again after a minute away.
     await wait(65000);
-    await openApp();
-    await until("the bar", () => app.isVisible("#update"), 60);
-    await app.click("#updateBtn");
-    await until("the new version", async () => (await app.textContent("#version")).includes("1.1.0"));
+    await openIt();
+    await until("the bar", () => shows().some((n) => /A new version is ready/.test(n.says)), 60);
+    await press(/^Reload$/);
+    await until("the new version", () => shows().some((n) => /1\.1\.0/.test(n.says)), 60);
     assert.ok(inApp());
   });
   adb("shell", "cmd", "connectivity", "airplane-mode", "disable");
-  await context.close();
   await desk.close();
   site.server.close();
   return bad;
