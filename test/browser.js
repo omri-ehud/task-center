@@ -2444,9 +2444,7 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
     await until("the one that was removed", () => page.isVisible("#xAdd"));
     assert.deepStrictEqual([await page.locator("[data-xr]").count(), await page.locator("[data-xr]:checked").count()], [1, 0]);
     await page.click("#xCancel");
-    await page.evaluate(() => { window.leaving = true; location.reload(); });
     // Taken out for the steps after this one.
-    await until("loaded", async () => !(await page.evaluate(() => window.leaving)) && page.isVisible("[data-way=in]"));
     await page.evaluate(() => { const d = JSON.parse(localStorage.getItem("task-center.data")); localStorage.setItem("task-center.lastimport", JSON.stringify(Object.keys(d.items).filter((id) => d.items[id].heldAt).map((id) => ["items", id]))); });
     await page.click("[data-way=out]");
     await page.click("[data-way=in]");
@@ -2626,7 +2624,7 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
     await at("#settings/sync");
     await page.click("a[href='#history']");
     const rows = page.locator("#hisList .li");
-    await until("the first page", () => page.isVisible("#hisMore"));
+    await until("the first page", async () => (await page.isVisible("#hisMore")) && page.isEnabled("#hisMore")); // it's off while a page is being read
     const first = await rows.count();
     await note(page);
     await page.click("#hisMore");

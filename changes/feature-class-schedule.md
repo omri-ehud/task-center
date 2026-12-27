@@ -5,4 +5,5 @@
 
 ### Fixed
 - A calendar's class that repeats twice a week, ends on a date, or was moved or cancelled is now read right.
+- Undoing an import while the app is syncing no longer stops the sync to ask about the missing tasks.
 - "Time needed" now shows for everyone on a group board.

@@ -37,11 +37,16 @@
     }
     const hasStudy = () => (week.to === "new" ? !(forBoard() || {}).look || !!forBoard().look.courses : tasks.coursesOn(week.to).study);
     const courseNames = () => (week.to === "new" ? [] : tasks.coursesOn(week.to).names);
+    // The board's own name for a course, also when the file adds words to it. The longest wins, so "Physics 1" isn't "Physics".
+    const courseHere = (named) => {
+      const { squash } = formats, low = " " + squash(named) + " ";
+      return courseNames().filter((n) => n.trim() && low.includes(" " + squash(n) + " ")).sort((a, b) => b.length - a.length)[0];
+    };
     // What each class is on the board that's chosen: a course already there keeps its spelling.
     function settle() {
       for (const c of week.classes) {
         if (!c.picked) c.is = hasStudy() ? c.type || "lecture" : "task";
-        if (!c.renamed) c.course = courseNames().find((n) => n.toLowerCase() === c.named.toLowerCase()) || c.named;
+        if (!c.renamed) c.course = courseHere(c.named) || c.named;
       }
       countDates();
     }

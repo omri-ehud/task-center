@@ -75,10 +75,12 @@
     lecture: "lecture|lectures|class|lesson|הרצאה|הרצאות|שיעור",
   };
   const WORD = Object.fromEntries(Object.entries(TYPE).map(([k, words]) => [k, new RegExp("(^|[^\\p{L}])(?:" + words + ")(?=$|[^\\p{L}])", "iu")]));
-  const EDGE = /^[\s\-–—:,|/.()[\]]+|[\s\-–—:,|/.([]+$/g, EMPTY = /\(\s*\)|\[\s*\]/g;
+  // How a class is held says nothing about its course.
+  const HOW = /(^|[^\p{L}])(?:פרונטלי|פרונטלית|מקוון|מקוונת|היברידי|בזום|זום|zoom|online|in person|frontal|hybrid)(?=$|[^\p{L}])/giu;
+  const EDGE = /^[\s\-–—:,|/.!()[\]]+|[\s\-–—:,|/.!([]+$/g, EMPTY = /\(\s*\)|\[\s*\]/g;
   function courseOf(title) {
     const type = Object.keys(WORD).find((k) => WORD[k].test(title)) || "";
-    const course = (type ? title.replace(WORD[type], "$1") : title).replace(EMPTY, " ").replace(/\s+/g, " ").replace(EDGE, "").trim();
+    const course = (type ? title.replace(WORD[type], "$1") : title).replace(HOW, "$1").replace(EMPTY, " ").replace(/\s+/g, " ").replace(EDGE, "").trim();
     return { type, course: course || title };
   }
   // "Biology lecture 3" and "Biology lecture 4" are one class, when they aren't a repeat.
@@ -113,6 +115,8 @@
       }
     }
     const classes = [...groups.values()].map(classOf).filter((c) => c.endless || c.ends);
+    // "Physics lab" beside "Physics" is of the same course.
+    for (const c of classes.filter((x) => !x.type)) c.course = (classes.find((x) => x.type && squash(c.course).startsWith(squash(x.course) + " ")) || c).course;
     classes.sort((a, b) => a.course.localeCompare(b.course) || a.days[0] - b.days[0] || a.time.localeCompare(b.time));
     return { classes, others: others.filter(live) };
   }

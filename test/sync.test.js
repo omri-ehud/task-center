@@ -223,6 +223,26 @@ test("tasks the person asked to take away go without a question", async () => {
   assert.deepStrictEqual(h.tasks("items"), {});
 });
 
+test("tasks taken away while a sync runs go without a question too, and only those", async () => {
+  const h = hub(), a = device(h);
+  for (let i = 0; i < 40; i++) await a.set("items/t" + i, { title: "t" + i });
+  await a.join();
+  await a.set("items/new", { title: "new" });
+  h.before = () => {
+    const { items, ...rest } = a.store.all();
+    a.sync.expect(20);
+    a.store.replace({ ...rest, items: Object.fromEntries(Object.entries(items).slice(20)) });
+  };
+  await a.sync.now();
+  await a.sync.now();
+  assert.strictEqual(a.sync.state.mode, "synced");
+  assert.strictEqual(Object.keys(h.tasks("items")).length, 21);
+  a.store.replace({});
+  await a.sync.now();
+  assert.strictEqual(a.sync.state.mode, "missing");
+  assert.strictEqual(Object.keys(h.tasks("items")).length, 21);
+});
+
 test("data from a newer version is left alone", async () => {
   const h = hub({ start: { "task-center.json": '{"format":2}' } }), a = device(h);
   await a.set("items/x", { title: "x" });

@@ -65,6 +65,9 @@ test("knows a type inside a name, in both languages, and leaves other words alon
   assert.deepStrictEqual(kind("ביולוגיה - הרצאה"), ["lecture", "ביולוגיה"]);
   assert.deepStrictEqual(kind("תרגול: מבוא לפסיכולוגיה"), ["recitation", "מבוא לפסיכולוגיה"]);
   assert.deepStrictEqual(kind("Classical music"), ["", "Classical music"]);
+  assert.deepStrictEqual(kind("כימיה הרצאה - פרונטלי!"), ["lecture", "כימיה"]);
+  const lab = read([calendar(weekly("a", "Physics lecture", "20261020T090000", "20261020T100000", "COUNT=3"), weekly("b", "Physics - lab!", "20261021T090000", "20261021T100000", "COUNT=3"))]).classes;
+  assert.deepStrictEqual(lab.map((c) => [c.title, c.course]), [["Physics lecture", "Physics"], ["Physics - lab!", "Physics"]]);
   assert.deepStrictEqual(kind("Physics [Tutorial]"), ["recitation", "Physics"]);
 });
 test("a task sent to the calendar from here isn't a class, and one event in two calendars counts once", () => {

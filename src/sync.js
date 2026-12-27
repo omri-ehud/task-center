@@ -69,7 +69,7 @@
     // ones before it, each file's sha and what they held.
     let base = read(BASE) || fresh();
     let state = { mode: cfg ? "syncing" : "device", at: null };
-    let running = null, again = false, timer = 0, allow = 0, heldUntil = 0;
+    let running = null, again = false, timer = 0, allow = 0, asked = 0, heldUntil = 0;
     const subs = [];
     const gh = github.client(() => cfg);
 
@@ -132,7 +132,7 @@
           base.docs = { ...base.docs, meta: { ...base.docs.meta, prefs: there.docs.meta.prefs } };
           if (!there.docs.meta.prefs) delete base.docs.meta.prefs;
         }
-        const mine = store.all();
+        const mine = store.all(), sofar = asked;
         guard.guardMissing({ base: ids(base.docs), here: ids(mine), there: ids(there.docs), allow });
         const merged = merge.all(base.docs, mine, there.docs);
         const files = Object.keys(merged).filter((c) => !merge.same(merged[c], there.docs[c] || {}))
@@ -155,7 +155,8 @@
         // What was changed here while the sync ran goes on top.
         store.replace(merge.all(mine, store.all(), merged));
         keepBase(next);
-        allow = 0;
+        // Tasks asked away while it ran are the next sync's to take off.
+        if (asked === sofar) allow = 0;
         return { sent: differ(merged, there.docs, merge.same), got: differ(merged, mine, merge.same) };
       }
     }
@@ -285,7 +286,7 @@
       get where() { return cfg && { owner: cfg.owner, repo: cfg.repo }; },
       onState(f) { subs.push(f); f(state); },
       now: run, connect, disconnect, settleMissing, versions, tasksAt, api,
-      expect: (n) => { allow = Math.max(allow, n); },
+      expect: (n) => { allow = Math.max(allow, n); asked++; },
       link: (address) => address.split("#")[0] + "#connect=" + cfg.token + "." + cfg.owner + "/" + cfg.repo,
     };
   }
