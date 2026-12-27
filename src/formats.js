@@ -21,6 +21,7 @@
   const { two } = quickAdd;
   const dayText = (d) => d.getFullYear() + "-" + two(d.getMonth() + 1) + "-" + two(d.getDate());
   const localOf = (d) => dayText(d) + "T" + two(d.getHours()) + ":" + two(d.getMinutes());
+  const squash = (s) => (s || "").toLowerCase().replace(/\s+/g, " ").trim(); // to tell whether two names are one
   const validDay = (y, m, d) => {
     const at = new Date(y, m - 1, d);
     return at.getMonth() === m - 1 && at.getDate() === d && y > 1900 && y < 3000 ? dayText(at) : "";
@@ -98,8 +99,9 @@
     const at = m[6] ? new Date(Date.UTC(y, mo - 1, d, h, mi)) : args.TZID ? inZone(y, mo, d, h, mi, args.TZID.replace(/^"|"$/g, "")) : null;
     return at ? localOf(at) : day + "T" + m[4] + ":" + m[5]; // a clock with no known zone is taken as it reads
   }
-  function readCalendar(text, lost) {
-    const tasks = [];
+  // Each event of a calendar file as { PROPERTY: { value, args } }. EXDATE and RDATE can come more than once, so they're lists.
+  function icsEvents(text, lost = () => {}) {
+    const events = [];
     let now = null, inside = 0;
     for (const line of text.replace(/\r\n?/g, "\n").replace(/\n[ \t]/g, "").split("\n")) {
       const m = /^([\w-]+)((?:;[\w-]+=(?:"[^"]*"|[^;:"]*))*):(.*)$/.exec(line);
@@ -109,19 +111,28 @@
       else if (key === "BEGIN" && now) { inside++; if (/^VALARM$/i.test(value)) lost("reminders"); }
       else if (key === "END" && inside) inside--;
       else if (key === "END" && now) {
-        const t = now, v = (k) => (t[k] ? icsBack(t[k].value).trim() : "");
+        events.push(now);
         now = null;
-        if (/^CANCELLED$/i.test(v("STATUS")) || t["RECURRENCE-ID"] || !v("SUMMARY")) continue;
-        const due = icsWhen(t.DUE || t.DTSTART || { value: "" }), rule = v("RRULE"), repeat = rule && due ? repeatOf(rule, due) : "";
-        if (rule && !repeat) lost("repeats");
-        tasks.push({
-          id: v("UID").replace(/@task-center$/, ""), title: v("SUMMARY"), due, repeat, note: [v("LOCATION"), v("DESCRIPTION").replace(/\n?task-center taskcenter:\S+$/, "")].filter(Boolean).join("\n"),
-          url: v("URL"), category: v("CATEGORIES"), prio: +v("PRIORITY") ? Math.ceil(+v("PRIORITY") / 2) : 0, done: /^COMPLETED$/i.test(v("STATUS")),
-        });
-      } else if (now && !inside && !now[key]) now[key] = { value, args: Object.fromEntries(m[2].split(";").slice(1).map((a) => [a.slice(0, a.indexOf("=")).toUpperCase(), a.slice(a.indexOf("=") + 1)])) };
+      } else if (now && !inside) {
+        const one = { value, args: Object.fromEntries(m[2].split(";").slice(1).map((a) => [a.slice(0, a.indexOf("=")).toUpperCase(), a.slice(a.indexOf("=") + 1)])) };
+        if (/^(EX|R)DATE$/.test(key)) now[key] = [...(now[key] || []), one];
+        else if (!now[key]) now[key] = one;
+      }
     }
-    return tasks;
+    return events;
   }
+  const icsValue = (e, k) => (e[k] ? icsBack(e[k].value).trim() : "");
+  const MARK = /\n?task-center taskcenter:(\S+)$/; // on an event made from a task here
+  const icsId = (e) => (MARK.exec(icsValue(e, "DESCRIPTION")) || [])[1] || icsValue(e, "UID").replace(/@task-center$/, "");
+  // One task for each event. A repeat's moved and cancelled dates have no place in a repeating task.
+  const eventTasks = (events, lost) => events.filter((e) => !/^CANCELLED$/i.test(icsValue(e, "STATUS")) && !e["RECURRENCE-ID"] && icsValue(e, "SUMMARY")).map((e) => {
+    const v = (k) => icsValue(e, k), due = icsWhen(e.DUE || e.DTSTART || { value: "" }), rule = v("RRULE"), repeat = rule && due ? repeatOf(rule, due) : "";
+    if (rule && !repeat) lost("repeats");
+    return {
+      id: icsId(e), title: v("SUMMARY"), due, repeat, note: [v("LOCATION"), v("DESCRIPTION").replace(MARK, "")].filter(Boolean).join("\n"),
+      url: v("URL"), category: v("CATEGORIES"), prio: +v("PRIORITY") ? Math.ceil(+v("PRIORITY") / 2) : 0, done: /^COMPLETED$/i.test(v("STATUS")),
+    };
+  });
 
   // ---- Spreadsheets ----
   // What a spreadsheet would run as a formula gets a ' in front, and loses it on the way back.
@@ -456,7 +467,7 @@
       if (got && Array.isArray(got.cards) && Array.isArray(got.lists)) [from, tasks] = ["trello", readTrello(got, lose)];
       else if (got && Array.isArray(got.items) && listOf(got.items).some((l) => Array.isArray(l.items) || l.kind === "tasks#tasks")) [from, tasks] = ["google", readGoogle(got)];
       else throw new Error("unknown");
-    } else if (/^\s*BEGIN:VCALENDAR/i.test(text)) [from, tasks] = ["calendar", readCalendar(text, lose)];
+    } else if (/^\s*BEGIN:VCALENDAR/i.test(text)) [from, tasks] = ["calendar", eventTasks(icsEvents(text, lose), lose)];
     else {
       const rows = table(text), first = (rows[0] || []).map(plainName);
       if (first.includes("type") && first.includes("content")) [from, tasks] = ["todoist", readTodoist(rows, lose, now)];
@@ -485,7 +496,16 @@
     return { tasks: got.tasks.map(tidyTask).filter((t) => t.title), lost, dayFirst: got.dayFirst, blank: got.tasks.filter((t) => !clean(t.title)).length };
   }
 
-  const api = { write: { calendar, sheet, todoist, list: checklist }, decode, unzip, read: readAny, table: asTable, guess, readSheet, repeats, COLUMNS };
+  // What timetable.js needs: the events as they're written, and the ones that aren't classes as tasks.
+  const ics = {
+    is: (text) => /^\ufeff?\s*BEGIN:VCALENDAR/i.test(text), events: icsEvents, value: icsValue, when: icsWhen, id: icsId, clean,
+    tasks(events) {
+      const lost = {}, tasks = eventTasks(events, (k) => { lost[k] = (lost[k] || 0) + 1; });
+      return { tasks: tasks.map(tidyTask).filter((t) => t.title), lost };
+    },
+  };
+
+  const api = { write: { calendar, sheet, todoist, list: checklist }, decode, unzip, read: readAny, table: asTable, guess, readSheet, repeats, ics, dayText, squash, COLUMNS };
   if (typeof window !== "undefined") { window.TaskCenter = window.TaskCenter || {}; window.TaskCenter.formats = api; }
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })();

@@ -128,6 +128,7 @@ const inFront = () => {
 };
 const NOW = new Date("2026-12-29T07:10:00Z");
 const { zip, workbook } = require("./fixtures/workbook.js");
+const timetable = require("./fixtures/timetable.js");
 const SAMPLE = fs.readFileSync(path.join(__dirname, "fixtures", "sample-tasks.js"), "utf8");
 
 // What a step can use, named the same for every row it's repeated in.
@@ -137,7 +138,7 @@ function watchControls() {
     if (el.closest("#update")) return null;
     for (const k of ["ea", "s", "sf", "k", "restore", "q", "wk", "wl", "setup", "w", "sure", "lesson", "bd", "sh", "way"]) if (el.dataset[k]) return k + "=" + el.dataset[k];
     for (const k of ["ask", "do", "cancel"]) if (el.dataset[k]) return k + "=" + el.dataset[k].split(":")[0];
-    for (const k of ["ed", "p", "id", "pe", "score", "tab", "sugyes", "sugno", "again", "rmprep", "undo", "before", "found", "feature", "subs", "sub", "day", "ic", "tpl", "tpled", "tplnew", "tplmode", "board", "tg", "tgnew", "tgadd", "hintgo", "th", "hintrm", "xt", "xr", "xs", "xto", "xh", "xc", "xw", "askt", "askq", "set", "who", "base", "pick"]) if (el.dataset[k] !== undefined) return k;
+    for (const k of ["ed", "p", "id", "pe", "score", "tab", "sugyes", "sugno", "again", "rmprep", "undo", "before", "found", "feature", "subs", "sub", "day", "ic", "tpl", "tpled", "tplnew", "tplmode", "board", "tg", "tgnew", "tgadd", "hintgo", "th", "hintrm", "xt", "xr", "xs", "xto", "xh", "xc", "xw", "xcl", "xcto", "xclast", "xcon", "xcis", "xcname", "xcother", "askt", "askq", "set", "who", "base", "pick"]) if (el.dataset[k] !== undefined) return k;
     if (el.id) return "#" + el.id;
     if (el.closest(".edf") && el.type === "submit") return "save task";
     if (el.closest("#boardBox") && el.type === "submit") return "save board";
@@ -2352,6 +2353,106 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
     await page.click("#xUndo");
     await sure(page, true);
     await until("taken out", async () => Object.keys((await data()).items).length === before && !(await made()).length);
+    await page.click("[data-way=out]");
+  });
+  it("imports a class schedule, keeps the coming classes in one line, and brings in what changed later", async () => {
+    await at("#settings/copy");
+    const all = async () => (await data()).items, before = Object.keys(await all()).length;
+    const mine = async () => Object.entries(await all()).filter(([, i]) => i.heldAt);
+    const open = async (text) => {
+      await page.click("[data-way=in]");
+      await page.click("[data-xt=calendar]");
+      await page.setInputFiles("#openCopy", { name: "Studies.ics", mimeType: "text/calendar", buffer: Buffer.from(text) });
+      await until("the week", () => page.isVisible("#xClasses"));
+    };
+    await open(timetable.studies());
+    assert.strictEqual(await page.locator("[data-xcl]").count(), 5, "four classes, one of them twice a week");
+    // Statistics' recitation stays out, and the others get the course's own name.
+    await page.click("[data-xcl='3']");
+    await page.click("[data-xcon]");
+    assert.strictEqual(await page.locator("[data-xcis]").count(), 0);
+    await page.click("[data-xcl='2']");
+    await page.selectOption("[data-xcis]", "task");
+    await page.selectOption("[data-xcis]", "lecture");
+    await page.fill("[data-xcname]", "Statistics 1");
+    await page.press("[data-xcname]", "Tab");
+    await page.fill("[data-xclast]", "2027-01-20");
+    await page.press("[data-xclast]", "Tab");
+    await page.selectOption("[data-xcto]", "university");
+    await page.click("[data-xcother]");
+    await page.click("[data-xcother]");
+    await note(page);
+    await page.click("#xClasses");
+    await until("the dates", () => page.isVisible("#xAdd"));
+    const some = await page.locator("[data-xr]:checked").count(), every = await page.locator("[data-xr]").count();
+    assert.ok(some > 3 && some < every, "what has passed starts unticked");
+    await note(page);
+    await page.click("#xDone");
+    await page.click("#xAdd");
+    await until("added", async () => (await mine()).length === every);
+    const lecture = (await mine()).find(([, i]) => i.due === "2027-01-10T10:00")[1], stat = (await mine()).find(([, i]) => i.due === "2027-01-19T14:00")[1];
+    assert.deepStrictEqual([lecture.type, lecture.course, lecture.tab, lecture.opens, lecture.note], ["lecture", "Cell Biology", "university", "2027-01-10T12:00", "Hall 3"]);
+    assert.strictEqual(stat.course, "Statistics 1");
+    assert.ok(!(await mine()).some(([, i]) => i.due > "2027-01-20" || i.due.startsWith("2026-12-30T10")));
+    // On the board, what's to come is one line.
+    await at("");
+    await page.click("[data-tab=university]");
+    await until("the line", () => page.isVisible(".coming-classes summary"));
+    const shows = () => page.locator(".coming-classes .row").first().isVisible();
+    assert.strictEqual(await shows(), false);
+    await page.click(".coming-classes summary");
+    await until("open", shows);
+    await page.click(".coming-classes summary");
+    // The same file again has nothing new. A later one has a class that moved and one that's gone.
+    await at("#settings/copy");
+    await open(timetable.calendar(...timetable.biology("20270102T140000", "20270103T100000"), ...timetable.others));
+    await page.click("[data-xcl='3']");
+    await page.click("[data-xcon]");
+    await page.fill("[data-xclast]", "2027-01-20");
+    await page.press("[data-xclast]", "Tab");
+    await page.click("#xClasses");
+    await until("the changes", () => page.isVisible("#xAdd"));
+    assert.strictEqual(await page.locator("[data-xr]").count(), 2, "only what changed");
+    await note(page);
+    await page.click("#xAdd");
+    await until("changed", async () => (await mine()).length === every - 1);
+    const dues = async () => (await mine()).map(([, i]) => i.due);
+    assert.ok((await dues()).includes("2027-01-02T14:00") && !(await dues()).includes("2027-01-03T10:00"));
+    await page.click("#xUndo");
+    await until("as it was", async () => (await dues()).includes("2027-01-03T10:00") && (await dues()).includes("2026-12-28T14:00"));
+    // A class that's ticked, given another date here, or removed is left alone.
+    const idOf = async (due) => (await mine()).find(([, i]) => i.heldAt === due)[0];
+    const [held, mineNow, gone] = [await idOf("2026-12-28T14:00"), await idOf("2027-01-03T10:00"), await idOf("2027-01-06T10:00")];
+    await at("");
+    await page.click(`#list [data-id="${held}"]`);
+    await until("ticked", async () => ((await data()).ticks[held] || {}).done);
+    await page.click(".coming-classes summary");
+    await page.click(`#list .topen[data-ed="${mineNow}"]`);
+    await page.fill("#ed-date", "2027-01-04");
+    await save();
+    await until("another date", async () => (await item(mineNow)).due.startsWith("2027-01-04"));
+    await page.click(`#list .topen[data-ed="${gone}"]`);
+    await page.click(".edf [data-ea=remove]");
+    await until("removed", async () => !(await item(gone)));
+    await at("#settings/copy");
+    await open(timetable.calendar(...timetable.biology("20270102T140000", "20270103T100000"), ...timetable.others));
+    await page.click("[data-xcl='3']");
+    await page.click("[data-xcon]");
+    await page.fill("[data-xclast]", "2027-01-20");
+    await page.press("[data-xclast]", "Tab");
+    await page.click("#xClasses");
+    await until("the one that was removed", () => page.isVisible("#xAdd"));
+    assert.deepStrictEqual([await page.locator("[data-xr]").count(), await page.locator("[data-xr]:checked").count()], [1, 0]);
+    await page.click("#xCancel");
+    await page.evaluate(() => { window.leaving = true; location.reload(); });
+    // Taken out for the steps after this one.
+    await until("loaded", async () => !(await page.evaluate(() => window.leaving)) && page.isVisible("[data-way=in]"));
+    await page.evaluate(() => { const d = JSON.parse(localStorage.getItem("task-center.data")); localStorage.setItem("task-center.lastimport", JSON.stringify(Object.keys(d.items).filter((id) => d.items[id].heldAt).map((id) => ["items", id]))); });
+    await page.click("[data-way=out]");
+    await page.click("[data-way=in]");
+    await page.click("#xUndo");
+    await sure(page, true);
+    await until("taken out", async () => Object.keys(await all()).length === before);
     await page.click("[data-way=out]");
   });
   it("imports a board from the window that adds one, with the name and settings typed there", async () => {

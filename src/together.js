@@ -21,7 +21,7 @@
   const day = (v) => isText(v) && /^\d{4}-\d\d-\d\d(T\d\d:\d\d(:\d\d(\.\d+)?)?Z?)?$/.test(v) && !isNaN(new Date(v));
   const texts = (v) => Array.isArray(v) && v.every(isText);
   const KINDS = {
-    items: { title: isText, type: isText, tags: texts, course: isText, due: day, repeat: isText, repeatDay: isNumber, lastDone: day, prio: isNumber, note: isText, url: isText, opens: day, waitingFor: isText, added: day, status: isText, who: { "*": (v) => v === true }, subtasks: { "*": { title: isText, n: isNumber, done: day } } },
+    items: { title: isText, type: isText, tags: texts, course: isText, due: day, repeat: isText, repeatDay: isNumber, lastDone: day, prio: isNumber, note: isText, takes: isText, url: isText, opens: day, heldAt: day, waitingFor: isText, added: day, status: isText, who: { "*": (v) => v === true }, subtasks: { "*": { title: isText, n: isNumber, done: day } } },
     ticks: { done: (v) => v === true, at: day, by: isText },
     people: { name: isText, gist: isText },
     board: { name: isText, icon: isText, tags: { "*": (v) => v === false || isNumber(v) }, cats: { "*": (v) => v === false || isNumber(v) }, last: texts },
