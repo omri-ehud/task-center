@@ -249,6 +249,12 @@ test("a broken or hostile copy can't put anything odd in a task", () => {
   assert.strictEqual(docs["items/a"].html[0], "<b>", "a newer version's field is carried along");
 });
 
+test("the time a task needs, and when a class was held, reach everyone", () => {
+  const docs = {}, task = { title: "Lecture", takes: "1-2h", due: "2027-01-03T10:00", opens: "2027-01-03T12:00", heldAt: "2027-01-03T10:00" };
+  together.put(docs, "items/a", task, 1);
+  assert.deepStrictEqual(together.shown(docs, "items/a"), task);
+});
+
 test("what was removed long ago is tidied away and stays away", () => {
   const docs = {}, old = {};
   together.put(docs, "items/a", { title: "Old" }, 1);

@@ -21,7 +21,7 @@
 //   sync.versions({ from, until, count })  commits that changed tasks, newest
 //                       first: [{ sha, at }], from commit `from`, or up to a time
 //   sync.tasksAt(shas)  what each of them held: [{ items, ticks }]
-//   sync.expect(n)      the person asked for n tasks to go, so the next sync
+//   sync.expect(paths)  the person asked for these to go ("items/a1"), so sync
 //                       doesn't stop to ask about them
 //   sync.link(address)  a link that connects another device
 //   sync.api(method, path, { body, etag })  GitHub outside the repo, for group
@@ -69,7 +69,8 @@
     // ones before it, each file's sha and what they held.
     let base = read(BASE) || fresh();
     let state = { mode: cfg ? "syncing" : "device", at: null };
-    let running = null, again = false, timer = 0, allow = 0, heldUntil = 0;
+    let running = null, again = false, timer = 0, heldUntil = 0;
+    let expected = new Set(), lost = []; // what the person asked to remove, and what the last stop was about
     const subs = [];
     const gh = github.client(() => cfg);
 
@@ -133,7 +134,7 @@
           if (!there.docs.meta.prefs) delete base.docs.meta.prefs;
         }
         const mine = store.all();
-        guard.guardMissing({ base: ids(base.docs), here: ids(mine), there: ids(there.docs), allow });
+        guard.guardMissing({ base: ids(base.docs).filter((p) => !expected.has(p)), here: ids(mine), there: ids(there.docs) });
         const merged = merge.all(base.docs, mine, there.docs);
         const files = Object.keys(merged).filter((c) => !merge.same(merged[c], there.docs[c] || {}))
           .map((c) => ({ path: DIR + c + ".json", text: fileText(merged[c]) }));
@@ -155,7 +156,9 @@
         // What was changed here while the sync ran goes on top.
         store.replace(merge.all(mine, store.all(), merged));
         keepBase(next);
-        allow = 0;
+        // Only what was removed while it ran is still to go.
+        const here = new Set(ids(store.all()));
+        expected = new Set(ids(merged).filter((p) => expected.has(p) && !here.has(p)));
         return { sent: differ(merged, there.docs, merge.same), got: differ(merged, mine, merge.same) };
       }
     }
@@ -180,6 +183,7 @@
           if (cfg !== as) return;
           if (e.kind === "ratelimit") heldUntil = Date.now() + LIMIT_WAIT;
           const known = ["offline", "auth", "ratelimit", "missing", "tooold"].includes(e.kind);
+          if (e.kind === "missing") lost = e.ids;
           setState(known ? e.kind : "error", { count: e.ids && e.ids.length, of: e.of, detail: e.detail || e.message });
           if (!known && window.Keel.errlog) window.Keel.errlog.note("sync", String(e.message));
         } finally { running = null; }
@@ -220,10 +224,12 @@
       setState("device");
     }
 
+    function expect(paths) { for (const p of paths) expected.add(p); }
+
     // The answer to "missing": the tasks gone from this device go
     // everywhere, or come back here.
     function settleMissing(remove) {
-      if (remove) allow = state.count || 0;
+      if (remove) expect(lost);
       else {
         const all = structuredClone(store.all());
         for (const path of guard.missing({ base: ids(base.docs), here: ids(all) })) {
@@ -284,8 +290,7 @@
       get state() { return state; },
       get where() { return cfg && { owner: cfg.owner, repo: cfg.repo }; },
       onState(f) { subs.push(f); f(state); },
-      now: run, connect, disconnect, settleMissing, versions, tasksAt, api,
-      expect: (n) => { allow = Math.max(allow, n); },
+      now: run, connect, disconnect, settleMissing, versions, tasksAt, api, expect,
       link: (address) => address.split("#")[0] + "#connect=" + cfg.token + "." + cfg.owner + "/" + cfg.repo,
     };
   }

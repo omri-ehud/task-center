@@ -4578,6 +4578,92 @@ select.opened {
 .xlist .swl > span {
   min-width: 0;
 }
+/* The week a calendar's classes are in (schedule.js): a column for each day, a row for each quarter of an hour. */
+.wkgrid {
+  display: grid;
+  grid-template-rows: 28px repeat(var(--quarters), 14px);
+  grid-template-columns: 20px repeat(var(--days), minmax(0, 1fr));
+  column-gap: 3px;
+  margin: 16px 0;
+}
+.wkday {
+  grid-row: 1;
+  color: var(--mut);
+  font-size: 13px;
+  font-weight: 600;
+  text-align: center;
+}
+.wkhour {
+  grid-column: 1 / -1;
+  border-top: 1px solid var(--line);
+  color: var(--mut);
+  font-size: 12px;
+  line-height: 1.6;
+}
+.wkc {
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+  margin-block: 2px 1px;
+  padding: 4px 3px;
+  overflow: hidden;
+  border: 1px solid var(--g);
+  border-radius: 8px;
+  background: var(--lime);
+  color: var(--on-lime);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+.wkc b {
+  font-size: 10.5px;
+  letter-spacing: -0.03em;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+.wkc small {
+  font-size: 10.5px;
+  line-height: 1.2;
+}
+.wkc.off {
+  border: 1px dashed var(--field);
+  background: var(--bg);
+  color: var(--mut);
+}
+.wkc.sel {
+  background: var(--g);
+  color: var(--on-g);
+}
+.wkc.off.sel {
+  border: 2px solid var(--g);
+  background: var(--bg);
+  color: var(--ink);
+}
+@media (min-width: 700px) {
+  .wkc {
+    padding: 6px 8px;
+  }
+  .wkc b,
+  .wkc small {
+    font-size: 13px;
+  }
+}
+.xtwo {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.coming-classes summary {
+  font-size: 18px;
+}
+.coming-classes summary small {
+  margin-inline-start: 8px;
+  color: var(--mut);
+  font-size: 14px;
+  font-weight: 400;
+}
 .xlist h4 {
   margin: 20px 0 0;
   font-size: 16px;

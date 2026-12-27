@@ -136,12 +136,11 @@
       for (const k of Object.keys(boardsOf())) for (const c of ["items", "ticks"]) Object.assign(out[c], boardView(k)[c]);
       return out;
     }
-    let taken = 0; // tasks that left the private repo since the last sync, which would ask about many
     const events = new Map(); // a task on the calendar, taken to a group board: its own event, if it comes back
     async function takeFromMine(id) {
       const { eventId } = store.all().items[id];
       if (eventId) events.set(id, eventId);
-      sync.expect(++taken);
+      sync.expect(["items/" + id]);
       await store.doc("items/" + id).delete();
       if (store.all().ticks[id]) await store.doc("ticks/" + id).delete();
     }
@@ -405,9 +404,7 @@
     }
     // After each sync of the person's own tasks: every minute, and when the app comes back.
     sync.onState((s) => {
-      if (s.mode !== "synced") return;
-      taken = 0;
-      syncBoards();
+      if (s.mode === "synced") syncBoards();
     });
 
     // ---- What the person does ----
@@ -435,7 +432,6 @@
         if (now.ticks[id]) list.push(["ticks/" + id, { ...now.ticks[id], by: login }]);
       }
       editBoard(k, list);
-      sync.expect(ids.length);
       for (const id of ids) await takeFromMine(id);
       return k;
     }

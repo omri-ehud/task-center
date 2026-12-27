@@ -1,4 +1,23 @@
 {
+ "Import a class schedule from a calendar file: see your week as a timetable, pick what each class is and which course it's of, and every date becomes a task. Export and Import explains how to get the file from Google Calendar.": {
+  "he": "ייבוא מערכת שעות מקובץ יומן: רואים את השבוע כטבלה, בוחרים מה כל שיעור ולאיזה קורס הוא שייך, וכל תאריך הופך למשימה. בייצוא וייבוא יש הסבר איך להוציא את הקובץ מיומן Google.",
+  "en": "Import your class schedule from Google Calendar or any calendar file, and see it as a timetable first."
+ },
+ "Classes from a calendar join the lectures to go over once they're held. Until then they wait in one line, \"coming classes\".": {
+  "he": "שיעורים מהיומן מצטרפים להרצאות שצריך לעבור עליהן אחרי שהם מתקיימים. עד אז הם מחכים בשורה אחת, ״שיעורים קרובים״."
+ },
+ "Import the same calendar again to bring in what's new, moved or cancelled. A task you ticked or gave another date stays as it is.": {
+  "he": "אפשר לייבא שוב את אותו יומן כדי להביא מה שחדש, זז או בוטל. משימה שסומנה או קיבלה תאריך אחר נשארת כמו שהיא."
+ },
+ "A calendar's class that repeats twice a week, ends on a date, or was moved or cancelled is now read right.": {
+  "he": "שיעור ביומן שחוזר פעמיים בשבוע, נגמר בתאריך מסוים, הוזז או בוטל נקרא עכשיו נכון."
+ },
+ "Undoing an import no longer stops the sync to ask about the tasks you just removed.": {
+  "he": "ביטול ייבוא כבר לא עוצר את הסנכרון כדי לשאול על המשימות שהרגע הוסרו."
+ },
+ "\"Time needed\" now shows for everyone on a group board.": {
+  "he": "״זמן נדרש״ מופיע עכשיו לכל מי שנמצא בלוח קבוצתי."
+ },
  "Today and Week have the filter row too: sorting orders the tasks inside each section or day, and Week can hide the ones you can't do yet.": {
   "en": "Sort tasks on Today and Week, and hide the ones you can't do yet on Week.",
   "he": "אפשר למיין משימות גם בהיום ובשבוע, ובשבוע גם להסתיר את מה שעוד אי אפשר לעשות."

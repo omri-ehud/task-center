@@ -19,7 +19,7 @@
 
   function startTransfer({ i18n, store, sync, tasks, sure }) {
     const { t, tn } = i18n;
-    const { formats, xlsx, tidy } = window.TaskCenter;
+    const { formats, timetable, xlsx, tidy } = window.TaskCenter;
     const { $, say, el, bdi, download } = window.TaskCenter.dom;
     const press = (id, text, go) => {
       const b = el("button", "act" + (go ? " go" : ""), text);
@@ -62,10 +62,13 @@
         t("Open the board in a browser."), t("Open the board's menu, then \"Print, Export, and Share\", then the JSON export."),
         t("If a page full of text opens, save that page as a file."), here,
       ]]], loses: t("Each Trello list becomes a category. Comments and files stay in Trello.") },
-      calendar: { icon: "calendar", name: t("Calendar"), head: t("Import a calendar"), note: t("Moodle or any .ics file"), steps: [
+      calendar: { icon: "calendar", name: t("Calendar"), head: t("Import a calendar"), note: t("Your classes, Moodle or any .ics file"), site: "https://calendar.google.com/", siteName: t("Google Calendar"), steps: [
+        [t("From Google Calendar"), [
+          t("Open Google Calendar on a computer. Its phone app can't save a calendar as a file."), t("On the left, under \"My calendars\", point at the calendar with your classes and press the three dots."),
+          t("Press \"Settings and sharing\", then \"Export calendar\"."), t("Press Choose the file, and pick the file as it is, also when it's a .zip."),
+        ], t("No \"Export calendar\"? Someone else owns that calendar, or your school turned it off. Ask its owner for the file.")],
         [t("From Moodle"), [t("Open the calendar in Moodle and press \"Export calendar\" at the bottom."), t("Pick which events and how far ahead, then press \"Export\"."), here]],
-        [t("From Google Calendar"), [t("Open Google Calendar on a computer."), t("Point at the calendar's name, press the three dots, then \"Settings and sharing\"."), t("Press \"Export calendar\"."), here]],
-      ], loses: t("Events that have passed start unticked.") },
+      ], loses: t("Weekly classes get a page of their own, where you check them. Guests and descriptions of classes aren't brought over. What has passed starts unticked.") },
       sheet: { icon: "sheet", name: t("Spreadsheet"), head: t("Import a spreadsheet"), note: t("Excel, Google Sheets or Notion"), steps: [
         [t("From Excel"), [t("Press Choose the file, and pick the .xlsx as it is.")]],
         [t("From Google Sheets"), [t("Press \"File\", then \"Download\", then \"Microsoft Excel (.xlsx)\"."), here]],
@@ -80,6 +83,7 @@
     };
     const FROM = { sheet: t("a spreadsheet"), calendar: t("a calendar"), list: t("a list"), full: t("a full copy") };
     const sheets = window.TaskCenter.createSheets({ i18n, tasks, boardsHere: () => boardsHere(), forBoard: () => board, kit: { press, inRow, labelled, head: (text) => head(text) } });
+    const schedule = window.TaskCenter.createSchedule({ i18n, tasks, boardsHere: () => boardsHere(), forBoard: () => board, kit: { press, inRow, labelled, head: (text) => head(text) } });
     let way = "out", pick = { out: "full", in: "todoist" }, which = "open", found = null, board = null; // `board` is the new one the import was opened for, from the window that adds one
 
     // ---- The tiles, and the card under them ----
@@ -137,11 +141,12 @@
     }
     function drawIn() {
       const k = pick.in, o = IN[k], card = [head(o.head || t("Import from {app}", { app: bdi(o.name) }))];
-      for (const [name, steps] of o.steps) {
+      for (const [name, steps, note] of o.steps) {
         const ol = el("ol", "xsteps");
         ol.append(...steps.map((s) => el("li", "", s)));
         if (name) card.push(el("h4", "", name));
         card.push(ol);
+        if (note) card.push(el("p", "hint", note));
       }
       card.push(el("p", "hint", o.loses));
       if (k === "list") {
@@ -157,7 +162,7 @@
         l.append(el("span", "", t("Choose the file")), f);
         const r = inRow(l);
         if (o.site) {
-          const a = el("a", "act", t("Open {app}", { app: bdi(o.name) }));
+          const a = el("a", "act", t("Open {app}", { app: bdi(o.siteName || o.name) }));
           Object.assign(a, { href: o.site, target: "_blank", rel: "noopener" });
           r.append(a);
         }
@@ -242,6 +247,11 @@
     const freshKey = (k) => "b" + (Date.now() + k).toString(36);
     // A .zip can hold several lists. What isn't tasks in it is passed over, unless it's all there is.
     function checkTexts(texts, file = "") {
+      const calendars = texts.filter(formats.ics.is), week = calendars.length ? timetable.read(calendars) : { classes: [] };
+      if (week.classes.length) {
+        schedule.open({ name: file || t("a calendar"), ...week });
+        return showCard(() => schedule.draw($("xCheck")));
+      }
       const all = { from: "", list: [], lost: {}, dayFirst: undefined };
       let why = new Error("empty");
       for (const text of texts) {
@@ -265,7 +275,7 @@
     }
     // Each task as a row to tick, saying why it starts unticked. Two tasks with one name and day are the same only if their notes are too.
     function checkRows(list, from) {
-      const squash = (s) => (s || "").toLowerCase().replace(/\s+/g, " ").trim(), sameAs = (x) => squash(x.title) + "\n" + (x.due || ""), full = (x) => sameAs(x) + "\n" + squash(x.note);
+      const { squash } = formats, sameAs = (x) => squash(x.title) + "\n" + (x.due || ""), full = (x) => sameAs(x) + "\n" + squash(x.note);
       const mine = tasks.forFiles(), have = new Map(), ids = new Set(mine.map((x) => x.id)), today = new Date().toLocaleDateString("en-CA"), seen = new Set();
       for (const x of mine) have.set(sameAs(x), [...(have.get(sameAs(x)) || []), squash(x.note)]);
       return list.map((x) => {
@@ -307,6 +317,44 @@
       found = { rows, groups: its.length > 1 ? groups : [], from: "sheet", app: sheets.name, lost, dayFirst: (its.find((s) => s.dayFirst !== undefined) || {}).dayFirst, toDocs, placed: true };
       drawCheck();
     }
+    // The dates of the classes that are on, and what changed since they were last brought in. A task that was ticked, or
+    // given another date here, is never touched.
+    function readSchedule() {
+      const all = store.all(), its = schedule.chosen(), now = new Date(), at = new Date(now - now.getTimezoneOffset() * 6e4).toISOString().slice(0, 16), rows = [], groups = [], news = [], past = [];
+      const mine = new Set(tasks.forFiles().map((x) => x.id)), klass = (type, course, due) => [type, course.toLowerCase(), due.slice(0, 10)].join("\n");
+      const have = new Set(Object.values(all.items).filter((i) => tasks.study[i.type] && i.due).map((i) => klass(i.type, i.course || "", i.due)));
+      const free = (id) => all.items[id] && !(all.ticks[id] || {}).done && all.items[id].due === all.items[id].heldAt;
+      for (const c of its.classes) {
+        const some = [];
+        for (const d of c.held) {
+          const old = all.items[d.id], x = { id: d.id, title: d.title, due: d.at, category: c.course, note: d.room, held: d.at, over: d.over, type: c.type };
+          if (old) {
+            if (free(d.id) && old.heldAt !== d.at) news.push({ x, on: true, change: "move", title: old.title, line: t("Moved to {w}, was {old}", { w: whenText(d.at), old: whenText(old.due) }) });
+            continue;
+          }
+          const why = all.skipped[d.id] ? t("You removed it") : have.has(klass(c.type, c.course, d.at)) ? t("Already on your list") : d.over < at ? t("Has passed") : "";
+          (why === t("Has passed") ? past : some).push({ x, on: !why, aside: why === t("Has passed"), title: d.title, line: [why, whenText(d.at), d.room].filter(Boolean).map(bdi).join(", ") });
+        }
+        for (const id of c.gone) if (free(id) && mine.has(id)) news.push({ x: { id }, on: true, change: "remove", title: all.items[id].title, line: t("Not in the calendar any more: {w}. Its task goes.", { w: whenText(all.items[id].due) }) });
+        if (some.length) groups.push([c.course, some]);
+      }
+      if (past.length) groups.push([t("Already held"), past.sort((a, b) => b.x.due.localeCompare(a.x.due))]);
+      if (its.others.length) groups.push([t("Other events"), checkRows(its.others, "calendar")]);
+      if (news.length) groups.unshift([t("Changed since the last import"), news]);
+      const starts = [];
+      for (const [name, some] of groups) {
+        if (!starts.some((s) => s.name === name)) starts.push({ at: rows.length, name });
+        rows.push(...some);
+      }
+      if (!rows.length) return say("copyMsg", t("Everything in that calendar is already here."));
+      const toDocs = (some) => {
+        const key = its.to === "new" ? freshKey(0) : its.to, got = tasks.fromFiles(some.filter((r) => !r.change).map((r) => r.x), key), moved = {};
+        for (const { x } of some.filter((r) => r.change === "move")) moved[x.id] = { due: x.due, heldAt: x.held, ...(all.items[x.id].opens ? { opens: x.over } : {}) };
+        return { ...got, moved, removed: some.filter((r) => r.change === "remove").map((r) => r.x.id), boards: its.to === "new" && Object.values(got.items).some((i) => i.tab === key) ? [{ key, name: its.board, look: (board || {}).look || { courses: true } }] : [] };
+      };
+      found = { rows, groups: starts, from: "calendar", app: schedule.name, lost: its.lost, toDocs, placed: true, aside: "past" };
+      drawCheck();
+    }
     // A full copy adds what's missing in every collection, and what's here wins, so opening an old one never undoes newer work.
     function checkCopy(copy) {
       const from = tidy(copy.tasks), now = store.all();
@@ -334,6 +382,7 @@
       files: (n) => tn(n, "files on {n} card", "files on {n} cards"),
       subdates: (n) => tn(n, "the date of {n} subtask", "the dates of {n} subtasks"),
     };
+    const isAside = (r) => r.justDone || r.aside; // starts unticked, with a button that ticks all of its kind
     const on = () => found.rows.filter((r) => r.on);
     function drawCheck() {
       const f = found, card = $("xCheck"), app = f.app || FROM[f.from] || IN[f.from].name;
@@ -349,7 +398,7 @@
         return starts.has(n) ? [el("h4", "", bdi(starts.get(n))), l] : [l];
       }));
       const all = press("xAll", "", false), parts = [h];
-      if (f.rows.length > 1) parts.push(inRow(all, ...(f.placed && f.rows.some((r) => r.justDone) ? [press("xDone", "", false)] : [])));
+      if (f.rows.length > 1) parts.push(inRow(all, ...(f.placed && f.rows.some(isAside) ? [press("xDone", "", false)] : [])));
       parts.push(list);
       if (f.from !== "full" && !f.placed) {
         const s = el("select");
@@ -379,15 +428,17 @@
     }
     function countOn() {
       const n = on().length, none = !n && !(found.from === "full" && !found.rows.length);
-      $("xAdd").textContent = n || none ? tn(n, "Add {n} task", "Add {n} tasks") : t("Bring back the settings");
+      $("xAdd").textContent = on().some((r) => r.change) ? tn(n, "Make {n} change", "Make {n} changes") : n || none ? tn(n, "Add {n} task", "Add {n} tasks") : t("Bring back the settings");
       $("xAdd").disabled = none;
-      const done = found.rows.filter((r) => r.justDone);
-      if ($("xDone")) $("xDone").textContent = done.every((r) => r.on) ? tn(done.length, "Untick the {n} done task", "Untick the {n} done tasks") : tn(done.length, "Tick the {n} done task too", "Tick the {n} done tasks too");
+      const done = found.rows.filter(isAside);
+      if ($("xDone") && found.aside) $("xDone").textContent = done.every((r) => r.on) ? tn(done.length, "Untick the {n} past class", "Untick the {n} past classes") : tn(done.length, "Tick the {n} past class too", "Tick the {n} past classes too");
+      else if ($("xDone")) $("xDone").textContent = done.every((r) => r.on) ? tn(done.length, "Untick the {n} done task", "Untick the {n} done tasks") : tn(done.length, "Tick the {n} done task too", "Tick the {n} done tasks too");
       if ($("xAll")) $("xAll").textContent = n === found.rows.length ? t("Untick all") : t("Tick all");
     }
     function backToTiles() {
       found = null;
       sheets.close();
+      schedule.close();
       $("xCheck").hidden = true;
       $("xCheck").replaceChildren();
       $("xPick").hidden = false;
@@ -397,37 +448,48 @@
 
     // ---- In: adding, and taking it out again. One write each, however many tasks. ----
     function addFound() {
-      const now = store.all(), { boards = [], ...add } = found.toDocs(on(), $("xBoard") && $("xBoard").value), next = { ...now }, ids = boards.map((b) => ["board", b.key]);
+      const now = store.all(), { boards = [], moved = {}, removed = [], ...add } = found.toDocs(on(), $("xBoard") && $("xBoard").value), next = { ...now }, ids = boards.map((b) => ["board", b.key]);
       for (const c of Object.keys(add)) {
         next[c] = { ...add[c], ...(now[c] || {}) };
         for (const id of Object.keys(add[c])) if (!(now[c] || {})[id]) ids.push([c, id]);
       }
+      // What the calendar changed keeps how it was, for Undo.
+      for (const id of [...Object.keys(moved), ...removed]) ids.push(["was", id, now.items[id]]);
+      for (const id of Object.keys(moved)) next.items[id] = { ...now.items[id], ...moved[id] };
+      for (const id of removed) delete next.items[id];
       if (boards.length) next.meta = { ...next.meta, prefs: tasks.addBoards(next.meta.prefs, boards) };
       const n = ids.filter(([c]) => c === "items").length;
+      sync.expect(removed.map((id) => "items/" + id));
       try { store.replace(next); } catch (e) { return say("copyMsg", t("There's no room for that on this device, so nothing was added."), true); }
       try { localStorage.setItem(LAST, JSON.stringify(ids)); } catch (e) { /* no room to remember it: it can't be taken out in one press */ }
       sync.now();
       board = null;
       backToTiles();
-      say("copyMsg", n ? tn(n, "Added {n} task.", "Added {n} tasks.") : t("The settings are back."));
+      const changed = Object.keys(moved).length, said = [n && tn(n, "Added {n} task.", "Added {n} tasks."), changed && tn(changed, "Moved {n} task.", "Moved {n} tasks."), removed.length && tn(removed.length, "Took off {n} task.", "Took off {n} tasks.")].filter(Boolean);
+      say("copyMsg", said.length ? said.join(" ") : t("The settings are back."));
     }
     // What's still here of the last import.
     function lastOnes() {
       const now = store.all(), ids = parsed(localStorage.getItem(LAST));
-      return Array.isArray(ids) ? ids.filter((x) => Array.isArray(x) && (x[0] === "board" ? (((now.meta.prefs || {}).tabs || {})[x[1]] || {}).made : now[x[0]] && now[x[0]][x[1]])) : [];
+      return Array.isArray(ids) ? ids.filter((x) => Array.isArray(x) && (x[0] === "was" ? x[2] : x[0] === "board" ? (((now.meta.prefs || {}).tabs || {})[x[1]] || {}).made : now[x[0]] && now[x[0]][x[1]])) : [];
     }
     function drawLast() {
-      const n = lastOnes().filter(([c]) => c === "items").length;
-      $("xLast").hidden = way !== "in" || !n;
-      $("xUndo").textContent = tn(n, "Undo the last import ({n} task)", "Undo the last import ({n} tasks)");
+      const ids = lastOnes(), n = ids.filter(([c]) => c === "items").length;
+      $("xLast").hidden = way !== "in" || !(n || ids.some(([c]) => c === "was"));
+      $("xUndo").textContent = !n ? t("Undo the last import") : tn(n, "Undo the last import ({n} task)", "Undo the last import ({n} tasks)");
     }
     function without(ids) {
       const now = store.all(), next = { ...now };
-      for (const [c, id] of ids.filter((x) => x[0] !== "board")) { next[c] = { ...next[c] }; delete next[c][id]; }
+      for (const [c, id] of ids.filter((x) => !["board", "was"].includes(x[0]))) { next[c] = { ...next[c] }; delete next[c][id]; }
+      // A class goes back to the date it had, and one that was taken off comes back. Anything else changed since stays.
+      for (const [, id, doc] of ids.filter((x) => x[0] === "was")) {
+        const { due, opens, heldAt } = doc;
+        next.items = { ...next.items, [id]: next.items[id] ? { ...next.items[id], due, heldAt, ...(opens ? { opens } : {}) } : doc };
+      }
       // A board made for them goes too, unless something else is on it by now.
       const empty = ids.filter(([c, key]) => c === "board" && !Object.values(next.items).some((i) => i.tab === key)).map(([, key]) => key);
       if (empty.length) next.meta = { ...next.meta, prefs: { ...next.meta.prefs, tabs: Object.fromEntries(Object.entries(next.meta.prefs.tabs).filter(([key]) => !empty.includes(key))) } };
-      sync.expect(ids.filter(([c]) => c === "items").length);
+      sync.expect(ids.filter(([c]) => !["board", "was"].includes(c)).map(([c, id]) => c + "/" + id));
       store.replace(next);
       sync.now();
       return now;
@@ -441,13 +503,23 @@
       const all = [...ids.filter(([c]) => c !== "ticks"), ...ticks, ...ids.filter(([c, id]) => c === "ticks" && !its.has(id))], was = without(all);
       drawLast();
       say("copyMsg", "");
-      tasks.toast(tn(n, "Removed {n} task", "Removed {n} tasks"), () => {
+      try { localStorage.removeItem(LAST); } catch (e) { /* it stays, and undoing it again changes nothing */ }
+      drawLast();
+      tasks.toast(n ? tn(n, "Removed {n} task", "Removed {n} tasks") : t("The last import is undone"), () => {
         const now = store.all(), next = { ...now };
-        for (const [c, id] of all) if (c !== "board") next[c] = { [id]: was[c][id], ...next[c] };
+        for (const [c, id] of all) if (c === "was") {
+          next.items = { ...next.items };
+          if (was.items[id]) next.items[id] = was.items[id];
+          else {
+            sync.expect(["items/" + id]);
+            delete next.items[id];
+          }
+        } else if (c !== "board") next[c] = { [id]: was[c][id], ...next[c] };
         const back = all.filter(([c, key]) => c === "board" && !((now.meta.prefs || {}).tabs || {})[key]).map(([, key]) => [key, was.meta.prefs.tabs[key]]);
         if (back.length) next.meta = { ...next.meta, prefs: { ...next.meta.prefs, tabs: { ...(next.meta.prefs || {}).tabs, ...Object.fromEntries(back) } } };
         store.replace(next);
         sync.now();
+        try { localStorage.setItem(LAST, JSON.stringify(ids)); } catch (e) { /* as when it was added */ }
         drawLast();
       });
     }
@@ -457,15 +529,16 @@
     const DOES = {
       saveCopy: saveFull, xSave: () => saves[pick.out](exporting()), xCopy: copyList, xPrint: printTasks,
       xSee: () => { say("copyMsg", ""); try { checkTexts([$("xText").value]); } catch (e) { refused(e); } },
-      xRead: readSheets, xAdd: addFound, xCancel: backToTiles, xUndo: undoLast,
+      xRead: readSheets, xClasses: readSchedule, xAdd: addFound, xCancel: backToTiles, xUndo: undoLast,
       xAll: () => tick(found.rows, on().length !== found.rows.length),
-      xDone: () => { const its = found.rows.filter((r) => r.justDone); tick(its, !its.every((r) => r.on)); },
+      xDone: () => { const its = found.rows.filter(isAside); tick(its, !its.every((r) => r.on)); },
     };
     const part = $("xPick").closest("section");
     part.addEventListener("click", (e) => {
       const b = e.target.closest("button");
       if (!b) return;
       if (b.dataset.xw) return sheets.control($("xCheck"), b);
+      if (b.dataset.xcl) return schedule.control($("xCheck"), b);
       if (b.dataset.way || b.dataset.xt) {
         if (b.dataset.way) { way = b.dataset.way; board = null; }
         else pick[way] = b.dataset.xt;
@@ -479,7 +552,7 @@
       } else if (Object.hasOwn(DOES, b.id)) DOES[b.id]();
     });
     part.addEventListener("change", (e) => {
-      if (sheets.control($("xCheck"), e.target)) return;
+      if (sheets.control($("xCheck"), e.target) || schedule.control($("xCheck"), e.target)) return;
       if (e.target.id === "xWhich") { which = e.target.value; drawOut(); $("xWhich").focus(); }
       else if (e.target.id === "openCopy") {
         const file = e.target.files[0];

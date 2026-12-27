@@ -184,6 +184,8 @@
     } catch (e) {}
     const STUDY = { lecture: i18n.t("Lecture"), recitation: i18n.t("Recitation") };
     const isStudy = (i) => !!STUDY[i.type];
+    // A class from a calendar that isn't over yet. `opens` has the hour it ends; a class given another day here ends on that day.
+    const isComing = (i) => isStudy(i) && !isDone(i) && !!i.opens && !!i.due && parse(i.due.slice(0, 10) + i.opens.slice(10)) > now;
     // An exam's sittings are kept by their Hebrew letters, which the skills write. English shows A, B, C.
     const MOEDS = ["א", "ב", "ג", "מ"];
     const sitName = (m) => {
@@ -337,7 +339,7 @@
       tasksIn: (k) => stored.filter((i) => tabOf(i) === k),
       move: (its, to) => moveTasks(its, to),
       async remove(its) {
-        expect(its.length);
+        expect(its.map((i) => "items/" + i.id));
         return undoAll(await each(its, (i) => takeOut(i.id)));
       },
       // A board added in Settings doesn't take the person out of there.
@@ -523,7 +525,7 @@
         const s = usesSkills() && SRC[srcOf(i)];
         return s ? `<span class="src ${s[1]}">${s[0]}</span>` : "";
       })()}</div>${tagRow(i)}${offDue(i)}${i.note ? `<div class="note" dir="auto">${esc(i.note)}</div>` : ""}${subsHtml(i)}${lessons.button(i)}</div>
-<div class="due">${isDaily(i) ? `<b>${i18n.t("every day")}</b>${isDone(i) ? i18n.t("back at") : i18n.t("resets at")} ${nextReset(i).toLocaleTimeString(LOC, { hour: "2-digit", minute: "2-digit" })}` : d ? (isStudy(i) ? `<b>${fmt(d)}</b>${myDue(i) ? i18n.t("your date") : i.est ? i18n.t("estimated date") : i18n.t("class date")}` : `<b>${left(d)}</b>${myDue(i) ? i18n.t("your target:") + " " : isWeekly(i) ? (isDone(i) ? i18n.t("every week, back") + " " : i18n.t("every week, until") + " ") : tabOf(i) === "idleon" ? i18n.t("until") + " " : ""}${fmt(d)} ${time(i, d)}`) : isLesson(i) ? "" : `<b>${i18n.t("no date")}</b>`}</div>${rowPens(i)}</div>`;
+<div class="due">${isDaily(i) ? `<b>${i18n.t("every day")}</b>${isDone(i) ? i18n.t("back at") : i18n.t("resets at")} ${nextReset(i).toLocaleTimeString(LOC, { hour: "2-digit", minute: "2-digit" })}` : d ? (isStudy(i) ? `<b>${fmt(d)}</b>${isComing(i) ? time(i, d) : myDue(i) ? i18n.t("your date") : i.est ? i18n.t("estimated date") : i18n.t("class date")}` : `<b>${left(d)}</b>${myDue(i) ? i18n.t("your target:") + " " : isWeekly(i) ? (isDone(i) ? i18n.t("every week, back") + " " : i18n.t("every week, until") + " ") : tabOf(i) === "idleon" ? i18n.t("until") + " " : ""}${fmt(d)} ${time(i, d)}`) : isLesson(i) ? "" : `<b>${i18n.t("no date")}</b>`}</div>${rowPens(i)}</div>`;
     }
     const stat = ([n, l, h]) => `<div class="stat${h ? " hot" : ""}"><b>${n}</b><span>${l}</span></div>`;
     const endTom = () => {
@@ -598,13 +600,21 @@
       if (!ms.length) return "";
       return `<section class="misc"><h2>${i18n.t("Misc")}<small>${ms.length}</small></h2>${ms.map(row).join("")}</section>`;
     }
-    function studySec(st) {
-      if (!st.length) return "";
+    const heldOn = (i) => fmt(parse(i.due)) + (i.due.includes("T") ? " " + time(i, parse(i.due)) : "");
+    // The classes still to come are one line, which opens to all of them.
+    function comingSec(its) {
+      if (!its.length) return "";
+      const next = its.slice().sort(cmpS)[0], wasOpen = document.querySelector("#list .coming-classes")?.open;
+      return `<details class="coming-classes"${wasOpen ? " open" : ""}><summary>${i18n.tn(its.length, "{n} coming class", "{n} coming classes")}<small>${i18n.t("Next: {t}, {w}", { t: `<bdi>${esc(next.title)}</bdi>`, w: esc(heldOn(next)) })}</small></summary>${its.slice().sort(cmpS).map(row).join("")}</details>`;
+    }
+    function studySec(all) {
+      const st = all.filter((i) => !isComing(i)), coming = comingSec(all.filter(isComing));
+      if (!st.length) return coming && `<section class="study">${coming}</section>`;
       const by = {};
       for (const i of st) (by[i.course] = by[i.course] || []).push(i);
       return `<section class="study"><h2>${i18n.t("Lectures & recitations to go over")}<small>${st.length}</small></h2>${Object.keys(by)
         .map((c) => `<h3 dir="auto">${esc(c)}<small>${by[c].length}</small></h3>${by[c].map(row).join("")}`)
-        .join("")}</section>`;
+        .join("")}${coming}</section>`;
     }
     function catSecs(open, vis) {
       const by = {};
@@ -703,10 +713,10 @@
       const sec = (k, name) =>
         g[k].length ? `<section class="${k}"><h2>${name}<small>${g[k].length}</small></h2>${g[k].map(row).join("")}</section>` : "";
       const done = (tab === "week" || tab === "boards") && !find ? [] : vis.filter((i) => isDone(i) && !isPrep(i) && !isRep(i));
-      const wasOpen = document.querySelector("#list details")?.open;
+      const wasOpen = document.querySelector("#list details:not(.coming-classes)")?.open;
       let byG = "";
       if (sA !== "date") {
-        const all = [...open, ...vis.filter(isExam)].sort(cmpS),
+        const all = [...open.filter((i) => !isComing(i)), ...vis.filter(isExam)].sort(cmpS),
           gs = {};
         for (const i of all) (gs["g:" + grpN(i)] = gs["g:" + grpN(i)] || []).push(i);
         byG = Object.keys(gs)
@@ -714,7 +724,7 @@
             (k) =>
               `<section><h2><span dir="auto">${esc(k.slice(2))}</span><small>${gs[k].length}</small></h2>${gs[k].map((i) => (isExam(i) ? exCard(i) : row(i))).join("")}</section>`,
           )
-          .join("");
+          .join("") + comingSec(open.filter(isComing));
       }
       const exams = board && sA === "date" ? vis.filter(isExam) : [],
         withExams = exams.length > 0 || (!!board && sA === "date" && hasExams(tab));
@@ -758,7 +768,7 @@
       const inTab = items.filter(inTabF);
       const all = inTab.filter((i) => !isDone(i) && !isStudy(i) && !isExam(i) && !(isPrep(i) && !i.due)),
         dated = all.filter((i) => i.due && !isDaily(i));
-      const toGo = inTab.filter((i) => !isDone(i) && isStudy(i)).length;
+      const toGo = inTab.filter((i) => !isDone(i) && isStudy(i) && !isComing(i)).length;
       const nxt = dated
         .filter((i) => parse(i.due) >= now && !notOpen(i))
         .sort((a, b) => parse(a.due) - parse(b.due) || (tab === "idleon" ? (a.prio || 9) - (b.prio || 9) : 0))[0];
@@ -994,7 +1004,7 @@
         nx = nextSit(x),
         pe = pastOf(x),
         pr = prepOf(x),
-        st = studyOf(x);
+        st = studyOf(x).filter((i) => !isComing(i));
       $("exTitle").textContent = exName(x) + (x.prio ? " · P" + x.prio : "");
       $("exPen").dataset.ed = x.id;
       $("exPen").hidden = false;
@@ -1673,7 +1683,7 @@ ${k === "weekly" ? edF("scope", i18n.t("Apply changes to"), edS("scope", "week",
         soon = parse(inDays(8)),
         far = parse(inDays(60)),
         open = items.filter((x) => !isLesson(x) && (board ? tabOf(x) === board.key : onHome(x)) && !isDone(x) && !isExam(x) && !isDaily(x)),
-        its = open.filter((x) => (board ? !isPrep(x) || x.due : x.due && parse(x.due) < soon && !isStudy(x))).sort((a, b) => (a.due || "9").localeCompare(b.due || "9")),
+        its = open.filter((x) => (board ? !isComing(x) && (!isPrep(x) || x.due) : x.due && parse(x.due) < soon && !isStudy(x))).sort((a, b) => (a.due || "9").localeCompare(b.due || "9")),
         exams = items.filter((x) => isExam(x) && (board ? tabOf(x) === board.key : onHome(x))).map((x) => [x, nextSit(x)]).filter(([, s]) => s && parse(s.date) < far);
       return [
         i18n.t("Today is {d}. My tasks:", { d: fmt(now) }),
@@ -2195,7 +2205,7 @@ ${k === "weekly" ? edF("scope", i18n.t("Apply changes to"), edS("scope", "week",
         }
       }
       const write = async (list) => {
-        goes(list.filter(([c, , v]) => c !== "ticks" && v === undefined).length);
+        goes(list.filter(([, , v]) => v === undefined).map(([c, id]) => c + "/" + id));
         for (const [c, id, v] of list) await (v === undefined ? db.doc(c + "/" + id).delete() : db.doc(c + "/" + id).set(v));
       };
       try {
@@ -2552,12 +2562,13 @@ ${k === "weekly" ? edF("scope", i18n.t("Apply changes to"), edS("scope", "week",
           its = (x.tags || []).map((g) => known.find((k) => low(TLAB[k]) === low(g) || k === low(g)) || g),
           type = its.find((g) => known.includes(g)) || "task",
           rest = [...new Set(its)].filter((g) => g !== type),
-          id = "f-" + at + "-" + (first + n);
+          id = x.held ? x.id : "f-" + at + "-" + (first + n);
         const doc = { source: "page", status: "active", added: iso(new Date()), type, title: x.title, tab: own ? own.key : to };
         for (const [k, v] of [["due", x.due], ["repeat", x.repeat], ["prio", x.prio], ["course", x.category], ["note", x.note], ["url", x.url], ["takes", x.takes]]) if (v) doc[k] = v;
         if (rest.length) doc.tags = rest;
         if (x.subs) doc.subtasks = Object.fromEntries(x.subs.map((s, k) => ["s" + k, { title: s.title, n: k, ...(s.done ? { done: new Date().toISOString() } : {}) }]));
         out.items[id] = doc;
+        if (x.held) Object.assign(doc, { heldAt: x.held }, STUDY[x.type] ? { type: x.type, opens: x.over } : {}); // a class: schedule.js
         if (x.done) out.ticks[id] = { done: true, at: new Date().toISOString() };
       });
       return out;
@@ -2622,14 +2633,14 @@ ${k === "weekly" ? edF("scope", i18n.t("Apply changes to"), edS("scope", "week",
       const its = gone.flatMap((b) => stored.filter((i) => tabOf(i) === b.key));
       const tabs = isNew ? { ...boards.choose(keys, ["university", "idleon", "other"].filter((k) => !keys.includes(k))) } : boards.choose(keys, gone.map((b) => b.key));
       if (keys.includes(W)) tabs[W] = { ...tabs[W], away: true };
-      expect(its.length);
+      expect(its.map((i) => "items/" + i.id));
       const back = await each(its, (i) => takeOut(i.id));
       await ref.set({ ...now, tabs, features: sw });
       for (const id of add) await db.doc("items/" + id).set(all[id]);
       return async () => {
         const { tabs: t, features: f, ...rest } = (await ref.get()).data();
         await ref.set({ ...rest, ...(now.tabs ? { tabs: now.tabs } : {}), ...(now.features ? { features: now.features } : {}) });
-        expect(add.length);
+        expect(add.map((id) => "items/" + id));
         for (const id of add) if (stored.some((i) => i.id === id)) await takeOut(id);
         await undoAll(back)();
       };
@@ -2643,6 +2654,8 @@ ${k === "weekly" ? edF("scope", i18n.t("Apply changes to"), edS("scope", "week",
     });
     lessons.onChange(() => paint());
     // Today, Week and the boards, for the history page: `view` marks the first two, which hold no tasks of their own.
-    return { toast, setupNow, setChange, setUp, places: boards.places, learning: lessons.left, usesSkills, shareBoard, boardName: (k) => boards.get(k).name, tabs: () => [...boards.views(), ...boards.list()], boardRows: boards.rows, features, boxes: BOXES, onCount, about, putBack, forFiles, fromFiles, repeats: REPEATS, home: boards.home, addBoards: boards.withNew, onImportBoard: boards.onImport, facts, skills, show: showTab, onDraw: (f) => { afterDraw = f; }, locale: LOC };
+    // A board's course names, and whether lectures and recitations have a place on it.
+    const coursesOn = (k) => ({ names: tags.offered(k, "cats"), study: isCourses(k) && isOn("lectures") });
+    return { coursesOn, study: STUDY, toast, setupNow, setChange, setUp, places: boards.places, learning: lessons.left, usesSkills, shareBoard, boardName: (k) => boards.get(k).name, tabs: () => [...boards.views(), ...boards.list()], boardRows: boards.rows, features, boxes: BOXES, onCount, about, putBack, forFiles, fromFiles, repeats: REPEATS, home: boards.home, addBoards: boards.withNew, onImportBoard: boards.onImport, facts, skills, show: showTab, onDraw: (f) => { afterDraw = f; }, locale: LOC };
   }
 })();

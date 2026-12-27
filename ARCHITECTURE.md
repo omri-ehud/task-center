@@ -39,6 +39,8 @@ src/guide.js         what a hint's Proceed starts: dims all but the next thing t
 src/formats.js       reads and writes other apps' files (Todoist, TickTick, Google Tasks, Trello, .ics, CSV, lists, .zip); knows nothing of the page
 src/xlsx.js          opens an Excel file: its sheets as rows of text, with links, comments and colored rows. No library, runs no formula
 src/sheets.js        the page that checks a spreadsheet: which sheets, which board, what each column is
+src/timetable.js     finds the classes in a calendar file, and every date each is held on; knows nothing of the page
+src/schedule.js      the page that checks a class schedule: the week as a timetable, and what each class is
 src/transfer.js      Export and Import in Settings: the tiles, each app's steps, the check before adding, undo, full copies, printing
 src/settings.js      what the parts of Settings do: sync setup a page at a time, boards, looks
 src/features.js      the Features part of Settings: ready sets, a search, and the switches in groups, with strips (pick one) and chips (pick any) for BOXES in tasks.js
@@ -319,8 +321,8 @@ pressed, and counts what it had to leave out (`lost`), which the page says
 before anything is added. tasks.js makes the records (`forFiles`) and turns
 them into tasks (`fromFiles`), so the stored shape stays in one place.
 
-An import is one `store.replace` of new ids starting with `f-`. It never
-changes a task that's here: one with the same title and day starts
+An import is one `store.replace` of new ids starting with `f-`. Except for the
+classes below, it never changes a task that's here: one with the same title and day starts
 unticked, unless both have notes and those differ. The last import's ids are kept on this device (`task-center.lastimport`), so
 Undo works after a reload. A full copy adds what's missing and nothing else.
 
@@ -331,6 +333,23 @@ its own goes in the note, and what can't come over (colors, rows with no
 title) is counted and said. A sheet whose rows are all in another one starts
 off. A sheet can go to a new board, made in the same `store.replace`, kept in
 `lastimport` as `["board", key]`, and removed by Undo while nothing else is on it.
+
+A calendar with classes in it goes through schedule.js. timetable.js reads each
+weekly event (and three or more single events of one name) as a class: its
+rule, the dates taken out (EXDATE), and the ones moved or cancelled
+(RECURRENCE-ID). Every date becomes a task whose id, `c-` and a hash, comes from
+the event's UID and the day it was first set for. So two devices bringing in
+one file don't add it twice, and a class that moved keeps its id. The task has
+`heldAt`, the start as the calendar had it, and a lecture or recitation has
+`opens`, when it's over. Until then the board folds it into one line
+(`isComing` in tasks.js). Only the name, the time and the room are kept.
+
+The same calendar later brings in what's new, and offers to move or take off
+what changed. A task that's ticked, or whose `due` isn't its `heldAt` any more
+(the person gave it another date), is never touched, and one that was removed
+starts unticked. For Undo, `lastimport` keeps these as they were, as
+`["was", id, task]`. A class with no end asks for the last day. An end more than
+a year away counts as none, so no file can add thousands of tasks.
 
 Any import can go to a new board. "Import Board" in the window that adds one
 opens Import with what was typed there (`board` in transfer.js: `name`, and
