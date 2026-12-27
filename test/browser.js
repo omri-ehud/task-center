@@ -3000,7 +3000,7 @@ async function installed(browser, android) {
     try { adb("shell", "uiautomator", "dump", "/sdcard/screen.xml"); } catch (e) { return []; }
     return [...adb("shell", "cat", "/sdcard/screen.xml").matchAll(/<node [^>]*>/g)].map(([node]) => {
       const of = (k) => (new RegExp(" " + k + '="([^"]*)"').exec(node) || [])[1] || "", [l, t, r, b] = of("bounds").match(/\d+/g).map(Number);
-      return { says: of("text") || of("content-desc"), id: of("resource-id"), x: (l + r) / 2, y: (t + b) / 2 };
+      return { says: of("text") || of("content-desc"), id: of("resource-id"), kind: of("class"), x: (l + r) / 2, y: (t + b) / 2, left: l, top: t };
     });
   };
   const press = (what, seconds = 30) => until("the phone showing " + what, () => {
@@ -3022,7 +3022,7 @@ async function installed(browser, android) {
   const context = await android.launchBrowser({ reducedMotion: "reduce", hasTouch: true });
   for (const c of [desk, context]) await answer(c);
   const computer = await desk.newPage(), tab = await context.newPage();
-  let app = null, bad = 0;
+  let app = null, bad = 0, asked = "";
   const openApp = async () => {
     await home();
     await press(/^Task Center$/);
@@ -3032,6 +3032,14 @@ async function installed(browser, android) {
       return null;
     });
     app.setDefaultTimeout(20000);
+    // Android is still growing the window as it opens, and a tap would miss.
+    let was = "", same = 0;
+    await until("the app's window still", async () => {
+      const now = await app.evaluate(() => [innerWidth, innerHeight, visualViewport.height, document.documentElement.scrollHeight].map(Math.round).join());
+      same = now === was && +now.split(",")[2] <= +now.split(",")[1] + 1 ? same + 1 : 0;
+      was = now;
+      return same >= 3;
+    });
     app.click = (what) => finger(app.locator(what).first());
   };
   const step = async (what, run) => {
@@ -3040,7 +3048,7 @@ async function installed(browser, android) {
       bad++;
       console.log("  FAIL - installed: " + what + "\n    " + String(e.message).split("\n").slice(0, 12).join("\n    ") + inFront());
       console.log("    Shown: " + shows().map((n) => n.says).filter(Boolean).join(" | ").slice(0, 900));
-      console.log("    Pages: " + (await Promise.all(context.pages().map((p) => soon(p.evaluate(() => location.href + " " + document.visibilityState + " standalone " + matchMedia("(display-mode: standalone)").matches + " " + document.getElementById("version").textContent + " bar " + !document.getElementById("update").hidden + " online " + navigator.onLine).catch((x) => x.message.split("\n")[0]))))).join(" / "));
+      console.log("    Pages: " + (await Promise.all(context.pages().map((p) => soon(p.evaluate(() => location.href + " " + document.visibilityState + " standalone " + matchMedia("(display-mode: standalone)").matches + " " + document.getElementById("version").textContent + " bar " + !document.getElementById("update").hidden + " online " + navigator.onLine).catch((x) => x.message.split("\n")[0]))))).join(" / ") + asked);
     }
   };
   await step("installs from Chrome's menu, and opens from its icon with no address bar", async () => {
@@ -3100,27 +3108,61 @@ async function installed(browser, android) {
     adb("shell", "cmd", "connectivity", "airplane-mode", "disable");
     await until("the task sent", () => mine(github.tasks("items")), 90);
   });
-  // Playwright keeps a page thinking it's in front, so this goes by the phone's
-  // screen alone. No route answers for GitHub any more, so there's no internet
-  // either; the phone still reaches the app's own server.
+  // Playwright keeps a page thinking it's in front, so it lets go here, and each
+  // look at the page is a short one of its own. No route answers for GitHub any
+  // more, so there's no internet either. The app starts from nothing with its own
+  // server gone too.
+  const askAt = async (line, what) => {
+    try {
+      return await soon(new Promise((done, fail) => {
+        line.onerror = () => fail(new Error("the page's line broke"));
+        line.onopen = () => line.send(JSON.stringify({ id: 1, method: "Runtime.evaluate", params: { expression: what, returnByValue: true } }));
+        line.onmessage = (m) => { const a = JSON.parse(m.data); if (a.id === 1) done((a.result.result || {}).value); };
+      }));
+    } finally { line.close(); }
+  };
+  // Chrome can still list the page from before, so it asks the one in front.
+  const ask = async (what) => {
+    asked = "";
+    for (const name of new Set(adb("shell", "cat", "/proc/net/unix").match(/(?<=@)\S*devtools_remote\S*/g))) {
+      const port = adb("forward", "tcp:0", "localabstract:" + name).trim(), at = "127.0.0.1:" + port;
+      try {
+        for (const p of await (await fetch("http://" + at + "/json", { signal: AbortSignal.timeout(5000) })).json()) {
+          asked += " " + name + " " + p.type + " " + p.url;
+          if (p.type !== "page" || !p.url.startsWith(url)) continue;
+          const to = () => new WebSocket("ws://" + at + "/devtools/page/" + p.id), front = await askAt(to(), "document.visibilityState");
+          asked += " " + front;
+          if (front === "visible") return await askAt(to(), what);
+        }
+      } catch (e) { asked += " " + name + ": " + e.message; } finally { adb("forward", "--remove", "tcp:" + port); }
+    }
+    return null;
+  };
   await context.close();
   adb("shell", "cmd", "connectivity", "airplane-mode", "enable");
+  adb("reverse", "--remove-all");
   await step("comes back from the background to a new version, and Reload brings it", async () => {
     const openIt = async () => {
       await home();
       await press(/^Task Center$/);
       await until("the installed app in front", inApp);
-      await until("its page drawn", () => shows().some((n) => /^Today/.test(n.says)), 60);
+      await until("its page drawn", () => ask('!!document.querySelector("#addTask")'), 60);
     };
     await openIt();
     await home();
+    reach(site.server);
     site.version = "1.1.0";
     // It looks again after a minute away.
     await wait(65000);
     await openIt();
-    await until("the bar", () => shows().some((n) => /A new version is ready/.test(n.says)), 60);
-    await press(/^Reload$/);
-    await until("the new version", () => shows().some((n) => /1\.1\.0/.test(n.says)), 60);
+    const bar = await until("the bar", () => ask(`(() => {
+      const bar = document.getElementById("update"), b = document.getElementById("updateBtn").getBoundingClientRect();
+      return !bar.hidden && b.width && [b.x + b.width / 2, b.y + b.height / 2, devicePixelRatio];
+    })()`), 60);
+    await wait(1000);
+    const page = shows().find((n) => n.says === "Web View" || n.kind === "android.webkit.WebView");
+    adb("shell", "input", "tap", String(Math.round(page.left + bar[0] * bar[2])), String(Math.round(page.top + bar[1] * bar[2])));
+    await until("the new version", () => ask('document.getElementById("version").textContent.includes("1.1.0") && document.getElementById("update").hidden'), 60);
     assert.ok(inApp());
   });
   adb("shell", "cmd", "connectivity", "airplane-mode", "disable");
