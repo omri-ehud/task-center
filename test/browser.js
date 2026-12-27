@@ -3126,7 +3126,7 @@ async function installed(browser, android) {
   // Chrome can still list the page from before, so it asks the one in front.
   const ask = async (what) => {
     asked = "";
-    for (const name of new Set(adb("shell", "cat", "/proc/net/unix").match(/chrome_devtools_remote\S*/g))) {
+    for (const name of new Set(adb("shell", "cat", "/proc/net/unix").match(/(?<=@)\S*devtools_remote\S*/g))) {
       const port = adb("forward", "tcp:0", "localabstract:" + name).trim(), at = "127.0.0.1:" + port;
       try {
         for (const p of await (await fetch("http://" + at + "/json", { signal: AbortSignal.timeout(5000) })).json()) {
