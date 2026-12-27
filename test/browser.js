@@ -3022,7 +3022,7 @@ async function installed(browser, android) {
   const context = await android.launchBrowser({ reducedMotion: "reduce", hasTouch: true });
   for (const c of [desk, context]) await answer(c);
   const computer = await desk.newPage(), tab = await context.newPage();
-  let app = null, bad = 0;
+  let app = null, bad = 0, asked = "";
   const openApp = async () => {
     await home();
     await press(/^Task Center$/);
@@ -3050,7 +3050,7 @@ async function installed(browser, android) {
       const shot = execFileSync("adb", ["exec-out", "screencap", "-p"], { maxBuffer: 5e7 });
       console.log("PICTURE" + await computer.evaluate(async (d) => { const i = new Image(); i.src = d; await i.decode(); const c = document.createElement("canvas"); c.width = 270; c.height = 600; c.getContext("2d").drawImage(i, 0, 0, 270, 600); return c.toDataURL("image/jpeg", .5); }, "data:image/png;base64," + shot.toString("base64")));
       console.log("    Shown: " + shows().map((n) => n.says).filter(Boolean).join(" | ").slice(0, 900));
-      console.log("    Pages: " + (await Promise.all(context.pages().map((p) => soon(p.evaluate(() => location.href + " " + document.visibilityState + " standalone " + matchMedia("(display-mode: standalone)").matches + " " + document.getElementById("version").textContent + " bar " + !document.getElementById("update").hidden + " online " + navigator.onLine).catch((x) => x.message.split("\n")[0]))))).join(" / "));
+      console.log("    Pages: " + (await Promise.all(context.pages().map((p) => soon(p.evaluate(() => location.href + " " + document.visibilityState + " standalone " + matchMedia("(display-mode: standalone)").matches + " " + document.getElementById("version").textContent + " bar " + !document.getElementById("update").hidden + " online " + navigator.onLine).catch((x) => x.message.split("\n")[0]))))).join(" / ") + asked);
     }
   };
   await step("installs from Chrome's menu, and opens from its icon with no address bar", async () => {
@@ -3114,20 +3114,31 @@ async function installed(browser, android) {
   // look at the page is a short one of its own. No route answers for GitHub any
   // more, so there's no internet either. The app starts from nothing with its own
   // server gone too.
-  const ask = async (what) => {
-    const name = /@(\S*devtools_remote\S*)/.exec(adb("shell", "cat", "/proc/net/unix"))[1];
-    const at = "127.0.0.1:" + adb("forward", "tcp:0", "localabstract:" + name).trim();
+  const askAt = async (line, what) => {
     try {
-      const page = (await (await fetch("http://" + at + "/json")).json()).find((p) => p.type === "page" && p.url.startsWith(url));
-      const line = new WebSocket("ws://" + at + "/devtools/page/" + page.id);
+      return await soon(new Promise((done, fail) => {
+        line.onerror = () => fail(new Error("the page's line broke"));
+        line.onopen = () => line.send(JSON.stringify({ id: 1, method: "Runtime.evaluate", params: { expression: what, returnByValue: true } }));
+        line.onmessage = (m) => { const a = JSON.parse(m.data); if (a.id === 1) done((a.result.result || {}).value); };
+      }));
+    } finally { line.close(); }
+  };
+  // Chrome can still list the page from before, so it asks the one in front.
+  const ask = async (what) => {
+    asked = "";
+    for (const name of new Set(adb("shell", "cat", "/proc/net/unix").match(/chrome_devtools_remote\S*/g))) {
+      const port = adb("forward", "tcp:0", "localabstract:" + name).trim(), at = "127.0.0.1:" + port;
       try {
-        return await soon(new Promise((done, fail) => {
-          line.onerror = () => fail(new Error("the page's line broke"));
-          line.onopen = () => line.send(JSON.stringify({ id: 1, method: "Runtime.evaluate", params: { expression: what, returnByValue: true } }));
-          line.onmessage = (m) => { const a = JSON.parse(m.data); if (a.id === 1) done(a.result.result.value); };
-        }));
-      } finally { line.close(); }
-    } finally { adb("forward", "--remove", "tcp:" + at.split(":")[1]); }
+        for (const p of await (await fetch("http://" + at + "/json", { signal: AbortSignal.timeout(5000) })).json()) {
+          asked += " " + name + " " + p.type + " " + p.url;
+          if (p.type !== "page" || !p.url.startsWith(url)) continue;
+          const to = () => new WebSocket("ws://" + at + "/devtools/page/" + p.id), front = await askAt(to(), "document.visibilityState");
+          asked += " " + front;
+          if (front === "visible") return await askAt(to(), what);
+        }
+      } catch (e) { asked += " " + name + ": " + e.message; } finally { adb("forward", "--remove", "tcp:" + port); }
+    }
+    return null;
   };
   await context.close();
   adb("shell", "cmd", "connectivity", "airplane-mode", "enable");
@@ -3137,7 +3148,7 @@ async function installed(browser, android) {
       await home();
       await press(/^Task Center$/);
       await until("the installed app in front", inApp);
-      await until("its page drawn", () => ask('document.visibilityState === "visible" && !!document.querySelector("#addTask")'), 60);
+      await until("its page drawn", () => ask('!!document.querySelector("#addTask")'), 60);
     };
     await openIt();
     await home();
