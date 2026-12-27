@@ -62,9 +62,11 @@ way a person does, in both languages, and fails on any button, field or
 menu that no step used. A new control gets its step in the same change,
 with values as long and awkward as real ones. Every change runs it in
 Chromium, in WebKit (the engine iPhones use) and in Chrome on a virtual
-Android phone, by touch and with the on-screen keyboard in one step. What it can't
-reach (a real camera, an installed app, an iPhone itself) is said plainly in
-the pull request, and Omri checks it by hand after a big update.
+Android phone, by touch and with the on-screen keyboard in one step. There
+the app is also installed from Chrome's menu, connected with the phone's
+camera, used with no internet and updated. What it can't reach (a camera in a
+hand, "Add task" under the icon, an iPhone itself) is said plainly in the
+pull request, and Omri checks it by hand after a big update.
 
 **RULES.md.** The rules that stop bugs and drift (motion, components,
 words, saving, state, timers, tests, nothing left behind) come from
