@@ -3032,6 +3032,14 @@ async function installed(browser, android) {
       return null;
     });
     app.setDefaultTimeout(20000);
+    // Android is still growing the window as it opens, and a tap would miss.
+    let was = "", same = 0;
+    await until("the app's window still", async () => {
+      const now = await app.evaluate(() => [innerWidth, innerHeight, visualViewport.height, document.documentElement.scrollHeight].map(Math.round).join());
+      same = now === was && +now.split(",")[2] <= +now.split(",")[1] + 1 ? same + 1 : 0;
+      was = now;
+      return same >= 3;
+    });
     app.click = (what) => finger(app.locator(what).first());
   };
   const step = async (what, run) => {
@@ -3039,6 +3047,8 @@ async function installed(browser, android) {
     catch (e) {
       bad++;
       console.log("  FAIL - installed: " + what + "\n    " + String(e.message).split("\n").slice(0, 12).join("\n    ") + inFront());
+      const shot = execFileSync("adb", ["exec-out", "screencap", "-p"], { maxBuffer: 5e7 });
+      console.log("PICTURE" + await computer.evaluate(async (d) => { const i = new Image(); i.src = d; await i.decode(); const c = document.createElement("canvas"); c.width = 270; c.height = 600; c.getContext("2d").drawImage(i, 0, 0, 270, 600); return c.toDataURL("image/jpeg", .5); }, "data:image/png;base64," + shot.toString("base64")));
       console.log("    Shown: " + shows().map((n) => n.says).filter(Boolean).join(" | ").slice(0, 900));
       console.log("    Pages: " + (await Promise.all(context.pages().map((p) => soon(p.evaluate(() => location.href + " " + document.visibilityState + " standalone " + matchMedia("(display-mode: standalone)").matches + " " + document.getElementById("version").textContent + " bar " + !document.getElementById("update").hidden + " online " + navigator.onLine).catch((x) => x.message.split("\n")[0]))))).join(" / "));
     }
@@ -3102,18 +3112,20 @@ async function installed(browser, android) {
   });
   // Playwright keeps a page thinking it's in front, so this goes by the phone's
   // screen alone. No route answers for GitHub any more, so there's no internet
-  // either; the phone still reaches the app's own server.
+  // either. It starts from nothing with the app's own server gone too.
   await context.close();
   adb("shell", "cmd", "connectivity", "airplane-mode", "enable");
+  adb("reverse", "--remove-all");
   await step("comes back from the background to a new version, and Reload brings it", async () => {
     const openIt = async () => {
       await home();
       await press(/^Task Center$/);
       await until("the installed app in front", inApp);
-      await until("its page drawn", () => shows().some((n) => /^Today$/.test(n.says)), 60);
+      await until("its page drawn", () => shows().some((n) => /^Today/.test(n.says)), 60);
     };
     await openIt();
     await home();
+    reach(site.server);
     site.version = "1.1.0";
     // It looks again after a minute away.
     await wait(65000);
