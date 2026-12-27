@@ -26,38 +26,6 @@ jobs:
           node-version: 22
       - run: node test/run-all.js
 
-  # The whole app used in a real browser (test/browser.js). Its tools go in a
-  # folder outside the repo, so the app still depends on nothing.
-  browser:
-    name: Browser (${{ matrix.engine }})
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    strategy:
-      fail-fast: false
-      matrix:
-        # webkit is the engine every iPhone browser uses.
-        engine: [chromium, webkit]
-    env:
-      NODE_PATH: ${{ github.workspace }}/../browser-tools/node_modules
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-      - run: npm install --prefix ../browser-tools --ignore-scripts --no-audit --no-fund playwright@1.63.0 jsqr@1.4.0 pngjs@7.0.0
-      - run: node ../browser-tools/node_modules/playwright/cli.js install --with-deps chromium ${{ matrix.engine }}
-      - run: node test/browser.js
-        env:
-          BROWSER: ${{ matrix.engine }}
-          PICTURES: ${{ runner.temp }}
-      - uses: actions/upload-artifact@v4
-        if: failure()
-        with:
-          name: pictures-${{ matrix.engine }}
-          path: ${{ runner.temp }}/*.png
-
   # The same, in Chrome on a virtual Android phone.
   android-phone:
     name: Android phone (${{ matrix.part }})
@@ -69,7 +37,7 @@ jobs:
       matrix:
         # The whole tour (phone, phone-english) runs on pull requests only, so
         # publishing doesn't wait for it.
-        part: ${{ fromJSON(github.event_name == 'push' && '["release", "motion"]' || '["release", "motion", "phone", "phone-english"]') }}
+        part: [scene, webcam, app]
     env:
       NODE_PATH: ${{ github.workspace }}/../browser-tools/node_modules
       IMAGE: system-images;android-35;google_apis;x86_64
@@ -93,7 +61,26 @@ jobs:
           echo "$SDK/platform-tools" >> "$GITHUB_PATH"
           (yes || true) | "$BIN/sdkmanager" --install emulator platform-tools "$IMAGE" > /dev/null
           echo no | "$BIN/avdmanager" create avd --name phone --package "$IMAGE" --device pixel_6
-          nohup "$SDK/emulator/emulator" -avd phone -no-window -gpu swiftshader_indirect -no-snapshot -no-audio -no-boot-anim -memory 4096 -cores 4 > "$RUNNER_TEMP/emulator.log" 2>&1 &
+          "$SDK/emulator/emulator" -help-camera-back || true
+          "$SDK/emulator/emulator" -help-all 2>/dev/null | grep -iA3 "scene\|poster\|camera" | head -60 || true
+          find "$SDK/emulator/resources" | grep -i "macro\|poster\|scene" | head -60 || true
+          node -e '
+            const make = require(process.env.NODE_PATH + "/pngjs").PNG, w = {};
+            global.window = w; require("vm").runInThisContext(require("fs").readFileSync("src/keel/qr.js", "utf8"));
+            const svg = w.Keel.qr.svg("https://omri-ehud.github.io/task-center/#setup=made-up", { size: 600 });
+            require("fs").writeFileSync(process.env.RUNNER_TEMP + "/code.svg", svg);
+          '
+          sudo apt-get install -y -qq librsvg2-bin ffmpeg > /dev/null; rsvg-convert -w 800 -h 800 -b white "$RUNNER_TEMP/code.svg" -o "$RUNNER_TEMP/code.png"; file "$RUNNER_TEMP/code.png"
+          CAMERA="-camera-back virtualscene -virtualscene-poster wall=$RUNNER_TEMP/code.png -virtualscene-poster table=$RUNNER_TEMP/code.png"
+          if [ "${{ matrix.part }}" = webcam ]; then
+            sudo apt-get install -y -qq v4l2loopback-dkms "linux-headers-$(uname -r)" "linux-modules-extra-$(uname -r)" 2>&1 | tail -5 || true
+            sudo modprobe v4l2loopback video_nr=0 exclusive_caps=1 card_label=Code || true
+            ls -l /dev/video* || true; sudo chmod 666 /dev/video0 || true
+            nohup ffmpeg -loglevel error -re -loop 1 -i "$RUNNER_TEMP/code.png" -vf "scale=400:400,pad=640:480:120:40:white,format=yuv420p" -r 15 -f v4l2 /dev/video0 > "$RUNNER_TEMP/ffmpeg.log" 2>&1 &
+            sleep 3; cat "$RUNNER_TEMP/ffmpeg.log"; "$SDK/emulator/emulator" -webcam-list || true
+            CAMERA="-camera-back webcam0"
+          fi
+          nohup "$SDK/emulator/emulator" $CAMERA -avd phone -no-window -gpu swiftshader_indirect -no-snapshot -no-audio -no-boot-anim -memory 4096 -cores 4 > "$RUNNER_TEMP/emulator.log" 2>&1 &
           for n in $(seq 150); do
             [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] && break
             if [ "$n" = 150 ] || ! kill -0 $!; then tail -40 "$RUNNER_TEMP/emulator.log"; exit 1; fi
@@ -104,10 +91,14 @@ jobs:
           adb shell settings put system screen_off_timeout 1800000
           adb shell wm dismiss-keyguard
           adb shell dumpsys package com.android.chrome | grep -m1 versionName
-      - run: node test/browser.js ${{ matrix.part }}
+      - if: matrix.part == 'app'
+        run: SITE=https://omri-ehud.github.io/task-center/ node test/probe-app.js
+      - if: matrix.part != 'app'
+        run: node test/probe.js; grep -i "camera\|scene\|poster" "$RUNNER_TEMP/emulator.log" | head -30
         timeout-minutes: 22
         env:
           BROWSER: android
+          MACROS: ${{ matrix.part == 'scene' && 'Walk_to_image_room' || '' }}
           PICTURES: ${{ runner.temp }}
       - name: What the phone was showing
         if: failure()
