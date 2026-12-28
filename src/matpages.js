@@ -10,7 +10,7 @@
 // does. `prefs.prep.proposed` false hides proposals, `whys` false the explanations, and `prefs.prep.marks` false leaves a document's terms unmarked.
 (function () {
   function createMaterialPages(kit) {
-    const { t, tn, esc, el, $, sure, root, banks, B, FROM, did, tasks, trySave, upTo, letter, way, questionHtml, plainOption, givenHtml, doButton, rowLink, heading, drawPrep, goTo, showPrefs, pageHere, openQs, options, sortButton, practiseAbout } = kit;
+    const { t, tn, esc, el, $, sure, root, banks, B, FROM, did, tasks, trySave, upTo, letter, way, questionHtml, plainOption, givenHtml, doButton, rowLink, heading, drawPrep, goTo, showPrefs, pageHere, openQs, options, sortButton, practiseAbout, topicSelect, topicPicks, hasTopic } = kit;
     const TC = window.TaskCenter, M = TC.material, { decode } = TC.formats;
     const SURE = { sure: t("Sure"), likely: t("Likely"), unsure: t("Not sure") };
     const wide = matchMedia("(min-width: 1000px)");
@@ -55,7 +55,7 @@
     }
 
     // ---- Its pages ----
-    const ANY = { find: "", topic: "", doc: "", show: "", sort: [] };
+    const ANY = { find: "", topic: null, doc: "", show: "", sort: [] };
     let back = null, aim = {}, find = "", seek = ANY, unfoldedTerms = new Set(); // back: { hash, words } to the question it was opened from; aim: { at, x, list }, the term to mark there, and whether the list of terms opened it; find: what's searched for in a document; seek: what the terms are filtered and sorted by
     async function readingPage(id, at) {
       const m = await banks.material(id), up = upTo(id);
@@ -84,11 +84,11 @@
     async function termsPage(id) {
       const m = await banks.material(id), all = M.allTerms(m), docs = matDocs(m).filter((d) => all.some((x) => x.d === d.id));
       if (!all.length) return { title: t("Terms"), up: upTo(id), html: `<p class="empty">${t("No terms yet. They come from a glossary in the course material.")}</p>` };
-      const topics = docs.flatMap((d) => chaptersOf(m, d.id)).filter((p) => all.some((x) => x.chapter && x.chapter.id === p.id));
+      const topics = [...docs.flatMap((d) => chaptersOf(m, d.id)).filter((p) => all.some((x) => x.chapter && x.chapter.id === p.id)).map((p) => [p.id, p.t || t("Beginning")]), ...(all.some((x) => !x.chapter) ? [["-", t("No topic")]] : [])];
       return {
         title: t("Terms"), sub: banks.get(id).info.bank.name, up: upTo(id),
         html: `<form class="pfilt" id="termForm" data-bank="${esc(id)}"><label class="find"><span>${t("Search the terms")}</span><input type="search" data-seek="find" id="tFind" dir="auto" autocomplete="off" value="${esc(seek.find)}"></label>
-<label${docs.length > 1 ? "" : ' class="lone"'}><span>${t("Topic")}</span><select data-seek="topic" id="tTopic">${options([["", t("All topics")], ...topics.map((p) => [p.id, p.t || t("Beginning")])], seek.topic)}</select></label>
+<label${docs.length > 1 ? "" : ' class="lone"'}><span>${t("Topic")}</span>${topicSelect('data-seek="topic" id="tTopic"', topics, seek.topic)}</label>
 ${docs.length > 1 ? `<label><span>${t("Document")}</span><select data-seek="doc" id="tDoc">${options([["", t("All documents")], ...docs.map((d) => [d.id, d.name])], seek.doc)}</select></label>` : ""}
 <div class="qshow"><label><span>${t("Show")}</span><select data-seek="show" id="tShow">${options([["", t("All the terms")], ["asked", t("In questions")], ["missed", t("In ones I missed")]], seek.show)}</select></label>${sortButton('id="tSort" data-seek="sort"', TERMSORTS(), seek.sort, t("A to Z"))}</div></form><div id="tRows">${termRows(id, m)}</div>`,
       };
@@ -97,13 +97,13 @@ ${docs.length > 1 ? `<label><span>${t("Document")}</span><select data-seek="doc"
     const askedIn = (id, m, missed) => M.termsAsked(B.unitsOf(openQs(id)).filter((u) => !missed || B.stateOf(u, did(id)) === "missed").flatMap((u) => u.all), m, { options: true });
     function termRows(id, m) {
       const words = seek.find.toLocaleLowerCase(), asked = seek.show && askedIn(id, m, seek.show === "missed");
-      const fits = M.allTerms(m).filter((x) => (!seek.topic || (x.chapter && x.chapter.id === seek.topic)) && (!seek.doc || x.d === seek.doc) && (!asked || asked.has(x.id)) && (!words || [...x.w, x.def].some((s) => s.toLocaleLowerCase().includes(words))));
+      const fits = M.allTerms(m).filter((x) => hasTopic(seek.topic, x.chapter && x.chapter.id) && (!seek.doc || x.d === seek.doc) && (!asked || asked.has(x.id)) && (!words || [...x.w, x.def].some((s) => s.toLocaleLowerCase().includes(words))));
       const list = seek.sort.length ? M.sortTerms(fits, seek.sort, m, openQs(id)) : fits;
-      return `<p class="hint" role="status">${tn(list.length, "{n} term", "{n} terms")}${seek.sort.map((k, n) => (n ? ", " : " · ") + TERMSORTS()[k]).join("")}</p>${list.map((x) => `<details class="sheet tdet" data-term="${esc(x.id)}"${unfoldedTerms.has(x.id) ? " open" : ""}><summary><b dir="auto">${esc(x.w.join(", "))}</b><small dir="auto">${esc(x.chapter ? x.chapter.t : "")}</small></summary><div class="mdef"><p dir="auto">${esc(x.def)}</p>${doButton("tplace", t("Open in the summary"), { v: x.id, cls: "lk" })}</div></details>`).join("") || `<p class="empty">${t("No term fits.")}</p>`}`;
+      return `<p class="hint" role="status">${tn(list.length, "{n} term", "{n} terms")}${seek.sort.map((k, n) => (n ? ", " : " · ") + TERMSORTS()[k]).join("")}</p>${list.map((x) => `<details class="sheet tdet" data-term="${esc(x.id)}"${unfoldedTerms.has(x.id) ? " open" : ""}><summary><b dir="auto">${esc(x.w.join(", "))}</b><small dir="auto">${esc(x.chapter ? x.chapter.t : "")}</small></summary><div class="mdef"><p dir="auto">${esc(x.def)}</p>${doButton("tplace", t("Open in the summary"), { v: x.id, cls: "lk" })}</div></details>`).join("") || `<p class="empty">${seek.topic && !seek.topic.length ? t("No topic is checked. Check one to see its terms.") : t("No term fits.")}</p>`}`;
     }
     async function seekTerms(x) {
       const id = x.form.dataset.bank;
-      seek = { ...seek, [x.dataset.seek]: x.dataset.picks == null ? x.value.trim() : x.dataset.picks.split(" ").filter(Boolean) };
+      seek = { ...seek, [x.dataset.seek]: x.id === "tTopic" ? topicPicks(x) : x.dataset.picks == null ? x.value.trim() : x.dataset.picks.split(" ").filter(Boolean) };
       const m = await banks.material(id);
       if ($("tRows")) $("tRows").innerHTML = termRows(id, m);
     }

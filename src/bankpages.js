@@ -10,25 +10,24 @@
 
   function createBankPages(kit) {
     const { i18n, t, tn, esc, $, download, sure, root, banks, B, tasks, FROM, did, bankAbout, setAbout, trySave, openQs, sitOn, isHeld, isSure, slug, upTo, making, topicName, toExam, doButton, rowLink, heading, way, sitLine, givenHtml, mat, drawPrep, goTo } = kit, M = window.TaskCenter.material;
-    const { options, sortButton } = kit;
+    const { options, sortButton, topicsOf, topicSelect, topicPicks, hasTopic, SORTS } = kit;
     const newestFirst = (file) => Object.entries(file.sittings).sort((a, b) => (b[1].n || 0) - (a[1].n || 0));
 
     // ---- All questions ----
-    const blank = { bank: "", topic: "", sit: "", state: "", all: false, sort: ["recent"], find: "", max: SHOW };
+    const blank = { bank: "", topic: null, sit: "", state: "", all: false, sort: ["recent"], find: "", max: SHOW };
     let look = blank;
-    const SORTS = () => ({ recent: t("Recent"), asked: t("Most asked"), topic: t("Topic"), old: t("Longest since practised") });
     function questionRows(id) {
       const file = banks.get(id), list = B.listQuestions(file, (q) => (look.sit ? q.s === look.sit : sitOn(id, file, q.s) && !isHeld(id, q)) && isSure(id, q)), units = B.unitsOf(list), words = look.find.toLocaleLowerCase();
       // Repeats count over the whole bank, also when one sitting is open. An exam saved for later doesn't show in them.
       const every = new Map(B.unitsOf(B.listQuestions(file, (q) => q.s === look.sit || !isHeld(id, q))).flatMap((u) => u.all.map((q) => [q.id, u.times]))), asked = (u) => every.get(u.q.id);
-      const holds = (q) => (!look.topic || q.topic === look.topic) && (!words || [q.t, q.lead, ...q.o].join(" ").toLocaleLowerCase().includes(words));
+      const holds = (q) => hasTopic(look.topic, q.topic) && (!words || [q.t, q.lead, ...q.o].join(" ").toLocaleLowerCase().includes(words));
       const rows = units.filter((u) => (look.state === "again" ? (look.sit ? asked(u) : u.times) > 1 : !look.state || B.stateOf(u, did(id)) === look.state));
       // A question that repeats is one row, its newest wording, or with `all` a row for each time it was asked.
-      const fits = look.all ? rows.flatMap((u) => u.all.filter(holds).map((q) => ({ ...u, q }))) : rows.filter((u) => (!look.topic || u.q.topic === look.topic) && u.all.some((q) => holds({ ...q, topic: u.q.topic })));
+      const fits = look.all ? rows.flatMap((u) => u.all.filter(holds).map((q) => ({ ...u, q }))) : rows.filter((u) => hasTopic(look.topic, u.q.topic) && u.all.some((q) => holds({ ...q, topic: u.q.topic })));
       const out = B.sortUnits(fits, look.sort, { file, did: did(id), asked, turn: new Map(list.map((q, n) => [q.id, n])) });
       const STATE = { done: t("Right", { _: "mine" }), missed: t("Missed"), new: "" };
       const questionRow = (u) => { const n = asked(u), s = STATE[B.stateOf(u, did(id))]; return `<a class="qrow" href="#prep/${esc(id)}/q/${esc(u.q.id)}"><b dir="${way(u.q)}">${esc(u.q.t)}</b><span class="qtags"><span class="kind" dir="auto">${esc(topicName(file, u.q.topic))}</span>${n > 1 ? `<small>${tn(n, "Asked in {n} exam", "Asked in {n} exams")}</small>` : ""}${s ? `<small>${s}</small>` : ""}</span><small>${sitLine(file, u.q)}</small></a>`; };
-      return `<p class="hint" role="status">${tn(out.length, "{n} question", "{n} questions")}${look.sort.join() === "recent" ? "" : " · " + look.sort.map((x) => SORTS()[x]).join(", ")}</p>${out.slice(0, look.max).map(questionRow).join("") || `<p class="empty">${t("No question fits.")}</p>`}${out.length > look.max ? `<div class="eq">${doButton("lmore", t("Show more"))}</div>` : ""}`;
+      return `<p class="hint" role="status">${tn(out.length, "{n} question", "{n} questions")}${look.sort.join() === "recent" ? "" : " · " + look.sort.map((x) => SORTS()[x]).join(", ")}</p>${out.slice(0, look.max).map(questionRow).join("") || `<p class="empty">${look.topic && !look.topic.length ? t("No topic is checked. Check one to see its questions.") : t("No question fits.")}</p>`}${out.length > look.max ? `<div class="eq">${doButton("lmore", t("Show more"))}</div>` : ""}`;
     }
     // How many questions the whole bank has, and whose answers. Only counts, so they include an exam saved for later.
     async function countsHtml(id) {
@@ -49,7 +48,7 @@
       return {
         title: t("All questions"), sub: file.info.bank.name, up: upTo(id),
         html: `${await countsHtml(id)}<form class="pfilt" id="lookForm"><label class="find"><span>${t("Search the questions")}</span><input type="search" id="qFind" dir="auto" autocomplete="off" value="${esc(look.find)}"></label>
-<label><span>${t("Topic")}</span><select id="qTopic">${options([["", t("All topics")], ...B.inTurn(file).map((x) => [x.id, x.name])], look.topic)}</select></label>
+<label><span>${t("Topic")}</span>${topicSelect('id="qTopic"', topicsOf(file, B.listQuestions(file)), look.topic)}</label>
 <label><span>${t("Exam")}</span><select id="qSit">${options([["", t("All exams")], ...newestFirst(file).filter(([k]) => !(bankAbout(id).saved || {})[k]).map(([k, s]) => [k, s.name])], look.sit)}</select></label>
 <div class="qshow"><label><span>${t("Show")}</span><select id="qState">${options([["", t("All of them")], ["new", t("Not tried")], ["missed", t("Missed")], ["done", t("Right", { _: "mine" })], ["again", t("Asked more than once")]], look.state)}</select></label>${sortButton('id="qSort"', SORTS(), look.sort)}</div>
 <label class="pref"><input type="checkbox" id="qOnce"${look.all ? "" : " checked"}><span>${t("Hide repeated questions")}</span></label>${making.unsure(id) ? `<label class="pref"><input type="checkbox" id="qUnsure" data-bank="${esc(id)}"${bankAbout(id).unsure ? " checked" : ""}><span>${tn(making.unsure(id), "Show the {n} unsure question, here and in practice", "Show the {n} unsure questions, here and in practice")}</span></label>` : ""}</form><div id="qRows" data-bank="${esc(id)}">${questionRows(id)}</div>`,
@@ -243,10 +242,11 @@ ${q ? "" : `<label><span>${t("Exam and session")}</span><input type="text" id="a
         tasks.toast(t("Question removed."), () => banks.edit(id, (f) => { f.questions[k] = q; }, a ? (x) => { x[k] = a; } : null));
       },
     };
-    const LOOK = { qTopic: "topic", qSit: "sit", qState: "state" };
+    const LOOK = { qSit: "sit", qState: "state" };
     function pageChanged(x) {
       const id = x.dataset.bank;
       if (LOOK[x.id]) { look = { ...look, [LOOK[x.id]]: x.value, max: SHOW }; redrawRows(); }
+      else if (x.id === "qTopic") { look = { ...look, topic: topicPicks(x), max: SHOW }; redrawRows(); }
       else if (x.id === "qSort") { look = { ...look, sort: x.dataset.picks.split(" "), max: SHOW }; redrawRows(); }
       else if (x.id === "qOnce") { look = { ...look, all: !x.checked, max: SHOW }; redrawRows(); }
       else if (x.id === "qUnsure") trySave(() => setAbout(id, { unsure: x.checked })).then(redrawRows);

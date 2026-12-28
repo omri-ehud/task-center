@@ -5,6 +5,8 @@
 // several, in the order they were pressed: each shows its place, pressing it
 // again takes it out, and the menu stays open. One is always left, unless the
 // first option is hidden: that one isn't in the menu, and is what none means.
+// With data-checks too it's a menu of checkboxes: any of them or none, and an
+// option "*" that checks them all, or unchecks them when all are.
 (function () {
   function startMenus({ motion, place }) {
     let menu = null, from = null, top = 0, since = 0, across = 0; // top: where the select was when its menu opened; since: when the screen last changed
@@ -27,18 +29,36 @@
       if (!changed) return;
       for (const type of ["input", "change"]) sel.dispatchEvent(new Event(type, { bubbles: true }));
     }
+    const isChecks = (sel) => sel.dataset.checks != null;
     const picksOf = (sel) => (sel.dataset.picks == null ? null : sel.dataset.picks.split(" ").filter(Boolean));
     function pressPick(n) {
       const sel = from, value = sel.options[n].value, was = picksOf(sel);
+      if (isChecks(sel)) return pressCheck(sel, value, was);
       const now = was.includes(value) ? was.filter((x) => x !== value) : [...was, value];
       sel.dataset.picks = (now.length ? now : [sel.options[0].value]).join(" ");
       sel.value = picksOf(sel)[0] || "";
       number();
       sel.dispatchEvent(new Event("change", { bubbles: true }));
     }
+    function pressCheck(sel, value, was) {
+      const all = [...sel.options].filter((o) => !o.hidden && o.value !== "*").map((o) => o.value);
+      const now = value === "*" ? (was.length === all.length ? [] : all) : all.filter((x) => was.includes(x) !== (x === value));
+      sel.dataset.picks = now.join(" ");
+      number();
+      sel.dispatchEvent(new Event("change", { bubbles: true }));
+    }
     // Each one's place in the order, beside its name.
     function number() {
       const picks = picksOf(from);
+      if (isChecks(from)) {
+        const rows = [...menu.children], n = picks.length, all = rows.length - 1;
+        rows.forEach((b) => {
+          const on = b.value === "*" ? n === all : picks.includes(b.value);
+          b.setAttribute("aria-selected", on);
+          b.classList.toggle("some", b.value === "*" && n > 0 && n < all);
+        });
+        return;
+      }
       [...menu.children].forEach((b) => {
         const at = picks.indexOf(b.value);
         b.setAttribute("aria-selected", at >= 0);
@@ -62,13 +82,13 @@
         b.disabled = o.disabled;
         b.dir = "auto";
         b.textContent = o.textContent;
-        if (picksOf(sel)) b.append(document.createElement("i"));
+        if (picksOf(sel)) b[isChecks(sel) ? "prepend" : "append"](document.createElement("i"));
         b.addEventListener("click", () => (picksOf(sel) ? pressPick(n) : choose(n)));
         menu.append(b);
       });
       if (picksOf(sel)) {
         menu.setAttribute("aria-multiselectable", true);
-        menu.classList.add("many");
+        menu.classList.add(isChecks(sel) ? "checks" : "many");
         number();
       }
       const at = sel.getBoundingClientRect();

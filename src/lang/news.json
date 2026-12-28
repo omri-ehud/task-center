@@ -564,5 +564,11 @@
  "A bank Claude made: a question with both Hebrew and English in it is no longer called unsure only because the PDF keeps its words in another order.": {
   "en": "Fewer unsure questions: mixed Hebrew and English no longer looks wrong in a bank Claude made.",
   "he": "מאגר ש-Claude הכין: שאלה שיש בה גם עברית וגם אנגלית כבר לא מסומנת כלא בטוחה רק בגלל שהמילים שמורות ב-PDF בסדר אחר."
+ },
+ "Exam prep: Topic takes several topics at once, in All questions, Check the questions and Terms. Each topic has a checkbox, and All / None at the top checks or unchecks them all.": {
+  "he": "הכנה למבחנים: אפשר לבחור כמה נושאים יחד בכל השאלות, בבדיקת השאלות ובמונחים. לכל נושא יש תיבת סימון, ו״הכול / כלום״ למעלה מסמן או מנקה את כולם."
+ },
+ "Check the questions can be filtered by topic and sorted like All questions: Recent, Most asked, Topic and Longest since practised. Each question there shows its topic and how many exams asked it.": {
+  "he": "בבדיקת השאלות אפשר לסנן לפי נושא ולמיין כמו בכל השאלות: החדשות קודם, הנפוצות קודם, נושא ומה שלא תורגל הכי הרבה זמן. ליד כל שאלה כתוב מה הנושא שלה ובכמה מועדים היא נשאלה."
  }
 }

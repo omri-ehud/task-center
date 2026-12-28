@@ -4494,6 +4494,60 @@ section:first-child > .fhead {
   background: var(--on-g);
   color: var(--g);
 }
+/* One of checkboxes: any of them, and the first for all or none */
+.menu.checks button {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+.menu.checks [aria-selected="true"] {
+  background: none;
+  color: var(--ink);
+  font-weight: inherit;
+}
+.menu.checks button:is(:focus-visible, :hover) {
+  background: var(--line);
+}
+.menu.checks i {
+  position: relative;
+  flex: none;
+  box-sizing: border-box;
+  width: 22px;
+  height: 22px;
+  border: 2px solid var(--field);
+  border-radius: 6px;
+}
+.menu.checks :is([aria-selected="true"], .some) i {
+  border-color: var(--g);
+  background: var(--g);
+}
+.menu.checks :is([aria-selected="true"], .some) i::after {
+  position: absolute;
+  inset: 0;
+  width: 5px;
+  height: 10px;
+  margin: 1px auto auto;
+  border: solid var(--on-g);
+  border-width: 0 2.5px 2.5px 0;
+  content: "";
+  rotate: 45deg;
+}
+.menu.checks .some i::after {
+  width: 10px;
+  height: 0;
+  margin: auto;
+  border-width: 0 0 2.5px;
+  rotate: 0deg;
+}
+.menu.checks button:first-child {
+  position: sticky;
+  z-index: 1;
+  top: -6px;
+  border-bottom: 1px solid var(--line);
+  border-radius: 9px 9px 0 0;
+  background: var(--card);
+  font-weight: 600;
+}
 select.opened {
   border-color: var(--brand);
 }
@@ -4948,6 +5002,9 @@ div.prow {
   color: var(--mut);
   font-size: 13px;
 }
+.pfilt.few {
+  max-width: 420px;
+}
 /* Show, and beside it the sort: three lines over a select */
 .qshow {
   display: flex;
@@ -4964,6 +5021,9 @@ div.prow {
   .pfilt .lone {
     grid-column: 1 / -1;
   }
+}
+.few .qshow {
+  grid-column: 1 / -1;
 }
 .qshow label {
   flex: 1;

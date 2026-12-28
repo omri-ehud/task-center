@@ -553,7 +553,11 @@ reads or changes a select needs nothing new. A select with `data-picks`
 (the sort of the question list and of the terms) takes several in order: read
 the attribute, not the value, which is only the first of them. One is always
 on, unless its first option is hidden, which stands for none (the terms, from
-A to Z). The boards window is a
+A to Z). With `data-checks` too it's a menu of checkboxes (the topics of the
+questions, of the unsure ones and of the terms): any of them or none, and an
+option `*` for all or none. `topicSelect` and `topicPicks` in practice.js make
+and read it. While such a menu is open its page redraws only what's under it,
+or the menu would lose its select. The boards window is a
 `<dialog>`, above everything else, so a menu for a select in it goes inside.
 
 ## A new release on the web
