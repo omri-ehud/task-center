@@ -386,6 +386,8 @@
         rd = pr.filter(isDone).length;
       const parts = [];
       if (pe.length) parts.push(i18n.t("{a} of {b} past exams", { a: pd, b: pe.length }));
+      const asked = isOn("practice") && prep.progress(x.id);
+      if (asked) parts.push(i18n.t("{a} of {b} questions", { a: asked.done, b: asked.all }));
       if (pr.length) parts.push(i18n.t("{a} of {b} prep tasks", { a: rd, b: pr.length }));
       return parts.join(" · ");
     }
@@ -530,7 +532,7 @@
       return `<div class="row${isDone(i) ? " done" : ""}${no ? " notopen" : ""}${gl ? " lateg" : ""}" data-open="${esc(i.id)}">
 <input type="checkbox" data-id="${esc(i.id)}" ${isDone(i) ? "checked" : ""} ${i.moodleDone ? `disabled title="${esc(i18n.t("Submitted on Moodle"))}"` : no ? `disabled title="${esc(i.waitingFor ? opensTxt(i) : i18n.t("{when}: can't be done yet", { when: opensTxt(i) }))}"` : ""} aria-label="${esc(i18n.t("Done: {t}", { t: i.title }))}">
 <div><div class="t" dir="auto">${prTag(i)}${isLesson(i) ? "" : EMO[i.type] || ""} ${nameBtn(i)}${isStudy(i) ? `<span class="kind">${STUDY[i.type]}</span>` : ""}${i.flag && !isDone(i) ? `<span class="flag">${esc(i.flag)}</span>` : ""}${no ? `<span class="soon">${esc(opensTxt(i))}</span>` : ""}${calTag(i)}</div>
-<div class="m">${[i.course ? `<span dir="auto">${esc(i.course)}</span>` : "", isPrep(i) ? `<a href="#exam/${esc(i.examId || "")}">${i18n.t("exam prep")}</a>` : "", i.url ? `<a target="_blank" rel="noopener" href="${esc(safeUrl(i.url))}">${isMoodleUrl(i.url) ? i18n.t("Open in Moodle") : i18n.t("Open link")}</a>` : "", i.moodleDone ? i18n.t("submitted") : "", movesOn(i) ? esc(REPEATS[i.repeat]) + (i.lastDone ? ", " + i18n.t("last done {d}", { d: fmt(parse(i.lastDone)) }) : "") : "", i.takes ? `<span class="takes" title="${esc(i18n.t("Time needed"))}">${icon("clock")}<bdi>${esc(i.takes)}</bdi></span>` : ""].filter(Boolean).join(" · ")}${(() => {
+<div class="m">${[i.course ? `<span dir="auto">${esc(i.course)}</span>` : "", isPrep(i) ? `<a href="#exam/${esc(i.examId || "")}">${i18n.t("exam page")}</a>` : "", i.url ? `<a target="_blank" rel="noopener" href="${esc(safeUrl(i.url))}">${isMoodleUrl(i.url) ? i18n.t("Open in Moodle") : i18n.t("Open link")}</a>` : "", i.moodleDone ? i18n.t("submitted") : "", movesOn(i) ? esc(REPEATS[i.repeat]) + (i.lastDone ? ", " + i18n.t("last done {d}", { d: fmt(parse(i.lastDone)) }) : "") : "", i.takes ? `<span class="takes" title="${esc(i18n.t("Time needed"))}">${icon("clock")}<bdi>${esc(i.takes)}</bdi></span>` : ""].filter(Boolean).join(" · ")}${(() => {
         if (isGroup(tabOf(i))) return forTag(i);
         const s = usesSkills() && SRC[srcOf(i)];
         return s ? `<span class="src ${s[1]}">${s[0]}</span>` : "";
@@ -659,7 +661,7 @@
     // Exam prep's pages (practice.js) are at #prep. `prepAt` is the one that shows, also with Settings over it, and closing
     // Settings gives it back. `beforePrep` is the tab that Back returns to.
     const OVER = /^#(settings|hints|history|report)(\/|$)/;
-    let prepAt = null, beforePrep = "today", cameFrom = "", prep = { show() {}, count: () => 0, forExam: () => "" };
+    let prepAt = null, beforePrep = "today", cameFrom = "", prep = { show() {}, count: () => 0, forExam: () => "", progress: () => null };
     let barAt = "",
       courseWords; // the open board says courses, not categories
     function boardCount(k) {
@@ -1039,7 +1041,12 @@
       prepAt = prepNow(h);
       cameFrom = location.hash;
       const m = !prepAt && h.match(/^#exam\/(.+)$/);
+      const wasExam = curExam;
       curExam = m ? decodeURIComponent(m[1]) : null;
+      if (curExam !== wasExam) {
+        exPart = EXPARTS[0];
+        closeOffers();
+      }
       $("exampage").hidden = !curExam;
       for (const id of ["hdr", "tabs", "bar", "tools", "startBox", "quick", "askWrap", "list", "foot"]) $(id).hidden = page || !!curExam || (!!prepAt && id !== "hdr" && (id !== "tabs" || !isOn("tasks")));
       $("prep").hidden = page || !prepAt;
@@ -1052,11 +1059,39 @@
       if (!page && prepAt) prep.show(prepAt);
       afterDraw();
     }
-    function exMet(lbl, val, done, tot) {
-      return `<div class="xm"><span>${esc(lbl)}</span><b><bdi${tot != null ? ' dir="ltr"' : ""}>${esc(val)}</bdi></b>${tot != null ? `<div class="xbar"><i data-w="${tot ? Math.round((done / tot) * 100) : 0}"></i></div>` : ""}</div>`;
+    const exMet = (lbl, done, tot) => `<div class="xm"><span>${esc(lbl)}</span><b><bdi dir="ltr">${done} / ${tot}</bdi></b><div class="xbar"><i data-w="${Math.round((done / tot) * 100)}"></i></div></div>`;
+    // The page's three parts, by the ids of what they hold. Opening an exam starts on the first.
+    const EXPARTS = ["exPrepare", "exPast", "exAbout"];
+    let exPart = EXPARTS[0];
+    function showPart() {
+      for (const b of $("exParts").children) {
+        const on = b.dataset.xpart === exPart;
+        b.setAttribute("aria-pressed", on);
+        $(b.dataset.xpart).hidden = !on;
+      }
     }
-    // On an exam's page while Exam prep is off.
-    const prepOffer = `<div class="xsec"><div class="xsh"><h2>${FEATURES.practice}</h2></div><p class="empty">${NOTES.practice}</p><div class="eq"><button type="button" class="act" data-prepon="1">${i18n.t("Turn on Exam prep")}</button></div></div>`;
+    $("exParts").addEventListener("click", (e) => {
+      const b = e.target.closest("[data-xpart]");
+      if (!b || b.dataset.xpart === exPart) return;
+      const way = EXPARTS.indexOf(b.dataset.xpart) > EXPARTS.indexOf(exPart) ? 1 : -1;
+      exPart = b.dataset.xpart;
+      showPart();
+      motion.pageIn($(exPart), true, way);
+    });
+    // On an exam's page while Exam prep is off, until it's closed once.
+    let offerOff = false;
+    const prepOffer = `<section class="card xbank xoffer"><h2>${FEATURES.practice}</h2><p>${NOTES.practice}</p><div class="eq"><button type="button" class="act" data-prepon="1">${i18n.t("Turn on Exam prep")}</button></div><button type="button" class="rmx" data-prepno="1" aria-label="${esc(i18n.t("Hide this on every exam's page"))}">×</button></section>`;
+    async function hideOffer() {
+      const ref = db.doc("meta/prefs"), write = async (prepOffer) => { const { prepOffer: was, ...now } = (await ref.get()).data() || {}; await ref.set(prepOffer ? now : { ...now, prepOffer }); };
+      await write(false);
+      toast(i18n.t("Hidden. Exam prep is in Settings, Features."), () => write(true));
+    }
+    // The prep tasks a question bank suggests (practice.js), closed with no motion: the page or its bank changed.
+    function closeOffers() {
+      $("exOffer").hidden = true;
+      $("exOffer").replaceChildren();
+      $("exSuggest").setAttribute("aria-expanded", "false");
+    }
     async function turnOnPrep() {
       const ref = db.doc("meta/prefs"), write = async (on) => {
         const now = (await ref.get()).data() || {}, { practice, ...rest } = now.features || {};
@@ -1075,9 +1110,7 @@
         $("exPen").hidden = true;
         $("exSub").textContent = items.length ? i18n.t("This exam card isn't on the page any more.") : i18n.t("Loading…");
         $("exMet").innerHTML = "";
-        $("exTop").innerHTML = "";
-        $("exPrep").innerHTML = "";
-        $("exRest").innerHTML = "";
+        for (const id of ["exBank", "exPrep", "exStudy", "exPast", "exAbout"]) $(id).innerHTML = "";
         return;
       }
       const ss = sits(x),
@@ -1088,43 +1121,31 @@
       $("exTitle").textContent = exName(x) + (x.prio ? " · P" + x.prio : "");
       $("exPen").dataset.ed = x.id;
       $("exPen").hidden = false;
+      const tm = (s) => (String(s.date).includes("T") ? String(s.date).slice(11, 16) : s.time || "");
       $("exSub").textContent = nx
-        ? i18n.t("Next sitting: {m}, {w}", { m: sitName(nx.moed), w: left(sDay(nx)) })
+        ? i18n.t("{m} {w}, {d}", { m: sitName(nx.moed), w: left(sDay(nx)), d: tm(nx) ? i18n.t("{d} at {t}", { d: fmt(sDay(nx)), t: tm(nx) }) : fmt(sDay(nx)) })
         : ss.length
           ? i18n.t("All sittings are over")
           : i18n.t("No dates yet");
-      const pd = pe.filter((p) => ticked[p.id]).length,
-        rd = pr.filter(isDone).length,
-        sd = st.filter(isDone).length;
+      const sd = st.filter(isDone).length;
       const sc = pe
         .filter((p) => ticked[p.id] && scores[p.id] != null && scores[p.id] !== "")
         .map((p) => Number(scores[p.id]))
         .filter((n) => !isNaN(n));
+      const asked = isOn("practice") && prep.progress(x.id);
       $("exMet").innerHTML =
-        exMet(i18n.t("Next sitting"), nx ? fmt(sDay(nx)) : "—") +
-        (pe.length
-          ? exMet(i18n.t("Past exams solved"), `${pd} / ${pe.length}`, pd, pe.length) +
-            exMet(i18n.t("Average score"), sc.length ? String(Math.round(sc.reduce((a, b) => a + b, 0) / sc.length)) : "—")
-          : "") +
-        exMet(i18n.t("Prep tasks"), `${rd} / ${pr.length}`, rd, pr.length) +
-        (st.length ? exMet(i18n.t("Lectures gone over"), `${sd} / ${st.length}`, sd, st.length) : "");
+        (asked ? exMet(i18n.t("Questions"), asked.done, asked.all) : st.length ? exMet(i18n.t("Lectures"), sd, st.length) : "") +
+        (pr.length ? exMet(i18n.t("Prep tasks"), pr.filter(isDone).length, pr.length) : "") +
+        (pe.length ? exMet(i18n.t("Past exams"), pe.filter((p) => ticked[p.id]).length, pe.length) : "");
+      $("exBank").innerHTML = isOn("practice") ? prep.forExam(x.id) : banksIn && !offerOff ? prepOffer : "";
+      $("exSuggest").hidden = !(isOn("practice") && prep.progress(x.id, true));
+      if ($("exSuggest").hidden) closeOffers();
       const inf = x.info || {};
       const infRows = [
         [i18n.t("Format"), inf.format],
         [i18n.t("Allowed material"), inf.material],
         [i18n.t("What it covers"), inf.coverage],
       ].filter((r) => r[1]);
-      $("exTop").innerHTML = `<div class="xsec"><div class="xsh"><h2>${i18n.t("Sittings")}</h2></div>${
-        ss
-          .map((s) => {
-            const d = sDay(s),
-              past = d < new Date(),
-              tm = String(s.date).includes("T") ? String(s.date).slice(11, 16) : s.time || "";
-            return `<div class="sit${past ? " past" : ""}"><span class="moed${s === nx ? " next" : ""}" dir="auto">${esc(sitName(s.moed))}</span><span>${esc(d.toLocaleDateString(LOC, { weekday: "short", day: "numeric", month: "short", year: "numeric" }))} · ${tm ? esc(tm) : i18n.t("time not announced")}${s.room ? " · " + esc(s.room) : ""}${s.note ? " · " + esc(s.note) : ""}</span>${s.eventId ? `<a class="lk" target="_blank" rel="noopener" href="${esc(cl(s.eventId))}">${i18n.t("Calendar")}</a>` : usesSkills() ? `<span class="note">${i18n.t("not on calendar")}</span>` : ""}</div>`;
-          })
-          .join("") || `<p class="empty">${i18n.t("No dates yet.")}</p>`
-      }
-${infRows.length || usesSkills() ? `<div class="xinfo">${infRows.length ? `<dl>${infRows.map((r) => `<dt>${esc(r[0])}</dt><dd dir="auto">${esc(r[1])}</dd>`).join("")}</dl>` : i18n.t("Exam format, allowed material and what it covers: not announced on Moodle yet. They appear here once a run finds them.")}</div>` : ""}</div>${isOn("practice") ? prep.forExam(x.id) : banksIn ? prepOffer : ""}`;
       const prS = pr.slice().sort((a, b) => isDone(a) - isDone(b) || cmpS(a, b));
       $("exPrep").innerHTML = prS.length
         ? prS
@@ -1147,11 +1168,25 @@ ${infRows.length || usesSkills() ? `<div class="xinfo">${infRows.length ? `<dl>$
         `<div class="row${ticked[p.id] ? " done" : ""}"><input type="checkbox" data-pe="${esc(p.id)}" ${ticked[p.id] ? "checked" : ""} aria-label="${esc(i18n.t("Solved: {t}", { t: p.title }))}"><div><div class="t" dir="auto">${esc(p.title)}</div>${p.note ? `<div class="m" dir="auto">${esc(p.note)}</div>` : ""}</div><div class="peacts">${p.url ? `<a class="lk" target="_blank" rel="noopener" href="${esc(safeUrl(p.url))}">${i18n.t("Exam")}</a>` : ""}${p.answers ? `<a class="lk" target="_blank" rel="noopener" href="${esc(safeUrl(p.answers))}">${i18n.t("Answers")}</a>` : ""}${p.article ? `<a class="lk" target="_blank" rel="noopener" href="${esc(safeUrl(p.article))}">${i18n.t("Article")}</a>` : ""}<input class="score" data-score="${esc(p.id)}" inputmode="decimal" placeholder="${i18n.t("score")}" aria-label="${esc(i18n.t("Score for {t}", { t: p.title }))}" value="${scores[p.id] != null ? esc(scores[p.id]) : ""}"></div></div>`;
       const stS = st.slice().sort((a, b) => isDone(a) - isDone(b) || cmpS(a, b));
       const stOpen = stS.filter((i) => !isDone(i));
+      const hasPast = pe.length > 0 || usesSkills(), average = sc.length ? Math.round(sc.reduce((a, b) => a + b, 0) / sc.length) : null;
+      $("exPast").innerHTML = hasPast ? `<div class="xsec"><div class="xsh"><h2>${i18n.t("Past exams")}</h2><small id="exAvg">${average === null ? i18n.t("tick when solved, score is optional") : i18n.t("average score {n}", { n: average })}</small></div>${pe.length ? yKeys.map((k) => `<div class="yr">${esc(k)}</div>${byY[k].map(peRow).join("")}`).join("") : `<p class="empty">${i18n.t("No past exams on Moodle for this course yet. A run adds them when they appear.")}</p>`}</div>` : "";
+      $("exStudy").innerHTML = st.length || usesSkills() ? `<div class="xsec"><div class="xsh"><h2>${i18n.t("Material to go over")}</h2><small>${st.length ? i18n.t("{a} of {b} gone over", { a: sd, b: st.length }) : i18n.t("from your lecture list")}</small></div>${stOpen.length ? stOpen.map(row).join("") : `<p class="empty">${st.length ? i18n.t("All lectures and recitations gone over.") : i18n.t("No lectures tracked for this course.")}</p>`}</div>` : "";
       const links = [{ title: i18n.t("Course page"), url: x.url }, ...(Array.isArray(x.links) ? x.links : [])].filter((l) => l && l.url);
-      $("exRest").innerHTML =
-        (pe.length || usesSkills() ? `<div class="xsec"><div class="xsh"><h2>${i18n.t("Past exams")}</h2><small>${i18n.t("tick when solved, score is optional")}</small></div>${pe.length ? yKeys.map((k) => `<div class="yr">${esc(k)}</div>${byY[k].map(peRow).join("")}`).join("") : `<p class="empty">${i18n.t("No past exams on Moodle for this course yet. A run adds them when they appear.")}</p>`}</div>` : "") +
-        (st.length || usesSkills() ? `<div class="xsec"><div class="xsh"><h2>${i18n.t("Material to go over")}</h2><small>${st.length ? i18n.t("{a} of {b} gone over, ticks sync with the main list", { a: st.length - stOpen.length, b: st.length }) : i18n.t("from your lecture list")}</small></div>${stOpen.length ? stOpen.map(row).join("") : `<p class="empty">${st.length ? i18n.t("All lectures and recitations gone over.") : i18n.t("No lectures tracked for this course.")}</p>`}</div>` : "") +
-        (links.length || x.note ? `<div class="xsec"><div class="xsh"><h2>${i18n.t("Links")}</h2></div><div class="elinks">${links.map((l) => `<a target="_blank" rel="noopener" href="${esc(safeUrl(l.url))}" dir="auto">${esc(l.title)}</a>`).join("")}</div>${x.note ? `<div class="xinfo" dir="auto">${esc(x.note)}</div>` : ""}</div>` : "");
+      $("exAbout").innerHTML = `<div class="xsec"><div class="xsh"><h2>${i18n.t("Sittings")}</h2></div>${
+        ss
+          .map((s) => {
+            const d = sDay(s),
+              past = d < new Date();
+            return `<div class="sit${past ? " past" : ""}"><span class="moed${s === nx ? " next" : ""}" dir="auto">${esc(sitName(s.moed))}</span><span>${esc(d.toLocaleDateString(LOC, { weekday: "short", day: "numeric", month: "short", year: "numeric" }))} · ${tm(s) ? esc(tm(s)) : i18n.t("time not announced")}${s.room ? " · " + esc(s.room) : ""}${s.note ? " · " + esc(s.note) : ""}</span>${s.eventId ? `<a class="lk" target="_blank" rel="noopener" href="${esc(cl(s.eventId))}">${i18n.t("Calendar")}</a>` : usesSkills() ? `<span class="note">${i18n.t("not on calendar")}</span>` : ""}</div>`;
+          })
+          .join("") || `<p class="empty">${i18n.t("No dates yet.")}</p>`
+      }
+${infRows.length || usesSkills() ? `<div class="xinfo">${infRows.length ? `<dl>${infRows.map((r) => `<dt>${esc(r[0])}</dt><dd dir="auto">${esc(r[1])}</dd>`).join("")}</dl>` : i18n.t("Exam format, allowed material and what it covers: not announced on Moodle yet. They appear here once a run finds them.")}</div>` : ""}</div>${links.length || x.note ? `<div class="xsec"><div class="xsh"><h2>${i18n.t("Links")}</h2></div><div class="elinks">${links.map((l) => `<a target="_blank" rel="noopener" href="${esc(safeUrl(l.url))}" dir="auto">${esc(l.title)}</a>`).join("")}</div>${x.note ? `<div class="xinfo" dir="auto">${esc(x.note)}</div>` : ""}</div>` : ""}`;
+      // Only the skills find past exams, so without them there's no such part.
+      $("exParts").querySelector("[data-xpart=exPast]").hidden = !hasPast;
+      if (!hasPast && exPart === "exPast") exPart = EXPARTS[0];
+      $("exPrepare").classList.toggle("alone", !$("exBank").innerHTML && !$("exStudy").innerHTML);
+      showPart();
       drawBars($("exampage"));
     }
     async function saveScore(id, val) {
@@ -1208,6 +1243,8 @@ ${infRows.length || usesSkills() ? `<div class="xinfo">${infRows.length ? `<dl>$
         for (const id of ids) if (stored.some((i) => i.id === id)) await takeOut(id);
       };
     }
+    // What the open prep tasks that a bank made for an exam are for.
+    const pracOf = (examId) => stored.filter((i) => i.examId === examId && i.prac && !isDone(i)).map((i) => i.prac);
     // Ticks the prep tasks whose practice was done. Once each, so one that's unticked by hand stays that way.
     async function tickPrep(reached) {
       for (const i of stored.filter((x) => x.prac && !x.prac.ticked && !isDone(x) && reached(x.prac))) {
@@ -1241,7 +1278,7 @@ ${infRows.length || usesSkills() ? `<div class="xinfo">${infRows.length ? `<dl>$
       if (ed && ed.id === id) closeEd();
       renderExam();
     });
-    document.addEventListener("click", (e) => { if (e.target.closest("[data-prepon]")) act(turnOnPrep, "prepMsg", ""); });
+    document.addEventListener("click", (e) => { if (e.target.closest("[data-prepon]")) act(turnOnPrep, "prepMsg", ""); else if (e.target.closest("[data-prepno]")) act(hideOffer, "prepMsg", ""); });
     window.addEventListener("hashchange", route);
     wide.addEventListener("change", route);
     async function act(fn, el, ok) {
@@ -2606,6 +2643,7 @@ ${k === "weekly" ? edF("scope", i18n.t("Apply changes to"), edS("scope", "week",
     db.doc("meta/prefs").onSnapshot((sn) => {
       tabPrefs = sn.exists && sn.data().tabs;
       tpls = (sn.exists && sn.data().templates) || {};
+      offerOff = sn.exists && sn.data().prepOffer === false;
       const typing = isOn("tagtype"), pages = isOn("tasks") + "," + isOn("practice"), hadTasks = isOn("tasks");
       switches = (sn.exists && sn.data().features) || {};
       if (ed && isOn("tagtype") !== typing) drawTags();
@@ -2623,8 +2661,10 @@ ${k === "weekly" ? edF("scope", i18n.t("Apply changes to"), edS("scope", "week",
       banksIn = true;
       // Only Exam prep's own page depends on it. route() shows parts of the list that render() hides again, and the rows would glide.
       if (first && (prepAt || tab === "practice" || /^#prep(\/|$)/.test(location.hash))) route();
-      else render();
+      else paint();
     };
+    // What was practised shows on an exam's card and page.
+    db.collection("practice").onSnapshot(() => { if (!prepAt) paint(); });
     banks.ready.then(seeBanks);
     banks.onChange(seeBanks);
     db.collection("ticks").onSnapshot((snap) => {
@@ -2775,6 +2815,6 @@ ${k === "weekly" ? edF("scope", i18n.t("Apply changes to"), edS("scope", "week",
     // Today, Week and the boards, for the history page: `view` marks the first two, which hold no tasks of their own.
     // A board's course names, and whether lectures and recitations have a place on it.
     const coursesOn = (k) => ({ names: tags.offered(k, "cats"), study: isCourses(k) && isOn("lectures") });
-    return { isOn, exams: examList, addPrep, tickPrep, setPrep, coursesOn, study: STUDY, toast, setupNow, setChange, setUp, places: boards.places, learning: lessons.left, usesSkills, shareBoard, boardName: (k) => boards.get(k).name, tabs: () => [...boards.views(), ...boards.list()], boardRows: boards.rows, features, boxes: BOXES, onCount, about, putBack, forFiles, fromFiles, repeats: REPEATS, home: boards.home, addBoards: boards.withNew, onImportBoard: boards.onImport, facts, skills, show: showTab, onDraw: (f) => { afterDraw = f; }, locale: LOC };
+    return { isOn, exams: examList, addPrep, pracOf, tickPrep, setPrep, coursesOn, study: STUDY, toast, setupNow, setChange, setUp, places: boards.places, learning: lessons.left, usesSkills, shareBoard, boardName: (k) => boards.get(k).name, tabs: () => [...boards.views(), ...boards.list()], boardRows: boards.rows, features, boxes: BOXES, onCount, about, putBack, forFiles, fromFiles, repeats: REPEATS, home: boards.home, addBoards: boards.withNew, onImportBoard: boards.onImport, facts, skills, show: showTab, onDraw: (f) => { afterDraw = f; }, locale: LOC };
   }
 })();

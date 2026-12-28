@@ -430,5 +430,18 @@
  },
  "Tasks and boards can be switched off in Settings, Features, to use the app only for exam prep. Your tasks are kept.": {
   "he": "אפשר לכבות את המשימות והלוחות בהגדרות, תחת תכונות, ולהשתמש באפליקציה רק להכנה למבחנים. המשימות נשמרות."
+ },
+ "An exam's page has three parts: Prepare, Past exams, and About the exam. Its question bank and prep tasks come first.": {
+  "he": "לדף של מבחן יש שלושה חלקים: הכנה, מבחני עבר ועל המבחן. מאגר השאלות ומשימות ההכנה מופיעים ראשונים."
+ },
+ "An exam's page connects a question bank to the exam, and suggests prep tasks from it. This was in the bank's settings.": {
+  "en": "An exam's page connects a question bank to it, and suggests prep tasks from the bank.",
+  "he": "דף המבחן מחבר אליו מאגר שאלות, ומציע משימות הכנה מתוך המאגר."
+ },
+ "An exam's card shows how many questions you've done, and its question bank links back to the exam's page.": {
+  "he": "בכרטיס של מבחן רואים כמה שאלות בוצעו, וממאגר השאלות שלו יש קישור חזרה לדף המבחן."
+ },
+ "An exam with several question banks shows them all, not only the first.": {
+  "he": "מבחן עם כמה מאגרי שאלות מציג את כולם, ולא רק את הראשון."
  }
 }

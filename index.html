@@ -636,24 +636,35 @@
         </div>
       </div>
       <div class="wrap">
-        <div id="exTop"></div>
-        <div class="xsec">
-          <div class="xsh">
-            <h2 data-t>Prep tasks</h2>
-            <small data-t>dated ones also show on the main list</small>
-          </div>
-          <div id="exPrep"></div>
-          <form class="xadd" id="prepForm">
-            <input type="text" id="prepTitle" placeholder="Add a prep task" data-t-attr="placeholder,aria-label" aria-label="New prep task" required /><input
-              type="date"
-              id="prepDate"
-              aria-label="Date (optional)"
-              data-t-attr="aria-label"
-            /><button class="act go" type="submit" data-t>Add</button>
-          </form>
-          <p class="msg" id="prepMsg" role="status"></p>
+        <div class="seg" id="exParts" role="group" aria-label="Parts of the page" data-t-attr="aria-label">
+          <button type="button" data-xpart="exPrepare" aria-pressed="true" data-t>Prepare</button>
+          <button type="button" data-xpart="exPast" aria-pressed="false" data-t>Past exams</button>
+          <button type="button" data-xpart="exAbout" aria-pressed="false" data-t>About the exam</button>
         </div>
-        <div id="exRest"></div>
+        <div id="exPrepare">
+          <div id="exBank"></div>
+          <div class="xsec">
+            <div class="xsh">
+              <h2 data-t>Prep tasks</h2>
+              <small data-t>dated ones also show on the main list</small>
+            </div>
+            <div id="exPrep"></div>
+            <form class="xadd" id="prepForm">
+              <input type="text" id="prepTitle" placeholder="Add a prep task" data-t-attr="placeholder,aria-label" aria-label="New prep task" required /><input
+                type="date"
+                id="prepDate"
+                aria-label="Date (optional)"
+                data-t-attr="aria-label"
+              /><button class="act go" type="submit" data-t>Add</button>
+            </form>
+            <button type="button" class="act" id="exSuggest" aria-expanded="false" aria-controls="exOffer" hidden data-t>Suggest prep tasks</button>
+            <div id="exOffer" hidden></div>
+            <p class="msg" id="prepMsg" role="status"></p>
+          </div>
+          <div id="exStudy"></div>
+        </div>
+        <div id="exPast" hidden></div>
+        <div id="exAbout" hidden></div>
       </div>
     </div>
     <div id="welcome" class="welcome" role="dialog" aria-modal="true" aria-label="Task Center" hidden>

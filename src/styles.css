@@ -1121,9 +1121,9 @@ a.excard {
 }
 .xmet {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-  gap: 10px;
-  margin-top: 16px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 14px;
 }
 .xm {
   background: color-mix(in srgb, var(--on-head) 10%, transparent);
@@ -1928,9 +1928,15 @@ a.act {
 .msg.bad {
   color: var(--late);
 }
+/* Beside the way back, so it takes no line of its own */
 #exPen {
-  float: none;
-  margin: 14px 0 0;
+  position: absolute;
+  top: 0;
+  inset-inline-end: 20px;
+  margin: 0;
+}
+.exhead .wrap {
+  position: relative;
 }
 #exampage > .wrap {
   padding-bottom: 60px;
@@ -4697,7 +4703,6 @@ select.opened {
 #prep > * + .eq,
 #prep section > .eq,
 #prep form > .eq,
-#exampage .prow + .eq,
 #prep .after > .eq,
 #prep .pend > .eq {
   margin-top: 12px;
@@ -4753,12 +4758,12 @@ div.prow {
   grid-column: 1 / -1;
 }
 #prep .xbar,
-#exampage .prow .xbar {
+.xbank .xbar {
   margin: 0;
   background: var(--line);
 }
 #prep .xbar i,
-#exampage .prow .xbar i {
+.xbank .xbar i {
   border-radius: 3px;
   background: var(--g);
 }
@@ -5176,4 +5181,103 @@ p.given.none {
 }
 .pcols > section {
   margin-top: 0;
+}
+
+/* An exam's page: its three parts, and what there is to do for it */
+#exParts {
+  display: flex;
+  max-width: 460px;
+  margin-top: 18px;
+}
+#exParts button {
+  flex: 1 1 auto;
+  padding: 0 8px;
+  white-space: nowrap;
+}
+.xbank {
+  position: relative;
+  display: grid;
+  gap: 10px;
+  margin-top: 18px;
+}
+.xbank h2 {
+  display: block;
+  margin: 0;
+  color: var(--mut);
+  font:
+    600 14px Inter,
+    sans-serif;
+}
+.xbank p {
+  margin: 0;
+  color: var(--mut);
+  font-size: 14px;
+}
+.xbank .big {
+  color: var(--ink);
+  font:
+    700 20px "Inter Tight",
+    sans-serif;
+}
+.xbank .eq {
+  margin: 0;
+}
+.xoffer {
+  background: none;
+  border: 1px dashed var(--field);
+}
+.xoffer h2 {
+  padding-inline-end: 36px;
+  color: var(--ink);
+  font-size: 16px;
+}
+.xoffer .rmx {
+  position: absolute;
+  top: 4px;
+  inset-inline-end: 4px;
+  min-width: 44px;
+  min-height: 44px;
+}
+#exSuggest {
+  margin-top: 10px;
+}
+#exOffer {
+  margin-top: 6px;
+}
+#exOffer .act {
+  margin-top: 10px;
+}
+#exOffer .hint,
+#exOffer small {
+  display: block;
+  color: var(--mut);
+}
+@media (max-width: 600px) {
+  /* A prep task's × ends its line, and the question it asks goes under it */
+  #exPrep .row {
+    grid-template-columns: 40px minmax(0, 1fr) auto auto;
+  }
+  #exPrep .due:not(:has(.confirm)) {
+    grid-column: 3;
+    grid-row: 1;
+  }
+  #exPrep .row > .pen {
+    grid-column: 4;
+  }
+}
+@media (min-width: 900px) {
+  #exPrepare:not(.alone, [hidden]) {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: auto 1fr;
+    gap: 0 44px;
+  }
+  #exPrepare:not(.alone) > .xsec {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+    margin-top: 18px;
+  }
+  #exPrepare:not(.alone) > #exStudy {
+    grid-column: 1;
+  }
 }

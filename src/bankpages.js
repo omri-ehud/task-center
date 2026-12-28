@@ -9,7 +9,7 @@
   const SHOW = 40;
 
   function createBankPages(kit) {
-    const { t, tn, esc, $, download, sure, root, banks, B, tasks, FROM, did, bankAbout, setAbout, trySave, openQs, sitOn, topicName, offers, doButton, rowLink, heading, way, sitLine, givenHtml, drawPrep, goTo } = kit;
+    const { t, tn, esc, $, download, sure, root, banks, B, tasks, FROM, did, bankAbout, setAbout, trySave, openQs, sitOn, topicName, toExam, doButton, rowLink, heading, way, sitLine, givenHtml, drawPrep, goTo } = kit;
     const slug = (s) => (s.toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 24) || "bank") + "-" + Date.now().toString(36).slice(-4);
     const upTo = (id) => ["#prep/" + id, banks.get(id).info.bank.name];
     const options = (list, now) => list.map(([v, name]) => `<option value="${esc(v)}"${v === now ? " selected" : ""}>${esc(name)}</option>`).join("");
@@ -81,18 +81,16 @@ ${thin.length ? `<section>${heading(t("Topics with few questions"), t("study the
     }, true);
 
     // ---- A bank's settings ----
-    let offered = [];
     function setPage(id) {
       const file = banks.get(id), a = bankAbout(id), exams = tasks.isOn("exams") ? tasks.exams() : [], recent = file.info.bank.recent;
-      offered = offers(id);
       const sw = (name, words, on, note) => `<label class="swl"><span><b>${words}</b>${note ? `<small>${note}</small>` : ""}</span><input type="checkbox" class="sw" id="${name}" data-bank="${esc(id)}"${on ? " checked" : ""}></label>`;
-      const linked = exams.some((x) => x.id === a.exam);
+      const linked = exams.find((x) => x.id === a.exam);
       return {
         title: t("Bank settings"), sub: file.info.bank.name, up: upTo(id),
         html: `<div class="card"><div class="stack"><label><span>${t("Name")}</span><input type="text" id="bName" dir="auto" maxlength="80" value="${esc(file.info.bank.name)}" data-bank="${esc(id)}"></label>
 ${exams.length ? `<label><span>${t("Exam")}</span><select id="bExam" data-bank="${esc(id)}">${options([["", t("No exam from my tasks")], ...exams.map((x) => [x.id, x.title])], a.exam || "")}</select></label>` : ""}
 ${linked ? "" : `<label><span>${t("Exam date")}</span><input type="date" id="bDate" value="${esc(a.date || "")}" data-bank="${esc(id)}"></label>`}</div></div>
-${linked ? `<section>${heading(t("Prep tasks"))}<p class="hint">${t("Pick which to add to your tasks. Each ticks itself once you did it here.")}</p><form id="offerForm" data-bank="${esc(id)}">${offered.map((x, n) => `<label class="pref"><input type="checkbox" data-offer="${n}" checked><span><bdi>${esc(x.title)}</bdi><small>${[x.note, x.due ? t("by {d}", { d: new Date(x.due + "T00:00").toLocaleDateString(kit.LOC, { day: "numeric", month: "short" }) }) : ""].filter(Boolean).join(", ")}</small></span></label>`).join("")}<div class="eq"><button type="submit" class="act go">${t("Add these tasks")}</button></div></form></section>` : ""}
+${linked ? `<section>${heading(t("Prep tasks"))}${rowLink(toExam(linked), linked.title, t("Suggested on the exam's page"))}</section>` : ""}
 <section>${heading(t("What to practise"))}<div class="card">${recent ? sw("bRecent", t("Only {y} and later", { y: `<bdi>${esc(recent)}</bdi>` }), a.recent, t("Practice, mock exams and statistics leave the older ones out.")) : ""}${Object.values(file.sittings).some((s) => s.made) ? sw("bAgain", t("Exams written down from memory"), !a.noAgain, t("Their wording may be a little off.")) : ""}</div></section>
 <section>${heading(t("Save a sitting for a mock"))}<p class="hint">${t("Its questions stay out of practice and the list until you take it as a mock exam.")}</p><div class="card">${newestFirst(file).map(([k, s]) => `<label class="swl"><span><b dir="auto">${esc(s.name)}</b><small>${tn(B.listQuestions(file, (q) => q.s === k).length, "{n} question", "{n} questions")}</small></span><input type="checkbox" class="sw" data-save="${esc(k)}" data-bank="${esc(id)}"${(a.saved || {})[k] ? " checked" : ""}></label>`).join("")}</div></section>
 <section>${heading(t("Questions and files"))}${rowLink("#prep/" + id + "/add", t("Add a question"), "")}<div class="eq">${doButton("outq", t("Save the questions as a file"), { v: id })}${doButton("outa", t("Save the answers as a file"), { v: id })}</div><p class="hint">${t("Two files, so you can give the questions to someone without the answers.")}</p><div class="eq">${doButton("bdrop", t("Remove this bank"), { v: id, cls: "act warn" })}</div></section>`,
@@ -169,15 +167,18 @@ ${q ? "" : `<label><span>${t("Exam and sitting")}</span><input type="text" id="a
     }
 
     // ---- A new bank, and one from files ----
-    const newPage = () => ({
-      title: t("New bank"), up: ["#prep/banks", t("Your banks")],
-      html: `<form id="newForm" class="stack pform"><label><span>${t("What is it about?")}</span><input type="text" id="nName" dir="auto" maxlength="80" placeholder="${t("Such as Statistics")}" required></label><div class="eq"><button type="submit" class="act go">${t("Make it")}</button></div></form>`,
+    // Both can start on an exam's page, and then the bank is connected to that exam.
+    const examNamed = (examId) => examId && tasks.exams().find((x) => x.id === examId);
+    const upFrom = (x) => (x ? [toExam(x), x.title] : ["#prep/banks", t("Your banks")]);
+    const newPage = (examId) => ({
+      title: t("New bank"), up: upFrom(examNamed(examId)),
+      html: `<form id="newForm" class="stack pform" data-exam="${esc((examNamed(examId) || {}).id || "")}"><label><span>${t("What is it about?")}</span><input type="text" id="nName" dir="auto" maxlength="80" placeholder="${t("Such as Statistics")}" required></label><div class="eq"><button type="submit" class="act go">${t("Make it")}</button></div></form>`,
     });
-    const openPage = () => ({
-      title: t("Open a bank file"), up: ["#prep/banks", t("Your banks")],
-      html: `<div class="pform"><p>${t("Choose the questions file, and the answers and pictures too if you have them. Nothing leaves this device unless sync is on, and then it goes to your own private repo.")}</p><label class="act go file">${t("Choose files")}<input type="file" id="bFiles" multiple accept=".json,.png,.jpg,.webp,application/json,image/*"></label><p class="msg" id="bMsg" role="status"></p></div>`,
+    const openPage = (examId) => ({
+      title: t("Open a bank file"), up: upFrom(examNamed(examId)),
+      html: `<div class="pform"><p>${t("Choose the questions file, and the answers and pictures too if you have them. Nothing leaves this device unless sync is on, and then it goes to your own private repo.")}</p><label class="act go file">${t("Choose files")}<input type="file" id="bFiles" data-exam="${esc((examNamed(examId) || {}).id || "")}" multiple accept=".json,.png,.jpg,.webp,application/json,image/*"></label><p class="msg" id="bMsg" role="status"></p></div>`,
     });
-    async function openFiles(files) {
+    async function openFiles(files, exam) {
       const fileSay = (words) => { $("bMsg").textContent = words; $("bMsg").classList.add("bad"); }, pictures = {};
       let questions = null, answers = null;
       try {
@@ -201,7 +202,7 @@ ${q ? "" : `<label><span>${t("Exam and sitting")}</span><input type="text" id="a
         if (has.length) q.has = has;
         else delete q.has;
       }
-      if (await trySave(() => banks.put(id, { questions, answers: answers ? answers.answers : {}, pictures }), tn(Object.keys(questions.questions).length, "{n} question added.", "{n} questions added."))) goTo("#prep/" + id);
+      if (await trySave(() => banks.put(id, { questions, answers: answers ? answers.answers : {}, pictures }), tn(Object.keys(questions.questions).length, "{n} question added.", "{n} questions added.")) && (!exam || (await trySave(() => setAbout(id, { exam }))))) goTo("#prep/" + id);
     }
 
     // ---- What's pressed, typed and sent ----
@@ -230,7 +231,7 @@ ${q ? "" : `<label><span>${t("Exam and sitting")}</span><input type="text" id="a
       const id = x.dataset.bank;
       if (LOOK[x.id]) { look = { ...look, [LOOK[x.id]]: x.value, max: SHOW }; redrawRows(); }
       else if (x.id === "qMost") { look = { ...look, most: x.checked, max: SHOW }; redrawRows(); }
-      else if (x.id === "bFiles") openFiles([...x.files]).finally(() => { x.value = ""; });
+      else if (x.id === "bFiles") openFiles([...x.files], x.dataset.exam).finally(() => { x.value = ""; });
       else if (x.id === "bName") { if (x.value.trim()) trySave(() => banks.edit(id, (f) => { f.info.bank.name = x.value.trim(); }), t("Saved")); }
       else if (x.id === "bExam") trySave(() => setAbout(id, { exam: x.value })).then(() => drawPrep());
       else if (x.id === "bDate") trySave(() => setAbout(id, { date: x.value }), t("Saved"));
@@ -247,12 +248,7 @@ ${q ? "" : `<label><span>${t("Exam and sitting")}</span><input type="text" id="a
       if (form.id === "addForm") return saveQuestion(form);
       if (form.id === "newForm") {
         const name = $("nName").value.trim(), id = slug(name);
-        if (name && (await trySave(() => banks.put(id, { questions: { info: { bank: { name, format: B.FORMAT } }, sittings: {}, topics: {}, questions: {} } })))) goTo("#prep/" + id + "/add");
-      }
-      if (form.id === "offerForm") {
-        const picked = [...form.querySelectorAll("[data-offer]:checked")].map((x) => offered[x.dataset.offer]);
-        if (!picked.length) return;
-        await trySave(async () => { const undo = await tasks.addPrep(bankAbout(form.dataset.bank).exam, picked); tasks.toast(tn(picked.length, "{n} prep task added.", "{n} prep tasks added."), undo); });
+        if (name && (await trySave(() => banks.put(id, { questions: { info: { bank: { name, format: B.FORMAT } }, sittings: {}, topics: {}, questions: {} } }))) && (!form.dataset.exam || (await trySave(() => setAbout(id, { exam: form.dataset.exam }))))) goTo("#prep/" + id + "/add");
       }
     }
     return { list: listPage, stats, answers, set: setPage, add: addPage, new: newPage, open: openPage, does, changed: pageChanged, typed: pageTyped, sent };

@@ -138,7 +138,7 @@ function watchControls() {
     if (el.closest("#update")) return null;
     for (const k of ["prep", "ea", "s", "sf", "k", "restore", "q", "wk", "wl", "setup", "w", "sure", "lesson", "bd", "sh", "way"]) if (el.dataset[k]) return k + "=" + el.dataset[k];
     for (const k of ["ask", "do", "cancel"]) if (el.dataset[k]) return k + "=" + el.dataset[k].split(":")[0];
-    for (const k of ["ed", "p", "id", "pe", "score", "tab", "sugyes", "sugno", "again", "rmprep", "undo", "before", "found", "feature", "subs", "sub", "day", "ic", "tpl", "tpled", "tplnew", "tplmode", "board", "tg", "tgnew", "tgadd", "hintgo", "th", "hintrm", "xt", "xr", "xs", "xto", "xh", "xc", "xw", "xcl", "xcto", "xclast", "xcon", "xcis", "xcname", "xcother", "askt", "askq", "set", "who", "base", "pick", "opt", "offer", "save", "prepon"]) if (el.dataset[k] !== undefined) return k;
+    for (const k of ["ed", "p", "id", "pe", "score", "tab", "sugyes", "sugno", "again", "rmprep", "undo", "before", "found", "feature", "subs", "sub", "day", "ic", "tpl", "tpled", "tplnew", "tplmode", "board", "tg", "tgnew", "tgadd", "hintgo", "th", "hintrm", "xt", "xr", "xs", "xto", "xh", "xc", "xw", "xcl", "xcto", "xclast", "xcon", "xcis", "xcname", "xcother", "askt", "askq", "set", "who", "base", "pick", "opt", "offer", "save", "prepon", "prepno", "xpart", "xconnect"]) if (el.dataset[k] !== undefined) return k;
     if (el.id) return "#" + el.id;
     if (el.closest(".edf") && el.type === "submit") return "save task";
     if (el.closest("#boardBox") && el.type === "submit") return "save board";
@@ -1327,13 +1327,21 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
     assert.deepStrictEqual([x.sittings[1].date, x.sittings[1].room], ["2027-04-01T09:00", "Hall 1"]);
     assert.deepStrictEqual(x.removedEvents, ["def"]);
     assert.strictEqual(await text("#exTitle"), "Linear Algebra 1");
+    assert.match(await text("#exSub"), /09:00/);
+    await page.click("[data-xpart=exAbout]");
+    await until("both sittings", async () => (await page.locator("#exAbout .sit").count()) === 2 && (await page.isHidden("#exPrepare")));
+    await page.click("[data-xpart=exPrepare]");
+    await until("the first part", () => page.isVisible("#prepForm"));
   });
   it("ticks and scores past exams", async () => {
+    await page.click("[data-xpart=exPast]");
     await page.click("input[data-pe=pe-1]");
     await page.locator("input[data-score=pe-1]").fill("90");
     await page.locator("input[data-score=pe-1]").blur();
     await until("the score", async () => String(((await data()).ticks["pe-1"] || {}).score) === "90");
-    assert.match(await text("#exMet"), /86/); // of 90, 88 and 81
+    assert.match(await text("#exAvg"), /86/); // of 90, 88 and 81
+    assert.ok(await page.isVisible("#exPast"), "a score took the page back to its first part");
+    await page.click("[data-xpart=exPrepare]");
   });
   it("adds, keeps and removes a prep task", async () => {
     await page.fill("#prepTitle", "Solve one more");
@@ -1923,7 +1931,7 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
     if (process.env.PICTURES) await plain.screenshot({ path: path.join(process.env.PICTURES, name + "-plain.png") });
     await at("#exam/x1", plain);
     await until("the exam", async () => (await text("#exTitle", plain)) === "Biology");
-    assert.strictEqual(await plain.locator("#exRest .xsec").count(), 0);
+    assert.ok((await plain.isHidden("[data-xpart=exPast]")) && !(await plain.locator("#exStudy .xsec").count()), "what only the skills fill in shows without them");
     if (process.env.PICTURES) await plain.screenshot({ path: path.join(process.env.PICTURES, name + "-plain-exam.png") });
     await at("#settings/features", plain);
     assert.ok(!(await plain.isChecked("[data-feature=tracker]")) && !(await plain.locator("#setMenu [data-to=claude]:not([hidden])").count()));
@@ -2124,12 +2132,18 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
     await page.locator("[data-prepon]").scrollIntoViewIfNeeded();
     const top = await page.evaluate(() => window.scrollY);
     await page.click("[data-prepon]");
-    await until("the way to a first bank", () => page.isVisible("#exTop a[href='#prep']"));
+    await until("the way to a first bank", () => page.isVisible("#exBank a[href='#prep/new/exam-la']"));
     assert.ok(Math.abs((await page.evaluate(() => window.scrollY)) - top) < 60, "the exam's page jumped");
     assert.deepStrictEqual((await keys()).slice(0, 2), ["practice", "today"]);
     await undo();
     await until("the offer again", () => page.isVisible("[data-prepon]"));
     assert.ok(!(await keys()).includes("practice"));
+    await page.click("[data-prepno]");
+    await until("the offer gone", async () => !(await page.locator("[data-prepon]").count()));
+    await at("#exam/exam-ph");
+    assert.strictEqual(await page.locator("[data-prepon]").count(), 0, "the offer is back on another exam");
+    await undo();
+    await until("the offer once more", () => page.isVisible("[data-prepon]"));
     await at("");
   });
   it("opens a question bank from its files, refuses others, and practises with answers after each question", async () => {
@@ -2256,7 +2270,7 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
     await until("a date", async () => (await practised())["b:" + bank].date === "2027-02-10");
     await note(page);
     await page.selectOption("#bExam", "exam-la");
-    await until("offers", () => page.isVisible("#offerForm"));
+    await until("the way to the exam's page", () => page.isVisible("#prep .prow[href='#exam/exam-la']"));
     const about = async () => (await practised())["b:" + bank];
     await page.check("[data-save=s4]");
     await until("saved for a mock", async () => (await about()).saved.s4);
@@ -2266,14 +2280,41 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
     await note(page);
     const files = [await download(() => page.click("[data-prep=outq]")), await download(() => page.click("[data-prep=outa]"))];
     assert.ok(!/"given"|"pick"/.test(files[0].text) && /"given"/.test(files[1].text), "the questions file has answers in it");
-    // Only the mock is taken from the list, so the rest are unticked.
-    const offers = page.locator("[data-offer]"), n = await offers.count();
-    for (let k = 0; k < n - 1; k++) await offers.nth(k).uncheck();
+    await at("#exam/exam-la");
+    await until("the bank on the exam's page", () => page.isVisible("#exBank .xbar"));
+    assert.ok(await page.isHidden("#prep"));
+    assert.strictEqual(await page.locator("#exampage .given, #exampage .opt").count(), 0, "an answer is on the exam's page");
+    // Nothing is ticked, and nothing is added without a tick.
+    await page.click("#exSuggest");
+    await until("offers", () => page.isVisible("#offerForm"));
+    const offers = page.locator("[data-offer]"), n = await offers.count(), many = async () => Object.keys((await data()).items).length, before = await many();
+    await page.click("#offerForm [type=submit]");
+    await until("why not", () => text("#offerErr"));
+    assert.strictEqual(await many(), before);
+    await offers.nth(n - 1).check();
+    await note(page);
     await page.click("#offerForm [type=submit]");
     await until("the prep task", async () => Object.values((await data()).items).filter((i) => i.prac).length === 1);
+    await until("the offers closed", () => page.isHidden("#exOffer"));
+    await page.click("#exSuggest");
+    await until("one less to offer", async () => (await offers.count()) === n - 1);
+    await page.click("#exSuggest");
+    await until("closed again", () => page.isHidden("#exOffer"));
+    // Its card says how much was done, and the bank leads back.
+    await at("");
+    await tab("university");
+    await until("the card", async () => (await page.locator(".excard[href='#exam/exam-la'] .prog").textContent()).split("·").length === 3);
+    // Taken off the exam, it can be connected from the exam's page.
+    await at("#prep/" + bank + "/set");
+    await page.selectOption("#bExam", "");
+    await until("no exam", async () => !(await about()).exam);
     await at("#exam/exam-la");
-    await until("the bank on the exam's page", () => page.isVisible("#exTop .prow"));
-    assert.ok(await page.isHidden("#prep"));
+    await page.click("[data-xconnect]");
+    await until("connected", async () => (await about()).exam === "exam-la");
+    await until("its questions", () => page.isVisible("#exBank .xbar"));
+    await at("#prep/" + bank);
+    await page.click("#prep .prow[href='#exam/exam-la']");
+    await until("back on the exam's page", () => page.isVisible("#exampage"));
     await at("#prep/" + bank);
     await until("back in the bank", () => page.isVisible(".go3"));
   });
@@ -2325,12 +2366,15 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
     await until("marked", () => page.isVisible("[data-prep=mmark][aria-pressed=true]"));
   });
   it("makes a bank by hand: adds, fixes and removes a question, and removes the bank", async () => {
-    await at("#prep/new");
+    // Started on an exam's page, so it's connected to that exam.
+    await at("#exam/exam-ph");
+    await page.click("#exBank a[href='#prep/new/exam-ph']");
     await until("the form", () => page.isVisible("#nName"));
     await page.fill("#nName", "By hand");
     await page.click("#newForm [type=submit]");
     await until("a question to add", () => page.isVisible("#aText"));
     const mine = await page.evaluate(() => location.hash.split("/")[1]);
+    assert.strictEqual((await practised())["b:" + mine].exam, "exam-ph");
     const write = async (words) => {
       await page.fill("#aText", words);
       for (const n of [0, 1]) await page.locator("[data-opt]").nth(n).fill("Choice " + n);
@@ -2370,6 +2414,12 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
     await undo();
     await at("#prep/" + mine + "/set");
     await until("its settings", () => page.isVisible("[data-prep=bdrop]"));
+    // One exam can have two banks.
+    await page.selectOption("#bExam", "exam-la");
+    await at("#exam/exam-la");
+    await until("both banks", async () => (await page.locator("#exBank .xbank").count()) === 2);
+    await at("#prep/" + mine + "/set");
+    await until("its settings again", () => page.isVisible("[data-prep=bdrop]"));
     await page.click("[data-prep=bdrop]");
     await sure(page, true);
     await until("one bank", async () => (await page.evaluate(() => location.hash)) === "#prep/banks" && (await page.locator("#prep .prow").count()) === 1);

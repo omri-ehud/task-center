@@ -258,9 +258,15 @@ the store's `practice` and syncs with the tasks; practice.js lists its keys.
   reads the answers file before Check my answers.
 - Only official keys and highlighted copies count in a score. With neither,
   the question is left out of it and the person marks it.
-- A bank's settings can tie it to an exam. Prep tasks made there have `prac`,
-  which says how much practice finishes them, and `tickPrep` in tasks.js
+- A bank is tied to one exam (`b:<bank>.exam`), on the exam's page or in the
+  bank's settings, and an exam can have several. The exam's page holds the date,
+  prep tasks, past exam files and lectures; practising, mocks, statistics and
+  answers stay at `#prep`. tasks.js draws that page and asks practice.js for the
+  bank's part (`forExam`, `progress`). Suggested prep tasks open there and have
+  `prac`, which says how much practice finishes them; `tickPrep` in tasks.js
   ticks each one once.
+- `meta/prefs.prepOffer` is false once the offer to turn Exam prep on was
+  closed, on every exam's page.
 - Sittings saved for a mock (`b:<bank>.saved`) stay out of practice and
   the list until that mock ends.
 
