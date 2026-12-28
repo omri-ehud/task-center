@@ -94,5 +94,5 @@
     html.style.scrollbarGutter = over && innerWidth > html.clientWidth ? "stable" : "";
     html.classList.toggle("held", over);
   }
-  window.TaskCenter.dom = { $, say, el, esc, bdi, download, wide, isPhone: onPhone, setCover, createDialog, createSure };
+  window.TaskCenter.dom = { $, say, el, esc, bdi, download, wide, setCover, createDialog, createSure };
 })();

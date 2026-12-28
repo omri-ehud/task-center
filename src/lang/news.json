@@ -479,5 +479,8 @@
  },
  "Claude can propose an answer to each question that has none, with an explanation that rests on your course summary. It works through your private repo, doesn't see the supplied answers, and you can try 5 questions first.": {
   "he": "אפשר לבקש מ־Claude תשובה מוצעת עם הסבר לכל שאלה בלי תשובה במקור, לפי סיכום הקורס. זה עובר דרך המאגר הפרטי שלך ב־GitHub, ואפשר לנסות קודם על 5 שאלות."
+ },
+ "Pressing a term in an explanation shows its definition right there, opens the summary at it, or both. Two switches in Settings, Exam prep choose.": {
+  "he": "לחיצה על מונח בהסבר מציגה את ההגדרה במקום, פותחת את הסיכום בנקודה המתאימה, או שניהם. בוחרים בשני מתגים בהגדרות, תחת הכנה למבחנים."
  }
 }

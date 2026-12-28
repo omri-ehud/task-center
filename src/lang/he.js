@@ -1756,4 +1756,9 @@ Keel.i18n.strings("he", {
   "{n} proposed answers added.": { one: "נוספה תשובה מוצעת אחת.", other: "נוספו {n} תשובות מוצעות." },
   "{n} questions here have no supplied answer. Claude can propose one for each, with an explanation.": { one: "לשאלה אחת כאן אין תשובה במקור. אפשר לבקש מ-Claude להציע תשובה עם הסבר.", other: "ל-{n} שאלות כאן אין תשובה במקור. אפשר לבקש מ-Claude להציע לכל אחת תשובה עם הסבר." },
   "{n} without an answer": { one: "אחת בלי תשובה", other: "{n} בלי תשובה" },
+  "When you press a term in an explanation": "כשלוחצים על מונח בהסבר",
+  "Show its definition in place": "להציג את ההגדרה במקום",
+  "It unfolds under the line you're reading.": "היא נפתחת מתחת לשורה שקוראים.",
+  "Open the summary at it": "לפתוח את הסיכום במקום המתאים",
+  "Beside the question on a wide screen. On a phone, with both on, a link under the definition opens it.": "ליד השאלה במסך רחב. בטלפון, כששני המתגים פועלים, קישור מתחת להגדרה פותח אותו.",
 });

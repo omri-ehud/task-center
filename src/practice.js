@@ -428,19 +428,24 @@ ${q.was ? `<section><details><summary>${t("As it was before the fix")}</summary>
     root.addEventListener("submit", (e) => { e.preventDefault(); if (e.target.id === "mockForm") mocks.begin(e.target, (e.submitter || {}).value); else if (!making.sent(e.target) && !mat.sent(e.target)) pages.sent(e.target); });
 
     // ---- Its part of Settings ----
-    const showSel = $("prepShow"), nBox = $("prepNBox"), nIn = $("prepN"), byBox = $("prepBy"), propSw = $("prepProposed");
+    const showSel = $("prepShow"), nBox = $("prepNBox"), nIn = $("prepN"), byBox = $("prepBy"), propSw = $("prepProposed"), hereSw = $("termHere"), sumSw = $("termSummary");
     function drawPrefs() {
       const { show, n } = showPrefs();
       showSel.value = show;
       nIn.value = n;
       nBox.hidden = show !== "some";
       propSw.checked = showPrefs().proposed !== false;
+      hereSw.checked = showPrefs().terms !== "summary";
+      sumSw.checked = showPrefs().terms !== "here";
       for (const x of byBox.querySelectorAll("input")) x.checked = x.value === making.claude.way();
     }
     const setShow = (change) => { const all = (store.all().meta || {}).prefs || {}; return trySave(() => store.doc("meta/prefs").set({ ...all, prep: { ...showPrefs(), ...change } })); };
     showSel.addEventListener("change", () => { if (SHOWS.includes(showSel.value)) setShow({ show: showSel.value }); });
     nIn.addEventListener("change", () => setShow({ n: Math.min(50, Math.max(2, Math.round(Number(nIn.value)) || 10)) }));
     propSw.addEventListener("change", () => setShow({ proposed: propSw.checked }));
+    // A term has to do something, so turning off the one that's left turns the other on.
+    hereSw.addEventListener("change", () => setShow({ terms: !hereSw.checked ? "summary" : sumSw.checked ? "both" : "here" }));
+    sumSw.addEventListener("change", () => setShow({ terms: !sumSw.checked ? "here" : hereSw.checked ? "both" : "summary" }));
     byBox.addEventListener("change", (e) => { if (window.TaskCenter.BANK_WAYS.includes(e.target.value)) setShow({ by: e.target.value }); });
     store.doc("meta/prefs").onSnapshot(() => { drawPrefs(); drawAgain(); });
     // Drawn again because something synced, not because of a press. A page with a form waits for the person: what's
