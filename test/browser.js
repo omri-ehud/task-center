@@ -3177,10 +3177,12 @@ async function installed(browser, android) {
     adb("emu", "automation", "play", path.join(process.env.ANDROID_HOME, "emulator/resources/macros/Reset_position"));
     await app.click("#wConnect");
     await app.click("#scanGo");
-    // The site asks, then Android asks for Chrome.
-    await press(/^(Allow|Allow while visiting the site|While using the app)$/i);
-    await press(/^(While using the app|Allow|Allow while visiting the site)$/i, 6).catch(() => {});
-    await until("the camera's picture", () => app.evaluate(() => document.getElementById("scanVideo").videoWidth > 0));
+    // The site asks, then Android asks for Chrome, on a slow phone long after: each is answered whenever it comes.
+    await until("the camera's picture", async () => {
+      if (await soon(app.evaluate(() => document.getElementById("scanVideo").videoWidth > 0))) return true;
+      await press(/^(Allow|Allow while visiting the site|While using the app)$/i, 0).catch(() => {});
+      return false;
+    }, 70);
     adb("emu", "automation", "play", path.join(process.env.ANDROID_HOME, "emulator/resources/macros/Walk_to_image_room"));
     await until("the code read", () => app.evaluate((t) => document.getElementById("ghToken").value === t, TOKEN), 60);
     assert.ok(await app.evaluate(() => !document.getElementById("scanVideo").srcObject), "the camera is still on");
