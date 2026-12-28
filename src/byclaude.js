@@ -226,7 +226,7 @@ ${bad.length ? `<div class="card"><p>${t("What Claude saved can't be used yet: {
         try { await navigator.clipboard.writeText(found.get(id).bad.join("\n")); tasks.toast(t("Copied")); } catch (e) { tasks.toast(t("This browser didn't let the app copy.")); }
       },
       cstop: async (id) => {
-        if (!(await sure({ title: t("Stop and delete the files?"), text: t("The exam files and what Claude made so far are deleted from your repo. A session that's open in Claude isn't stopped."), yes: t("Delete"), no: t("Keep it") }))) return;
+        if (!(await sure({ title: t("Stop and delete the files?"), text: t("The exam files and what Claude made so far are deleted from your repo. A chat that's open in Claude isn't stopped."), yes: t("Delete"), no: t("Keep it") }))) return;
         if (await dropFiles(id)) goTo("#prep/banks");
       },
       cdel: async (id) => { if (await dropFiles(id)) { tasks.toast(t("The exam files are deleted from your repo.")); goTo(banks.get(id) ? "#prep/" + id : "#prep/banks"); } },

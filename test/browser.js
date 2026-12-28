@@ -2345,6 +2345,11 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
   it("adds course material, reads and searches it, brings in a newer version, and removes it with an undo", async () => {
     const SUMMARY = fs.readFileSync(path.join(__dirname, "fixtures", "sample-summary.md"), "utf8"), asFile = (n, words) => ({ name: n, mimeType: "text/plain", buffer: Buffer.from(words) });
     await at("#prep/" + bank);
+    // In English it's only tight at a phone's width.
+    if (name === "computer") await page.setViewportSize(PHONE);
+    const rows = await page.evaluate(() => [...document.querySelectorAll("#prep a.prow")].filter((r) => r.offsetWidth).map((r) => { const words = document.createRange(); words.selectNodeContents(r.querySelector("b")); const a = words.getBoundingClientRect(), b = r.querySelector("small").getBoundingClientRect(); return { name: r.textContent, over: !!b.width && Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1 }; }));
+    if (name === "computer") await page.setViewportSize(viewport);
+    assert.deepStrictEqual(rows.filter((r) => r.over), [], "a row's name is under its note");
     await page.click("#prep .prow[href$='/addmat']");
     await until("the form", () => page.isVisible("#matForm"));
     await page.setInputFiles("#matFile", [asFile("broken.docx", "not a Word file")]);

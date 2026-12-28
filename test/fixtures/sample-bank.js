@@ -2,7 +2,7 @@
 // Nothing in it is from a real exam.
 (function () {
   const TOPICS = ["The atmosphere", "Clouds and rain", "Fronts and storms", "Climate zones", "Measuring weather"];
-  const SITS = [["2020", "2020, first sitting", 1], ["2023", "2023, first sitting", 2], ["2024", "2024, first sitting", 3], ["2024", "2024, second sitting", 4], ["2025", "2025, first sitting", 5]];
+  const SITS = [["2020", "2020, first session", 1], ["2023", "2023, first session", 2], ["2024", "2024, first session", 3], ["2024", "2024, second session", 4], ["2025", "2025, first session", 5]];
   // topic, text, options, the right one, which sittings (from 0) have it, more
   const ASKED = [
     [0, "Which gas makes up most of the air?", ["Oxygen", "Nitrogen", "Argon", "Carbon dioxide"], 1, [0, 2, 4]],
@@ -27,7 +27,7 @@
   };
   function make(he) {
     const questions = { info: { bank: { name: he ? "מזג אוויר ואקלים" : "Weather and Climate", format: 1, recent: "2023" } }, sittings: {}, topics: {}, questions: {} }, answers = { answers: {} }, count = {};
-    SITS.forEach(([year, name, n]) => { questions.sittings["s" + n] = { name: he ? name.replace(", first sitting", ", מועד א").replace(", second sitting", ", מועד ב") : name, year, n, ...(n === 1 ? { made: "again" } : {}) }; });
+    SITS.forEach(([year, name, n]) => { questions.sittings["s" + n] = { name: he ? name.replace(", first session", ", מועד א").replace(", second session", ", מועד ב") : name, year, n, ...(n === 1 ? { made: "again" } : {}) }; });
     (he ? HE.topics : TOPICS).forEach((name, i) => { questions.topics["t" + (i + 1)] = { name, n: i + 1 }; });
     ASKED.forEach(([topic, t, o, right, sits, more], k) => {
       const [text, options] = (he && HE.asked[k]) || [t, o];

@@ -69,7 +69,7 @@ ${had.length ? `<section>${heading(t("Your mock exams"))}${had.map((m) => rowLin
     async function beginMock(form, how) {
       const id = form.dataset.bank, { name, qs, none } = pickQuestions(id);
       if (!qs.length) {
-        $("mockMsg").textContent = none || t("No questions fit. Untick the box, or turn sittings back on in the bank's settings.");
+        $("mockMsg").textContent = none || t("No questions fit. Untick the box, or turn exams back on in the bank's settings.");
         return;
       }
       await startRun({ bank: id, name, qs }, $("mockMin").value, how);
