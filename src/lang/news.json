@@ -570,5 +570,9 @@
  },
  "Check the questions can be filtered by topic and sorted like All questions: Recent, Most asked, Topic and Longest since practised. Each question there shows its topic and how many exams asked it.": {
   "he": "בבדיקת השאלות אפשר לסנן לפי נושא ולמיין כמו בכל השאלות: החדשות קודם, הנפוצות קודם, נושא ומה שלא תורגל הכי הרבה זמן. ליד כל שאלה כתוב מה הנושא שלה ובכמה מועדים היא נשאלה."
+ },
+ "Exam prep: Show in All questions has \"Claude disagrees\", the questions where Claude's proposal isn't the supplied answer. It's there only when there are some, and it leaves out exams saved for later.": {
+  "he": "הכנה למבחנים: בכל השאלות אפשר להציג רק שאלות שבהן ההצעה של Claude שונה מהתשובה שהגיעה עם המבחן.",
+  "en": "Exam prep: All questions can show only the ones where Claude's proposal isn't the supplied answer."
  }
 }
