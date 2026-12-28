@@ -1693,6 +1693,7 @@ Keel.i18n.strings("he", {
   "All chapters": "כל הפרקים",
   "All documents": "כל המסמכים",
   "All the terms": "כל המונחים",
+  "A to Z": "לפי האלף-בית",
   "Document": "מסמך",
   "In ones I missed": "באלה שפספסתי",
   "In questions": "בשאלות",

@@ -88,6 +88,9 @@
     const triedOf = (n) => n.done + n.missed, sumOf = (n) => triedOf(n) + n.new;
     const triedLine = (n) => [t("{a} of {b} tried", { a: triedOf(n), b: sumOf(n) }), n.missed ? tn(n.missed, "{n} missed", "{n} missed") : ""].filter(Boolean).join(", ");
     const triedBar = (n) => `<div class="xbar tries">${[["yes", n.done], ["no", n.missed]].map(([c, x]) => (x ? `<i class="${c}" data-w="${Math.round((x / sumOf(n)) * 100)}"></i>` : "")).join("")}</div>`;
+    // The three lines that sort a list by several things in turn, over a select (menu.js). `none`: what the order is called with
+    // nothing pressed; without it one is always on.
+    const sortButton = (attrs, sorts, picks, none) => `<div class="qsort"><select ${attrs} data-picks="${picks.join(" ")}" aria-label="${t("Sort by")}" title="${t("Sort by")}">${none ? `<option value="" hidden>${none}</option>` : ""}${options(Object.entries(sorts), picks[0])}</select><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M7 12h10M10 17h4" /></svg></div>`;
     const options = (list, now) => list.map(([v, name]) => `<option value="${esc(v)}"${v === now ? " selected" : ""}>${esc(name)}</option>`).join("");
     const heading = (words, small) => `<h2>${words}${small ? `<small>${small}</small>` : ""}</h2>`;
     const isHe = (s) => /[\u0590-\u05ff]/.test(s || "");
@@ -375,7 +378,7 @@ ${q.was ? `<section><details><summary>${t("As it was before the fix")}</summary>
     // A bank that's started on an exam's page is connected to that exam.
     const examNamed = (examId) => examId && tasks.exams().find((x) => x.id === examId);
     const upFrom = (x) => (x ? [toExam(x), x.title] : ["#prep/banks", t("Your banks")]);
-    const kit = { i18n, store, sync, t, tn, esc, el, $, download, sure, motion, moves, slug, upTo, upFrom, examNamed, isSure, isUnsure, root, LOC, banks, B, tasks, FROM, kept, did, bankAbout, setAbout, keepDoc, unwrite, trySave, openQs, sitOn, isHeld, topicName, examDay, examOf, toExam, bankLink, doButton, rowLink, arrow: go, barLine, options, heading, letter, way, sitLine, fromLine, questionHtml, plainOption, givenHtml, showPrefs, markQ, drawPrep, goTo, settleTasks, practiseAbout, pageHere: () => at };
+    const kit = { i18n, store, sync, t, tn, esc, el, $, download, sure, motion, moves, slug, upTo, upFrom, examNamed, isSure, isUnsure, root, LOC, banks, B, tasks, FROM, kept, did, bankAbout, setAbout, keepDoc, unwrite, trySave, openQs, sitOn, isHeld, topicName, examDay, examOf, toExam, bankLink, doButton, rowLink, arrow: go, barLine, options, sortButton, heading, letter, way, sitLine, fromLine, questionHtml, plainOption, givenHtml, showPrefs, markQ, drawPrep, goTo, settleTasks, practiseAbout, pageHere: () => at };
     const mat = createMaterialPages(kit);
     kit.mat = mat;
     const mocks = createMocks(kit), making = createMaking(kit), pages = createBankPages({ ...kit, making }), ask = createAskProposals({ ...kit, making }), past = createPastExams({ ...kit, making, mocks });

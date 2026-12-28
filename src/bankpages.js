@@ -10,7 +10,7 @@
 
   function createBankPages(kit) {
     const { i18n, t, tn, esc, $, download, sure, root, banks, B, tasks, FROM, did, bankAbout, setAbout, trySave, openQs, sitOn, isHeld, isSure, slug, upTo, making, topicName, toExam, doButton, rowLink, heading, way, sitLine, givenHtml, mat, drawPrep, goTo } = kit, M = window.TaskCenter.material;
-    const { options } = kit;
+    const { options, sortButton } = kit;
     const newestFirst = (file) => Object.entries(file.sittings).sort((a, b) => (b[1].n || 0) - (a[1].n || 0));
 
     // ---- All questions ----
@@ -51,7 +51,7 @@
         html: `${await countsHtml(id)}<form class="pfilt" id="lookForm"><label class="find"><span>${t("Search the questions")}</span><input type="search" id="qFind" dir="auto" autocomplete="off" value="${esc(look.find)}"></label>
 <label><span>${t("Topic")}</span><select id="qTopic">${options([["", t("All topics")], ...B.inTurn(file).map((x) => [x.id, x.name])], look.topic)}</select></label>
 <label><span>${t("Exam")}</span><select id="qSit">${options([["", t("All exams")], ...newestFirst(file).filter(([k]) => !(bankAbout(id).saved || {})[k]).map(([k, s]) => [k, s.name])], look.sit)}</select></label>
-<div class="qshow"><label><span>${t("Show")}</span><select id="qState">${options([["", t("All of them")], ["new", t("Not tried")], ["missed", t("Missed")], ["done", t("Right", { _: "mine" })], ["again", t("Asked more than once")]], look.state)}</select></label><div class="qsort"><select id="qSort" data-picks="${look.sort.join(" ")}" aria-label="${t("Sort by")}" title="${t("Sort by")}">${options(Object.entries(SORTS()), look.sort[0])}</select><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M7 12h10M10 17h4" /></svg></div></div>
+<div class="qshow"><label><span>${t("Show")}</span><select id="qState">${options([["", t("All of them")], ["new", t("Not tried")], ["missed", t("Missed")], ["done", t("Right", { _: "mine" })], ["again", t("Asked more than once")]], look.state)}</select></label>${sortButton('id="qSort"', SORTS(), look.sort)}</div>
 <label class="pref"><input type="checkbox" id="qOnce"${look.all ? "" : " checked"}><span>${t("Hide repeated questions")}</span></label>${making.unsure(id) ? `<label class="pref"><input type="checkbox" id="qUnsure" data-bank="${esc(id)}"${bankAbout(id).unsure ? " checked" : ""}><span>${tn(making.unsure(id), "Show the {n} unsure question, here and in practice", "Show the {n} unsure questions, here and in practice")}</span></label>` : ""}</form><div id="qRows" data-bank="${esc(id)}">${questionRows(id)}</div>`,
       };
     }

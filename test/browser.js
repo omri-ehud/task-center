@@ -2447,6 +2447,22 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
     await page.click("#prep .prow[href$='/terms']");
     const names = () => page.locator("#tRows .tdet summary b").allTextContents();
     await until("every term, by the alphabet", async () => (await names()).join() === "Air mass,Barometer,Cold front,Cumulonimbus, storm cloud,Warm front");
+    // Sorted by both, either or neither: with nothing pressed it's the alphabet again.
+    const order = names, press = (n) => page.locator(".menu [role=option]").nth(n).click(), places = () => page.locator(".menu [role=option]").evaluateAll((a) => a.map((b) => b.lastChild.textContent || "-").join(""));
+    const abc = (await order()).join();
+    await page.click("#tSort");
+    await until("neither pressed", async () => (await places()) === "--");
+    await press(1);
+    await until("by topic", async () => (await order()).join() === "Cumulonimbus, storm cloud,Air mass,Cold front,Warm front,Barometer");
+    await press(0);
+    assert.strictEqual(await places(), "21");
+    assert.ok(/Topic, Recent|נושא, החדשות קודם/.test(await text("#tRows .hint")), "the terms don't say their order");
+    await press(1);
+    await until("recent alone, the asked ones first", async () => (await places()) === "1-" && (await order())[0] !== "Air mass" && (await order()).length === 5);
+    await press(0);
+    await until("by the alphabet", async () => (await places()) === "--" && (await order()).join() === abc);
+    await page.keyboard.press("Escape");
+    await until("the sort closed", async () => !(await page.locator(".menu").count()));
     await page.fill("#tFind", "colder air");
     await until("found by its definition", async () => (await names()).join() === "Warm front");
     await page.fill("#tFind", "");

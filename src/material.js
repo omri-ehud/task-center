@@ -25,6 +25,7 @@
 //   isGlossary(block, title)       whether a block under that title only lists terms with their definitions
 //   plain(words)                   without what marks bold and links
 //   allTerms(material)             every document's terms by the alphabet, each with the chapter it's taught in
+//   sortTerms(terms, how, material, questions)   those terms, sorted by each of `how` in turn: `topic` or `recent`
 //   termsAsked(questions, material, { options })   the questions that name each term, by the term's id
 //   chapterFor(material, name)     the chapter a topic of the bank is about
 //   checkMaterial(file), checkProposals(file, questions, material)   what's wrong, as a list of lines
@@ -330,6 +331,21 @@
     return out;
   }
 
+  // Terms sorted by each of `how` in turn, and the ones alike in all of it as they came: `topic`, the order the documents teach
+  // their chapters in, and `recent`, the newest exam that asks about a term first and never asked last. `questions` are only
+  // those that may be shown, newest exam first, the way listQuestions gives them.
+  function sortTerms(terms, how, material, questions) {
+    const turn = new Map(), exams = new Map(), newest = new Map();
+    for (const p of Object.keys(material.docs).sort((a, b) => material.docs[a].n - material.docs[b].n).flatMap((d) => docParts(material, d))) turn.set(p.id, turn.size);
+    if (how.includes("recent")) {
+      for (const q of questions) if (!exams.has(q.s)) exams.set(q.s, exams.size);
+      const place = new Map(questions.map((q) => [q.id, exams.get(q.s)]));
+      for (const [id, qs] of termsAsked(questions, material, { options: true })) newest.set(id, Math.min(...qs.map((q) => place.get(q))));
+    }
+    const by = { topic: (x) => (x.chapter ? turn.get(x.chapter.id) : turn.size), recent: (x) => newest.get(x.id) ?? exams.size };
+    return terms.map((x) => ({ x, at: how.map((k) => by[k](x)) })).sort((a, b) => a.at.reduce((d, n, i) => d || n - b.at[i], 0)).map((r) => r.x);
+  }
+
   // ---- Checking a file ----
   const isId = (s) => /^d\d{1,3}(?:-t?\d{1,5})?$/.test(s), areWords = (s) => typeof s === "string";
   const isBlock = (b, deep = 0) => Array.isArray(b) && b.length === 2 && KINDS.includes(b[0]) && deep < 6 && (b[0] === "p" ? areWords(b[1]) : Array.isArray(b[1]) && b[1].every((x) => (b[0] === "table" ? Array.isArray(x) && x.every(areWords) : areWords(x) || (Array.isArray(x) && x.length === 2 && areWords(x[0]) && Array.isArray(x[1]) && x[1].every((y) => isBlock(y, deep + 1))))));
@@ -367,7 +383,7 @@
     return bad;
   }
 
-  const api = { SURE, fromHtml, fromMarkdown, fromLines, addTo: addDoc, dropFrom, blank, partsOf: docParts, chapterOf, chapterFor, allTerms, linksIn, placesIn, termsIn, termsAsked, isGlossary, plain: bareText, checkMaterial, checkProposals };
+  const api = { SURE, fromHtml, fromMarkdown, fromLines, addTo: addDoc, dropFrom, blank, partsOf: docParts, chapterOf, chapterFor, allTerms, linksIn, placesIn, termsIn, termsAsked, sortTerms, isGlossary, plain: bareText, checkMaterial, checkProposals };
   if (typeof window !== "undefined") { window.TaskCenter = window.TaskCenter || {}; window.TaskCenter.material = api; }
   if (isNode) module.exports = api;
 })();
