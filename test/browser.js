@@ -2418,7 +2418,7 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
     await page.click(".mread p .tword");
     await until("its definition under the line", () => page.isVisible(".mread p + .mdef"));
     // Barometer is only an option in the questions, which would hint at the answer, so there's the definition alone.
-    assert.strictEqual(await page.locator(".mdef button").count(), 0, "a way to the place it's in already, or questions that only have it as an option");
+    assert.strictEqual(await page.locator(".mdef > button, .mdef .lk:not([data-prep]), .mask").count(), 0, "a way to the place it's in already, or questions that only have it as an option");
     await note(page);
     await page.click(".mread p .tword");
     await until("folded again", async () => !(await page.locator(".mdef").count()));
@@ -2488,6 +2488,35 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
     await page.fill("#tFind", "colder air");
     await until("found by its definition", async () => (await names()).join() === "Warm front");
     await page.fill("#tFind", "");
+    // Unmarked in its chapter, removed there, and both brought back from here.
+    const only = async (show, want) => { await page.selectOption("#tShow", show); await until("the " + (show || "whole") + " list", async () => (await names()).join() === want); };
+    const coldOff = () => page.evaluate(async (id) => Object.values(JSON.parse(JSON.stringify(await new Promise((done) => { const ask = indexedDB.open("task-center"); ask.onsuccess = () => { const get = ask.result.transaction("answers").objectStore("answers").get(id + "/material"); get.onsuccess = () => { ask.result.close(); done(get.result.a); }; }; }))).terms).find((x) => x.w[0] === "Cold front").off || "", bank);
+    const inChapter = async () => { await at("#" + chapter); await until("the chapter", () => page.isVisible(".mread p .tword")); };
+    await inChapter();
+    for (const [does, off] of [["unmark", "mark"], ["termoff", "gone"]]) {
+      await until("the term marked", () => word.isVisible());
+      await word.click();
+      await until("what can be done to it", () => page.isVisible(`.mdef [data-prep=${does}]`));
+      await page.click(`.mdef [data-prep=${does}]`);
+      await until("not marked", async () => !(await word.count()) && (await coldOff()) === off);
+      await undo();
+      await until("marked again", async () => (await word.count()) === 1 && (await coldOff()) === "");
+      await word.click();
+      await page.click(`.mdef [data-prep=${does}]`);
+      await until("not marked again", async () => (await coldOff()) === off);
+      await at("#prep/" + bank + "/terms");
+      await until("the terms", () => page.isVisible("#tShow"));
+      await only(off, "Cold front");
+      await page.click("#tRows .tdet summary");
+      await until("its buttons", () => page.isVisible("#tRows [data-prep=termback]"));
+      await note(page);
+      await page.click("#tRows [data-prep=termback]");
+      await until("none left there", async () => !(await names()).length && (await coldOff()) === "");
+      await only("", abc);
+      await page.click("#tRows [open] summary");
+      await until("folded", async () => !(await page.locator("#tRows [open]").count()));
+      if (off === "mark") await inChapter();
+    }
     const topicRow = (n) => page.locator(".menu [role=option]").nth(n).click();
     await page.click("#tTopic");
     await topicRow(0);
@@ -2518,6 +2547,20 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
     await until("read", () => page.isVisible("#matForm [type=submit]"));
     await page.click("#matForm [type=submit]");
     await until("one more chapter", async () => (await page.locator("#mRows .prow").count()) === 6);
+    // One without a term says so first, and can be undone.
+    await page.click("a[href*='/addmat/']");
+    await until("the form once more", () => page.isVisible("#matForm"));
+    await page.setInputFiles("#matFile", [asFile("less.md", SUMMARY.replace(/\| Air mass \|.*\n/, ""))]);
+    await until("what it would remove", () => page.isVisible("#matLost"));
+    await page.click("#matLost summary");
+    assert.strictEqual(await text("#matLost p"), "Air mass");
+    await page.click("#matMaybe summary");
+    assert.ok((await text("#matMaybe p")).includes("Cumulus"));
+    await note(page);
+    await page.click("#matForm [type=submit]");
+    await until("the chapters of that one", async () => (await page.locator("#mRows .prow").count()) === 5);
+    await undo();
+    await until("the one before it", async () => (await page.locator("#mRows .prow").count()) === 6);
     await page.click("[data-prep=matdrop]");
     await page.click("[data-sure=yes]");
     await until("gone", async () => page.isVisible(".go3").then(async (on) => on && !(await page.locator("#prep .prow[href*='/read/']").count())));
@@ -2553,6 +2596,12 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
     await until("its definition", async () => /rain/.test((await page.isVisible(tip)) ? await text(tip) : ""));
     assert.strictEqual(await page.locator(".opts [aria-pressed=true]").count(), 0, "the option was picked");
     await note(page);
+    await page.click(tip + " [data-prep=unmark]");
+    await until("not marked, and the option still not picked", async () => !(await page.locator(term).count()) && !(await page.locator(".opts [aria-pressed=true]").count()));
+    await undo();
+    await until("marked once more", () => page.isVisible(term));
+    await page.click(term);
+    await until("its definition again", () => page.isVisible(tip));
     await page.click(term);
     await until("closed", async () => !(await page.locator(tip).count()));
     await page.click(term);
@@ -2614,7 +2663,7 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
     await until("its definition", () => page.isVisible(".mdef"));
     const room = await page.evaluate(() => innerWidth >= 1000);
     assert.strictEqual(await page.locator("#mPane .mhit, #mPane .here").count() > 0, room);
-    assert.strictEqual(await page.locator(".mdef button").count(), room ? 0 : 1);
+    assert.strictEqual(await page.locator(".mdef button:not([data-prep])").count(), room ? 0 : 1);
     await note(page);
     await page.click(".prop .term >> nth=0");
     await until("folded", async () => !(await page.locator(".mdef").count()));

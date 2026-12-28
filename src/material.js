@@ -3,11 +3,13 @@
 //
 // Two files beside a bank's questions and answers, each apart, so neither can be mistaken for what an exam supplied:
 //
-//   material   { docs: { <doc>: { name, n } }, parts: { <doc>-<n>: {...} }, terms: { <doc>-t<n>: { d: doc, w: [its names], def, p: part } } }
+//   material   { docs: { <doc>: { name, n } }, parts: { <doc>-<n>: {...} }, terms: { <doc>-t<n>: { d: doc, w: [its names], def, p: part, off } } }
 //     a part   { d: doc, n: its place, h: 1 for a chapter or 2 under one, t: title, b: [blocks] }
 //     a block  ["p", words], ["ul" or "ol", [items]] or ["table", [rows of cells], the first being its head]. An item is words,
 //              or [words, blocks] when there's more under it. In words, **these** are bold and
 //              [[these|a part]] lead to a part of the same document.
+//     off      left out, "mark" for a term that isn't marked where it's read, or "gone" for one the person removed. Both stay
+//              here, so a newer version of the document doesn't bring them back and what links to one still opens or can be undone
 //   proposals  { me: { <question>: {...} }, claude: { <question>: {...} }, whys: { <question>: { text, by, from } } }
 //     a proposal  { pick: [option, from 0], text, sure: "sure", "likely" or "unsure", from: [parts it rests on], beyond: true when
 //              the material doesn't cover it, at }
@@ -18,13 +20,19 @@
 //   fromMarkdown(text), fromLines(lines), fromHtml(body)   a document as [{ h, t, b }], from what's in a file
 //   addTo(material, name, parts, doc)   puts it in, finds its terms, and gives its id. With `doc` it takes that one's place, and a
 //                                  part or a term that's still there keeps its id, so what links to it still does
-//   linksIn(text, material)        an explanation as [{ s, to: a term or a part, bold }]
+//   linksIn(text, material, unmarked)   an explanation as [{ s, to: a term or a part, bold, own: true for a link that was written }]
 //   placesIn(words, material, part, isCell)   words of a document as [{ s, to: a part of it }]: its own links, and where it names
 //                                  a chapter ("see chapter 3") or has the title of a part in quotes. `part` is where they are
-//   termsIn(words, material, seen)  plain words as [{ s, to: a term }], without the terms in `seen`, a Set that gains the ones it finds
+//   termsIn(words, material, seen, unmarked)  plain words as [{ s, to: a term }], without the terms in `seen`, a Set that gains the
+//                                  ones it finds. `unmarked` true finds the ones that aren't marked too
 //   isGlossary(block, title)       whether a block under that title only lists terms with their definitions
 //   plain(words)                   without what marks bold and links
-//   allTerms(material)             every document's terms by the alphabet, each with the chapter it's taught in
+//   allTerms(material, gone)       every document's terms by the alphabet, each with the chapter it's taught in. `gone` true gives
+//                                  the removed ones instead
+//   setOff(material, term, off)    unmarks or removes a term, or with no `off` brings it back. One with the same name goes with it.
+//                                  Gives { <term>: what its `off` was }, for undoing it
+//   lostTerms(material, newer)     the terms that aren't in `newer`, the same material after a document in it was replaced
+//   maybeTerms(material, doc)      names in a document's words that may be terms its glossary doesn't have
 //   sortTerms(terms, how, material, questions)   those terms, sorted by each of `how` in turn: `topic` or `recent`
 //   termsAsked(questions, material, { options })   the questions that name each term, by the term's id
 //   chapterFor(material, name)     the chapter a topic of the bank is about
@@ -32,7 +40,7 @@
 (function () {
   const isNode = typeof module !== "undefined" && module.exports;
   const { bareWords } = isNode ? require("./examread.js") : window.TaskCenter.examRead;
-  const SURE = ["sure", "likely", "unsure"], WHO = ["me", "claude"], KINDS = ["p", "ul", "ol", "table"];
+  const SURE = ["sure", "likely", "unsure"], WHO = ["me", "claude"], KINDS = ["p", "ul", "ol", "table"], OFF = ["mark", "gone"];
   const isMap = (v) => !!v && typeof v === "object" && !Array.isArray(v);
   const neat = (s) => s.replace(/[\u200e\u200f\ufeff]/g, "").replace(/\s+/g, " ").trim();
   const LINK = /\[\[([^\]|]+)\|([^\]|]+)\]\]/g;
@@ -148,7 +156,8 @@
   }
 
   // ---- Its terms ----
-  const wordsIn = (blocks) => blocks.flatMap(([kind, x]) => (kind === "p" ? [x] : kind === "table" ? x.flat() : x.flatMap((i) => (typeof i === "string" ? [i] : [i[0], ...wordsIn(i[1])])))).map(bareText);
+  const textsIn = (blocks) => blocks.flatMap(([kind, x]) => (kind === "p" ? [x] : kind === "table" ? x.flat() : x.flatMap((i) => (typeof i === "string" ? [i] : [i[0], ...textsIn(i[1])]))));
+  const wordsIn = (blocks) => textsIn(blocks).map(bareText);
   // "Lateral sulcus (Sylvian fissure)" and "VPL, VPM" are two names each. A "/" inside a name isn't two.
   const namesIn = (cell) => bareText(cell).split(/[(),;]/).map((s) => s.trim()).filter((s) => s.length > 1);
   const NAME = /^(מונח|מושג|המונח|המושג|עברית|אנגלית|term|terms|word|name|english|hebrew|abbreviation|קיצור)$/i, MEANS = /הגדרה|פירוש|הסבר|definition|meaning|explanation/i, WHERE = /^(פרק|chapter|section)$/i;
@@ -206,13 +215,13 @@
     while (material.docs["d" + n]) n++;
     const d = old ? into : "d" + n, boldIn = (blocks) => [...JSON.stringify(blocks).matchAll(/\*\*(.+?)\*\*/g)].map((m) => m[1]);
     const before = docParts(material, d), where = inPlace(before), named = inPlace(list);
-    const partId = idsFrom(before.map((p, i) => [p.id, where[i]]), d + "-", (s) => s), termId = idsFrom(Object.entries(material.terms).filter(([, x]) => x.d === d), d + "-t", (x) => x.w[0]), place = named.map(partId);
+    const partId = idsFrom(before.map((p, i) => [p.id, where[i]]), d + "-", (s) => s), offs = new Map(Object.entries(material.terms).map(([id, x]) => [id, x.off])), termId = idsFrom(Object.entries(material.terms).filter(([, x]) => x.d === d), d + "-t", (x) => x.w[0]), place = named.map(partId);
     const linked = withPlaces(list, place), parts = list.map((p, i) => ({ ...p, b: linked[i], words: { all: wordsIn(linked[i]).join("\n"), bold: boldIn(linked[i]) } })), chapters = [];
     for (const p of parts) if (p.h === 1 || !chapters.length) chapters.push([p]); else chapters[chapters.length - 1].push(p);
     dropFrom(material, d);
     material.docs[d] = { name, n: old ? old.n : 1 + Math.max(0, ...ids.map((k) => material.docs[k].n)) };
     parts.forEach((p, i) => { material.parts[place[i]] = { d, n: i + 1, h: p.h, t: p.t, b: p.b }; });
-    glossaryOf(parts).forEach((x) => { const w = [...new Set(x.w)]; material.terms[termId({ w })] = { d, w, def: x.def, p: place[parts.indexOf(taughtIn(x, parts, chapters))] }; });
+    glossaryOf(parts).forEach((x) => { const w = [...new Set(x.w)], id = termId({ w }), off = offs.get(id); material.terms[id] = { d, w, def: x.def, p: place[parts.indexOf(taughtIn(x, parts, chapters))], ...(off ? { off } : {}) }; });
     return d;
   }
   function dropFrom(material, d) {
@@ -226,7 +235,34 @@
   // The chapter a part is in, which can be itself.
   const chapterOf = (material, id) => { const p = material.parts[id]; return p && docParts(material, p.d).filter((x) => x.n <= p.n && x.h === 1).pop(); };
   // Every term of every document, in the order of the alphabet, each with its document and the chapter it's taught in.
-  const allTerms = (material) => Object.entries(material.terms).map(([id, x]) => ({ ...x, id, chapter: chapterOf(material, x.p) })).sort((a, b) => a.w[0].localeCompare(b.w[0], undefined, { sensitivity: "base", numeric: true }) || material.docs[a.d].n - material.docs[b.d].n);
+  const isGone = (x) => x.off === "gone";
+  const allTerms = (material, gone = false) => Object.entries(material.terms).filter(([, x]) => isGone(x) === gone).map(([id, x]) => ({ ...x, id, chapter: chapterOf(material, x.p) })).sort((a, b) => a.w[0].localeCompare(b.w[0], undefined, { sensitivity: "base", numeric: true }) || material.docs[a.d].n - material.docs[b.d].n);
+  function setOff(material, id, off) {
+    const name = material.terms[id].w[0].toLowerCase(), was = {};
+    for (const [k, x] of Object.entries(material.terms)) {
+      if (x.w[0].toLowerCase() !== name) continue;
+      was[k] = x.off;
+      if (off) x.off = off; else delete x.off;
+    }
+    return was;
+  }
+  const lostTerms = (material, newer) => allTerms(material).filter((x) => !newer.terms[x.id]);
+  // What's in bold, and in a Hebrew document an English name in brackets, such as "תלמוס (Thalamus)", unless a term has that name.
+  function maybeTerms(material, d) {
+    const known = new Set(Object.values(material.terms).flatMap((x) => x.w.map(bareWords))), found = new Set();
+    for (const p of docParts(material, d)) {
+      if (p.b.some((b) => isGlossary(b, p.t))) continue;
+      const words = p.t + "\n" + textsIn(p.b).map((s) => s.replace(LINK, "$1")).join("\n");
+      const bold = [...words.matchAll(/\*\*(.+?)\*\*(\s*\([^)]*\))?/g)].map((x) => x[1] + (x[2] || "")), english = [...words.replace(/\*\*/g, "").matchAll(/[א-ת]["'״׳]?\s*\(([A-Za-z][A-Za-z' -]{2,40})\)/g)].map((x) => x[1]);
+      // Its names together, "תלמוס (Thalamus)", are one term, called by the English one.
+      for (const names of [...bold, ...english].map((s) => namesIn(s).map((n) => n.replace(/[.:!?\s]+$/, "")).filter((n) => bareWords(n).length > 2))) {
+        if (names.some((n) => known.has(bareWords(n)))) continue;
+        const name = names.find((n) => /^[A-Za-z]/.test(n)) || names[0];
+        if (name && !/^\d/.test(name) && name.split(" ").length <= 4) for (const n of names) { known.add(bareWords(n)); found.add(name); }
+      }
+    }
+    return [...found];
+  }
   // A word without what's joined to its start, so "חדרים" and "החדרים" are the same.
   const stems = (s) => bareWords(s).split(" ").filter((w) => w.length > 2 && !/^\d+$/.test(w) && !/^(פרק|chapter|the|and|של|את|מערכת)$/.test(w)).map((w) => (/^[ושהבלמכ][א-ת]{3}/.test(w) ? w.replace(/^ו?[הבלמכש]?/, "") : w));
   const chapterFor = (material, name) => chapterAmong(Object.entries(material.parts), name);
@@ -281,22 +317,24 @@
     linkNames(words.slice(at));
     return out.filter((x) => x.s);
   }
+  // A name of two letters is one only in capitals, such as VA or V1, and written the same way.
+  const isShort = (s) => /^[A-Z][A-Z0-9]$/.test(s);
   const finders = new WeakMap();
   function finderOf(material) {
     if (!finders.has(material)) {
       const by = new Map();
-      for (const [id, x] of Object.entries(material.terms)) for (const s of x.w) if (s.length > 2 && !by.has(s.toLowerCase())) by.set(s.toLowerCase(), { id, s });
+      for (const [id, x] of Object.entries(material.terms)) if (!isGone(x)) for (const s of x.w) if ((s.length > 2 || isShort(s)) && !by.has(s.toLowerCase())) by.set(s.toLowerCase(), { id, s });
       const all = [...by.values()].sort((a, b) => b.s.length - a.s.length);
       finders.set(material, { all, rule: all.length ? new RegExp(`(?<![${LETTERS}])(?:${all.map((x) => "(" + nameRule(x.s) + ")").join("|")})(?![${LETTERS}])`, "giu") : null });
     }
     return finders.get(material);
   }
-  function termsIn(words, material, seen) {
+  function termsIn(words, material, seen, unmarked = false) {
     const { all, rule } = finderOf(material), out = [];
     let at = 0;
     if (rule) for (const m of words.matchAll(rule)) {
-      const { id } = all[m.slice(1).findIndex((x) => x != null)];
-      if (seen.has(id)) continue;
+      const { id, s } = all[m.slice(1).findIndex((x) => x != null)];
+      if (seen.has(id) || (isShort(s) && m[0] !== s) || (material.terms[id].off && !unmarked)) continue;
       seen.add(id);
       out.push({ s: words.slice(at, m.index) }, { s: m[0], to: id });
       at = m.index + m[0].length;
@@ -304,15 +342,15 @@
     out.push({ s: words.slice(at) });
     return out.filter((x) => x.s);
   }
-  function linksIn(text, material) {
-    const seen = new Set(), out = [], isPlace = (id) => !!(material.terms[id] || material.parts[id]);
-    const plainPart = (s, bold) => out.push(...termsIn(s, material, seen).map((x) => ({ ...x, bold })));
+  function linksIn(text, material, unmarked = false) {
+    const seen = new Set(), out = [], isPlace = (id) => !!(material.terms[id] ? !isGone(material.terms[id]) : material.parts[id]);
+    const plainPart = (s, bold) => out.push(...termsIn(s, material, seen, unmarked).map((x) => ({ ...x, bold })));
     // The ones it names itself come first, so the same term isn't a link a second time before it.
     const cut = text.split(/(\[\[[^\]|]+\|[\w-]+\]\]|\*\*[^*]+\*\*)/), marked = (s) => /^\[\[([^\]|]+)\|([\w-]+)\]\]$/.exec(s);
     for (const s of cut) { const m = marked(s); if (m) seen.add(m[2]); }
     for (const s of cut) {
       const m = marked(s);
-      if (m) out.push(isPlace(m[2]) ? { s: m[1], to: m[2] } : { s: m[1] });
+      if (m) out.push(isPlace(m[2]) ? { s: m[1], to: m[2], own: true } : { s: m[1] });
       else if (/^\*\*/.test(s)) plainPart(s.slice(2, -2), true);
       else plainPart(s);
     }
@@ -323,9 +361,9 @@
   // Options count only when asked for, since a way from a term to a question that has it as an option can tell its answer.
   function termsAsked(questions, material, { options = false } = {}) {
     const same = new Map(), out = new Map(), keyOf = (s) => s.toLowerCase();
-    for (const [id, x] of Object.entries(material.terms)) for (const s of x.w) same.set(keyOf(s), [...(same.get(keyOf(s)) || []), id]);
+    for (const [id, x] of Object.entries(material.terms)) if (!isGone(x)) for (const s of x.w) same.set(keyOf(s), [...(same.get(keyOf(s)) || []), id]);
     for (const q of questions) {
-      const found = linksIn([q.lead, q.t, ...(options ? q.o : [])].filter(Boolean).join("\n"), material).flatMap((x) => (material.terms[x.to] ? material.terms[x.to].w : []));
+      const found = linksIn([q.lead, q.t, ...(options ? q.o : [])].filter(Boolean).join("\n"), material, true).flatMap((x) => (material.terms[x.to] ? material.terms[x.to].w : []));
       for (const id of new Set(found.flatMap((s) => same.get(keyOf(s))))) out.set(id, [...(out.get(id) || []), q.id]);
     }
     return out;
@@ -356,7 +394,7 @@
     if (bad.length) return bad;
     for (const [id, x] of Object.entries(file.docs)) if (!areWords(x.name) || !x.name.trim()) bad.push(id + " has no name");
     for (const [id, x] of Object.entries(file.parts)) if (!file.docs[x.d] || !areWords(x.t) || !Array.isArray(x.b) || !x.b.every((b) => isBlock(b))) bad.push(id + " isn't a part of a document");
-    for (const [id, x] of Object.entries(file.terms)) if (!file.docs[x.d] || !file.parts[x.p] || !Array.isArray(x.w) || !x.w.length || !x.w.every(areWords) || !areWords(x.def)) bad.push(id + " isn't a term");
+    for (const [id, x] of Object.entries(file.terms)) if (!file.docs[x.d] || !file.parts[x.p] || !Array.isArray(x.w) || !x.w.length || !x.w.every(areWords) || !areWords(x.def) || (x.off != null && !OFF.includes(x.off))) bad.push(id + " isn't a term");
     return bad;
   }
   const PROP = ["pick", "text", "sure", "from", "beyond", "at"], WHY = ["text", "by", "from", "at"];
@@ -383,7 +421,7 @@
     return bad;
   }
 
-  const api = { SURE, fromHtml, fromMarkdown, fromLines, addTo: addDoc, dropFrom, blank, partsOf: docParts, chapterOf, chapterFor, allTerms, linksIn, placesIn, termsIn, termsAsked, sortTerms, isGlossary, plain: bareText, checkMaterial, checkProposals };
+  const api = { SURE, fromHtml, fromMarkdown, fromLines, addTo: addDoc, dropFrom, blank, partsOf: docParts, chapterOf, chapterFor, allTerms, setOff, lostTerms, maybeTerms, linksIn, placesIn, termsIn, termsAsked, sortTerms, isGlossary, plain: bareText, checkMaterial, checkProposals };
   if (typeof window !== "undefined") { window.TaskCenter = window.TaskCenter || {}; window.TaskCenter.material = api; }
   if (isNode) module.exports = api;
 })();

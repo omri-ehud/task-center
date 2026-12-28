@@ -2,9 +2,10 @@
 // shows beside it while a mouse is on it, when the keyboard reaches it, or after a press, which keeps it open.
 //
 //   words(text, material)   the text as HTML, its terms as buttons that practice.js sends to press()
+//   acts(id, term), act(b)  what can be done to a term, as buttons that show once it was pressed, and what pressing one does
 //   press(b), shut()        shut() also before the page is drawn again, since the term goes with it
 (function () {
-  function createExplain({ root, motion, place, esc, el }) {
+  function createExplain({ root, motion, place, esc, el, acts, act }) {
     const M = window.TaskCenter.material;
     let from = null, box = null, held = false, defs = {}; // the term whose definition shows, and whether a press keeps it
     const termWords = (text, material) => {
@@ -37,6 +38,10 @@
       p.dir = "auto";
       p.append(el("b", "", x.w.join(", ") + ":"), " ", x.def);
       box.append(p);
+      box.addEventListener("click", (e) => { const to = e.target.closest("[data-prep]"); if (to) act(to); });
+      // Pressing a button there leaves the focus on the term, or the box would close before the press ends.
+      box.addEventListener("mousedown", (e) => { if (e.target.closest("[data-prep]")) e.preventDefault(); });
+      box.addEventListener("focusout", (e) => { if (box && !inside(e.relatedTarget)) shut(); });
       document.body.append(box);
       place.menu(box, rectOf(b));
       b.classList.add("said");
@@ -47,6 +52,11 @@
       if (from === b && held) return shut();
       showTip(b);
       held = !!box;
+      if (!held) return;
+      const row = el("div", "mdo");
+      row.innerHTML = acts(b.dataset.v, defs[b.dataset.v]);
+      box.append(row);
+      place.menu(box, rectOf(b));
     }
 
     const termAt = (e) => e.target.closest && e.target.closest("[data-prep=explain]");
@@ -59,10 +69,16 @@
       else if (box && !held && !inside(e.target)) shut();
     });
     root.addEventListener("focusin", (e) => { const b = termAt(e); if (b && b.matches(":focus-visible")) showTip(b); });
-    root.addEventListener("focusout", (e) => { if (box && e.target === from) shut(); });
+    root.addEventListener("focusout", (e) => { if (box && e.target === from && !inside(e.relatedTarget)) shut(); });
+    // The box is at the end of the page, so Tab goes from the term into it.
+    root.addEventListener("keydown", (e) => {
+      const first = e.key === "Tab" && !e.shiftKey && box && e.target === from && box.querySelector("[data-prep]");
+      if (first) { e.preventDefault(); first.focus(); }
+    });
     document.addEventListener("pointerdown", (e) => { if (box && !inside(e.target)) shut(); }, true);
     document.addEventListener("keydown", (e) => {
       if (!box || e.key !== "Escape") return;
+      if (box.contains(document.activeElement)) from.focus();
       e.preventDefault();
       e.stopPropagation();
       shut();

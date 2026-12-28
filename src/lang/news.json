@@ -570,5 +570,17 @@
  },
  "Check the questions can be filtered by topic and sorted like All questions: Recent, Most asked, Topic and Longest since practised. Each question there shows its topic and how many exams asked it.": {
   "he": "בבדיקת השאלות אפשר לסנן לפי נושא ולמיין כמו בכל השאלות: החדשות קודם, הנפוצות קודם, נושא ומה שלא תורגל הכי הרבה זמן. ליד כל שאלה כתוב מה הנושא שלה ובכמה מועדים היא נשאלה."
+ },
+ "Exam prep: the box that opens on a marked term has Unmark it and Remove from terms, each with an Undo. The Terms page can show only the unmarked or the removed ones, to bring them back.": {
+  "he": "לחיצה על מונח מודגש: אפשר לבטל את ההדגשה שלו או להסיר אותו מהמונחים. מחזירים אותו בדף המונחים, תחת הצגה."
+ },
+ "Bringing in a newer version of a summary says first which terms it would remove and which words in it may be terms, and it can be undone.": {
+  "he": "לפני שמביאים גרסה חדשה של סיכום רואים אילו מונחים יוסרו ואילו מילים בו אולי הן מונחים, ואפשר לבטל את ההחלפה."
+ },
+ "Names of two capital letters, such as CF, are marked as terms too.": {
+  "he": "גם שמות של שתי אותיות גדולות באנגלית, כמו CF, מודגשים כמונחים."
+ },
+ "A summary marks each term once in a chapter instead of once in every part of it.": {
+  "he": "בסיכום כל מונח מודגש פעם אחת בפרק, ולא פעם אחת בכל חלק שלו."
  }
 }

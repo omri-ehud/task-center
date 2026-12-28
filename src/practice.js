@@ -75,7 +75,7 @@
       return n < 0 ? "" : n === 0 ? t("Exam today") : tn(n, "Exam in {n} day", "Exam in {n} days");
     }
 
-    const explain = createExplain({ root, motion, place, esc, el });
+    const explain = createExplain({ root, motion, place, esc, el, acts: (k, x) => mat.termActs(k, x), act: (b) => mat.does[b.dataset.prep](b.dataset.v) });
 
     // ---- Pieces the pages share ----
     const bankLink = (id, rest, words, cls = "act") => `<a class="${cls}" href="#prep/${esc(id)}${rest}">${words}</a>`;
@@ -476,7 +476,7 @@ ${q.was ? `<section><details><summary>${t("As it was before the fix")}</summary>
       goon: () => { run.wait = []; run.page = ""; if (run.picks[run.qs[run.at]] != null) run.at++; drawPrep(1); },
       again: async () => { await beginRun(run.id, run.what, true); drawPrep(1); },
       explain: (v, b) => explain.press(b),
-      settings: async () => { const { terms } = await banks.material(run.id); explain.shut(); live.open(!Object.keys(terms).length); },
+      settings: async () => { const { terms } = await banks.material(run.id); explain.shut(); live.open(!Object.values(terms).some((x) => x.off !== "gone")); },
       reveal: (v) => { shown = v; drawPrep(); },
       split: (v) => {
         const id = at.split("/")[1], was = banks.get(id).questions[v];
