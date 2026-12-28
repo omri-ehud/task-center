@@ -167,7 +167,7 @@
   const LETTERS = "\\p{L}\\p{N}";
   const ruleSafe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   // A Hebrew name is found with its first letters joined on ("ובתלמוס"), and an English one by itself or as several.
-  const nameRule = (s) => (/[א-ת]/.test(s) ? "[ושהבלמכ]{0,3}" + ruleSafe(s.replace(/^ה(?=[א-ת]{3})/, "")) : ruleSafe(s) + (/[a-z]$/.test(s) ? "s?" : ""));
+  const nameRule = (s) => (/[א-ת]/.test(s) ? "[ושהבלמכ]{0,3}" + ruleSafe(s.replace(/^ה(?=[א-ת]{3})/, "")) : ruleSafe(s) + (/[a-z]$/.test(s) ? "(?:e?s)?" : ""));
   const hasName = (words, s) => new RegExp(`(?<![${LETTERS}])(?:${nameRule(s)})(?![${LETTERS}])`, "iu").test(words);
   // Where a term is taught: the part whose title has its name, then the first that has it in bold, then the first that has it.
   function taughtIn(x, parts, chapters) {

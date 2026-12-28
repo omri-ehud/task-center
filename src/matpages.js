@@ -159,8 +159,8 @@
     let unfolded = null;
     const termsHere = () => [...root.querySelectorAll(".prop .term, .mread .tword")];
     // What a definition opens under: the term's line, or the whole table it's in. In a list it opens inside the item.
-    const lineOf = (b) => b.closest(".mtable, li, p");
-    function wordsOf(line) {
+    const besideOf = (b) => b.closest(".mtable, li, p");
+    function lineWords(line) {
       const copy = line.cloneNode(true);
       for (const x of copy.querySelectorAll(".mdef")) x.remove();
       return copy.textContent;
@@ -173,8 +173,8 @@
       if (old) old.remove();
       for (const b of termsHere()) b.removeAttribute("aria-expanded");
       const from = at && termsHere()[at.i], x = at && m.terms[at.k];
-      if (!x || !from || from.dataset.v !== at.k || wordsOf(lineOf(from)) !== at.line) { unfolded = null; return; }
-      const box = el("div", "mdef"), def = el("p", ""), chapter = M.chapterOf(m, x.p), line = lineOf(from), inside = from.closest(".mpart");
+      if (!x || !from || from.dataset.v !== at.k || lineWords(besideOf(from)) !== at.line) { unfolded = null; return; }
+      const box = el("div", "mdef"), def = el("p", ""), chapter = M.chapterOf(m, x.p), line = besideOf(from), inside = from.closest(".mpart");
       def.dir = "auto";
       def.append(el("b", "", x.w.join(", ") + ":"), " ", x.def);
       box.append(def);
@@ -209,7 +209,7 @@
     // Opens a term's definition, or closes it when it's the one that's open, and tells which.
     function foldAt(b, k, i) {
       const again = !!unfolded && unfolded.i === i && unfolded.k === k;
-      unfolded = again ? null : { i, k, line: wordsOf(lineOf(b)) };
+      unfolded = again ? null : { i, k, line: lineWords(besideOf(b)) };
       return again;
     }
     async function showFold(i) {

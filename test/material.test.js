@@ -47,6 +47,14 @@ it("links a term the first time it's written, in Hebrew with its first letters j
   M.addTo(he, "סיכום", M.fromMarkdown("# חזיתות\n\nטקסט\n\n# מילון\n\n| מונח | הגדרה |\n|---|---|\n| חזית קרה | אוויר קר שנכנס |"));
   assert.deepStrictEqual(linked("ובחזית קרה יורד גשם", he), [["ובחזית קרה", "d1-t1"]]);
 });
+it("finds a document's terms once for whoever asks, as one or several, and knows a glossary from a table that compares", () => {
+  const m = made(), seen = new Set(), found = (s) => M.termsIn(s, m, seen).filter((x) => x.to).map((x) => x.s);
+  assert.deepStrictEqual(found("Two air masses meet at a cold front, and a Cold front is steep."), ["air masses", "cold front"]);
+  assert.deepStrictEqual(found("An air mass near a warm front."), ["warm front"]);
+  assert.strictEqual(M.termsIn("**A barometer** fell", m, new Set()).map((x) => x.s).join(""), "**A barometer** fell");
+  assert.ok(M.isGlossary(partNamed(m, "Glossary")[1].b[0], "Glossary"));
+  assert.ok(!M.isGlossary(partNamed(m, "Cold front")[1].b.find((b) => b[0] === "table"), "Cold front"));
+});
 const leads = (m, s, words, isCell) => M.placesIn(words, m, partNamed(m, s)[0], isCell).filter((x) => x.to).map((x) => [x.s, m.parts[x.to].t]);
 it("keeps a document's links to its own places: by a name in it, by a title, and by the link's words when the name isn't there", () => {
   const m = made(), rows = partNamed(m, "")[1].b.find((b) => b[0] === "table")[1].slice(1).map((r) => r[0]);

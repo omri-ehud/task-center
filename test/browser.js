@@ -2332,6 +2332,31 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
     await until("the chapter it names", async () => /^2\. /.test(await text(".mread h2")));
     await page.click(".mread p .term");
     await until("the chapter named in a line", async () => /^3\. /.test(await text(".mread h2")));
+    // A term in a chapter opens its definition there, in a line and in a table, and goes to where it's taught from elsewhere.
+    await page.click(".mread p .tword");
+    await until("its definition under the line", () => page.isVisible(".mread p + .mdef"));
+    assert.strictEqual(await page.locator(".mdef button").count(), 0, "a way to the place it's in already");
+    await note(page);
+    await page.click(".mread p .tword");
+    await until("folded again", async () => !(await page.locator(".mdef").count()));
+    await page.click("#prep .eq a.act >> nth=0");
+    await until("the chapter before", async () => /^2\. /.test(await text(".mread h2")));
+    assert.strictEqual(await page.locator(".mread .term .tword, .mread .tword .term, .mread .tword .tword").count(), 0, "one inside another");
+    await page.click(".mread .mtable .tword >> nth=0");
+    await until("its definition under the table", () => page.isVisible(".mread .mtable + .mdef"));
+    await page.click(".mdef button");
+    await until("where it's taught", () => page.isVisible(".mread .here"));
+    const chapter = page.url().split("#")[1];
+    await at("#settings/prep");
+    await page.uncheck("#termMarks");
+    await until("kept", async () => (await data()).meta.prefs.prep.marks === false);
+    await at("#" + chapter);
+    await until("the chapter with nothing marked", async () => (await page.isVisible(".mread")) && !(await page.locator(".tword").count()));
+    await at("#settings/prep");
+    await page.check("#termMarks");
+    await until("on again", async () => (await data()).meta.prefs.prep.marks === true);
+    await at("#" + chapter);
+    await until("marked again", () => page.isVisible(".mread .tword"));
     const fromPage = await page.evaluate(() => {
       const M = window.TaskCenter.material, m = M.blank(), html = "<h1>Map</h1><p><a href='#a'>First</a>, <b><a href='#b%20b'>second</a></b>, <a href='#c'>third</a>, <a href='https://example.com/#a'>out</a></p><a href='#d'>Last</a><section id='a'><h1>Clouds</h1><p>Low.</p></section><a name='b b'></a><h1>Rain</h1><p>Wet.</p><h1>Wind</h1><p id='c'>Air.</p><h1><span id='d'>Snow</span></h1><p>Cold.</p>";
       M.addTo(m, "Page", M.fromHtml(new DOMParser().parseFromString(html, "text/html").body));
