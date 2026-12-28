@@ -22,7 +22,7 @@
 (function () {
   const SHOWS = ["each", "some", "end", "never"];
 
-  function startPractice({ i18n, motion, moves, store, banks, tasks, sure }) {
+  function startPractice({ i18n, motion, moves, store, sync, banks, tasks, sure }) {
     const { t, tn } = i18n;
     const { $, esc, el, download } = window.TaskCenter.dom;
     const { bank: B, createMocks, createBankPages, createMaking } = window.TaskCenter;
@@ -119,12 +119,12 @@
       if (!list.length) {
         return {
           title: t("Exam prep"), sub: t("Practise real questions from past exams"),
-          html: `<section class="pintro"><p>${t("A question bank holds the questions of past exams, sorted by topic, with the answers kept apart. You practise them, take mock exams, and see which questions come back every year.")}</p><p>${t("Make one from the PDF and Word files of your exams, type the questions in yourself, or open a bank file.")}</p><div class="eq">${`<a class="act go" href="#prep/new">${t("New bank")}</a><a class="act" href="#prep/open">${t("Open a bank file")}</a>`}</div></section>`,
+          html: `<section class="pintro"><p>${t("A question bank holds the questions of past exams, sorted by topic, with the answers kept apart. You practise them, take mock exams, and see which questions come back every year.")}</p><p>${t("Make one from the PDF and Word files of your exams, type the questions in yourself, or open a bank file.")}</p>${making.claude.waitingRows()}<div class="eq">${`<a class="act go" href="#prep/new">${t("New bank")}</a><a class="act" href="#prep/open">${t("Open a bank file")}</a>`}</div></section>`,
         };
       }
       return {
         title: t("Exam prep"), sub: tn(list.length, "{n} question bank", "{n} question banks"),
-        html: `<section>${list.map((b) => { const n = B.countUnits(B.unitsOf(openQs(b.id)), did(b.id)), all = n.done + n.missed + n.new, day = examDay(b.id); return `<a class="prow tall" href="#prep/${esc(b.id)}"><b dir="auto">${esc(b.name)}</b><small>${t("{a} of {b} done", { a: n.done, b: all })}</small>${day && daysTo(day) ? `<span class="hint">${daysTo(day)}</span>` : ""}${barLine(n.done, all)}</a>`; }).join("")}</section><div class="eq"><a class="act" href="#prep/new">${t("New bank")}</a><a class="act" href="#prep/open">${t("Open a bank file")}</a></div>`,
+        html: `<section>${list.map((b) => { const n = B.countUnits(B.unitsOf(openQs(b.id)), did(b.id)), all = n.done + n.missed + n.new, day = examDay(b.id); return `<a class="prow tall" href="#prep/${esc(b.id)}"><b dir="auto">${esc(b.name)}</b><small>${t("{a} of {b} done", { a: n.done, b: all })}</small>${day && daysTo(day) ? `<span class="hint">${daysTo(day)}</span>` : ""}${barLine(n.done, all)}</a>`; }).join("")}${making.claude.waitingRows()}</section><div class="eq"><a class="act" href="#prep/new">${t("New bank")}</a><a class="act" href="#prep/open">${t("Open a bank file")}</a></div>`,
       };
     }
     function statsHead(n) {
@@ -137,6 +137,7 @@
       const next = [
         weak ? rowLink("#prep/" + id + "/go/" + weak.id, topicName(file, weak.id), tn(weak.left, "{n} not done", "{n} not done")) : "",
         back ? rowLink("#prep/" + id + "/go/missed", t("Questions you missed"), tn(back, "{n} to repeat", "{n} to repeat")) : "",
+        making.claude.noteRow(id),
         unsure ? rowLink("#prep/" + id + "/check", t("Check the questions"), tn(unsure, "{n} unsure", "{n} unsure")) : "",
       ].join("");
       const topics = B.inTurn(file).map((x) => {
@@ -147,7 +148,7 @@
       return {
         title: file.info.bank.name, sub, stats: statsHead(n), up: banks.list().length > 1 ? ["#prep/banks", t("All banks")] : null,
         html: !Object.keys(file.questions).length
-          ? `<p class="empty">${t("No questions yet.")}</p><div class="eq">${bankLink(id, "/add", t("Add a question"), "act go")}${bankLink(id, "/set", t("Bank settings"))}${itsExam ? `<a class="act" href="${esc(toExam(itsExam))}">${t("Exam page")}</a>` : ""}</div>`
+          ? `<p class="empty">${t("No questions yet.")}</p>${making.claude.noteRow(id)}<div class="eq">${bankLink(id, "/add", t("Add a question"), "act go")}${bankLink(id, "/set", t("Bank settings"))}${itsExam ? `<a class="act" href="${esc(toExam(itsExam))}">${t("Exam page")}</a>` : ""}</div>`
           : `<div class="go3">${bankLink(id, "/go", t("Practise"), "act go")}${bankLink(id, "/mock", t("Mock exam"))}${bankLink(id, "/list", t("All questions"))}</div>
 <div class="pcols"><div><section>${heading(t("Practise next"))}${next || `<p class="empty">${units.length ? t("All done. Questions you missed come back here after a few days.") : t("Every sitting is saved for a mock or switched off.")}</p>`}</section>
 <section>${heading(t("More"))}${itsExam ? rowLink(toExam(itsExam), itsExam.title, t("Exam page")) : ""}${rowLink("#prep/" + id + "/stats", t("Statistics"), t("Repeats and topics by year"))}${rowLink("#prep/" + id + "/answers", t("Answer sheet"), t("Every supplied answer"))}${mocked.length ? rowLink("#prep/" + id + "/mock", t("Your mock exams"), String(mocked.length)) : ""}${rowLink("#prep/" + id + "/set", t("Bank settings"), saved.length ? tn(saved.length, "{n} sitting saved for a mock", "{n} sittings saved for a mock") : t("Exam, sittings and files"))}${banks.list().length === 1 ? rowLink("#prep/banks", t("Your banks"), t("Add another")) : ""}</section></div>
@@ -315,7 +316,7 @@ ${q.was ? `<section><details><summary>${t("As it was before the fix")}</summary>
     // A bank that's started on an exam's page is connected to that exam.
     const examNamed = (examId) => examId && tasks.exams().find((x) => x.id === examId);
     const upFrom = (x) => (x ? [toExam(x), x.title] : ["#prep/banks", t("Your banks")]);
-    const kit = { t, tn, esc, el, $, download, sure, motion, moves, slug, upTo, upFrom, examNamed, isSure, root, LOC, banks, B, tasks, FROM, kept, did, bankAbout, setAbout, keepDoc, unwrite, trySave, openQs, sitOn, topicName, examDay, toExam, bankLink, doButton, rowLink, barLine, heading, letter, way, sitLine, questionHtml, plainOption, givenHtml, markQ, drawPrep, goTo, settleTasks };
+    const kit = { i18n, store, sync, t, tn, esc, el, $, download, sure, motion, moves, slug, upTo, upFrom, examNamed, isSure, root, LOC, banks, B, tasks, FROM, kept, did, bankAbout, setAbout, keepDoc, unwrite, trySave, openQs, sitOn, topicName, examDay, toExam, bankLink, doButton, rowLink, barLine, heading, letter, way, sitLine, questionHtml, plainOption, givenHtml, markQ, drawPrep, goTo, settleTasks };
     const mocks = createMocks(kit), making = createMaking(kit), pages = createBankPages({ ...kit, making });
     let at = "", token = 0, drawnAt = null;
     function goTo(hash) {
@@ -325,9 +326,9 @@ ${q.was ? `<section><details><summary>${t("As it was before the fix")}</summary>
     async function pageAt(hash) {
       const [, id, part, more] = hash.slice(1).split("/").map(decodeURIComponent), only = onlyBank(banks.list());
       if (id === "new" || id === "open") return (making.pages[id] || pages[id])(part);
-      if (id === "banks" || (!id && !only)) return banksPage();
+      if (id === "banks" || (!id && (!only || making.claude.waitingRows()))) return banksPage();
       const it = id || only;
-      if (!banks.get(it)) return { title: t("Bank not found"), html: `<div class="eq"><a class="act go" href="#prep/banks">${t("Your banks")}</a></div>` };
+      if (!banks.get(it)) return making.claude.outside(it) || { title: t("Bank not found"), html: `<div class="eq"><a class="act go" href="#prep/banks">${t("Your banks")}</a></div>` };
       if (part === "go") return goPage(it, more || "");
       if (part === "q") return questionPage(it, more);
       if (part === "mock") return more ? mocks.page(it, more) : mocks.start(it);
@@ -410,16 +411,18 @@ ${q.was ? `<section><details><summary>${t("As it was before the fix")}</summary>
     root.addEventListener("submit", (e) => { e.preventDefault(); if (e.target.id === "mockForm") mocks.begin(e.target, (e.submitter || {}).value); else if (!making.sent(e.target)) pages.sent(e.target); });
 
     // ---- Its part of Settings ----
-    const showSel = $("prepShow"), nBox = $("prepNBox"), nIn = $("prepN");
+    const showSel = $("prepShow"), nBox = $("prepNBox"), nIn = $("prepN"), byBox = $("prepBy");
     function drawPrefs() {
       const { show, n } = showPrefs();
       showSel.value = show;
       nIn.value = n;
       nBox.hidden = show !== "some";
+      for (const x of byBox.querySelectorAll("input")) x.checked = x.value === making.claude.way();
     }
     const setShow = (change) => { const all = (store.all().meta || {}).prefs || {}; return trySave(() => store.doc("meta/prefs").set({ ...all, prep: { ...showPrefs(), ...change } })); };
     showSel.addEventListener("change", () => { if (SHOWS.includes(showSel.value)) setShow({ show: showSel.value }); });
     nIn.addEventListener("change", () => setShow({ n: Math.min(50, Math.max(2, Math.round(Number(nIn.value)) || 10)) }));
+    byBox.addEventListener("change", (e) => { if (window.TaskCenter.BANK_WAYS.includes(e.target.value)) setShow({ by: e.target.value }); });
     store.doc("meta/prefs").onSnapshot(() => { drawPrefs(); drawPrep(); });
     // An answer pressed here draws its own page; what another device did shows on the pages that only count.
     store.collection("practice").onSnapshot(() => { if (!/\/(go|mock|q|set|add)\b/.test(at)) drawPrep(); });

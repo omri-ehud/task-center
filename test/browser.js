@@ -2736,6 +2736,156 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
     await at("", phone);
     await phone.click(".tab[data-tab=today]");
   });
+  // What a Claude session would push for the invented exams, in the shape INSTRUCTIONS.md asks for.
+  const EXAM = require("./fixtures/exam-files.js"), asFile = (name, bytes) => ({ name, mimeType: "application/octet-stream", buffer: Buffer.from(bytes) });
+  const claudeBank = (sits, more = {}) => ({
+    questions: { info: { bank: { name: "x", format: 1 } }, sittings: Object.fromEntries(sits.map((s) => [s, { name: "x" }])), topics: {}, questions: Object.fromEntries(sits.flatMap((s) => EXAM.EN.slice(0, 3).map(([t, o], i) => [s + "-" + (i + 1), { s, n: i + 1, t, o }]))), ...more },
+    answers: { answers: Object.fromEntries(sits.map((s) => [s + "-1", { given: [{ from: "official", pick: [EXAM.EN[0][2]] }] }])) },
+  });
+  const chooseExams = async (name) => {
+    await at("#prep/new");
+    await until("the form", () => page.isVisible("#nName"));
+    await page.fill("#nName", name);
+    await page.setInputFiles("#mFiles", [asFile("Weather 2024 first sitting.pdf", EXAM.enPdf()), asFile("Weather 2024 first sitting key.docx", EXAM.enKey()), asFile("notes 2022.txt", "A page of words.")]);
+    await until("the exams", () => page.isVisible("#makeForm"));
+  };
+  const hashNow = () => page.evaluate(() => location.hash), sentBranch = () => Object.keys(github.branches).find((b) => b.startsWith("exams-"));
+  it("gives exam files to Claude through the private repo, takes its bank in, and asks before deleting them", async () => {
+    await at("#settings/prep");
+    await page.click("#byRepo");
+    await chooseExams("Repo exams");
+    // It can still be made here.
+    await note(page);
+    await page.click("[data-prep=mhere]");
+    await until("the button for this device", async () => !(await page.locator("#mSyll").count()) && (await page.isVisible("#makeForm [type=submit]")));
+    await page.click("[data-prep=mother]");
+    await chooseExams("Repo exams");
+    // What the app found no questions in stays out until it's put on, and then Claude gets it.
+    const other = page.locator(".mexam").nth(1);
+    await other.locator("summary").click();
+    await other.locator("[data-mout]").uncheck();
+    await until("two exams", async () => (await page.locator("#stats .stat b").first().textContent()) === "2");
+    await page.setInputFiles("#mSyll", [asFile("syllabus.docx", EXAM.syllabus())]);
+    await until("its name", async () => /syllabus\.docx/.test(await text("#makeForm")));
+    await note(page);
+    await page.click("#makeForm [type=submit]");
+    await until("the wait", async () => /\/wait$/.test(await hashNow()));
+    const id = (await hashNow()).split("/")[1], branch = sentBranch(), sent = github.on(branch);
+    assert.deepStrictEqual(Object.keys(sent).sort(), ["INSTRUCTIONS.md", "bank.js", "check.js", "files/01.pdf", "files/02.docx", "files/03.txt", "read/01.txt", "read/02.txt", "read/03.txt", "syllabus.docx"]);
+    assert.ok(/What measures wind speed/.test(sent["read/01.txt"]) && Buffer.compare(Buffer.from(sent["files/01.pdf"]), Buffer.from(EXAM.enPdf())) === 0);
+    assert.ok(!Object.keys(github.files()).some((f) => /INSTRUCTIONS|files\//.test(f)), "the branch that syncs has none of it");
+    const link = new URL(await page.getAttribute("#cGo", "href"));
+    assert.deepStrictEqual([link.origin + link.pathname, link.searchParams.get("repo"), link.searchParams.get("branch")], ["https://claude.ai/code/new", "me/data", branch]);
+    await page.click("[data-prep=clook]");
+    await until("nothing yet", async () => !!(await text("#cMsg")).trim());
+    // A bank that tells an answer is refused, on whatever branch it is.
+    const dir = "banks/" + id + "/", push = (b, more = {}) => github.pushTo(branch, "claude/some-name", { [dir + "questions.json"]: JSON.stringify(b.questions), [dir + "answers.json"]: JSON.stringify(b.answers), ...more });
+    const bad = claudeBank(["s1"]);
+    bad.questions.questions["s1-1"].answer = 1;
+    push(bad, { [dir + "report.json"]: '{"done":true}' });
+    await page.click("[data-prep=clook]");
+    await until("told why", () => page.isVisible("[data-prep=cbad]"));
+    await page.evaluate(() => { navigator.clipboard.writeText = async (s) => { window.copied = s; }; });
+    await page.click("[data-prep=cbad]");
+    assert.match(await page.evaluate(() => window.copied), /s1-1 has answer/);
+    // Half of it is in, and the person takes that.
+    const half = claudeBank(["s1"]);
+    half.questions.questions["s1-2"].t = "Which cloud brings lightning?";
+    push(half, { "pages/s1-2.jpg": "x" });
+    await page.click("[data-prep=clook]");
+    await until("one of two", () => page.isVisible("[data-prep=ctake]"));
+    await note(page);
+    await page.click("[data-prep=cstop]");
+    await sure(page, false);
+    assert.ok(github.branches[branch]);
+    await page.click("[data-prep=ctake]");
+    await until("the report", async () => /\/made$/.test(await hashNow()) && (await page.isVisible("[data-prep=cdel]")));
+    const got = JSON.parse(await page.evaluate(async (id) => { const db = await new Promise((r) => { const a = indexedDB.open("task-center"); a.onsuccess = () => r(a.result); }), rec = await new Promise((r) => { const a = db.transaction("banks").objectStore("banks").get(id); a.onsuccess = () => r(a.result); }); return JSON.stringify(rec.q); }, id));
+    assert.deepStrictEqual(Object.values(got.questions).map((q) => [q.doubt, q.has]), [[undefined, ["official"]], [["words"], undefined], [undefined, undefined]]);
+    assert.strictEqual(got.info.bank.name, "Repo exams");
+    // Files, repo and maximum: three sizes, and nothing goes before it's said so.
+    await until("the sizes", async () => /38/.test(await text("#prep")) && /10 GB/.test(await text("#prep")));
+    await note(page);
+    await page.click("[data-prep=ckept]");
+    await until("the bank", async () => (await hashNow()) === "#prep/" + id);
+    assert.ok(github.branches[branch]);
+    await at("#prep/" + id + "/set");
+    await page.click("#prep a[href$='/files']");
+    await page.click("[data-prep=cdel]");
+    await until("both branches gone", () => !Object.keys(github.branches).length);
+    await until("the bank again", async () => (await hashNow()) === "#prep/" + id);
+    assert.ok(!(await page.locator("#prep a[href$='/files']").count()));
+    // Another one, finished while the app is on another page.
+    await chooseExams("Second");
+    await page.click("#makeForm [type=submit]");
+    await until("the wait again", async () => /\/wait$/.test(await hashNow()));
+    const next = (await hashNow()).split("/")[1], b = claudeBank(["s1"], { topics: { t1: { name: "Wind", n: 1 } } });
+    await at("#prep/banks");
+    await until("it's on the list", () => page.isVisible(`#prep a[href="#prep/${next}/wait"]`));
+    github.pushTo(sentBranch(), sentBranch(), { ["banks/" + next + "/questions.json"]: JSON.stringify(b.questions), ["banks/" + next + "/answers.json"]: JSON.stringify(b.answers), ["banks/" + next + "/report.json"]: JSON.stringify({ done: true, agreed: { topics: [3, 3], repeats: [0, 0] } }) });
+    await page.click(`#prep a[href="#prep/${next}/wait"]`);
+    await page.click("[data-prep=clook]");
+    await until("its report", async () => /\/made$/.test(await hashNow()) && (await page.isVisible("[data-prep=cdel]")));
+    await page.click("[data-prep=cdel]");
+    await until("nothing left", async () => !Object.keys(github.branches).length && (await hashNow()) === "#prep/" + next);
+    for (const k of [id, next]) {
+      await at("#prep/" + k + "/set");
+      await until("its settings", () => page.isVisible(`[data-prep=bdrop][data-v="${k}"]`));
+      await page.click("[data-prep=bdrop]");
+      await sure(page, true);
+      await until("the list", async () => (await hashNow()) === "#prep/banks");
+    }
+  });
+  it("prepares exams for an ordinary chat with Claude, and takes back one at a time", async () => {
+    await at("#settings/prep");
+    await page.click("#byChat");
+    await chooseExams("Chat exams");
+    const other = page.locator(".mexam").nth(1);
+    await other.locator("summary").click();
+    await other.locator("[data-mout]").uncheck();
+    await until("two exams", async () => (await page.locator("#stats .stat b").first().textContent()) === "2");
+    await page.click("#makeForm [type=submit]");
+    await until("the chat's page", async () => /\/chat$/.test(await hashNow()) && (await page.locator("[data-chat]").count()) === 2);
+    const id = (await hashNow()).split("/")[1], s1 = page.locator("[data-chat=s1]"), files = [];
+    if (touch) {
+      await page.click("[data-prep=cget][data-v=s1]");
+      files.push(await until("shared", () => page.evaluate(() => window.shared)) || (await page.evaluate(() => window.shared)));
+    } else {
+      page.on("download", async (d) => files.push({ name: d.suggestedFilename(), text: fs.readFileSync(await d.path(), "utf8") }));
+      await page.click("[data-prep=cget][data-v=s1]");
+      await until("two files", () => files.length === 2);
+    }
+    const start = files.find((f) => /\.txt$/.test(f.name)).text;
+    assert.ok(/Never solve a question/.test(start) && /What measures wind speed/.test(start) && /s1-questions\.json/.test(start));
+    const b = claudeBank(["s1"]), json = (name, v) => asFile(name, JSON.stringify(v));
+    await s1.locator("[data-cback]").setInputFiles([json("q.json", b.questions)]);
+    await until("the answers are missing", async () => !!(await text("#cMsg")).trim());
+    assert.strictEqual(await page.locator("[data-chat]").count(), 2);
+    await s1.locator("[data-cback]").setInputFiles([json("q.json", b.questions), json("a.json", b.answers)]);
+    await until("one exam left", async () => (await page.locator("[data-chat]").count()) === 1);
+    await at("#prep/" + id);
+    await page.click("#prep a[href$='/chat']");
+    await until("the other", () => page.isVisible("[data-chat=s2]"));
+    await page.locator("[data-chat=s2] details summary").click();
+    await note(page);
+    await page.click("[data-prep=cget][data-v=s2]");
+    const c = claudeBank(["s2"]);
+    await page.fill("[data-cpaste=s2]", "Here you are.\n```json\n" + JSON.stringify(c.questions) + "\n```\n```json\n" + JSON.stringify(c.answers) + "\n```");
+    await page.click("[data-prep=cuse]");
+    await until("the topics", async () => /\/topics$/.test(await hashNow()));
+    await at("#prep/" + id + "/list");
+    await until("three questions, each in two exams", async () => (await page.locator("#prep .qrow").count()) === 3);
+    await at("#prep/" + id + "/set");
+    await until("its settings", () => page.isVisible(`[data-prep=bdrop][data-v="${id}"]`));
+    await page.click("[data-prep=bdrop]");
+    await sure(page, true);
+    await until("the list", async () => (await hashNow()) === "#prep/banks");
+    await at("#settings/prep");
+    await note(page);
+    await page.click("#byDevice");
+    await at("");
+    await tab("today");
+  });
   it("keeps a change made offline and sends it later", async () => {
     github.online = false;
     await at("");

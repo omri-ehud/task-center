@@ -209,6 +209,25 @@
                 </div>
                 <p class="hint" data-t>In a mock exam, answers wait until you end it and press Check my answers.</p>
               </div>
+              <h2 id="prepByName" data-t>How a bank is made from files</h2>
+              <div class="ways" id="prepBy" role="radiogroup" aria-labelledby="prepByName">
+                <label
+                  ><input type="radio" name="prepby" id="byDevice" value="device" /><span
+                    ><b data-t>On this device</b><small data-t>Free and private. You check and fix more yourself. It can't read scans.</small></span
+                  ></label
+                >
+                <label
+                  ><input type="radio" name="prepby" id="byRepo" value="repo" /><span
+                    ><b data-t>Claude, through my private repo</b
+                    ><small data-t>Reads scans and pictures, and sorts by topic. Needs Claude Pro or higher. The files go to your repo and to Claude.</small></span
+                  ></label
+                >
+                <label
+                  ><input type="radio" name="prepby" id="byChat" value="chat" /><span
+                    ><b data-t>Claude, in a normal chat</b><small data-t>For a free Claude account. You attach the files the app prepares, and open what Claude makes.</small></span
+                  ></label
+                >
+              </div>
             </div>
           </section>
           <section class="setp" data-part="hints" hidden>
@@ -719,6 +738,7 @@
     <script src="src/bankstore.js?v=0.39.0"></script>
     <script src="src/mock.js?v=0.39.0"></script>
     <script src="src/bankpages.js?v=0.39.0"></script>
+    <script src="src/byclaude.js?v=0.39.0"></script>
     <script src="src/making.js?v=0.39.0"></script>
     <script src="src/practice.js?v=0.39.0"></script>
     <script src="src/locks.js?v=0.39.0"></script>
@@ -744,6 +764,7 @@
     <script src="src/xlsx.js?v=0.39.0"></script>
     <script src="src/docx.js?v=0.39.0"></script>
     <script src="src/examread.js?v=0.39.0"></script>
+    <script src="src/handover.js?v=0.39.0"></script>
     <script src="src/pdfread.js?v=0.39.0"></script>
     <script src="src/sheets.js?v=0.39.0"></script>
     <script src="src/timetable.js?v=0.39.0"></script>

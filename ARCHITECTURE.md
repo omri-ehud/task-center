@@ -39,6 +39,8 @@ src/bankstore.js     the banks on this device (IndexedDB) and in the person's re
 src/practice.js      Exam prep, the pages at #prep: a bank, practising, a question's page, and its tie to an exam and prep tasks
 src/mock.js          its mock exams: made, taken, checked, printed
 src/bankpages.js     its list, statistics, answer sheet and settings, adding a question, and opening a bank from its files
+src/handover.js      what Claude is told when it makes a bank, and the checks on what comes back
+src/byclaude.js      the two ways to let Claude make a bank: through the private repo, or in an ordinary chat
 src/making.js        making a bank from exam files: the exams found, the topics to approve, the report, checking the unsure questions
 src/docx.js          opens a Word file: its lines, what's marked in them, and pictures. No library
 src/pdfread.js       opens a PDF with pdf.js: its lines, what's highlighted, and pictures of parts of its pages
@@ -297,6 +299,21 @@ and marks.
   the question is checked.
 - Topics come from a syllabus, a list Claude gave in a chat, or the person.
   No question is sorted before the list is approved.
+- **Claude instead of the device** is a choice in Settings, Exam prep
+  (`prefs.prep.by`: `device`, `repo` or `chat`). The app still reads the files
+  first and shows the exams, so only what the person keeps is handed over.
+  - `repo`: the originals, the app's own reading of them, a copy of bank.js and
+    INSTRUCTIONS.md go in one commit with no parent on a branch of their own,
+    `exams-<bank>`. sync.js reads one branch only, so nothing of it reaches the
+    tasks. A Claude session may push to a branch of another name, so the app
+    looks at them all for `banks/<bank>/questions.json`, and takes it in when
+    `report.json` says it's done. `b:<bank>.hand` keeps where it all is, on
+    every device, until the files are deleted.
+  - `chat`: one exam at a time. The files wait in `banks.aside`, and
+    `b:<bank>.chat` counts the exams still to come.
+  - What comes back is checked like a bank file and then some (`takeBack`): only
+    the exams that were given, only known fields, answers only in their own
+    file. A question whose words aren't in the file's own text is unsure.
 - pdf.js is 1.9 MB, so it's in sw.js's `LATER`: kept for offline the first time
   it's used, not when the app is installed.
 
@@ -522,6 +539,14 @@ adds a line here.
   worker with the PDF's scripts, forms and WebAssembly off, the page's policy
   lets nothing in it reach another site, and names and words from a file are
   always written as text. The exam files aren't kept once the bank is made.
+- **Letting Claude make a bank sends the exams out.** It's off until chosen. The
+  files go to the person's private repo and to Claude, and on a personal plan a
+  setting in Claude decides whether chats may be used for training. The
+  Claude GitHub App needs write access to that repo, which also holds the
+  tasks. A file can hold words meant to steer Claude, so it's told to copy them
+  and not to follow them, and the app checks what comes back. Not solving
+  questions is an instruction too: the app can't prove an answer was copied.
+  GitHub can keep deleted files for a while.
 - **Let Claude suggest one sends the questions to Claude**, by the person's own
   copy and paste and never by itself. The options and the answers aren't in it.
 - **A setup link holds the token.** It sits after the #, which browsers

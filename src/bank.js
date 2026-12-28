@@ -32,8 +32,8 @@
   };
   const tells = (s) => /תשובה נכונה|התשובה הנכונה היא|correct answer:|the answer is/i.test(s || "");
   // Why a question read from a file may be wrong, for its `doubt`: too few options, none, two marked, an answer nobody could
-  // place, something out of order, a picture that isn't here.
-  const DOUBTS = ["few", "none", "two", "key", "odd", "picture"];
+  // place, something out of order, a picture that isn't here, words that differ from the file's own.
+  const DOUBTS = ["few", "none", "two", "key", "odd", "picture", "words"];
   // What's wrong with a questions file, as a list of lines; empty when it's fine. A field it doesn't know is refused, so an
   // answer can't come in under another name.
   function checkQuestions(file) {

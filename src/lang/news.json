@@ -455,5 +455,11 @@
  },
  "A bank's settings no longer show an empty box under What to practise.": {
   "he": "בהגדרות של מאגר כבר לא מופיעה תיבה ריקה תחת ״מה לתרגל״."
+ },
+ "Claude can make a question bank from your exam files, if you choose it in Settings, Exam prep. It works through your private repo, or in a normal chat with a free account.": {
+  "he": "אפשר ליצור מאגר שאלות מקובצי מבחנים בעזרת Claude, אם בוחרים בזה בהגדרות, תחת הכנה למבחנים: דרך המאגר הפרטי שלך ב־GitHub, או בצ'אט רגיל בחשבון חינמי."
+ },
+ "After Claude makes a bank through your repo, the app asks whether to delete the exam files. It shows their size, your repo's size and GitHub's maximum.": {
+  "he": "כשמאגר השאלות מוכן, מופיעה שאלה אם למחוק את קובצי המבחנים מ־GitHub, עם הגודל שלהם, הגודל של המאגר שלך ב־GitHub והמקסימום."
  }
 }

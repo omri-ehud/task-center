@@ -5172,6 +5172,60 @@ p.given.none {
   color: var(--on-g);
 }
 
+/* How a bank is made from files, in Settings, and the steps with Claude (byclaude.js). */
+#prepByName {
+  margin: 28px 0 12px;
+}
+.ways {
+  display: grid;
+  gap: 10px;
+}
+.ways label {
+  display: flex;
+  gap: 14px;
+  align-items: flex-start;
+  padding: 14px;
+  background: var(--bg);
+  border: 1px solid var(--field);
+  border-radius: 12px;
+  cursor: pointer;
+}
+.ways label:has(:checked) {
+  border-color: var(--g);
+  box-shadow: 0 0 0 1px var(--g);
+}
+.ways input {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  margin: 2px 0 0;
+  accent-color: var(--g);
+}
+.ways b,
+.ways small {
+  display: block;
+}
+.ways small {
+  margin-top: 2px;
+  font-size: 14px;
+  color: var(--mut);
+}
+.csteps {
+  display: grid;
+  gap: 10px;
+  margin: 16px 0;
+  padding-inline-start: 22px;
+}
+#prep .hint a {
+  color: var(--ink);
+}
+.csteps p {
+  margin: 0 0 8px;
+}
+.csteps textarea {
+  width: 100%;
+}
+
 /* Making a bank from exam files (making.js). */
 .drop {
   display: grid;
