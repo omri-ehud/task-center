@@ -483,6 +483,10 @@
  "Pressing a term in an explanation shows its definition right there, opens the summary at it, or both. Two switches in Settings, Exam prep choose.": {
   "he": "לחיצה על מונח בהסבר מציגה את ההגדרה במקום, פותחת את הסיכום בנקודה המתאימה, או שניהם. בוחרים בשני מתגים בהגדרות, תחת הכנה למבחנים."
  },
+ "Terms: a page under Course material lists every term with its definition, from A to Z. You can search it, and filter by topic, by document, and by the terms in the bank's questions or in the ones you missed.": {
+  "he": "מונחים: דף תחת חומר הלימוד שמציג את כל המונחים עם ההגדרות, לפי האלף־בית. אפשר לחפש, ולסנן לפי נושא, לפי מסמך, ולפי מונחים שמופיעים בשאלות שבמאגר או בשאלות שפספסת.",
+  "en": "Terms: every term of the course material with its definition, with a search and filters."
+ },
  "Opening Earlier versions a second time no longer shows \"Show older\" before the list has loaded.": {
   "he": "בפתיחה חוזרת של הגרסאות הקודמות, הכפתור להצגת גרסאות ישנות יותר כבר לא מופיע לפני שהרשימה נטענה."
  },

@@ -22,10 +22,10 @@
 //   placesIn(words, material, part, isCell)   words of a document as [{ s, to: a part of it }]: its own links, and where it names
 //                                  a chapter ("see chapter 3") or has the title of a part in quotes. `part` is where they are
 //   termsIn(words, material, seen)  plain words as [{ s, to: a term }], without the terms in `seen`, a Set that gains the ones it finds
-//   askedIn(units, material)       a Map from each term to the questions (bank.js, unitsOf) whose own words have it. One that has it only
-//                                  in an option is left out: getting there from the term would hint at the answer
 //   isGlossary(block, title)       whether a block under that title only lists terms with their definitions
 //   plain(words)                   without what marks bold and links
+//   allTerms(material)             every document's terms by the alphabet, each with the chapter it's taught in
+//   termsAsked(questions, material, { options })   the questions that name each term, by the term's id
 //   chapterFor(material, name)     the chapter a topic of the bank is about
 //   checkMaterial(file), checkProposals(file, questions, material)   what's wrong, as a list of lines
 (function () {
@@ -224,6 +224,8 @@
   const docParts = (material, d) => Object.entries(material.parts).filter(([, p]) => p.d === d).map(([id, p]) => ({ ...p, id })).sort((a, b) => a.n - b.n);
   // The chapter a part is in, which can be itself.
   const chapterOf = (material, id) => { const p = material.parts[id]; return p && docParts(material, p.d).filter((x) => x.n <= p.n && x.h === 1).pop(); };
+  // Every term of every document, in the order of the alphabet, each with its document and the chapter it's taught in.
+  const allTerms = (material) => Object.entries(material.terms).map(([id, x]) => ({ ...x, id, chapter: chapterOf(material, x.p) })).sort((a, b) => a.w[0].localeCompare(b.w[0], undefined, { sensitivity: "base", numeric: true }) || material.docs[a.d].n - material.docs[b.d].n);
   // A word without what's joined to its start, so "חדרים" and "החדרים" are the same.
   const stems = (s) => bareWords(s).split(" ").filter((w) => w.length > 2 && !/^\d+$/.test(w) && !/^(פרק|chapter|the|and|של|את|מערכת)$/.test(w)).map((w) => (/^[ושהבלמכ][א-ת]{3}/.test(w) ? w.replace(/^ו?[הבלמכש]?/, "") : w));
   const chapterFor = (material, name) => chapterAmong(Object.entries(material.parts), name);
@@ -301,15 +303,6 @@
     out.push({ s: words.slice(at) });
     return out.filter((x) => x.s);
   }
-  function askedIn(units, material) {
-    const out = new Map();
-    for (const u of units) {
-      const has = new Set();
-      for (const q of u.all) termsIn((q.lead || "") + "\n" + q.t, material, has);
-      for (const id of has) out.set(id, [...(out.get(id) || []), u]);
-    }
-    return out;
-  }
   function linksIn(text, material) {
     const seen = new Set(), out = [], isPlace = (id) => !!(material.terms[id] || material.parts[id]);
     const plainPart = (s, bold) => out.push(...termsIn(s, material, seen).map((x) => ({ ...x, bold })));
@@ -323,6 +316,18 @@
       else plainPart(s);
     }
     return out.filter((x) => x.s);
+  }
+
+  // Which questions name each term: Map of a term's id to the questions' ids. The caller gives only questions that may be shown.
+  // Options count only when asked for, since a way from a term to a question that has it as an option can tell its answer.
+  function termsAsked(questions, material, { options = false } = {}) {
+    const same = new Map(), out = new Map(), keyOf = (s) => s.toLowerCase();
+    for (const [id, x] of Object.entries(material.terms)) for (const s of x.w) same.set(keyOf(s), [...(same.get(keyOf(s)) || []), id]);
+    for (const q of questions) {
+      const found = linksIn([q.lead, q.t, ...(options ? q.o : [])].filter(Boolean).join("\n"), material).flatMap((x) => (material.terms[x.to] ? material.terms[x.to].w : []));
+      for (const id of new Set(found.flatMap((s) => same.get(keyOf(s))))) out.set(id, [...(out.get(id) || []), q.id]);
+    }
+    return out;
   }
 
   // ---- Checking a file ----
@@ -362,7 +367,7 @@
     return bad;
   }
 
-  const api = { SURE, fromHtml, fromMarkdown, fromLines, addTo: addDoc, dropFrom, blank, partsOf: docParts, chapterOf, chapterFor, linksIn, placesIn, termsIn, askedIn, isGlossary, plain: bareText, checkMaterial, checkProposals };
+  const api = { SURE, fromHtml, fromMarkdown, fromLines, addTo: addDoc, dropFrom, blank, partsOf: docParts, chapterOf, chapterFor, allTerms, linksIn, placesIn, termsIn, termsAsked, isGlossary, plain: bareText, checkMaterial, checkProposals };
   if (typeof window !== "undefined") { window.TaskCenter = window.TaskCenter || {}; window.TaskCenter.material = api; }
   if (isNode) module.exports = api;
 })();

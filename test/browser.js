@@ -2363,7 +2363,7 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
       await until("the summary, with the definition still open", async () => (await page.isVisible(".mread")) && (await page.isVisible(".mdef")));
     }
     // A sitting saved for a mock keeps its questions out of here too.
-    const about = async (saved) => { await at("#prep/" + bank + "/set"); for (const s of ["s3", "s5"]) { await page.locator(`[data-save="${s}"]`).setChecked(saved); await until("saved or not", async () => !!(((await practised())["b:" + bank] || {}).saved || {})[s] === saved); } await at("#" + chapter); await until("the chapter", () => page.isVisible(".mdef")); return page.locator(".mask button").count(); };
+    const about = async (saved) => { await at("#prep/" + bank + "/set"); for (const s of ["s3", "s5"]) { await page.locator(`[data-save="${s}"]`).setChecked(saved); await until("saved or not", async () => !!(((await practised())["b:" + bank] || {}).saved || {})[s] === saved); } await at("#" + chapter); await until("the chapter", () => word.isVisible()); await word.click(); await until("its definition", () => page.isVisible(".mread .mdef")); return page.locator(".mask button").count(); };
     assert.strictEqual(await about(true), 0);
     assert.strictEqual(await about(false), 1);
     await at("#settings/prep");
@@ -2383,6 +2383,28 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
     });
     assert.deepStrictEqual(fromPage, [["Clouds", "Rain", "Wind"], ["Snow"]]);
     await page.click("#prep .pback");
+    await at("#prep/" + bank);
+    await page.click("#prep .prow[href$='/terms']");
+    const names = () => page.locator("#tRows .tdet summary b").allTextContents();
+    await until("every term, by the alphabet", async () => (await names()).join() === "Air mass,Barometer,Cold front,Cumulonimbus, storm cloud,Warm front");
+    await page.fill("#tFind", "colder air");
+    await until("found by its definition", async () => (await names()).join() === "Warm front");
+    await page.fill("#tFind", "");
+    await page.selectOption("#tTopic", { index: 2 });
+    await until("one topic's", async () => (await names()).join() === "Air mass,Cold front,Warm front");
+    await page.selectOption("#tShow", "asked");
+    await until("only what the questions name", async () => { const n = await names(); return n.length > 0 && n.length < 3 && n.includes("Cold front"); });
+    await page.selectOption("#tShow", "");
+    await until("all of the topic", async () => (await names()).length === 3);
+    await page.click("#tRows .tdet:has-text('Cold front') summary");
+    await until("its definition", () => page.isVisible("#tRows [open] .mdef p"));
+    await note(page);
+    await page.click("#tRows [open] [data-prep=tplace]");
+    await until("its place", () => page.isVisible(".mread .here"));
+    await page.click("#prep .pback");
+    await until("the list as it was left", async () => (await page.isVisible("#tRows [open] .mdef")) && (await names()).length === 3);
+    await page.click("#prep .pback");
+    await page.click("#prep .prow[href*='/read/']");
     await page.click("a[href*='/addmat/']");
     await until("the form again", () => page.isVisible("#matForm"));
     await page.setInputFiles("#matFile", [asFile("newer.md", SUMMARY + "\n## 4. Climate zones\n\nA zone has its own weather all year.\n")]);
