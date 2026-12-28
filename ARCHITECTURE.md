@@ -40,7 +40,7 @@ src/practice.js      Exam prep, the pages at #prep: a bank, practising, a questi
 src/mock.js          its mock exams: made, taken, checked, printed
 src/bankpages.js     its list, statistics, answer sheet and settings, adding a question, and opening a bank from its files
 src/material.js      what a course's documents, their terms, explanations and proposed answers are: reading and checking them, and finding the terms in a text. Draws and saves nothing
-src/matpages.js      their pages: adding and reading a document, a term's definition, what stands beside an answer, and writing a proposal
+src/matpages.js      their pages: adding and reading a document, the list of every term, a term's definition, what stands beside an answer, and writing a proposal
 src/askprops.js      asking Claude for proposed answers through the private repo: what it's told, and the checks on what comes back
 src/handover.js      what Claude is told when it makes a bank, and the checks on what comes back
 src/byclaude.js      the two ways to let Claude make a bank: through the private repo, or in an ordinary chat

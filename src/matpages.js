@@ -2,6 +2,7 @@
 // window.TaskCenter.createMaterialPages. material.js has what's in the files, and practice.js shows the pages:
 //
 //   #prep/<bank>/read/<doc or part>   a document's chapters, or the chapter with that part, opened there
+//   #prep/<bank>/terms                every term of every document, to search, each opening its place
 //   #prep/<bank>/addmat               adding a document, or a newer version of one
 //   #prep/<bank>/propose/<question>   the person's own answer to a question, or an explanation of the supplied one
 //
@@ -46,7 +47,7 @@
     }
 
     // ---- Its pages ----
-    let back = null, aim = {}, find = ""; // back: { hash, words } to the question it was opened from; aim: { at, x }, the term to mark there
+    let back = null, aim = {}, find = "", seek = ""; // back: { hash, words } to the question it was opened from; aim: { at, x, list }, the term to mark there, and whether the list of terms opened it; find, seek: what's searched for in a document and in the terms
     async function readingPage(id, at) {
       const m = await banks.material(id), up = upTo(id);
       if (m.docs[at]) {
@@ -57,7 +58,7 @@
       const { d } = m.parts[at], { parts, before, next } = chapterParts(m, at), term = aim.at === at && aim.x, from = back;
       const chapterStep = (p, words) => (p ? `<a class="act" href="${esc(placeLink(id, p.id))}">${words}</a>` : "");
       return {
-        title: m.docs[d].name, sub: term ? t("Opened at {w}", { w: term.w[0] }) : parts[0].t, up: [placeLink(id, d), t("All chapters")],
+        title: m.docs[d].name, sub: term ? t("Opened at {w}", { w: term.w[0] }) : parts[0].t, up: aim.list ? ["#prep/" + id + "/terms", t("Terms")] : [placeLink(id, d), t("All chapters")],
         html: `<article class="mread" dir="${wayOf(parts)}">${chapterHtml(parts, at)}</article><div class="eq">${chapterStep(before, t("Chapter before"))}${chapterStep(next, t("Next chapter"))}</div>${from ? `<div class="mback"><span>${esc(from.words)}</span><a class="act go" href="${esc(from.hash)}">${t("Back to the question")}</a></div>` : ""}`,
         ready: () => requestAnimationFrame(() => { if (parts[0].id !== at || term) showPlace(root, at, term); }),
       };
@@ -69,9 +70,17 @@
       const terms = Object.entries(m.terms).filter(([, x]) => x.d === d && x.w.some(has)).slice(0, 12), parts = M.partsOf(m, d).filter((p) => has(p.t) || has(JSON.stringify(p.b))).slice(0, 30);
       return terms.map(([k, x]) => `<div class="mterm" dir="auto">${doButton("term", esc(x.w.join(", ")), { v: k, cls: "term" })} <span>${esc(x.def)}</span></div>`).join("") + parts.map((p) => { const c = M.chapterOf(m, p.id); return `<a class="qrow" href="${esc(placeLink(id, p.id))}"><b dir="auto">${esc(p.t || t("Beginning"))}</b>${c && c.id !== p.id ? `<small dir="auto">${esc(c.t)}</small>` : ""}</a>`; }).join("") || `<p class="empty">${t("Nothing in it fits.")}</p>`;
     }
+    async function termsPage(id) {
+      const m = await banks.material(id), n = Object.keys(m.terms).length;
+      return { title: t("Terms"), sub: banks.get(id).info.bank.name, up: upTo(id), html: n ? `<label class="pfilt mfind"><span class="find"><span>${t("Search the terms")}</span><input type="search" id="tFind" dir="auto" autocomplete="off" data-bank="${esc(id)}" value="${esc(seek)}"></span></label><div id="tRows">${termRows(m)}</div>` : `<p class="empty">${t("No terms yet. They come from a glossary in the course material.")}</p>` };
+    }
+    function termRows(m) {
+      const words = seek.toLocaleLowerCase(), list = M.allTerms(m).filter((x) => [...x.w, x.def].some((s) => s.toLocaleLowerCase().includes(words)));
+      return list.map((x) => `<div class="mterm" dir="auto">${doButton("term", esc(x.w.join(", ")), { v: x.id, cls: "term" })} <span>${esc(x.def)}</span></div>`).join("") || `<p class="empty">${t("No term fits.")}</p>`;
+    }
     const materialRows = async (id) => {
       const m = await banks.material(id);
-      return `<section>${heading(t("Course material"))}${matDocs(m).map((d) => { const n = Object.values(m.terms).filter((x) => x.d === d.id).length; return rowLink(placeLink(id, d.id), d.name, [tn(chaptersOf(m, d.id).length, "{n} chapter", "{n} chapters"), n ? tn(n, "{n} term", "{n} terms") : ""].filter(Boolean).join(", ")); }).join("")}${rowLink("#prep/" + id + "/addmat", t("Add course material"), Object.keys(m.docs).length ? "" : t("A summary, or any document about the course"))}</section>`;
+      return `<section>${heading(t("Course material"))}${matDocs(m).map((d) => { const n = Object.values(m.terms).filter((x) => x.d === d.id).length; return rowLink(placeLink(id, d.id), d.name, [tn(chaptersOf(m, d.id).length, "{n} chapter", "{n} chapters"), n ? tn(n, "{n} term", "{n} terms") : ""].filter(Boolean).join(", ")); }).join("")}${Object.keys(m.terms).length ? rowLink("#prep/" + id + "/terms", t("Terms"), t("All, with definitions")) : ""}${rowLink("#prep/" + id + "/addmat", t("Add course material"), Object.keys(m.docs).length ? "" : t("A summary, or any document about the course"))}</section>`;
     };
     // The chapter to read before practising a topic.
     async function readFirst(id, topic) {
@@ -140,7 +149,7 @@
         return $("mPane") && showPlace($("mPane"), part, term, true);
       }
       if (isQuestion()) back = { hash: pageHere(), words: $("headline").textContent };
-      aim = { at: part, x: term };
+      aim = { at: part, x: term, list: /\/terms$/.test(pageHere()) };
       goTo(placeLink(id, part));
     }
     // A definition open in place: { i, k, line }, the term's place among the page's terms, the term, and the words it's in.
@@ -265,6 +274,11 @@
       return true;
     }
     async function matTyped(x) {
+      if (x.id === "tFind") {
+        seek = x.value.trim();
+        const m = await banks.material(x.dataset.bank);
+        if ($("tRows")) $("tRows").innerHTML = termRows(m);
+      }
       if (x.id !== "mFind") return;
       find = x.value.trim();
       const m = await banks.material(x.dataset.bank);
@@ -272,8 +286,8 @@
     }
     const matSent = (form) => { const f = { matForm: saveDoc, propForm: saveProp }[form.id]; if (f) f(form); return !!f; };
     // A page of its own was left: the way back and the marked term are for the next one that's opened from a question.
-    const matLeft = (at) => { if (!/\/read\//.test(at)) { back = null; aim = {}; find = ""; } if (!/\/addmat/.test(at)) got = null; };
-    return { pages: { read: readingPage, addmat: addMatPage, propose: proposePage }, rows: materialRows, readFirst, answerHtml, hasProposal, beside: besideQuestion, settle: keepPlace, does, changed: matChanged, typed: matTyped, sent: matSent, left: matLeft };
+    const matLeft = (at) => { if (!/\/read\//.test(at)) { back = null; aim = {}; find = ""; if (!/\/terms$/.test(at)) seek = ""; } if (!/\/addmat/.test(at)) got = null; };
+    return { pages: { read: readingPage, terms: termsPage, addmat: addMatPage, propose: proposePage }, rows: materialRows, readFirst, answerHtml, hasProposal, beside: besideQuestion, settle: keepPlace, does, changed: matChanged, typed: matTyped, sent: matSent, left: matLeft };
   }
 
   window.TaskCenter = window.TaskCenter || {};

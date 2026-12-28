@@ -26,6 +26,15 @@ it("finds the chapter of a topic, and none when nothing fits", () => {
   assert.strictEqual(M.chapterFor(m, "Climate zones"), null);
   assert.strictEqual(M.chapterOf(m, partNamed(m, "Storms")[0]).t, "2. Fronts and storms");
 });
+it("lists every document's terms by the alphabet, whatever the case, each with its chapter", () => {
+  const m = made();
+  M.addTo(m, "Lab notes", M.fromMarkdown("## 1. Tools\n\nAn anemometer turns.\n\n## Glossary\n\n- anemometer: it measures the wind.\n- Barometer: the one in the lab.\n"));
+  const all = M.allTerms(m);
+  assert.deepStrictEqual(all.map((x) => x.w[0]), ["Air mass", "anemometer", "Barometer", "Barometer", "Cold front", "Cumulonimbus", "Warm front"]);
+  assert.deepStrictEqual(all.filter((x) => x.w[0] === "Barometer").map((x) => x.d), ["d1", "d2"]);
+  assert.strictEqual(all.find((x) => x.w[0] === "Cold front").chapter.t, "2. Fronts and storms");
+  assert.deepStrictEqual(M.allTerms(M.blank()), []);
+});
 it("keeps the ids of what's still there in a newer version, and never gives an old one to something else", () => {
   const m = made(), had = structuredClone(m);
   made(text.replace("### Fog", "### Mist\n\nThin fog.\n\n### Fog").replace("### Storms", "### Big storms").replace("| Air mass |", "| Trade wind | It blows toward the equator. | 3 |\n| Air mass |"), m, "d1");

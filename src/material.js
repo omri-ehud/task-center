@@ -18,6 +18,7 @@
 //   addTo(material, name, parts, doc)   puts it in, finds its terms, and gives its id. With `doc` it takes that one's place, and a
 //                                  part or a term that's still there keeps its id, so what links to it still does
 //   linksIn(text, material)        an explanation as [{ s, to: a term or a part, bold }]
+//   allTerms(material)             every document's terms by the alphabet, each with the chapter it's taught in
 //   chapterFor(material, name)     the chapter a topic of the bank is about
 //   checkMaterial(file), checkProposals(file, questions, material)   what's wrong, as a list of lines
 (function () {
@@ -178,6 +179,8 @@
   const docParts = (material, d) => Object.entries(material.parts).filter(([, p]) => p.d === d).map(([id, p]) => ({ ...p, id })).sort((a, b) => a.n - b.n);
   // The chapter a part is in, which can be itself.
   const chapterOf = (material, id) => { const p = material.parts[id]; return p && docParts(material, p.d).filter((x) => x.n <= p.n && x.h === 1).pop(); };
+  // Every term of every document, in the order of the alphabet, each with its document and the chapter it's taught in.
+  const allTerms = (material) => Object.entries(material.terms).map(([id, x]) => ({ ...x, id, chapter: chapterOf(material, x.p) })).sort((a, b) => a.w[0].localeCompare(b.w[0], undefined, { sensitivity: "base", numeric: true }) || material.docs[a.d].n - material.docs[b.d].n);
   // A word without what's joined to its start, so "חדרים" and "החדרים" are the same.
   const stems = (s) => bareWords(s).split(" ").filter((w) => w.length > 2 && !/^\d+$/.test(w) && !/^(פרק|chapter|the|and|של|את|מערכת)$/.test(w)).map((w) => (/^[ושהבלמכ][א-ת]{3}/.test(w) ? w.replace(/^ו?[הבלמכש]?/, "") : w));
   function chapterFor(material, name) {
@@ -262,7 +265,7 @@
     return bad;
   }
 
-  const api = { SURE, fromHtml, fromMarkdown, fromLines, addTo: addDoc, dropFrom, blank, partsOf: docParts, chapterOf, chapterFor, linksIn, checkMaterial, checkProposals };
+  const api = { SURE, fromHtml, fromMarkdown, fromLines, addTo: addDoc, dropFrom, blank, partsOf: docParts, chapterOf, chapterFor, allTerms, linksIn, checkMaterial, checkProposals };
   if (typeof window !== "undefined") { window.TaskCenter = window.TaskCenter || {}; window.TaskCenter.material = api; }
   if (isNode) module.exports = api;
 })();
