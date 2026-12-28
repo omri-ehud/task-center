@@ -78,7 +78,8 @@ function hub({ isPrivate = true, start = { "README.md": "hi" }, me = "me", town:
       if ((m = /^\/git\/commits\/(\w+)/.exec(rest))) return reply(200, { tree: { sha: h.commits[m[1]].tree } });
     }
     if (method === "PUT") { const s = add(Buffer.from(b.content, "base64").toString()); h.head = commit({ [rest.replace("/contents/", "")]: s }); return reply(201, { content: { sha: s } }); }
-    if (rest === "/git/trees") { const t = id("t"); h.trees[t] = { ...h.trees[b.base_tree] }; for (const f of b.tree) h.trees[t][f.path] = add(f.content); return reply(201, { sha: t }); }
+    if (rest === "/git/blobs") return reply(201, { sha: add(b.encoding === "base64" ? Buffer.from(b.content, "base64") : b.content) });
+    if (rest === "/git/trees") { const t = id("t"); h.trees[t] = { ...h.trees[b.base_tree] }; for (const f of b.tree) { if (f.content != null) h.trees[t][f.path] = add(f.content); else if (f.sha) h.trees[t][f.path] = f.sha; else delete h.trees[t][f.path]; } return reply(201, { sha: t }); }
     if (rest === "/git/commits") { const c = id("c"); h.commits[c] = { tree: b.tree, parent: b.parents[0], at: h.now() }; return reply(201, { sha: c }); }
     if (method === "PATCH") {
       if (h.before) { const f = h.before; h.before = null; await f(); }

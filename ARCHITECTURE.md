@@ -34,6 +34,11 @@ src/moves.js         how the list moves when it changes: rows glide, arrive and 
 src/menu.js          the app's own menu for every <select>, which stays as it is underneath
 src/skills.js        what the Claude skills found: their part of Settings, the line on Today, and answering them
 src/tasks.js         the lists, exam pages, and the add and edit form
+src/bank.js          what a question bank is: checking its files, repeats, what's missed, choosing a mock, the score. Draws and saves nothing
+src/bankstore.js     the banks on this device (IndexedDB) and in the person's repo
+src/practice.js      Exam prep, the pages at #prep: a bank, practising, a question's page, and its tie to an exam and prep tasks
+src/mock.js          its mock exams: made, taken, checked, printed
+src/bankpages.js     its list, statistics, answer sheet and settings, and adding a question or a bank
 src/hints.js         the hints: when each shows and where, their look, and the list in Settings
 src/guide.js         what a hint's Proceed starts: dims all but the next thing to press
 src/formats.js       reads and writes other apps' files (Todoist, TickTick, Google Tasks, Trello, .ics, CSV, lists, .zip); knows nothing of the page
@@ -71,11 +76,12 @@ src/keel/sw-preview.js  the service worker's half of a test build (from keel)
 test/run-all.js      runs every test/*.test.js (browser.js runs on its own: it needs Playwright)
 test/sync.test.js    two devices on one repo, against a stand-in for GitHub
 test/groups.test.js  people sharing boards: joining, changing, leaving, offline, against a stand-in for GitHub
+test/bank.test.js    reading a bank, repeats, mocks and scores; test/bankstore.test.js  two devices with the same bank
 test/skills.test.js  what answering a skill's suggestion writes
 test/tasks-tool.test.js  tools/tasks.js beside the app's own sync, on one repo
 test/browser.js      uses the whole app in a browser, in both languages, and names any control no step used (BROWSER=webkit or android runs it there)
-test/private.test.js no email, Moodle address or token in this public repo
-test/fixtures/       made-up tasks, and the stand-in for GitHub
+test/private.test.js no email, Moodle address, token or real question bank in this public repo
+test/fixtures/       made-up tasks, a made-up question bank, and the stand-in for GitHub
 test/news.test.js    every changelog line and note has its Hebrew in news.json
 test/app.test.js     index.html, sw.js's ASSETS and the version agree
 test/i18n.test.js    every language's table has the words the code uses (keel's check)
@@ -227,6 +233,35 @@ changed and its event didn't. Lectures, recitations, exam prep and Idleon
 tasks have no Calendar part. A removed task keeps `calAsked` in `skipped`.
 On a group board it's only the button, with no mark: the task is everyone's
 and the calendar is one person's, so nothing about it is stored.
+
+## Exam prep
+
+Off until it's picked in Settings or on the welcome page. It works with no
+tasks at all: `tasks` is a switch too, and with it off the app is only the
+pages at `#prep`. Nothing is removed by that, and the switch brings it back.
+
+A question bank is questions in one file and answers in another (the format
+is at the top of bank.js). Reading a file refuses fields it doesn't know,
+and a question that tells its own answer, so the two never mix. Banks are too big for
+localStorage, so bankstore.js keeps them in IndexedDB, and in the repo as
+`banks/<id>/questions.json`, `answers.json` and `pictures/`. They sync right
+after the tasks do and merge question by question.
+
+What the person did (done, missed, notes, mocks) isn't in the bank. It's in
+the store's `practice` and syncs with the tasks; practice.js lists its keys.
+
+- Practising asks each question by its newest wording: questions with the same
+  `g` are one unit. A missed one comes back after 2 days, then after 4.
+- An answer reaches the page only after the person answered, asked for it, or
+  opened it in the answer sheet. `meta/prefs.prep` says when. A mock never
+  reads the answers file before Check my answers.
+- Only official keys and highlighted copies count in a score. With neither,
+  the question is left out of it and the person marks it.
+- A bank's settings can tie it to an exam. Prep tasks made there have `prac`,
+  which says how much practice finishes them, and `tickPrep` in tasks.js
+  ticks each one once.
+- Sittings saved for a mock (`b:<bank>.saved`) stay out of practice and
+  the list until they're unticked in the bank's settings.
 
 ## Group boards
 
@@ -425,6 +460,11 @@ adds a line here.
   Waypage, which is danielnoam's, is there. Nothing untrusted should be
   published there, and Your privacy says so to the person. The
   setup steps ask for a token that reaches only the data repo.
+- **Question banks are on the device unlocked**, and past exams may not be
+  the person's to publish. As with tasks, any page on the same address could
+  read them, and answers are only out of sight, not locked. The app never
+  sends them anywhere but the person's private repo, and it checks that repo is
+  private before connecting. Removing a bank leaves it in the repo's history.
 - **A setup link holds the token.** It sits after the #, which browsers
   don't send, and leaves the address bar as soon as the app opens. The app
   names the repo and waits for Connect.
@@ -512,6 +552,12 @@ Things that broke once and would again.
   there and a `.back` link to the part. Opening one is a step in the
   browser's history, in the window too, and its arrow undoes that step, so
   the arrow and the browser's Back never disagree.
+- **`route()` in tasks.js decides between the lists, an exam and Exam prep.**
+  Closing Settings empties the address, so `prepAt` remembers which `#prep`
+  page was under it. The prep pages replace the list, so anything new beside
+  the list has to be hidden in `route()` too.
+- **Anything that finishes practice calls `settleTasks`**, or its prep task
+  stays open until the app is next started. Ending a mock forgot to.
 - **Whatever opens over the app goes through `setCover` in dom.js.** It makes
   everything under it `inert` and stops the page from scrolling. The task
   form is in `#edBox`, a plain element and not a `<dialog>`, because the

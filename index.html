@@ -92,6 +92,7 @@
       <div class="linkoff skline"><b id="skCount"></b><a class="act go" href="#settings/claude" id="skLook" data-t>Look</a></div>
     </div>
     <main class="wrap" id="list"></main>
+    <main class="wrap" id="prep" hidden></main>
     <dialog id="boardBox"></dialog>
     <dialog id="shareBox"></dialog>
     <dialog id="askBox"></dialog>
@@ -181,6 +182,31 @@
                   data-t-attr="placeholder,aria-label"
                 />
                 <div id="featurePrefs"></div>
+              </div>
+            </div>
+          </section>
+          <section class="setp" data-part="prep" hidden>
+            <div class="thead">
+              <div class="wrap">
+                <a class="back" href="#settings"><span aria-hidden="true" class="arr">←</span>&nbsp;<span data-t>Settings</span></a>
+                <h2 tabindex="-1" data-t>Exam prep</h2>
+              </div>
+            </div>
+            <div class="wrap">
+              <div class="card">
+                <div class="stack">
+                  <label
+                    ><span data-t>When an answer appears</span
+                    ><select id="prepShow">
+                      <option value="each" data-t>After I answer each question</option>
+                      <option value="some" data-t>After a number of questions</option>
+                      <option value="end" data-t>When I finish the round</option>
+                      <option value="never" data-t>Never, only in the answer sheet</option>
+                    </select></label
+                  >
+                  <label id="prepNBox" hidden><span data-t>How many questions</span><input type="number" id="prepN" min="2" max="50" inputmode="numeric" /></label>
+                </div>
+                <p class="hint" data-t>In a mock exam, answers wait until you end it and press Check my answers.</p>
               </div>
             </div>
           </section>
@@ -421,6 +447,7 @@
                 <ul class="facts">
                   <li data-t>Your tasks are kept on this device. The app has no ads and no tracking.</li>
                   <li data-t>With sync on, they're also in your own private GitHub repo. Tasks you remove stay in its history.</li>
+                  <li data-t>Question banks are kept the same way: on this device, and in your private repo with sync on.</li>
                   <li data-t>Your token is kept on this device and sent only to GitHub. The code for adding another device holds it too, so don't share that code.</li>
                   <li data-t>Group boards are kept locked in secret gists on GitHub, and open only for the people on them. GitHub can see who shares a board with whom, and when it changes.</li>
                   <li data-t>Ask Claude is off until you switch it on. It opens Claude with the text you see, and nothing goes before you press Open Claude.</li>
@@ -675,6 +702,11 @@
     <script src="src/merge.js?v=0.38.0"></script>
     <script src="src/store.js?v=0.38.0"></script>
     <script src="src/sync.js?v=0.38.0"></script>
+    <script src="src/bank.js?v=0.38.0"></script>
+    <script src="src/bankstore.js?v=0.38.0"></script>
+    <script src="src/mock.js?v=0.38.0"></script>
+    <script src="src/bankpages.js?v=0.38.0"></script>
+    <script src="src/practice.js?v=0.38.0"></script>
     <script src="src/locks.js?v=0.38.0"></script>
     <script src="src/together.js?v=0.38.0"></script>
     <script src="src/groups.js?v=0.38.0"></script>

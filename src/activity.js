@@ -19,7 +19,7 @@
   const PAGES = ["settings", "history", "report", "exam"];
 
   // en-only: whoever fixes the app reads it, whatever language it runs in
-  const ONE = { items: "a task", awaiting: "a waiting item", skipped: "a skipped item", past: "a past exam", exams: "an exam", meta: "the settings" };
+  const ONE = { items: "a task", awaiting: "a waiting item", skipped: "a skipped item", past: "a past exam", exams: "an exam", meta: "the settings", practice: "exam practice" };
 
   function changeOf({ c, was, now }) {
     if (c === "ticks") return now && now.done !== false ? "ticked a task" : "unticked a task";

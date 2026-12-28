@@ -9,7 +9,7 @@
   window.TaskCenter = window.TaskCenter || {};
   window.TaskCenter.startTasks = startTasks;
 
-  function startTasks({ i18n, motion, moves, groups, lessons, expect }) {
+  function startTasks({ i18n, motion, moves, groups, lessons, expect, banks }) {
     const { $, say, esc, wide, setCover } = window.TaskCenter.dom;
     const db = groups.db; // the person's own tasks and the group boards'
     const { repeat, createWeek, quickAdd, createTemplates, createBoards, createTags, createAsk, createSkills, addLink, createCards, calendar } = window.TaskCenter;
@@ -56,14 +56,16 @@
       appointment: i18n.t("Appointments"),
       bill: i18n.t("Bills"),
       reading: i18n.t("Readings"),
-      prep: i18n.t("Exam prep"),
+      prep: i18n.t("Prep tasks"),
       university: i18n.t("University"),
       idleon: i18n.t("Idleon"),
     };
     // What can be switched off in Settings, meta/prefs.features: { <key>: false }. Off hides its tasks and screens and keeps the data.
     const FEATURES = {
+      tasks: i18n.t("Tasks and boards"),
+      practice: i18n.t("Exam prep"),
       courses: i18n.t("Courses"),
-      exams: i18n.t("Exams and exam prep"),
+      exams: i18n.t("Exams"),
       lectures: i18n.t("Lectures & recitations"),
       idleon: i18n.t("Idleon"),
       repeat: i18n.t("Repeating tasks"),
@@ -84,6 +86,8 @@
       addlink: i18n.t("Links that fill in a new task"),
     };
     const NOTES = {
+      tasks: i18n.t("Off, the app is only for exam prep. Your tasks stay saved."),
+      practice: i18n.t("Practise questions from past exams, and take mock exams."),
       calendar: i18n.t("Connects a task with its event in Google Calendar, from the task's form."),
       calclaude: i18n.t("A checkbox instead of the button. It needs the Claude skills, and Claude asks you first."),
       courses: i18n.t("Boards for your studies, with exams and lectures."),
@@ -107,6 +111,7 @@
     };
     // Where Settings lists each one: a part right after what it needs.
     const GROUPS = [
+      [i18n.t("What the app is for"), ["tasks", "practice"]],
       [i18n.t("Adding a task"), ["tpltiles", "tpltype", "tagtype", "tplbar", "askbar"]],
       [i18n.t("Your tasks"), ["repeat", "subtasks", "subbar", "pencil", "asktask", "calendar", "calclaude"]],
       [i18n.t("Boards"), ["boardpage", "idleon"]],
@@ -123,22 +128,25 @@
       { one: true, name: i18n.t("Boards in the bar"), options: [["", i18n.t("Each board"), i18n.t("A button for every board.")], ["boardpage", i18n.t("One page"), i18n.t("One Boards button for all of them.")]] },
       { name: i18n.t("In your courses"), note: i18n.t("What a courses board has."), options: [["exams", i18n.t("Exams")], ["lectures", i18n.t("Lectures")]] },
     ];
-    const LOOKS = ["tagtype", "boardpage", "tpltype"]; // how something shows, not a feature more: not counted, and no set changes them
+    const LOOKS = ["tagtype", "boardpage", "tpltype", "tasks", "practice"]; // how something shows or what the app is for, not a feature more: not counted, and no set changes them
     const OFF = ["tplbar", "tpltype", "tagtype", "boardpage", "pencil", "asktop", "asktask", "askbar", "addlink"]; // off until they're switched on
     const PARTS = { exams: "courses", lectures: "courses", subbar: "subtasks", calclaude: "calendar" }; // off whenever this one is
-    let switches = {},
+    let switches = ((db.all().meta || {}).prefs || {}).features || {},
       skillRan = false; // meta/run is there: a Claude skill keeps this list
     // Without the skills, what only they fill in stays out of the way.
     const usesSkills = () => skillRan || stored.some((i) => ["moodle", "email"].includes(i.source));
-    const usual = (k) => !OFF.includes(k) && (!["tracker", "calclaude"].includes(k) || usesSkills());
+    // Exam prep shows by itself once there's a question bank, and stays for as long as the app is open.
+    let banksIn = false, hadBank = false;
+    const usual = (k) => k === "practice" ? hadBank : !OFF.includes(k) && (!["tracker", "calclaude"].includes(k) || usesSkills());
     const isSet = (k) => (switches[k] == null ? usual(k) : switches[k]);
-    const isOn = (k) => isSet(k) && (!PARTS[k] || isOn(PARTS[k])) && !(k === "tpltype" && isSet("tpltiles"));
+    // Without tasks there's only exam prep, so that's on and the rest is off.
+    const isOn = (k) => k === "tasks" ? isSet(k) : !isOn("tasks") ? k === "practice" : isSet(k) && (!PARTS[k] || isOn(PARTS[k])) && !(k === "tpltype" && isSet("tpltiles"));
     // Idleon and what the skills do are listed once there's something for them, or they were switched on.
     const isListed = (k) => switches[k] === true || (["tracker", "calclaude"].includes(k) ? usesSkills() : k !== "idleon" || stored.some((i) => i.tab === "idleon"));
     // on: how it is now, set: its own switch, whatever it needs, usual: how it came. Templates count once, however they show.
     const features = () =>
       GROUPS.flatMap(([group, keys]) =>
-        keys.map((k) => ({ key: k, group, name: FEATURES[k], note: NOTES[k], part: PARTS[k], set: isSet(k) || (k === "tpltiles" && isSet("tpltype")), on: isOn(k), look: LOOKS.includes(k), usual: usual(k), listed: isListed(k), locked: !!PARTS[k] && !isOn(PARTS[k]) })),
+        keys.map((k) => ({ key: k, group, name: FEATURES[k], note: NOTES[k], part: PARTS[k], needs: isOn("tasks") || k === "tasks" || k === "practice" ? PARTS[k] : "tasks", stuck: k === "practice" && !isOn("tasks"), set: isSet(k) || (k === "tpltiles" && isSet("tpltype")), on: isOn(k), look: LOOKS.includes(k), usual: usual(k), listed: isListed(k), locked: !isOn("tasks") ? k !== "tasks" && k !== "practice" : !!PARTS[k] && !isOn(PARTS[k]) })),
       );
     // How many of the features listed are on.
     const onCount = (list) => {
@@ -157,7 +165,9 @@
     const isShown = (i) => boards.isOpen(tabOf(i)) && (!(isExam(i) || i.type === "prep" || isStudy(i)) || typeOn(i.type));
     // What the bar holds: Today, Week and the boards, or one entry for the page of boards.
     const bar = () => {
-      const all = [...boards.views(), ...(isOn("boardpage") ? [] : boards.list())].filter((b) => !b.hidden);
+      const prepBar = isOn("practice") ? [{ key: "practice", name: FEATURES.practice, icon: "prep" }] : [];
+      if (!isOn("tasks")) return prepBar;
+      const all = [...boards.views().filter((b) => !b.hidden), ...prepBar, ...(isOn("boardpage") ? [] : boards.list().filter((b) => !b.hidden))];
       return isOn("boardpage") ? [...all, { key: "boards", name: i18n.t("Boards"), icon: "boards" }] : all;
     };
     const canShow = (k) => bar().some((b) => b.key === k) || (isOn("boardpage") && boards.list().some((b) => b.key === k));
@@ -646,6 +656,10 @@
         secH("", i18n.t("Tomorrow"), m.length, R(m))
       );
     }
+    // Exam prep's pages (practice.js) are at #prep. `prepAt` is the one that shows, also with Settings over it, and closing
+    // Settings gives it back. `beforePrep` is the tab that Back returns to.
+    const OVER = /^#(settings|hints|history|report)(\/|$)/;
+    let prepAt = null, beforePrep = "today", cameFrom = "", prep = { show() {}, count: () => 0, forExam: () => "" };
     let barAt = "",
       courseWords; // the open board says courses, not categories
     function boardCount(k) {
@@ -653,11 +667,25 @@
         open = its.filter((i) => !isExam(i) && !isStudy(i));
       return { open: open.length, over: open.filter((i) => i.due && !isDaily(i) && parse(i.due) < now).length, exams: its.filter((i) => isExam(i) && nextSit(i)).length };
     }
-    function showTab(k) {
+    function keepTab(k) {
       tab = k;
       try {
         localStorage.setItem(TABKEY, tab);
       } catch (e) {}
+    }
+    function showTab(k) {
+      if (k === "practice") {
+        if (location.hash === "#prep") prep.show("#prep");
+        else location.hash = "#prep";
+        return;
+      }
+      keepTab(k);
+      if (prepAt) {
+        if (/^#prep/.test(location.hash)) history.pushState(null, "", location.pathname + location.search);
+        prepAt = null;
+        cameFrom = "";
+        route();
+      }
       fType = "all";
       fCourse = "all";
       fWho = "all";
@@ -674,6 +702,16 @@
     function drawTasks() {
       clock();
       items.forEach(roll);
+      // Exam prep draws its own page and its part of the header (practice.js).
+      if (prepAt) {
+        $("askTop").hidden = !isOn("asktop");
+        $("boardSet").hidden = true;
+        document.body.dataset.tab = "practice";
+        drawn = null;
+        drawBar("practice");
+        afterDraw();
+        return;
+      }
       if (loaded && !canShow(tab)) tab = "today";
       const board = !find && boards.list().find((b) => b.key === tab);
       if (skills) skills.line();
@@ -802,21 +840,24 @@
       hl.dir = "auto";
       $("sub").textContent =
         tab === "today" ? (nxt ? i18n.t("Next up: {t}, {w}", { t: nxt.title, w: left(parse(nxt.due)) }) : i18n.t("All caught up")) : "";
-      const cnt = (t) => (t === "today" ? items.filter(dueNow).length : t === "week" ? items.filter((i) => inWeek(i) && !isDone(i)).length : boardCount(t).open);
-      const at = board && isOn("boardpage") ? "boards" : tab;
+      drawBar(board && isOn("boardpage") ? "boards" : tab);
+      afterDraw();
+    }
+    // The bar of boards, with the one in `at` open.
+    function drawBar(at) {
+      const cnt = (t) => (t === "practice" ? prep.count() : t === "today" ? items.filter(dueNow).length : t === "week" ? items.filter((i) => inWeek(i) && !isDone(i)).length : boardCount(t).open);
       $("tabs").innerHTML =
         bar()
           .map(
             ({ key: k, name: n, icon: ic }) =>
-              `<button class="tab" role="tab" data-tab="${esc(k)}" aria-selected="${k === at}"><span class="ti">${icon(ic)}</span><span class="tn" dir="auto">${esc(n)}</span>${k === "boards" ? "" : `<small>${cnt(k)}</small>`}</button>`,
+              `<button class="tab" role="tab" data-tab="${esc(k)}" aria-selected="${k === at}"><span class="ti">${icon(ic)}</span><span class="tn" dir="auto">${esc(n)}</span>${k === "boards" || (k === "practice" && !cnt(k)) ? "" : `<small>${cnt(k)}</small>`}</button>`,
           )
-          .join("") + (isOn("boardpage") ? "" : `<button type="button" class="addb" data-board="" aria-label="${i18n.t("Add board")}"><span class="ti">${icon("plus")}</span><span class="tn">${i18n.t("Board")}</span></button>`);
+          .join("") + (isOn("boardpage") || !isOn("tasks") ? "" : `<button type="button" class="addb" data-board="" aria-label="${i18n.t("Add board")}"><span class="ti">${icon("plus")}</span><span class="tn">${i18n.t("Board")}</span></button>`);
       // Many boards scroll sideways, so the open one is brought into view when it changes.
       if (at !== barAt) {
         barAt = at;
         $("tabs").querySelector("[aria-selected=true]")?.scrollIntoView({ block: "nearest", inline: "nearest" });
       }
-      afterDraw();
     }
     function chips() {
       const ti = items.filter(inTabF);
@@ -959,11 +1000,34 @@
       toast,
     });
     let curExam = null;
+    function prepNow(h) {
+      const only = !isOn("tasks"), off = banksIn && !isOn("practice");
+      if (off || (/^#exam\//.test(h) && !only)) {
+        if (tab === "practice") keepTab(beforePrep);
+        return null;
+      }
+      if (OVER.test(h)) return prepAt || (only ? "#prep" : null);
+      let at = /^#prep(\/|$)/.test(h) ? h : null;
+      if (!h && prepAt && OVER.test(cameFrom)) at = prepAt;
+      else if (!h && prepAt && !only) keepTab(beforePrep);
+      else if (!h && tab === "practice") at = "#prep";
+      if (only && !at) at = "#prep";
+      if (at && at !== h) history.replaceState(null, "", at);
+      if (at && tab !== "practice") {
+        beforePrep = tab;
+        keepTab("practice");
+      }
+      return at;
+    }
+    function setPrep(pages) {
+      prep = pages;
+      route();
+    }
     function route() {
       // The icon's "Add task" shortcut (manifest.json). It waits for the tasks, which the form's course list needs.
       if (location.hash === "#add") {
         history.replaceState(null, "", location.pathname + location.search);
-        setTimeout(() => $("addTask").click());
+        if (isOn("tasks")) setTimeout(() => $("addTask").click());
       }
       const link = addLink.readAdd(location.hash);
       if (link) {
@@ -971,16 +1035,21 @@
         setTimeout(() => fromLink(link));
       }
       const h = location.hash;
-      const page = !wide.matches && /^#(settings|hints|history|report)(\/|$)/.test(h); // setmenu.js shows it. With room, it's a window over the list.
-      const m = h.match(/^#exam\/(.+)$/);
+      const page = !wide.matches && OVER.test(h); // setmenu.js shows it. With room, it's a window over the list.
+      prepAt = prepNow(h);
+      cameFrom = location.hash;
+      const m = !prepAt && h.match(/^#exam\/(.+)$/);
       curExam = m ? decodeURIComponent(m[1]) : null;
       $("exampage").hidden = !curExam;
-      for (const id of ["hdr", "tabs", "bar", "tools", "startBox", "quick", "askWrap", "list", "foot"]) $(id).hidden = page || !!curExam;
-      if (page || curExam) $("linkOff").hidden = true;
+      for (const id of ["hdr", "tabs", "bar", "tools", "startBox", "quick", "askWrap", "list", "foot"]) $(id).hidden = page || !!curExam || (!!prepAt && id !== "hdr" && (id !== "tabs" || !isOn("tasks")));
+      $("prep").hidden = page || !prepAt;
+      $("hintBar").hidden = !!prepAt;
+      if (page || curExam || prepAt) $("linkOff").hidden = true;
       if (skills) skills.line();
       if (curExam) window.scrollTo(0, 0);
       if (curExam) renderExam();
       if (!page && !curExam) render();
+      if (!page && prepAt) prep.show(prepAt);
       afterDraw();
     }
     function exMet(lbl, val, done, tot) {
@@ -1044,7 +1113,7 @@
           })
           .join("") || `<p class="empty">${i18n.t("No dates yet.")}</p>`
       }
-${infRows.length || usesSkills() ? `<div class="xinfo">${infRows.length ? `<dl>${infRows.map((r) => `<dt>${esc(r[0])}</dt><dd dir="auto">${esc(r[1])}</dd>`).join("")}</dl>` : i18n.t("Exam format, allowed material and what it covers: not announced on Moodle yet. They appear here once a run finds them.")}</div>` : ""}</div>`;
+${infRows.length || usesSkills() ? `<div class="xinfo">${infRows.length ? `<dl>${infRows.map((r) => `<dt>${esc(r[0])}</dt><dd dir="auto">${esc(r[1])}</dd>`).join("")}</dl>` : i18n.t("Exam format, allowed material and what it covers: not announced on Moodle yet. They appear here once a run finds them.")}</div>` : ""}</div>${isOn("practice") ? prep.forExam(x.id) : ""}`;
       const prS = pr.slice().sort((a, b) => isDone(a) - isDone(b) || cmpS(a, b));
       $("exPrep").innerHTML = prS.length
         ? prS
@@ -1104,27 +1173,47 @@ ${infRows.length || usesSkills() ? `<div class="xinfo">${infRows.length ? `<dl>$
         render();
       }
     });
+    const prepDoc = (x, title, due, more) => ({
+      type: "prep",
+      tab: tabOf(x),
+      source: "page",
+      examId: x.id,
+      course: rawC(x),
+      courseFull: x.courseFull || x.course,
+      title,
+      status: "active",
+      added: iso(new Date()),
+      ...(due ? { due } : {}),
+      ...more,
+    });
+    // Prep tasks that a question bank offers, for an exam (practice.js). `prac` says what each is for. Gives back what undoes it.
+    async function addPrep(examId, list) {
+      const x = items.find((i) => i.id === examId), at = Date.now().toString(36);
+      if (!x) return null;
+      const ids = list.map((o, n) => "prep-" + at + "-" + n);
+      for (const [n, o] of list.entries()) await db.doc("items/" + ids[n]).set(prepDoc(x, o.title, o.due, { prac: o.prac }));
+      return async () => {
+        expect(ids.map((id) => "items/" + id));
+        for (const id of ids) if (stored.some((i) => i.id === id)) await takeOut(id);
+      };
+    }
+    // Ticks the prep tasks whose practice was done. Once each, so one that's unticked by hand stays that way.
+    async function tickPrep(reached) {
+      for (const i of stored.filter((x) => x.prac && !x.prac.ticked && !isDone(x) && reached(x.prac))) {
+        i.prac.ticked = true;
+        await writePatch(i.id, (raw) => ({ prac: { ...raw.prac, ticked: true } }));
+        await saveTick(i.id, true);
+        toast(i18n.t("Done: {t}", { t: i.title }), () => saveTick(i.id, false));
+      }
+    }
     $("prepForm").addEventListener("submit", async (e) => {
       e.preventDefault();
       const x = items.find((i) => i.id === curExam);
       const title = $("prepTitle").value.trim(),
         due = $("prepDate").value;
       if (!x || !title) return;
-      const id = "prep-" + Date.now().toString(36);
-      const data = {
-        type: "prep",
-        tab: tabOf(x),
-        source: "page",
-        examId: x.id,
-        course: rawC(x),
-        courseFull: x.courseFull || x.course,
-        title,
-        status: "active",
-        added: new Date().toLocaleDateString("en-CA"),
-      };
-      if (due) data.due = due;
       await act(
-        () => db.doc("items/" + id).set(data),
+        () => db.doc("items/prep-" + Date.now().toString(36)).set(prepDoc(x, title, due)),
         "prepMsg",
         due ? i18n.t("Added. It also shows on the main list.") : i18n.t("Added."),
       );
@@ -1165,7 +1254,7 @@ ${infRows.length || usesSkills() ? `<div class="xinfo">${infRows.length ? `<dl>$
       appointment: i18n.t("Appointment"),
       bill: i18n.t("Bill"),
       reading: i18n.t("Reading"),
-      prep: i18n.t("Exam prep"),
+      prep: i18n.t("Prep task"),
       university: i18n.t("University"),
       idleon: i18n.t("Idleon"),
       assignment: i18n.t("Assignment"),
@@ -2505,13 +2594,25 @@ ${k === "weekly" ? edF("scope", i18n.t("Apply changes to"), edS("scope", "week",
     db.doc("meta/prefs").onSnapshot((sn) => {
       tabPrefs = sn.exists && sn.data().tabs;
       tpls = (sn.exists && sn.data().templates) || {};
-      const typing = isOn("tagtype");
+      const typing = isOn("tagtype"), pages = isOn("tasks") + "," + isOn("practice");
       switches = (sn.exists && sn.data().features) || {};
       if (ed && isOn("tagtype") !== typing) drawTags();
       readBoards();
       items = stored.filter(isShown);
+      if (isOn("tasks") + "," + isOn("practice") !== pages) route();
       paint();
     });
+    // The first bank that's here brings Exam prep to the bar.
+    const seeBanks = () => {
+      const had = hadBank;
+      hadBank = hadBank || banks.list().length > 0;
+      if (!banksIn || had !== hadBank) {
+        banksIn = true;
+        route();
+      } else render();
+    };
+    banks.ready.then(seeBanks);
+    banks.onChange(seeBanks);
     db.collection("ticks").onSnapshot((snap) => {
       ticked = {};
       tickAt = {};
@@ -2574,9 +2675,10 @@ ${k === "weekly" ? edF("scope", i18n.t("Apply changes to"), edS("scope", "week",
       return out;
     }
     // What hints.js decides by.
+    const examList = () => items.filter(isExam).map((i) => ({ id: i.id, title: exName(i), prep: prepOf(i).length, next: nextSit(i) && sDay(nextSit(i)) }));
     function facts() {
+      const exams = examList();
       const ahead = [1, 2, 3, 4, 5, 6].map((n) => parse(inDays(n))).map((day) => ({ day, n: onDay(iso(day)).n }));
-      const exams = items.filter(isExam).map((i) => ({ id: i.id, title: exName(i), prep: prepOf(i).length, next: nextSit(i) && sDay(nextSit(i)) }));
       const all = boards.places().map((b) => {
         const its = stored.filter((i) => tabOf(i) === b.key);
         // The last day anything happened there: a task added or due, or the board made (its key holds when).
@@ -2608,30 +2710,33 @@ ${k === "weekly" ? edF("scope", i18n.t("Apply changes to"), edS("scope", "week",
     // What the questions ask about, and the switches each answer turns on; the rest of its switches only go off with it.
     const ASKED = { repeat: ["repeat"], subtasks: ["subtasks"], templates: ["tpltiles"], quick: ["tplbar"], calendar: ["calendar"], claude: ["asktop", "askbar"] },
       ALSO = { templates: ["tpltype"], claude: ["asktask"] };
-    const setupNow = () => ({ boards: boards.choices(), features: Object.fromEntries(Object.keys(ASKED).map((k) => [k, [...ASKED[k], ...(ALSO[k] || [])].some(isOn)])) });
+    const setupNow = () => ({ boards: boards.choices(), features: Object.fromEntries(Object.keys(ASKED).map((k) => [k, [...ASKED[k], ...(ALSO[k] || [])].some(isOn)])), tasks: isOn("tasks"), practice: isOn("practice") });
     // What answers would do to what's here: `gone` are the boards that go with their tasks. Courses is only switched off, so
     // its tasks wait in `hidden`, unless another courses board still needs the switch.
-    function setChange({ boards: want, features }) {
+    function setChange({ boards: want, features, practice }) {
       const now = setupNow(), on = now.boards.filter((b) => !b.on && want.includes(b.key)), off = now.boards.filter((b) => b.on && !want.includes(b.key));
       const more = now.boards.some((b) => b.courses && b.key !== "university" && want.includes(b.key)), hidden = more ? [] : off.filter((b) => b.key === "university");
-      return { on, gone: off.filter((b) => !hidden.includes(b)), hidden, flips: Object.keys(ASKED).filter((k) => features[k] !== now.features[k]) };
+      const asked = on.length || off.length || practice !== now.practice;
+      return { on, gone: off.filter((b) => !hidden.includes(b)), hidden, flips: Object.keys(ASKED).filter((k) => features[k] !== now.features[k]), prep: practice !== now.practice, tasks: asked ? want.length > 0 || !practice : now.tasks };
     }
     // Saves the answers, only where they differ from how things are, and gives back what undoes it. `isNew` is an app nobody has
     // used yet: it starts with the boards picked and Welcome, and nothing else.
     async function setUp(want, isNew) {
-      const { WELCOME: W } = window.TaskCenter, { on, gone, hidden, flips } = setChange(want), ref = db.doc("meta/prefs"), now = (await ref.get()).data() || {}, had = setupNow();
+      const { WELCOME: W } = window.TaskCenter, { on, gone, hidden, flips, prep: prepToo, tasks: tasksToo } = setChange(want), ref = db.doc("meta/prefs"), now = (await ref.get()).data() || {}, had = setupNow();
       const keys = isNew ? want.boards : on.map((b) => b.key), sw = { ...now.features };
       for (const k of isNew ? Object.keys(ASKED) : flips) {
         for (const f of ASKED[k]) sw[f] = want.features[k];
         if (!want.features[k]) for (const f of ALSO[k] || []) sw[f] = false;
       }
+      if (prepToo) sw.practice = want.practice;
+      if (tasksToo !== had.tasks) sw.tasks = tasksToo;
       if (keys.includes("university")) sw.courses = true;
       else if (hidden.length || isNew) sw.courses = false;
       const got = (features, list) => ({ ...features, courses: list.includes("university") }), all = lessons.make({ ...got(want.features, want.boards), devices: want.devices });
       const before = isNew || keys.includes(W) ? {} : lessons.make(got(had.features, had.boards.filter((b) => b.on).map((b) => b.key)));
       const add = want.boards.includes(W) ? Object.keys(all).filter((id) => !before[id] && !stored.some((i) => i.id === id)) : [];
       const its = gone.flatMap((b) => stored.filter((i) => tabOf(i) === b.key));
-      const tabs = isNew ? { ...boards.choose(keys, ["university", "idleon", "other"].filter((k) => !keys.includes(k))) } : boards.choose(keys, gone.map((b) => b.key));
+      const tabs = isNew ? { ...boards.choose(keys, ["university", "idleon", ...(tasksToo ? ["other"] : [])].filter((k) => !keys.includes(k))) } : boards.choose(keys, gone.map((b) => b.key));
       if (keys.includes(W)) tabs[W] = { ...tabs[W], away: true };
       expect(its.map((i) => "items/" + i.id));
       const back = await each(its, (i) => takeOut(i.id));
@@ -2656,6 +2761,6 @@ ${k === "weekly" ? edF("scope", i18n.t("Apply changes to"), edS("scope", "week",
     // Today, Week and the boards, for the history page: `view` marks the first two, which hold no tasks of their own.
     // A board's course names, and whether lectures and recitations have a place on it.
     const coursesOn = (k) => ({ names: tags.offered(k, "cats"), study: isCourses(k) && isOn("lectures") });
-    return { coursesOn, study: STUDY, toast, setupNow, setChange, setUp, places: boards.places, learning: lessons.left, usesSkills, shareBoard, boardName: (k) => boards.get(k).name, tabs: () => [...boards.views(), ...boards.list()], boardRows: boards.rows, features, boxes: BOXES, onCount, about, putBack, forFiles, fromFiles, repeats: REPEATS, home: boards.home, addBoards: boards.withNew, onImportBoard: boards.onImport, facts, skills, show: showTab, onDraw: (f) => { afterDraw = f; }, locale: LOC };
+    return { isOn, exams: examList, addPrep, tickPrep, setPrep, coursesOn, study: STUDY, toast, setupNow, setChange, setUp, places: boards.places, learning: lessons.left, usesSkills, shareBoard, boardName: (k) => boards.get(k).name, tabs: () => [...boards.views(), ...boards.list()], boardRows: boards.rows, features, boxes: BOXES, onCount, about, putBack, forFiles, fromFiles, repeats: REPEATS, home: boards.home, addBoards: boards.withNew, onImportBoard: boards.onImport, facts, skills, show: showTab, onDraw: (f) => { afterDraw = f; }, locale: LOC };
   }
 })();

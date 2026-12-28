@@ -1,6 +1,6 @@
 // This repo is public, and tasks are not: `node test/private.test.js`
-// fails on an email address, a real Moodle address or a GitHub token in
-// any file here. Made-up tasks (test/fixtures/) use example addresses.
+// fails on an email address, a real Moodle address, a GitHub token or a
+// question bank in any file here. Made-up tasks (test/fixtures/) use example addresses.
 const fs = require("fs");
 const path = require("path");
 
@@ -17,6 +17,8 @@ const found = [];
   for (const f of fs.readdirSync(dir, { withFileTypes: true })) {
     if (SKIP.has(f.name)) continue;
     const p = path.join(dir, f.name);
+    // A question bank holds real exams. The made-up one is a .js file in test/fixtures/.
+    if (f.isDirectory() ? f.name === "banks" : /(^|-)(questions|answers)\.json$/.test(f.name)) found.push(path.relative(ROOT, p) + " looks like a question bank");
     if (f.isDirectory()) look(p);
     else if (!/\.(png|woff2|ico)$/.test(f.name)) {
       const text = fs.readFileSync(p, "utf8");
