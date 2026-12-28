@@ -29,7 +29,7 @@
   async function openPdf(bytes) {
     const lib = await loadPdf(), { linesOf } = window.TaskCenter.examRead;
     // The bytes go to its worker, so it gets a copy.
-    const job = lib.getDocument({ data: bytes.slice(), useSystemFonts: true, useWasm: false, enableXfa: false }), doc = await job.promise, lines = [];
+    const job = lib.getDocument({ data: bytes.slice(), useSystemFonts: true, verbosity: 0, useWasm: false, enableXfa: false }), doc = await job.promise, lines = [];
     let empty = 0;
     for (let n = 1; n <= doc.numPages; n++) {
       const page = await doc.getPage(n), view = page.getViewport({ scale: 1 }), [words, notes] = await Promise.all([page.getTextContent(), page.getAnnotations()]);

@@ -94,6 +94,8 @@ const exam = (files) => R.putTogether(R.pairUp(files)[0], files);
   await test("a bank refuses a doubt it doesn't know", () => {
     const f = (doubt) => ({ info: { bank: { name: "x", format: 1 } }, sittings: { s1: { name: "1" } }, topics: {}, questions: { a: { s: "s1", n: 1, t: "?", o: [], doubt } } });
     assert.deepStrictEqual([B.checkQuestions(f(["few"])).length, B.checkQuestions(f(["answer is b"])).length, B.checkQuestions(f([])).length], [0, 1, 1]);
+    // What's unclear in the exam itself isn't a question that was read wrong.
+    for (const d of ["marks", "clash", "fit"]) assert.deepStrictEqual([B.checkQuestions(f([d])).length, B.isMisread({ doubt: [d] }), B.isMisread({ doubt: [d, "few"] })], [0, false, true]);
   });
   console.log(passed + " passed");
 })();

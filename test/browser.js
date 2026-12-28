@@ -2604,6 +2604,55 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
     await at("#prep/" + bank + "/go");
     await until("practice", () => page.locator(".opts, .pend").first().isVisible());
   });
+  it("lists what's unclear in a bank that was there already, and a saved sitting's only after its mock", async () => {
+    const file = structuredClone(BANK.questions), answers = structuredClone(BANK.answers), left = () => page.locator("[data-check]").count(), about = async () => (await practised())["b:" + mine];
+    for (const [k, why] of [["s3-1", "marks"], ["s2-1", "clash"], ["s1-2", "fit"], ["s4-2", "marks"]]) file.questions[k].doubt = [why];
+    answers.answers["s3-1"].given[0].pick = [0, 1];
+    file.info.bank.name += " 2";
+    await at("#prep/open");
+    await until("the files", () => page.locator("#bFiles").count());
+    await page.setInputFiles("#bFiles", [jsonFile("q.json", file), jsonFile("a.json", answers)]);
+    await until("the bank", async () => (await page.isVisible(".go3")) && (await title()) === file.info.bank.name);
+    const mine = await page.evaluate(() => location.hash.split("/")[1]), here = () => page.evaluate(() => location.hash);
+    await at("#prep/" + mine + "/set");
+    await page.check("[data-save=s4]");
+    await until("saved for a mock", async () => (await about()).saved.s4);
+    await at("#prep/" + mine + "/check");
+    await until("all but the saved one", async () => (await left()) === 3);
+    await note(page);
+    const card = (k) => page.locator(`[data-check="${k}"]`);
+    assert.strictEqual(await card("s4-2").count(), 0, "a question of the saved sitting shows");
+    assert.ok(await card("s3-1").locator("details:not([open])").count(), "the marks aren't covered");
+    assert.ok(!(await card("s3-1").locator(".given").first().isVisible()));
+    await card("s3-1").locator("summary").click();
+    await until("the marks", () => card("s3-1").locator(".given").first().isVisible());
+    await card("s3-1").locator("[data-prep=cok]").click();
+    await until("two left", async () => (await left()) === 2 && !(await card("s3-1").count()));
+    // Fixing its words keeps its answer and how it was written.
+    await card("s2-1").locator("a[href*='/add/']").click();
+    await until("the form", async () => !!(await page.inputValue("#aText")));
+    assert.strictEqual(await page.locator("[data-opt]").count(), file.questions["s2-1"].o.length);
+    await page.fill("#aText", file.questions["s2-1"].t + " 2");
+    await page.click("#addForm [type=submit]");
+    await until("one left", async () => /check$/.test(await here()) && (await left()) === 1);
+    await at("#prep/" + mine + "/q/s2-1");
+    await until("its answer", () => page.locator("#prep details").count());
+    // The mock has all of the sitting's questions, and then its unclear one is asked about.
+    await at("#prep/" + mine + "/mock");
+    await until("its form", () => page.isVisible("#mockForm"));
+    await page.selectOption("#mockFrom", "s4");
+    await page.click("#mockForm [value=start]");
+    await until("every question", async () => (await page.locator(".qcard").count()) === Object.values(file.questions).filter((q) => q.s === "s4").length);
+    await page.click("[data-prep=mend]");
+    await sure(page, true);
+    await until("the sitting no longer saved", async () => !(await about()).saved.s4);
+    await at("#prep/" + mine + "/check");
+    await until("its unclear one", async () => (await card("s4-2").count()) === 1 && (await left()) === 2);
+    await at("#prep/" + mine + "/set");
+    await page.click("[data-prep=bdrop]");
+    await sure(page, true);
+    await until("the bank gone", async () => !(await about()) || !(await here()).includes(mine));
+  });
   it("turns tasks off so only exam prep is left, keeps the tasks, and gives Settings' place back", async () => {
     const was = (await data()).items;
     await at("#prep/" + bank + "/stats");
