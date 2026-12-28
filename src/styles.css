@@ -4782,6 +4782,10 @@ div.prow {
 .prow b {
   font-weight: 600;
 }
+.prow b small {
+  display: block;
+  font-weight: 400;
+}
 .prow small,
 #prep .hint {
   color: var(--mut);
@@ -5166,6 +5170,86 @@ p.given.none {
 .heat [data-heat="4"] {
   background: var(--g);
   color: var(--on-g);
+}
+
+/* Making a bank from exam files (making.js). */
+.drop {
+  display: grid;
+  gap: 6px;
+  padding: 18px;
+  border: 2px dashed var(--field);
+  border-radius: 14px;
+}
+.drop .hint {
+  margin: 0 0 4px;
+}
+.drop .msg:empty {
+  display: none;
+}
+.mexam summary b {
+  display: inline-block;
+}
+.mexam .mnote {
+  display: block;
+  margin-inline-start: 0;
+}
+.mexam .stack {
+  padding: 4px 0 18px;
+}
+.mfile {
+  display: grid;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+.mfile .hint {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.mtopic {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  gap: 8px;
+  align-items: center;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--line);
+}
+.mtopic input {
+  width: 100%;
+}
+.mcheck {
+  display: grid;
+  gap: 12px;
+}
+.mwhy {
+  margin: 0;
+  padding: 0;
+  color: var(--mut);
+  list-style: none;
+}
+.mcheck .hint,
+.msource .hint {
+  margin: 0 0 6px;
+}
+.msource {
+  max-width: 760px;
+}
+.mshot {
+  display: block;
+  max-width: 100%;
+  border: 1px solid var(--field);
+  border-radius: 8px;
+}
+.msource .eq {
+  margin-top: 8px;
+}
+.mshot.words {
+  padding: 10px 14px;
+  background: var(--bg);
+}
+.mshot p {
+  margin: 4px 0;
 }
 
 .sheet {

@@ -88,6 +88,19 @@ test("a removed bank goes from the repo and the other device, and can be brought
   assert.deepStrictEqual(await b.banks.answers("weather"), sample.answers.answers);
   assert.strictEqual(b.shelf.m.pictures.size, 1);
 });
+test("what's only for this device while a bank is made never goes to the repo, and goes with the bank", async () => {
+  const h = hub(), [a, b] = await both(h);
+  await a.banks.aside.put("weather/s1-1", { lines: ["as it is on the page"] });
+  await a.banks.aside.put("making", { name: "Another" });
+  await a.banks.keepPicture("weather", "p-1.jpg", new Uint8Array([1]));
+  await a.banks.edit("weather", (f) => { f.questions["s1-1"].pic = ["p-1.jpg"]; });
+  await a.turn();
+  await b.turn();
+  assert.deepStrictEqual([await b.banks.aside.get("weather/s1-1"), [...b.shelf.m.pictures.keys()].sort()], [undefined, ["weather/map.png", "weather/p-1.jpg"]]);
+  await a.banks.remove("weather");
+  await a.turn();
+  assert.deepStrictEqual([await a.banks.aside.get("weather/s1-1"), await a.banks.aside.get("making")], [undefined, { name: "Another" }]);
+});
 test("a bank changed here after another device removed it stays", async () => {
   const h = hub(), [a, b] = await both(h);
   await a.banks.remove("weather");

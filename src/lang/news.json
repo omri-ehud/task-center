@@ -446,5 +446,14 @@
  },
  "Pressing About or anything else in the Settings window no longer makes the list behind it jump and slide back.": {
   "he": "לחיצה בחלון ההגדרות, למשל על ״על האפליקציה״, כבר לא מקפיצה את הרשימה שמאחוריו."
+ },
+ "New bank can make a question bank from a folder of PDF and Word exams. It reads them on your device, joins copies of the same exam, takes answers from keys and marked copies, and sorts the questions by topics you approve.": {
+  "he": "יצירת מאגר שאלות מתיקייה של מבחנים ב־PDF וב־Word. הכול נקרא במכשיר שלך: עותקים של מבחן מאוחדים, תשובות נלקחות ממפתחות ומעותקים מסומנים, והשאלות ממוינות לפי נושאים שאישרת."
+ },
+ "Questions that may have been read wrong stay out of practice until you check them. Each one shows how it looks on its page and goes from the list once you're done with it.": {
+  "he": "שאלות שייתכן שנקראו לא נכון לא מופיעות בתרגול עד שבודקים אותן. כל אחת מוצגת כפי שהיא בדף, ונעלמת מהרשימה כשמסיימים איתה."
+ },
+ "A bank's settings no longer show an empty box under What to practise.": {
+  "he": "בהגדרות של מאגר כבר לא מופיעה תיבה ריקה תחת ״מה לתרגל״."
  }
 }

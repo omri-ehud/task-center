@@ -13,12 +13,13 @@ function test(name, fn) {
 const ROOT = path.join(__dirname, "..");
 const read = (f) => fs.readFileSync(path.join(ROOT, f), "utf8");
 const index = read("index.html"), sw = read("sw.js"), app = read("src/app.js");
-const assets = JSON.parse("[" + /const ASSETS = \[([\s\S]*?)\];/.exec(sw)[1].replace(/,\s*$/, "") + "]");
+const listOf = (name) => JSON.parse("[" + new RegExp("const " + name + " = \\[([\\s\\S]*?)\\];").exec(sw)[1].replace(/,\s*$/, "") + "]");
+const assets = listOf("ASSETS"), later = listOf("LATER");
 
 test("everything index.html loads is kept for offline, and is there", () => {
   const loaded = [...index.matchAll(/(?:src|href)="([^"?#:]+)(?:\?[^"]*)?"/g)].map((m) => "./" + m[1]);
   for (const f of loaded) assert.ok(assets.includes(f), f + " isn't in sw.js's ASSETS");
-  for (const f of assets) if (f !== "./") assert.ok(fs.existsSync(path.join(ROOT, f)), f + " is in ASSETS but missing");
+  for (const f of [...assets, ...later]) if (f !== "./") assert.ok(fs.existsSync(path.join(ROOT, f)), f + " is in sw.js but missing");
 });
 
 test("the version is the same in src/app.js and on every ?v= tag", () => {
@@ -39,9 +40,9 @@ test("every changelog note is filed under a known heading", () => {
 
 test("everything in src/vendor is in Credits", () => {
   const credits = /data-part="credits"[\s\S]*?<\/section>/.exec(index)[0].toLowerCase();
-  for (const f of assets.filter((a) => a.startsWith("./src/vendor/"))) {
-    // jsqr/jsQR.js is "jsqr"; fonts/inter-tight-latin-wght-normal.woff2 is "inter-tight".
-    const name = path.basename(f).split(/-(?:latin|hebrew)|\.js/)[0].toLowerCase();
+  for (const f of [...assets, ...later].filter((a) => a.startsWith("./src/vendor/"))) {
+    // jsqr/jsQR.js is "jsqr"; pdfjs/pdf.worker.js is "pdf.js"; fonts/inter-tight-latin-wght-normal.woff2 is "inter-tight".
+    const name = f.includes("/pdfjs/") ? "pdf.js" : path.basename(f).split(/-(?:latin|hebrew)|\.js/)[0].toLowerCase();
     assert.ok(credits.includes("/" + name + '"'), f + " has no row in Credits");
   }
 });

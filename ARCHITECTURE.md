@@ -38,7 +38,11 @@ src/bank.js          what a question bank is: checking its files, repeats, what'
 src/bankstore.js     the banks on this device (IndexedDB) and in the person's repo
 src/practice.js      Exam prep, the pages at #prep: a bank, practising, a question's page, and its tie to an exam and prep tasks
 src/mock.js          its mock exams: made, taken, checked, printed
-src/bankpages.js     its list, statistics, answer sheet and settings, and adding a question or a bank
+src/bankpages.js     its list, statistics, answer sheet and settings, adding a question, and opening a bank from its files
+src/making.js        making a bank from exam files: the exams found, the topics to approve, the report, checking the unsure questions
+src/docx.js          opens a Word file: its lines, what's marked in them, and pictures. No library
+src/pdfread.js       opens a PDF with pdf.js: its lines, what's highlighted, and pictures of parts of its pages
+src/examread.js      finds the questions, options and answers in those lines, pairs up an exam's files, sorts by topic; knows nothing of the page
 src/hints.js         the hints: when each shows and where, their look, and the list in Settings
 src/guide.js         what a hint's Proceed starts: dims all but the next thing to press
 src/formats.js       reads and writes other apps' files (Todoist, TickTick, Google Tasks, Trello, .ics, CSV, lists, .zip); knows nothing of the page
@@ -60,6 +64,7 @@ src/builds.js        About's test builds and the Unreleased switch: lists them, 
 src/testrun.js, testrun.css  inside an open build: keeps it to the copy, and the bar with Go back
 src/scan.js          reads the setup QR code with the camera, on the device
 src/vendor/jsqr/     jsQR 1.4.0, the QR reader scan.js loads, with its licence
+src/vendor/pdfjs/    PDF.js 6.5.438 (the legacy build, for older browsers), which pdfread.js loads, with its licence
 src/vendor/fonts/    Inter, Inter Tight and Rubik (Hebrew), with their licences
 src/keel/github.js, syncguard.js, qr.js  the GitHub calls, the checks before a sync, the setup QR (from keel)
 src/styles.css       the tokens per theme ([data-theme]), then the styles
@@ -270,6 +275,30 @@ the store's `practice` and syncs with the tasks; practice.js lists its keys.
   closed, on every exam's page.
 - Sittings saved for a mock (`b:<bank>.saved`) stay out of practice and
   the list until that mock ends.
+
+### A bank from exam files
+
+New bank reads a folder of PDF and Word files on the device (making.js).
+Nothing is sent, and no AI is asked: examread.js goes by numbers, letters
+and marks.
+
+- Files that hold the same questions are one exam, unless they say different
+  dates. A key goes with the exam whose date it names. The person can change
+  both before anything is saved.
+- Answers are only copied: from a key, a marked copy or a student's copy, each
+  under its own `from`. One that fits no option is never moved to another. It
+  waits beside the question and goes in if it fits once the options are fixed.
+- A question that may have been read wrong has `doubt`. It's in the bank, but
+  practice, mocks, statistics and the list leave it out until it's checked, or
+  until `b:<bank>.unsure` is switched on in the list.
+- Each exam is saved as soon as it's read. Until the last one is in, the files
+  themselves wait in `banks.aside`, which never syncs, so it can go on after a
+  stop. The picture of an unsure question's page is there too, and goes once
+  the question is checked.
+- Topics come from a syllabus, a list Claude gave in a chat, or the person.
+  No question is sorted before the list is approved.
+- pdf.js is 1.9 MB, so it's in sw.js's `LATER`: kept for offline the first time
+  it's used, not when the app is installed.
 
 ## Group boards
 
@@ -488,6 +517,13 @@ adds a line here.
   read them, and answers are only out of sight, not locked. The app never
   sends them anywhere but the person's private repo, and it checks that repo is
   private before connecting. Removing a bank leaves it in the repo's history.
+- **Making a bank opens other people's PDF and Word files.** They're read by
+  code in the page, so a file made to break it is a risk. pdf.js runs in a
+  worker with the PDF's scripts, forms and WebAssembly off, the page's policy
+  lets nothing in it reach another site, and names and words from a file are
+  always written as text. The exam files aren't kept once the bank is made.
+- **Let Claude suggest one sends the questions to Claude**, by the person's own
+  copy and paste and never by itself. The options and the answers aren't in it.
 - **A setup link holds the token.** It sits after the #, which browsers
   don't send, and leaves the address bar as soon as the app opens. The app
   names the repo and waits for Connect.

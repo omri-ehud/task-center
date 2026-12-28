@@ -18,6 +18,9 @@
 //   banks.edit(id, f, g)        f changes the questions file, g its answers
 //   banks.put(id, { questions, answers, pictures })   a whole bank, from a file
 //   banks.remove(id)            here, and in the repo at the next sync
+//   banks.keepPicture(id, name, bytes)   a picture of one of its questions
+//   banks.aside                 get(key), put(key, v), drop(key): what only this device needs while a bank is made from files
+//                               (making.js). It never syncs, and what's under "<id>/" goes with that bank
 //   banks.onChange(f)
 (function () {
   const DB = "task-center", STORES = ["banks", "answers", "pictures", "meta"], EDIT_WAIT = 2000;
@@ -90,8 +93,14 @@
       tellSubs();
       sendSoon();
     }
+    const ASIDE = "aside:", aside = {
+      get: (key) => shelf.get("meta", ASIDE + key),
+      put: (key, v) => shelf.put("meta", ASIDE + key, v),
+      drop: (key) => shelf.drop("meta", ASIDE + key),
+    };
     async function dropHere(id) {
       if (all.get(id).dirty && !all.get(id).gone) return; // brought back meanwhile
+      for (const key of await shelf.keys("meta")) if (key.startsWith(ASIDE + id + "/")) await shelf.drop("meta", key);
       for (const key of await shelf.keys("pictures")) if (key.startsWith(id + "/")) await shelf.drop("pictures", key);
       await shelf.drop("answers", id);
       await shelf.drop("banks", id);
@@ -219,7 +228,7 @@
 
     const openBanks = () => [...all].filter(([, r]) => !r.gone && r.q.info);
     return {
-      ready: opening, edit: editBank, put: putBank, remove, picture: pictureOf, sync: syncNow,
+      ready: opening, edit: editBank, put: putBank, remove, picture: pictureOf, aside, keepPicture: (id, name, bytes) => shelf.put("pictures", id + "/" + name, bytes), sync: syncNow,
       list: () => openBanks().map(([id, r]) => ({ id, name: r.q.info.bank.name, n: Object.keys(r.q.questions).length })).sort((a, b) => a.name.localeCompare(b.name)),
       get: (id) => { const r = all.get(id); return r && !r.gone && r.q.info ? r.q : null; },
       answers: async (id) => (await readAnswers(id)).a,
