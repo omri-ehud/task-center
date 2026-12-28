@@ -32,6 +32,8 @@
       const { d, n } = m.parts[part], all = M.partsOf(m, d), from = all.filter((p) => p.h === 1 && p.n <= n).pop() || all[0], next = all.find((p) => p.h === 1 && p.n > from.n);
       return { parts: all.filter((p) => p.n >= from.n && (!next || p.n < next.n)), before: all.filter((p) => p.h === 1 && p.n < from.n).pop(), next };
     }
+    // The way the whole document reads, so a Hebrew one's tables and lists start at the right in an English app too.
+    const wayOf = (parts) => (/[\u0590-\u05ff]/.test(parts.map((p) => p.t).join(" ") + JSON.stringify(parts[0].b)) ? "rtl" : "ltr");
     // Marks the first place that says one of a term's names, and brings it into view.
     function showPlace(box, at, term, inPane) {
       const part = box.querySelector("#p-" + CSS.escape(at));
@@ -56,7 +58,7 @@
       const chapterStep = (p, words) => (p ? `<a class="act" href="${esc(placeLink(id, p.id))}">${words}</a>` : "");
       return {
         title: m.docs[d].name, sub: term ? t("Opened at {w}", { w: term.w[0] }) : parts[0].t, up: [placeLink(id, d), t("All chapters")],
-        html: `<article class="mread">${chapterHtml(parts, at)}</article><div class="eq">${chapterStep(before, t("Chapter before"))}${chapterStep(next, t("Next chapter"))}</div>${from ? `<div class="mback"><span>${esc(from.words)}</span><a class="act go" href="${esc(from.hash)}">${t("Back to the question")}</a></div>` : ""}`,
+        html: `<article class="mread" dir="${wayOf(parts)}">${chapterHtml(parts, at)}</article><div class="eq">${chapterStep(before, t("Chapter before"))}${chapterStep(next, t("Next chapter"))}</div>${from ? `<div class="mback"><span>${esc(from.words)}</span><a class="act go" href="${esc(from.hash)}">${t("Back to the question")}</a></div>` : ""}`,
         ready: () => requestAnimationFrame(() => { if (parts[0].id !== at || term) showPlace(root, at, term); }),
       };
     }
@@ -65,7 +67,7 @@
       const words = find.toLocaleLowerCase(), has = (s) => s.toLocaleLowerCase().includes(words);
       if (!words) return chaptersOf(m, d).map((p) => rowLink(placeLink(id, p.id), p.t || t("Beginning"), "")).join("");
       const terms = Object.entries(m.terms).filter(([, x]) => x.d === d && x.w.some(has)).slice(0, 12), parts = M.partsOf(m, d).filter((p) => has(p.t) || has(JSON.stringify(p.b))).slice(0, 30);
-      return terms.map(([k, x]) => `<div class="mterm" dir="auto">${doButton("term", esc(x.w.join(", ")), { v: k, cls: "term" })} <span>${esc(x.def)}</span></div>`).join("") + parts.map((p) => { const c = M.chapterOf(m, p.id); return rowLink(placeLink(id, p.id), p.t || t("Beginning"), c && c.id !== p.id ? `<bdi>${esc(c.t)}</bdi>` : ""); }).join("") || `<p class="empty">${t("Nothing in it fits.")}</p>`;
+      return terms.map(([k, x]) => `<div class="mterm" dir="auto">${doButton("term", esc(x.w.join(", ")), { v: k, cls: "term" })} <span>${esc(x.def)}</span></div>`).join("") + parts.map((p) => { const c = M.chapterOf(m, p.id); return `<a class="qrow" href="${esc(placeLink(id, p.id))}"><b dir="auto">${esc(p.t || t("Beginning"))}</b>${c && c.id !== p.id ? `<small dir="auto">${esc(c.t)}</small>` : ""}</a>`; }).join("") || `<p class="empty">${t("Nothing in it fits.")}</p>`;
     }
     const materialRows = async (id) => {
       const m = await banks.material(id);
@@ -166,7 +168,8 @@
       if (!paneAt || !isQuestion() || !wide.matches || paneAt.id !== bankHere()) { paneAt = null; return html; }
       const m = await banks.material(paneAt.id);
       if (!m.parts[paneAt.part]) return html;
-      return `<div class="mside"><div>${html}</div><aside id="mPane" class="mpane" aria-label="${t("Course material")}"><div class="eq"><b dir="auto">${esc(m.docs[m.parts[paneAt.part].d].name)}</b>${doButton("paneoff", t("Close"))}</div><article class="mread">${chapterHtml(chapterParts(m, paneAt.part).parts, paneAt.part)}</article></aside></div>`;
+      const { parts } = chapterParts(m, paneAt.part);
+      return `<div class="mside"><div>${html}</div><aside id="mPane" class="mpane" aria-label="${t("Course material")}"><div class="eq"><b dir="auto">${esc(m.docs[m.parts[paneAt.part].d].name)}</b>${doButton("paneoff", t("Close"))}</div><article class="mread" dir="${wayOf(parts)}">${chapterHtml(parts, paneAt.part)}</article></aside></div>`;
     }
 
     const keepPlace = () => { if ($("mPane")) $("mPane").scrollTop = scrolled; };

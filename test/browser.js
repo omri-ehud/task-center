@@ -2316,7 +2316,7 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
     assert.strictEqual(await title(), "Weather summary");
     await note(page);
     await page.fill("#mFind", "thunder");
-    await until("the term that has it", async () => (await page.locator("#mRows .mterm").count()) === 0 && (await page.locator("#mRows .prow").count()) === 1);
+    await until("the term that has it", async () => (await page.locator("#mRows .mterm").count()) === 0 && (await page.locator("#mRows .qrow").count()) === 1);
     await page.fill("#mFind", "storm");
     await until("a term", () => page.isVisible("#mRows .term"));
     await page.click("#mRows .term");
