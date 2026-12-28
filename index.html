@@ -98,6 +98,11 @@
     <dialog id="shareBox"></dialog>
     <dialog id="askBox"></dialog>
     <dialog id="sureBox"></dialog>
+    <dialog id="pracBox" aria-labelledby="pracName">
+      <h2 id="pracName" tabindex="-1" data-t>Practice settings</h2>
+      <div id="pracIn"></div>
+      <div class="eq"><button type="button" class="act go" id="pracDone" data-t>Close</button></div>
+    </dialog>
     <div id="settings" aria-labelledby="setName" hidden>
       <div id="setWin" tabindex="-1">
         <div id="setNav">
@@ -195,25 +200,64 @@
             </div>
             <div class="wrap">
               <div class="card">
-                <div class="stack">
-                  <label
-                    ><span data-t>When an answer appears</span
-                    ><select id="prepShow">
-                      <option value="each" data-t>After I answer each question</option>
-                      <option value="some" data-t>After a number of questions</option>
-                      <option value="end" data-t>When I finish the round</option>
-                      <option value="never" data-t>Never, only in the answer sheet</option>
-                    </select></label
-                  >
-                  <label id="prepNBox" hidden><span data-t>How many questions</span><input type="number" id="prepN" min="2" max="50" inputmode="numeric" /></label>
+                <div id="prepHome">
+                  <div id="prepLive">
+                    <h3 data-t>In the question</h3>
+                    <label class="swl"
+                      ><span
+                        ><b data-t>Explain terms</b
+                        ><small data-t>Highlights them in the question and its options. Point at one or press it. A definition can hint at the answer.</small></span
+                      ><input type="checkbox" class="sw" id="termAsk"
+                    /></label>
+                    <p class="hint" id="explainNone" hidden data-t>This bank has no terms yet. They come from the glossary of its course material.</p>
+                    <label class="swl"
+                      ><span
+                        ><b data-t>Show the topic</b
+                        ><small data-t>It can hint at the answer.</small></span
+                      ><input type="checkbox" class="sw" id="prepTopic"
+                    /></label>
+                    <label class="swl"
+                      ><span
+                        ><b data-t>Timer</b
+                        ><small data-t>How long you spend on each question.</small></span
+                      ><input type="checkbox" class="sw" id="prepTimer"
+                    /></label>
+                    <div class="swl">
+                      <b id="prepSizeName" data-t>Text size</b>
+                      <span class="sizes" id="prepSize" role="group" aria-labelledby="prepSizeName"
+                        ><button type="button" id="sizeS" value="s" aria-label="Small text" data-t-attr="aria-label">A</button
+                        ><button type="button" id="sizeM" value="m" aria-label="Regular text" data-t-attr="aria-label">A</button
+                        ><button type="button" id="sizeL" value="l" aria-label="Large text" data-t-attr="aria-label">A</button></span
+                      >
+                    </div>
+                    <h3 data-t>After I answer</h3>
+                    <div class="stack">
+                      <label
+                        ><span data-t>When an answer appears</span
+                        ><select id="prepShow">
+                          <option value="each" data-t>After I answer each question</option>
+                          <option value="some" data-t>After a number of questions</option>
+                          <option value="end" data-t>When I finish the round</option>
+                          <option value="never" data-t>Never, only in the answer sheet</option>
+                        </select></label
+                      >
+                      <label id="prepNBox" hidden><span data-t>How many questions</span><input type="number" id="prepN" min="2" max="50" inputmode="numeric" /></label>
+                    </div>
+                    <label class="swl"
+                      ><span
+                        ><b data-t>Show explanations</b
+                        ><small data-t>Why an answer is right, once it shows.</small></span
+                      ><input type="checkbox" class="sw" id="prepWhys"
+                    /></label>
+                    <label class="swl"
+                      ><span
+                        ><b data-t>Show proposed answers</b
+                        ><small data-t>Yours and Claude's, once a question's answer is shown, or that it has none. They never count in a score.</small></span
+                      ><input type="checkbox" class="sw" id="prepProposed"
+                    /></label>
+                  </div>
                 </div>
-                <p class="hint" data-t>In a past exam or a mock exam, answers wait until you end it and press Check my answers.</p>
-                <label class="swl"
-                  ><span
-                    ><b data-t>Show proposed answers</b
-                    ><small data-t>Yours and Claude's, once a question's answer is shown, or that it has none. They never count in a score.</small></span
-                  ><input type="checkbox" class="sw" id="prepProposed"
-                /></label>
+                <p class="hint" data-t>In a past exam or a mock exam, answers wait until you end it and press Check my answers. Terms aren't explained there.</p>
                 <h3 data-t>When you press a term in an explanation</h3>
                 <label class="swl"
                   ><span
@@ -765,6 +809,8 @@
     <script src="src/mock.js?v=0.41.0"></script>
     <script src="src/pastexams.js?v=0.41.0"></script>
     <script src="src/bankpages.js?v=0.41.0"></script>
+    <script src="src/explain.js?v=0.41.0"></script>
+    <script src="src/practset.js?v=0.41.0"></script>
     <script src="src/matpages.js?v=0.41.0"></script>
     <script src="src/byclaude.js?v=0.41.0"></script>
     <script src="src/askprops.js?v=0.41.0"></script>

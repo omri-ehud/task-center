@@ -204,7 +204,7 @@ ${over ? "" : `<div class="eq">${doButton("mend", t("End exam"), { v: k, cls: "a
       },
     };
     const formChanged = (x) => !!x.closest("#mockForm") && (showMix(), true);
-    return { of, runsOf, startRun, runHash, scoreText, mockWhen, MINUTES, start: mockStart, page: mockPage, does, begin: beginMock, changed: formChanged };
+    return { of, clockText, runsOf, startRun, runHash, scoreText, mockWhen, MINUTES, start: mockStart, page: mockPage, does, begin: beginMock, changed: formChanged };
   }
 
   window.TaskCenter = window.TaskCenter || {};

@@ -41,6 +41,8 @@ src/mock.js          its mock exams, and the pages for taking, checking and prin
 src/pastexams.js     its past exams: the list, a page for each, and the same exam on the course's exam page
 src/bankpages.js     its list, statistics, answer sheet and settings, adding a question, and opening a bank from its files
 src/material.js      what a course's documents, their terms, explanations and proposed answers are: reading and checking them, and finding the terms in a text. Draws and saves nothing
+src/explain.js       a term's definition beside it in the question being practised
+src/practset.js      the settings of practising, in Settings and in a window over the question
 src/matpages.js      their pages: adding and reading a document, the list of every term, a term's definition, what stands beside an answer, and writing a proposal
 src/askprops.js      asking Claude for proposed answers through the private repo: what it's told, and the checks on what comes back
 src/handover.js      what Claude is told when it makes a bank, and the checks on what comes back
@@ -303,7 +305,9 @@ can be taken for one (the format is at the top of material.js):
   definition, found in a glossary table or list. A newer version of a document
   keeps the ids of the parts and terms that are still there, so links to them
   still work. `prefs.prep.terms` is what pressing a term does: `here`,
-  `summary`, or both when it's left out.
+  `summary`, or both when it's left out. `prefs.prep.explain` true highlights the
+  terms of the question being practised too (explain.js). It's off at first and
+  never in a mock exam, since a definition can hint at the answer.
 - A document's links to its own places are kept from Markdown, HTML and Word as
   `[[words|part]]`. Where it names a chapter ("chapter 3") or has a part's title
   in quotes, that's found when it's drawn (`placesIn` in material.js), so it

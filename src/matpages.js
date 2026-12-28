@@ -7,7 +7,7 @@
 //   #prep/<bank>/propose/<question>   the person's own answer to a question, or an explanation of the supplied one
 //
 // A proposal never touches the supplied answer or a score, and shows only where that answer, or that there's none, already
-// does. `prefs.prep.proposed` false hides proposals, and `prefs.prep.marks` false leaves a document's terms unmarked.
+// does. `prefs.prep.proposed` false hides proposals, `whys` false the explanations, and `prefs.prep.marks` false leaves a document's terms unmarked.
 (function () {
   function createMaterialPages(kit) {
     const { t, tn, esc, el, $, sure, root, banks, B, FROM, did, tasks, trySave, upTo, letter, way, questionHtml, plainOption, givenHtml, doButton, rowLink, heading, drawPrep, goTo, showPrefs, pageHere, openQs, options, practiseAbout } = kit;
@@ -296,7 +296,7 @@ ${docs.length > 1 ? `<label><span>${t("Document")}</span><select data-seek="doc"
     // The supplied answer, or that there's none, and then what explains it and what was proposed instead. `quiet`: with nothing to press.
     async function answerHtml(id, q, answer, { pick = null, quiet = false } = {}) {
       const [m, p] = await Promise.all([banks.material(id), banks.proposals(id)]), why = p.whys[q.id], out = [givenHtml(q, answer)], given = !!((answer || {}).given || []).length, to = "#prep/" + id + "/propose/" + q.id;
-      if (why && given) out.push(`<div class="prop"><div class="by"><small>${why.by === "claude" ? t("Why, by Claude") : t("Why, by you")}</small>${quiet ? "" : `<a class="lk" href="${esc(to)}/why">${t("Edit")}</a>`}</div>${wordsHtml(why.text, m)}${restsOn(id, why, m)}</div>`);
+      if (why && given && showPrefs().whys !== false) out.push(`<div class="prop"><div class="by"><small>${why.by === "claude" ? t("Why, by Claude") : t("Why, by you")}</small>${quiet ? "" : `<a class="lk" href="${esc(to)}/why">${t("Edit")}</a>`}</div>${wordsHtml(why.text, m)}${restsOn(id, why, m)}</div>`);
       if (showPrefs().proposed !== false) {
         for (const who of ["claude", "me"]) {
           const x = p[who][q.id];
