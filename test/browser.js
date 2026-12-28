@@ -2423,7 +2423,7 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
       await until("the summary, with the definition still open", async () => (await page.isVisible(".mread")) && (await page.isVisible(".mdef")));
     }
     // A sitting saved for a mock keeps its questions out of here too.
-    const about = async (saved) => { await at("#prep/" + bank + "/set"); for (const s of ["s3", "s5"]) { await page.locator(`[data-save="${s}"]`).setChecked(saved); await until("saved or not", async () => !!(((await practised())["b:" + bank] || {}).saved || {})[s] === saved); } await at("#" + chapter); await until("the chapter", () => word.isVisible()); await word.click(); await until("its definition", () => page.isVisible(".mread .mdef")); return page.locator(".mask button").count(); };
+    const about = async (saved) => { for (const s of ["s3", "s5"]) { await at("#prep/" + bank + "/exam/" + s); await page.locator(`[data-save="${s}"]`).setChecked(saved); await until("saved or not", async () => !!(((await practised())["b:" + bank] || {}).saved || {})[s] === saved); } await at("#" + chapter); await until("the chapter", () => word.isVisible()); await word.click(); await until("its definition", () => page.isVisible(".mread .mdef")); return page.locator(".mask button").count(); };
     assert.strictEqual(await about(true), 0);
     assert.strictEqual(await about(false), 1);
     await at("#settings/prep");
