@@ -166,7 +166,7 @@ ${over ? "" : `<div class="eq">${doButton("mend", t("End exam"), { v: k, cls: "a
         goTo("#prep/" + m.bank + "/mock");
       },
     };
-    return { of, start: mockStart, page: mockPage, does, begin: beginMock };
+    return { of, clockText, start: mockStart, page: mockPage, does, begin: beginMock };
   }
 
   window.TaskCenter = window.TaskCenter || {};

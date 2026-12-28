@@ -488,5 +488,13 @@
  },
  "Links between the chapters of a course summary work: press a chapter's name in its table, or a mention such as \"chapter 3\", to go there. Beside a question, only the summary moves.": {
   "he": "הקישורים בין הפרקים בסיכום הקורס עובדים: לחיצה על שם של פרק בטבלה, או על אזכור כמו ״פרק 3״, קופצת אליו. כשהסיכום פתוח ליד שאלה, רק הסיכום זז."
+ },
+ "Practice settings: a button on each question in Exam prep changes them without leaving it. Text size, a timer, the topic, explanations, proposed answers, and when an answer appears.": {
+  "he": "הגדרות תרגול: כפתור ליד כל שאלה משנה אותן בלי לצאת ממנה. גודל טקסט, שעון, נושא, הסברים ומתי מופיעה תשובה.",
+  "en": "Practice settings: a button on each question changes text size, the timer, explanations and more"
+ },
+ "Explain terms: while you practise, the terms in a question and its options can be highlighted. Point at one or press it for its definition. Off until you turn it on in Practice settings.": {
+  "he": "הסבר מונחים: בזמן תרגול אפשר להדגיש את המונחים בשאלה ובתשובות. לחיצה על מונח מציגה את ההגדרה שלו.",
+  "en": "Explain terms: point at or press a term in a question for its definition"
  }
 }

@@ -2972,6 +2972,7 @@ input.sw:checked::after {
 #sureBox,
 #boardBox,
 #shareBox,
+#pracBox,
 #askBox {
   width: min(480px, 100% - 32px);
   max-height: 90dvh;
@@ -2985,19 +2986,22 @@ input.sw:checked::after {
 #sureBox::backdrop,
 #boardBox::backdrop,
 #shareBox::backdrop,
+#pracBox::backdrop,
 #askBox::backdrop {
   background: #001e1999;
   transition: opacity var(--spring-control-ms) var(--spring-control-edge);
 }
 #sureBox.leaving::backdrop,
 #boardBox.leaving::backdrop,
-#shareBox.leaving::backdrop {
+#shareBox.leaving::backdrop,
+#pracBox.leaving::backdrop {
   opacity: 0;
 }
 @media (prefers-reduced-motion: reduce) {
   #sureBox::backdrop,
   #boardBox::backdrop,
-  #shareBox::backdrop {
+  #shareBox::backdrop,
+  #pracBox::backdrop {
     transition: none;
   }
 }
@@ -3006,6 +3010,7 @@ input.sw:checked::after {
 }
 #boardBox h2,
 #shareBox h2,
+#pracBox h2,
 #askBox h2 {
   outline: 0;
   margin-bottom: 14px;
@@ -3121,6 +3126,7 @@ input.sw:checked::after {
   }
   #boardBox,
   #shareBox,
+  #pracBox,
   #askBox {
     width: 100%;
     max-width: none;
@@ -4868,6 +4874,82 @@ div.prow {
   font-size: 16px;
 }
 
+/* The settings of practising: in a window that drops out of its button and leaves the question in view, or a sheet on a phone */
+#prepLive h3 {
+  margin: 14px 0 2px;
+  font-size: 16px;
+}
+#prepLive h3:first-child {
+  margin-top: 0;
+}
+#prepLive .hint {
+  margin: 0 0 8px;
+}
+.sizes {
+  display: flex;
+  gap: 6px;
+}
+.sizes button {
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 1px solid var(--field);
+  border-radius: 10px;
+  background: var(--bg);
+  color: var(--ink);
+  font: inherit;
+  font-weight: 700;
+}
+#sizeS {
+  font-size: 14px;
+}
+#sizeM {
+  font-size: 18px;
+}
+#sizeL {
+  font-size: 23px;
+}
+.sizes [aria-pressed="true"] {
+  border-color: var(--brand);
+  background: var(--lime);
+  color: var(--on-lime);
+}
+.qset {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  margin-inline-start: auto;
+}
+.qset .act {
+  display: inline-flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  margin: 0;
+}
+#qClock {
+  font-variant-numeric: tabular-nums;
+}
+@media (min-width: 701px) {
+  #pracBox {
+    width: 400px;
+    margin: 0;
+    box-shadow: 0 12px 32px var(--shade);
+  }
+  #pracBox::backdrop {
+    background: none;
+  }
+}
+@media (max-width: 700px) {
+  .qset .act {
+    padding: 0;
+  }
+  .qset .act span {
+    display: none;
+  }
+}
 /* A question: its card, options, and the answer that was supplied */
 .qcard {
   max-width: 760px;
@@ -4915,6 +4997,18 @@ div.prow {
   border-radius: 8px;
   background: #ffffff;
 }
+.qcard[data-size="s"] :is(.lead, .opts, .given p, .prop p) {
+  font-size: 14px;
+}
+.qcard[data-size="s"] .qt {
+  font-size: 16px;
+}
+.qcard[data-size="l"] :is(.lead, .opts, .given p, .prop p) {
+  font-size: 20px;
+}
+.qcard[data-size="l"] .qt {
+  font-size: 24px;
+}
 .opts {
   display: grid;
   gap: 8px;
@@ -4940,6 +5034,20 @@ div.prow {
   color: var(--mut);
   font-style: normal;
   font-weight: 700;
+}
+div.opt {
+  position: relative;
+}
+.optb {
+  position: absolute;
+  inset: -1px;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+}
+.opt .tword {
+  position: relative;
+  z-index: 1;
 }
 .opt.sel {
   border-color: var(--brand);
@@ -5227,7 +5335,8 @@ label.opt:has(input:checked) {
   background: var(--card);
 }
 .term[aria-expanded],
-.tword[aria-expanded] {
+.tword[aria-expanded],
+.tword.said {
   border-radius: 4px;
   background: var(--lime);
   color: var(--on-lime);
@@ -5241,6 +5350,19 @@ label.opt:has(input:checked) {
 }
 .mdef p {
   margin: 0;
+}
+/* A definition beside a term of the question itself: over the page, so no option moves under a finger. */
+.mdef.tip {
+  position: fixed;
+  z-index: 40;
+  box-sizing: border-box;
+  width: max-content;
+  max-width: min(340px, calc(100vw - 16px));
+  max-height: 50vh;
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.45;
+  box-shadow: 0 8px 22px var(--shade);
 }
 .mdef .lk {
   margin: 0;

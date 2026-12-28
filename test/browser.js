@@ -2376,6 +2376,77 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
     await undo();
     await until("back", async () => (await page.locator("#prep .prow[href*='/read/']").count()) === 1);
   });
+  it("explains the terms in a question and its options, without picking the option they're in", async () => {
+    // Answers wait until the round is over, so nothing pressed here is marked.
+    await at("#settings/prep");
+    const { show } = { show: "each", ...(await data()).meta.prefs.prep };
+    await page.selectOption("#prepShow", "end");
+    await until("answers at the end", async () => (await data()).meta.prefs.prep.show === "end");
+    const toCloud = async () => {
+      await at("#prep/" + bank + "/go/t2");
+      await until("a question, or the end", () => page.isVisible("#prep .qt, #prep .pend"));
+      if (await page.isVisible("[data-prep=again]")) await page.click("[data-prep=again]");
+      await until("a question", () => page.isVisible(".qt"));
+      for (let n = 0; n < 5 && !/thunder|רעם/i.test(await text(".qt")); n++) {
+        const was = await text(".qt");
+        await page.click("[data-prep=next]");
+        await until("the next question", async () => (await text(".qt")) !== was);
+      }
+    };
+    await toCloud();
+    assert.strictEqual(await page.locator(".ask .tword").count(), 0, "terms explained before it was turned on");
+    await at("#settings/prep");
+    await page.check("#termAsk");
+    await until("on", async () => (await data()).meta.prefs.prep.explain === true);
+    await toCloud();
+    const term = ".opt .tword", tip = "#termTip";
+    await until("a term in an option", () => page.isVisible(term));
+    await page.click(term);
+    await until("its definition", async () => /rain/.test((await page.isVisible(tip)) ? await text(tip) : ""));
+    assert.strictEqual(await page.locator(".opts [aria-pressed=true]").count(), 0, "the option was picked");
+    await note(page);
+    await page.click(term);
+    await until("closed", async () => !(await page.locator(tip).count()));
+    await page.click(term);
+    await until("open again", () => page.isVisible(tip));
+    await page.keyboard.press("Escape");
+    await until("closed with Escape", async () => !(await page.locator(tip).count()));
+    // Beside the term, the same option is picked as any other.
+    await page.locator(".opt:has(.tword) .optb").click({ position: { x: 8, y: 8 } });
+    await until("picked", async () => (await page.locator(".opt.sel .tword").count()) === 1);
+    // The settings of practising, over the question. What's changed there shows behind it at once, and in Settings.
+    const prep = async () => (await data()).meta.prefs.prep, openSet = async () => { await page.click("#pracSet"); await until("its window", () => page.isVisible("#pracBox #termAsk")); };
+    await openSet();
+    assert.strictEqual(await page.isVisible("#explainNone"), false, "said there are no terms");
+    await note(page);
+    await page.uncheck("#prepTopic");
+    await until("no topic", async () => !(await page.locator(".qtop .kind").count()));
+    await page.check("#prepTimer");
+    await until("the time", async () => /^\d+:\d\d$/.test(await text("#qClock")));
+    const big = () => page.evaluate(() => parseFloat(getComputedStyle(document.querySelector(".qt")).fontSize)), was = await big();
+    await page.click("#sizeL");
+    await until("larger", async () => (await big()) > was);
+    await page.click("#sizeS");
+    await until("smaller", async () => (await big()) < was);
+    await page.click("#sizeM");
+    await until("as it was", async () => (await big()) === was);
+    await page.uncheck("#prepWhys");
+    await until("no explanations", async () => (await prep()).whys === false);
+    await page.uncheck("#termAsk");
+    await until("no terms", async () => !(await page.locator(".ask .tword").count()));
+    await page.click("#pracDone");
+    await until("closed, back on its button", () => page.evaluate(() => !document.getElementById("pracBox").open && document.activeElement.id === "pracSet"));
+    await page.click("[data-prep=next]");
+    await until("the time starts over on the next one, or the answers show", async () => (await page.isVisible("#qClock")) || (await page.isVisible("[data-prep=goon]")));
+    await at("#settings/prep");
+    await until("the same controls", async () => (await page.isVisible("#prepTopic")) && !(await page.isChecked("#prepTopic")) && (await page.isChecked("#prepTimer")));
+    await page.check("#prepTopic");
+    await page.uncheck("#prepTimer");
+    await page.check("#prepWhys");
+    await until("back on", async () => { const p = await prep(); return p.topic && !p.timer && p.whys; });
+    await page.selectOption("#prepShow", show);
+    await until("as it was", async () => { const p = (await data()).meta.prefs.prep; return p.explain === false && p.show === show; });
+  });
   it("proposes an answer and explains one, with terms that open the summary, and hides proposals in Settings", async () => {
     const q = "#prep/" + bank + "/q/s5-4";
     await at(q);

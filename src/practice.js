@@ -17,17 +17,16 @@
 //   q:<bank>:<question>   bank.js `marked`, and { note }
 //   b:<bank>              { exam: an exam's id, date, saved: { <sitting>: true }, recent, noAgain, unsure, ask (askprops.js) }
 //   m:<id>                a mock exam (mock.js)
-// When an answer shows is meta/prefs.prep: { show: "each", "some", "end" or "never", n, proposed: false hides proposed answers }.
+// When an answer shows is meta/prefs.prep: { show: "each", "some", "end" or "never", n, and what practset.js switches:
+// explain (off at first), topic, timer (off at first), size: "s", "m" or "l", whys, proposed }.
 //
 // An answer is only put on the page once the person answered, asked for it, or
 // opened it in the answer sheet, and it always says where it's from.
 (function () {
-  const SHOWS = ["each", "some", "end", "never"];
-
-  function startPractice({ i18n, motion, moves, store, sync, banks, tasks, sure }) {
+  function startPractice({ i18n, motion, moves, place, store, sync, banks, tasks, sure }) {
     const { t, tn } = i18n;
     const { $, esc, el, download } = window.TaskCenter.dom;
-    const { bank: B, createMocks, createBankPages, createMaterialPages, createAskProposals, createMaking } = window.TaskCenter;
+    const { bank: B, createMocks, createBankPages, createMaterialPages, createAskProposals, createMaking, createExplain, createPracticeSettings } = window.TaskCenter;
     const root = $("prep"), LOC = tasks.locale;
     const FROM = { official: t("Official key"), marked: t("Highlighted copy"), student: t("Student suggestion, not official") };
 
@@ -71,9 +70,12 @@
       return n < 0 ? "" : n === 0 ? t("Exam today") : tn(n, "Exam in {n} day", "Exam in {n} days");
     }
 
+    const explain = createExplain({ root, motion, place, esc, el });
+
     // ---- Pieces the pages share ----
     const bankLink = (id, rest, words, cls = "act") => `<a class="${cls}" href="#prep/${esc(id)}${rest}">${words}</a>`;
     const doButton = (does, words, { v = "", cls = "act", more = "" } = {}) => `<button type="button" class="${cls}" data-prep="${does}" data-v="${esc(v)}"${more}>${words}</button>`;
+    const sliders = '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9" /><circle cx="16" cy="7" r="2.6" /><circle cx="8" cy="17" r="2.6" /></svg>';
     const go = '<svg class="ic arr" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>';
     const rowLink = (href, name, small) => `<a class="prow" href="${esc(href)}"><b dir="auto">${esc(name)}</b><small>${small}</small>${go}</a>`;
     const barLine = (a, b) => `<div class="xbar"><i data-w="${b ? Math.round((a / b) * 100) : 0}"></i></div>`;
@@ -85,9 +87,9 @@
     const timesOf = (id, u) => (u.times > 1 ? t("In {n} of {m} sittings", { n: u.times, m: Object.keys(banks.get(id).sittings).length }) : "");
     const sitLine = (file, q) => t("{s}, question {n}", { s: `<bdi>${esc(file.sittings[q.s].name)}</bdi>`, n: q.n });
 
-    // The question's words and pictures. `o` draws its options: (text, n) => html.
-    function questionHtml(q, o) {
-      return `<div class="ask" dir="${way(q)}">${q.lead ? `<p class="lead">${esc(q.lead)}</p>` : ""}<p class="qt">${esc(q.t)}</p>${(q.pic || []).map((name) => `<img class="qpic" data-pic="${esc(name)}" alt="${esc(t("Picture of the question"))}">`).join("")}${q.gap ? `<p class="hint" dir="auto">${t("Part of this question is missing in the source.")}</p>` : ""}<div class="opts">${q.o.map(o).join("")}</div></div>`;
+    // The question's words and pictures. `o` draws its options: (text, n) => html, and `words` its text.
+    function questionHtml(q, o, words = esc) {
+      return `<div class="ask" dir="${way(q)}">${q.lead ? `<p class="lead">${words(q.lead)}</p>` : ""}<p class="qt">${words(q.t)}</p>${(q.pic || []).map((name) => `<img class="qpic" data-pic="${esc(name)}" alt="${esc(t("Picture of the question"))}">`).join("")}${q.gap ? `<p class="hint" dir="auto">${t("Part of this question is missing in the source.")}</p>` : ""}<div class="opts">${q.o.map(o).join("")}</div></div>`;
     }
     const plainOption = (q, cls = () => "") => (text, n) => `<div class="opt ${cls(n)}"><i>${esc(letter(q, n))}</i><bdi>${esc(text)}</bdi></div>`;
     // Every answer the bank has for a question, each with its source.
@@ -161,16 +163,31 @@
     }
 
     // ---- Practising ----
-    // The run of questions going on: { id, what, qs: [ids], at, picks: { <question>: option }, wait: [answered, not shown yet],
+    // The run of questions going on: { id, what, qs: [ids], at, picks: { <question>: option }, wait: [answered, not shown yet], secs: { <question>: how long it took },
     // seen: { <question>: true }, page: "" or "answers", right, n }.
     let run = null;
     function beginRun(id, what, again) {
       const units = B.unitsOf(openQs(id)).filter((u) => !what || what === "missed" || u.q.topic === what), now = Date.now();
       const queue = again ? units : what === "missed" ? units.filter((u) => B.stateOf(u, did(id)) === "missed").sort((a, b) => B.isBack(b, did(id), now) - B.isBack(a, did(id), now)) : B.queueOf(units, did(id), now);
-      run = { id, what, qs: queue.map((u) => u.q.id), at: 0, picks: {}, wait: [], seen: {}, page: "", right: 0, n: 0, all: units.length };
+      run = { id, what, qs: queue.map((u) => u.q.id), at: 0, picks: {}, wait: [], secs: {}, seen: {}, page: "", right: 0, n: 0, all: units.length };
     }
     const runQ = () => { const q = banks.get(run.id).questions[run.qs[run.at]]; return q && { ...q, id: run.qs[run.at] }; };
     const showNow = () => showPrefs().show === "each";
+    // Counts only while the question is in view and waits for an answer.
+    let counting = 0;
+    function runTimer(q) {
+      clearInterval(counting);
+      const mine = run, clock = $("qClock"), drawTimer = () => { clock.textContent = mocks.clockText((mine.secs[q] || 0) * 1000); };
+      if (!clock) return;
+      drawTimer();
+      if (mine.picks[q] != null || mine.seen[q]) return;
+      counting = setInterval(() => {
+        if (!clock.isConnected) return clearInterval(counting);
+        if (document.hidden || !clock.checkVisibility()) return;
+        mine.secs[q] = (mine.secs[q] || 0) + 1;
+        drawTimer();
+      }, 1000);
+    }
     async function goPage(id, what) {
       if (!run || run.id !== id || run.what !== what) beginRun(id, what);
       const file = banks.get(id), name = what === "missed" ? t("Questions you missed") : what ? topicName(file, what) : t("Practise");
@@ -181,23 +198,29 @@
         const done = run.n ? `<p class="big">${t("{a} right out of {b}", { a: run.right, b: run.n })}</p>` : "";
         return { ...base, html: `<section class="pend">${done}<p>${run.n ? t("That's all of them for now.") : run.all ? t("Nothing is left here for now.") : t("No questions here.")}</p><div class="eq">${bankLink(id, "", t("Back to the bank"), "act go")}${run.all ? doButton("again", t("Go over them all again")) : ""}</div></section>` };
       }
-      const u = B.unitsOf(openQs(id)).find((x) => x.all.some((y) => y.id === q.id)) || { all: [q], times: 1, q }, pick = run.picks[q.id], seen = run.seen[q.id], { show } = showPrefs();
+      const u = B.unitsOf(openQs(id)).find((x) => x.all.some((y) => y.id === q.id)) || { all: [q], times: 1, q }, pick = run.picks[q.id], seen = run.seen[q.id], { show, explain: explains, topic, timer, size = "m" } = showPrefs();
       const answer = seen && show !== "never" && (q.has || []).length ? (await banks.answers(id))[q.id] : null, ok = B.rightOf(answer), state = (did(id)(q.id) || {}).s;
       const cls = (n) => [pick === n ? "sel" : "", ok && ok.includes(n) ? "yes" : ok && pick === n ? "no" : ""].join(" ");
-      const optionButton = (text, n) => `<button type="button" class="opt ${cls(n)}" data-prep="pick" data-v="${n}" aria-pressed="${pick === n}"${seen && showNow() ? " disabled" : ""}><i>${esc(letter(q, n))}</i><bdi>${esc(text)}</bdi></button>`;
+      const m = explains ? await banks.material(id) : null, words = m ? (s) => explain.words(s, m) : esc;
+      // An option with a term in it can't be one button, since the term is another: its own lies under the term and over the rest.
+      const optionButton = (text, n) => {
+        const inner = `<i>${esc(letter(q, n))}</i><bdi>${words(text)}</bdi>`, button = (c, more, x) => `<button type="button" class="${c}" data-prep="pick" data-v="${n}" aria-pressed="${pick === n}"${seen && show !== "never" ? " disabled" : ""}${more}>${x}</button>`;
+        return words(text) === esc(text) ? button("opt " + cls(n), "", inner) : `<div class="opt ${cls(n)}">${button("optb", ` aria-label="${esc(letter(q, n) + " " + text)}"`, "")}${inner}</div>`;
+      };
       const cover = !q.o.length && !seen && (showNow() || show === "never") ? `<div class="eq">${doButton("open", show === "never" ? t("I answered it") : t("Show the answer"), { cls: "act go" })}</div>` : "";
       let end = "";
-      if (seen && (showNow() || show === "never")) {
+      if (seen) {
         const verdict = ok ? `<p class="verdict ${ok.includes(pick) ? "yes" : "no"}" role="status">${ok.includes(pick) ? t("Right") : t("Not this one")}</p>` : "";
         const said = show === "never" ? `<p class="hint">${t("Answers are only in the answer sheet. You can change that in Settings.")}</p>` : (ok ? verdict : "") + (await mat.answerHtml(id, q, answer, { pick })) + elsewhere(id, q);
         end = `<div class="after">${said}<div class="eq markit" role="group" aria-label="${t("How did it go?")}">${doButton("mark", t("Missed"), { v: "missed", more: ` aria-pressed="${state === "missed"}"` })}${doButton("mark", t("Done"), { v: "done", more: ` aria-pressed="${state === "done"}"` })}${doButton("next", t("Next"), { cls: "act go" })}</div></div>`;
       } else {
-        const waits = run.wait.length ? doButton("answers", t("See {n} answers", { n: run.wait.length })) : "";
+        const waits = run.wait.length && show !== "never" ? doButton("answers", t("See {n} answers", { n: run.wait.length })) : "";
         end = `<div class="eq">${doButton("next", pick != null && !showNow() ? t("Next") : t("Skip"), { cls: pick != null ? "act go" : "act" })}${waits}</div>`;
       }
+      const tops = (topic === false ? "" : `<span class="kind" dir="auto">${esc(topicName(file, q.topic))}</span>`) + (timer ? `<b id="qClock" role="timer" aria-label="${t("Time on this question")}"></b>` : "");
       return {
-        ...base,
-        html: `${run.at || seen || what === "missed" ? "" : await mat.readFirst(id, topicName(file, what))}<section class="qcard"><div class="qtop"><span class="kind" dir="auto">${esc(topicName(file, q.topic))}</span><small>${t("{a} of {b}", { a: run.at + 1, b: run.qs.length })}</small></div>${questionHtml(q, optionButton)}${cover}${end}<p class="qfoot">${[sitLine(file, q), timesOf(id, u), bankLink(id, "/q/" + esc(q.id), t("About this question"), "lk")].filter(Boolean).map((x) => `<span>${x}</span>`).join("")}</p></section>`,
+        ...base, ready: () => runTimer(q.id),
+        html: `${run.at || seen || what === "missed" ? "" : await mat.readFirst(id, topicName(file, what))}<section class="qcard" data-size="${esc(size)}"><div class="qtop">${tops}<span class="qset"><small>${t("{a} of {b}", { a: run.at + 1, b: run.qs.length })}</small><button type="button" class="act" id="pracSet" data-prep="settings" aria-haspopup="dialog" aria-label="${t("Practice settings")}">${sliders}<span>${t("Practice settings")}</span></button></span></div>${questionHtml(q, optionButton, words)}${cover}${end}<p class="qfoot">${[sitLine(file, q), timesOf(id, u), bankLink(id, "/q/" + esc(q.id), t("About this question"), "lk")].filter(Boolean).map((x) => `<span>${x}</span>`).join("")}</p></section>`,
       };
     }
     // The answers of what was answered since the last look, all at once.
@@ -363,6 +386,7 @@ ${q.was ? `<section><details><summary>${t("As it was before the fix")}</summary>
         $(place).innerHTML = words ? `<bdi>${esc(words)}</bdi>` : "";
       }
       $("stats").innerHTML = (page.stats || []).map(([n, words]) => `<div class="stat"><b>${n}</b><span>${words}</span></div>`).join("");
+      explain.shut();
       root.innerHTML = (page.up ? `<a class="pback" href="${esc(page.up[0])}"><span aria-hidden="true" class="arr">←</span> <bdi>${esc(page.up[1])}</bdi></a>` : "") + body;
       mat.settle();
       for (const i of root.querySelectorAll("[data-w]")) i.style.width = i.dataset.w + "%";
@@ -376,12 +400,15 @@ ${q.was ? `<section><details><summary>${t("As it was before the fix")}</summary>
     // ---- What the buttons do ----
     const DOES = {
       pick: async (v) => {
-        const q = run.qs[run.at], first = run.picks[q] == null;
+        const q = run.qs[run.at], first = !run.seen[q] && (run.picks[q] == null || run.wait.includes(q));
         run.picks[q] = Number(v);
         const { show, n } = showPrefs();
         if (show === "never" || show === "each") run.seen[q] = true;
-        else if (first) run.wait.push(q);
-        if (show === "each" && first) await autoMark(run.id, q);
+        else if (!run.wait.includes(q)) run.wait.push(q);
+        if (show === "each" && first) {
+          run.wait = run.wait.filter((x) => x !== q); // from before the setting was changed
+          await autoMark(run.id, q);
+        }
         if (show === "some" && run.wait.length >= n) return openWaiting();
         drawPrep();
       },
@@ -402,6 +429,8 @@ ${q.was ? `<section><details><summary>${t("As it was before the fix")}</summary>
       answers: openWaiting,
       goon: () => { run.wait = []; run.page = ""; if (run.picks[run.qs[run.at]] != null) run.at++; drawPrep(1); },
       again: () => { beginRun(run.id, run.what, true); drawPrep(1); },
+      explain: (v, b) => explain.press(b),
+      settings: async () => { const { terms } = await banks.material(run.id); explain.shut(); live.open(!Object.keys(terms).length); },
       reveal: (v) => { shown = v; drawPrep(); },
       split: (v) => {
         const id = at.split("/")[1], was = banks.get(id).questions[v];
@@ -428,22 +457,16 @@ ${q.was ? `<section><details><summary>${t("As it was before the fix")}</summary>
     root.addEventListener("submit", (e) => { e.preventDefault(); if (e.target.id === "mockForm") mocks.begin(e.target, (e.submitter || {}).value); else if (!making.sent(e.target) && !mat.sent(e.target)) pages.sent(e.target); });
 
     // ---- Its part of Settings ----
-    const showSel = $("prepShow"), nBox = $("prepNBox"), nIn = $("prepN"), byBox = $("prepBy"), propSw = $("prepProposed"), hereSw = $("termHere"), sumSw = $("termSummary"), markSw = $("termMarks");
+    const byBox = $("prepBy"), hereSw = $("termHere"), sumSw = $("termSummary"), markSw = $("termMarks");
+    const setShow = (change) => { const all = (store.all().meta || {}).prefs || {}; return trySave(() => store.doc("meta/prefs").set({ ...all, prep: { ...showPrefs(), ...change } })); };
+    const live = createPracticeSettings({ motion, place, showPrefs, setShow });
     function drawPrefs() {
-      const { show, n } = showPrefs();
-      showSel.value = show;
-      nIn.value = n;
-      nBox.hidden = show !== "some";
-      propSw.checked = showPrefs().proposed !== false;
+      live.draw();
       hereSw.checked = showPrefs().terms !== "summary";
       sumSw.checked = showPrefs().terms !== "here";
       markSw.checked = showPrefs().marks !== false;
       for (const x of byBox.querySelectorAll("input")) x.checked = x.value === making.claude.way();
     }
-    const setShow = (change) => { const all = (store.all().meta || {}).prefs || {}; return trySave(() => store.doc("meta/prefs").set({ ...all, prep: { ...showPrefs(), ...change } })); };
-    showSel.addEventListener("change", () => { if (SHOWS.includes(showSel.value)) setShow({ show: showSel.value }); });
-    nIn.addEventListener("change", () => setShow({ n: Math.min(50, Math.max(2, Math.round(Number(nIn.value)) || 10)) }));
-    propSw.addEventListener("change", () => setShow({ proposed: propSw.checked }));
     // A term has to do something, so turning off the one that's left turns the other on.
     hereSw.addEventListener("change", () => setShow({ terms: !hereSw.checked ? "summary" : sumSw.checked ? "both" : "here" }));
     sumSw.addEventListener("change", () => setShow({ terms: !sumSw.checked ? "here" : hereSw.checked ? "both" : "summary" }));
