@@ -534,5 +534,8 @@
  "Explain terms: while you practise, the terms in a question and its options can be highlighted. Point at one or press it for its definition. Off until you turn it on in Practice settings.": {
   "he": "הסבר מונחים: בזמן תרגול אפשר להדגיש את המונחים בשאלה ובתשובות. לחיצה על מונח מציגה את ההגדרה שלו.",
   "en": "Explain terms: point at or press a term in a question for its definition"
+ },
+ "All questions in a bank opens with its numbers: how many questions there are, how many are different, how many of those have an answer, and whether it's official or made by Claude.": {
+  "he": "בראש הדף ״כל השאלות״ של מאגר יש עכשיו מספרים: כמה שאלות יש, כמה מהן שונות, לכמה מהשונות יש תשובה, והאם היא רשמית או של Claude."
  }
 }

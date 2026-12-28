@@ -5810,6 +5810,12 @@ label.opt:has(input:checked) {
 .tdet[open] summary {
   color: var(--brand);
 }
+.qcounts {
+  margin-bottom: 14px;
+}
+.qcounts .under {
+  padding-inline-start: 18px;
+}
 .srow {
   display: grid;
   grid-template-columns: 2em minmax(0, 1fr);
