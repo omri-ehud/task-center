@@ -138,7 +138,7 @@ function watchControls() {
     if (el.closest("#update")) return null;
     for (const k of ["prep", "ea", "s", "sf", "k", "restore", "q", "wk", "wl", "setup", "w", "sure", "lesson", "bd", "sh", "way"]) if (el.dataset[k]) return k + "=" + el.dataset[k];
     for (const k of ["ask", "do", "cancel"]) if (el.dataset[k]) return k + "=" + el.dataset[k].split(":")[0];
-    for (const k of ["ed", "p", "id", "pe", "score", "tab", "sugyes", "sugno", "again", "rmprep", "undo", "before", "found", "feature", "subs", "sub", "day", "ic", "tpl", "tpled", "tplnew", "tplmode", "board", "tg", "tgnew", "tgadd", "hintgo", "th", "hintrm", "xt", "xr", "xs", "xto", "xh", "xc", "xw", "xcl", "xcto", "xclast", "xcon", "xcis", "xcname", "xcother", "askt", "askq", "set", "who", "base", "pick", "opt", "offer", "save"]) if (el.dataset[k] !== undefined) return k;
+    for (const k of ["ed", "p", "id", "pe", "score", "tab", "sugyes", "sugno", "again", "rmprep", "undo", "before", "found", "feature", "subs", "sub", "day", "ic", "tpl", "tpled", "tplnew", "tplmode", "board", "tg", "tgnew", "tgadd", "hintgo", "th", "hintrm", "xt", "xr", "xs", "xto", "xh", "xc", "xw", "xcl", "xcto", "xclast", "xcon", "xcis", "xcname", "xcother", "askt", "askq", "set", "who", "base", "pick", "opt", "offer", "save", "prepon"]) if (el.dataset[k] !== undefined) return k;
     if (el.id) return "#" + el.id;
     if (el.closest(".edf") && el.type === "submit") return "save task";
     if (el.closest("#boardBox") && el.type === "submit") return "save board";
@@ -2118,6 +2118,20 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
   let bank = "";
   const practised = async () => (await data()).practice || {};
   const title = (p = page) => text("#headline", p);
+  it("turns Exam prep on from an exam's page, takes it back, and puts it before Today", async () => {
+    const keys = () => page.locator("#tabs .tab").evaluateAll((l) => l.map((b) => b.dataset.tab));
+    await at("#exam/exam-la");
+    await page.locator("[data-prepon]").scrollIntoViewIfNeeded();
+    const top = await page.evaluate(() => window.scrollY);
+    await page.click("[data-prepon]");
+    await until("the way to a first bank", () => page.isVisible("#exTop a[href='#prep']"));
+    assert.ok(Math.abs((await page.evaluate(() => window.scrollY)) - top) < 60, "the exam's page jumped");
+    assert.deepStrictEqual((await keys()).slice(0, 2), ["practice", "today"]);
+    await undo();
+    await until("the offer again", () => page.isVisible("[data-prepon]"));
+    assert.ok(!(await keys()).includes("practice"));
+    await at("");
+  });
   it("opens a question bank from its files, refuses others, and practises with answers after each question", async () => {
     await at("#settings/features");
     await page.check("[data-feature=practice]");

@@ -167,7 +167,7 @@
     const bar = () => {
       const prepBar = isOn("practice") ? [{ key: "practice", name: FEATURES.practice, icon: "prep" }] : [];
       if (!isOn("tasks")) return prepBar;
-      const all = [...boards.views().filter((b) => !b.hidden), ...prepBar, ...(isOn("boardpage") ? [] : boards.list().filter((b) => !b.hidden))];
+      const all = [...prepBar, ...boards.views().filter((b) => !b.hidden), ...(isOn("boardpage") ? [] : boards.list().filter((b) => !b.hidden))];
       return isOn("boardpage") ? [...all, { key: "boards", name: i18n.t("Boards"), icon: "boards" }] : all;
     };
     const canShow = (k) => bar().some((b) => b.key === k) || (isOn("boardpage") && boards.list().some((b) => b.key === k));
@@ -1055,6 +1055,17 @@
     function exMet(lbl, val, done, tot) {
       return `<div class="xm"><span>${esc(lbl)}</span><b><bdi${tot != null ? ' dir="ltr"' : ""}>${esc(val)}</bdi></b>${tot != null ? `<div class="xbar"><i data-w="${tot ? Math.round((done / tot) * 100) : 0}"></i></div>` : ""}</div>`;
     }
+    // On an exam's page while Exam prep is off.
+    const prepOffer = `<div class="xsec"><div class="xsh"><h2>${FEATURES.practice}</h2></div><p class="empty">${NOTES.practice}</p><div class="eq"><button type="button" class="act" data-prepon="1">${i18n.t("Turn on Exam prep")}</button></div></div>`;
+    async function turnOnPrep() {
+      const ref = db.doc("meta/prefs"), write = async (on) => {
+        const now = (await ref.get()).data() || {}, { practice, ...rest } = now.features || {};
+        await ref.set({ ...now, features: on === undefined ? rest : { ...rest, practice: on } });
+      };
+      const was = switches.practice;
+      await write(true);
+      toast(i18n.t("Exam prep is on."), () => write(was));
+    }
     function renderExam() {
       if (!curExam || $("exampage").hidden) return;
       clock();
@@ -1113,7 +1124,7 @@
           })
           .join("") || `<p class="empty">${i18n.t("No dates yet.")}</p>`
       }
-${infRows.length || usesSkills() ? `<div class="xinfo">${infRows.length ? `<dl>${infRows.map((r) => `<dt>${esc(r[0])}</dt><dd dir="auto">${esc(r[1])}</dd>`).join("")}</dl>` : i18n.t("Exam format, allowed material and what it covers: not announced on Moodle yet. They appear here once a run finds them.")}</div>` : ""}</div>${isOn("practice") ? prep.forExam(x.id) : ""}`;
+${infRows.length || usesSkills() ? `<div class="xinfo">${infRows.length ? `<dl>${infRows.map((r) => `<dt>${esc(r[0])}</dt><dd dir="auto">${esc(r[1])}</dd>`).join("")}</dl>` : i18n.t("Exam format, allowed material and what it covers: not announced on Moodle yet. They appear here once a run finds them.")}</div>` : ""}</div>${isOn("practice") ? prep.forExam(x.id) : banksIn ? prepOffer : ""}`;
       const prS = pr.slice().sort((a, b) => isDone(a) - isDone(b) || cmpS(a, b));
       $("exPrep").innerHTML = prS.length
         ? prS
@@ -1230,6 +1241,7 @@ ${infRows.length || usesSkills() ? `<div class="xinfo">${infRows.length ? `<dl>$
       if (ed && ed.id === id) closeEd();
       renderExam();
     });
+    document.addEventListener("click", (e) => { if (e.target.closest("[data-prepon]")) act(turnOnPrep, "prepMsg", ""); });
     window.addEventListener("hashchange", route);
     wide.addEventListener("change", route);
     async function act(fn, el, ok) {
@@ -2594,12 +2606,13 @@ ${k === "weekly" ? edF("scope", i18n.t("Apply changes to"), edS("scope", "week",
     db.doc("meta/prefs").onSnapshot((sn) => {
       tabPrefs = sn.exists && sn.data().tabs;
       tpls = (sn.exists && sn.data().templates) || {};
-      const typing = isOn("tagtype"), pages = isOn("tasks") + "," + isOn("practice");
+      const typing = isOn("tagtype"), pages = isOn("tasks") + "," + isOn("practice"), hadTasks = isOn("tasks");
       switches = (sn.exists && sn.data().features) || {};
       if (ed && isOn("tagtype") !== typing) drawTags();
       readBoards();
       items = stored.filter(isShown);
-      if (isOn("tasks") + "," + isOn("practice") !== pages) route();
+      // An exam's page stays where it was scrolled when Exam prep is turned on from it.
+      if (isOn("tasks") + "," + isOn("practice") !== pages && (!curExam || isOn("tasks") !== hadTasks)) route();
       paint();
     });
     // The first bank that's here brings Exam prep to the bar.

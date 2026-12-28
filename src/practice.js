@@ -252,7 +252,9 @@ ${q.was ? `<section><details><summary>${t("As it was before the fix")}</summary>
     // What an exam's page shows of its bank.
     function forExam(examId) {
       const b = banks.list().find((x) => bankAbout(x.id).exam === examId);
-      if (!b) return banks.list().length ? `<div class="xsec"><div class="xsh"><h2>${t("Question bank")}</h2></div><p class="empty">${t("Pick this exam in a bank's settings to see your practice here.")}</p><div class="eq"><a class="act" href="#prep/banks">${t("Your banks")}</a></div></div>` : "";
+      const bankPart = (words, link) => `<div class="xsec"><div class="xsh"><h2>${t("Question bank")}</h2></div><p class="empty">${words}</p><div class="eq">${link}</div></div>`;
+      if (!banks.list().length) return bankPart(t("There's no question bank yet. Open one from a file, or write your own."), `<a class="act" href="#prep">${t("Add a question bank")}</a>`);
+      if (!b) return bankPart(t("Pick this exam in a bank's settings to see your practice here."), `<a class="act" href="#prep/banks">${t("Your banks")}</a>`);
       const n = B.countUnits(B.unitsOf(openQs(b.id)), did(b.id)), all = n.done + n.missed + n.new;
       return `<div class="xsec"><div class="xsh"><h2>${t("Question bank")}</h2><small>${t("{a} of {b} done", { a: n.done, b: all })}</small></div><a class="prow tall" href="#prep/${esc(b.id)}"><b dir="auto">${esc(b.name)}</b><small>${n.missed ? tn(n.missed, "{n} missed", "{n} missed") : ""}</small>${barLine(n.done, all)}</a><div class="eq">${bankLink(b.id, "/go", t("Practise"), "act go")}${bankLink(b.id, "/mock", t("Mock exam"))}${bankLink(b.id, "/set", t("Make prep tasks"))}</div></div>`;
     }

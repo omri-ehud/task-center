@@ -236,8 +236,9 @@ and the calendar is one person's, so nothing about it is stored.
 
 ## Exam prep
 
-Off until it's picked in Settings or on the welcome page. It works with no
-tasks at all: `tasks` is a switch too, and with it off the app is only the
+Off until there's a question bank, or it's switched on in Settings, on the
+welcome page or on an exam's page. In the bar it's before Today. It works with
+no tasks at all: `tasks` is a switch too, and with it off the app is only the
 pages at `#prep`. Nothing is removed by that, and the switch brings it back.
 
 A question bank is questions in one file and answers in another (the format
