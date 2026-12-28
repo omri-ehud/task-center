@@ -443,5 +443,8 @@
  },
  "An exam with several question banks shows them all, not only the first.": {
   "he": "מבחן עם כמה מאגרי שאלות מציג את כולם, ולא רק את הראשון."
+ },
+ "A new feature worth trying gets an invitation in the What's new card, for people who started before it came. Try it switches it on and takes you there. Exam prep is the first.": {
+  "he": "תכונה חדשה ששווה לנסות מקבלת הזמנה בכרטיס \"מה חדש\", למי שהתחיל לפני שהיא הגיעה. לחיצה על \"לנסות\" מפעילה אותה ולוקחת אליה. הראשונה היא הכנה למבחנים."
  }
 }
