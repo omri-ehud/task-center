@@ -12,6 +12,7 @@ window.TaskCenter.merge = require("../src/merge.js");
 require("../src/store.js");
 require("../src/sync.js");
 require("../src/lessons.js");
+require("../src/invites.js");
 const { createStore, createSync, readLink, merge } = window.TaskCenter;
 const real = window.Keel.github;
 
@@ -64,6 +65,61 @@ test("a device in use, with no Welcome board, joins as it always did", async () 
   const { joining, tidy } = window.TaskCenter;
   const docs = tidy({ items: { y: { title: "two", tab: "bjob" } }, meta: { prefs: { tabs: { bjob: { made: true }, other: { removed: true } } } } });
   assert.strictEqual(joining(docs, tidy({ items: { x: { title: "one" } } })), null);
+});
+
+// The features a device would invite to: "old" and "new" are there, or only "old".
+const told = (d, ids = ["old", "new"], used = []) => window.TaskCenter.createInvites({ store: d.store, sync: d.sync, features: ids.map((id) => ({ id, used: () => used.includes(id) })) });
+const ids = (invites) => invites.unknown().map((f) => f.id);
+
+test("only someone who started before a feature is invited to it", async () => {
+  const h = hub(), early = device(h), before = device(h), late = device(h);
+  await early.set("items/x", { title: "one" }); // from before there were invitations
+  assert.deepStrictEqual(ids(told(early)), ["old", "new"]);
+  const first = told(before, ["old"]);
+  assert.deepStrictEqual(ids(first), [], "an app nobody used invites to something");
+  await before.set("items/x", { title: "one" });
+  assert.deepStrictEqual(ids(first), []);
+  assert.deepStrictEqual(ids(told(before)), ["new"], "the update brought a feature");
+  const now = told(late);
+  await late.set("meta/prefs", { features: { repeat: true } });
+  assert.deepStrictEqual([ids(now), late.store.all().meta.prefs.features], [[], { repeat: true }]);
+});
+
+test("a feature in use is no news, and stays known when it's switched off", async () => {
+  const d = device(hub());
+  await d.set("items/x", { title: "one" });
+  assert.deepStrictEqual(ids(told(d, undefined, ["new"])), ["old"]);
+  assert.deepStrictEqual(ids(told(d)), ["old"]);
+});
+
+test("a new device that joins an old list is as old as the list, and an answer there counts everywhere", async () => {
+  for (const [settings, welcome] of [[false, false], [false, true], [true, false], [true, true]]) {
+    const h = hub(), a = device(h), b = device(h);
+    await a.set("items/x", { title: "one" });
+    if (settings) await a.set("meta/prefs", { features: { calendar: false } });
+    await a.join();
+    const onA = told(a), onB = told(b);
+    if (welcome) await b.set("meta/prefs", { tabs: { bwelcome: { made: true } } });
+    else await b.set("items/y", { title: "two" });
+    assert.deepStrictEqual(ids(onB), []);
+    await b.join(); await a.sync.now();
+    assert.deepStrictEqual([ids(onA), ids(onB)], [["old", "new"], ["old", "new"]], JSON.stringify({ settings, welcome }));
+    assert.deepStrictEqual((a.store.all().meta.prefs || {}).features, settings ? { calendar: false } : undefined);
+    await onB.know(["new"]);
+    await b.sync.now(); await a.sync.now();
+    assert.deepStrictEqual(ids(onA), ["old"]);
+  }
+});
+
+test("connecting an empty repo first still counts as starting now, and an unread list doesn't", async () => {
+  const h = hub(), a = device(h);
+  const invites = told(a);
+  await a.join();
+  await a.set("items/x", { title: "one" });
+  assert.deepStrictEqual(ids(invites), []);
+  const d = device(hub()), unread = window.TaskCenter.createInvites({ store: d.store, sync: { state: { mode: "offline" }, head: null }, features: [{ id: "new", used: () => false }] });
+  await d.set("items/x", { title: "one" });
+  assert.deepStrictEqual(ids(unread), ["new"]);
 });
 
 test("a list with no settings of its own keeps it that way when a new app joins", async () => {

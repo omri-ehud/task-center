@@ -54,6 +54,7 @@ src/history.js       the Earlier versions page, opened from Sync: what each sync
 src/activity.js      what the app did in the last three days, for that report; never a task's words
 src/report.js        the Reporting and Debugging page: this device's errors in a box to copy or post
 src/welcome.js       the welcome page and its questions, for a device with no tasks yet, and the same questions from Help
+src/invites.js       who is told about a new feature: whoever started before it came
 src/news.js          the card on Today after an update, and the Changelog in About
 src/builds.js        About's test builds and the Unreleased switch: lists them, makes the copy, opens one
 src/testrun.js, testrun.css  inside an open build: keeps it to the copy, and the bar with Go back
@@ -432,6 +433,16 @@ since the version whose news this device last saw (`task-center.news` in
 localStorage). Opening What's new or closing the card marks it seen, so a few
 updates in one day make one card. It lists nothing newer than the version
 that runs.
+
+The card also invites people to try a new feature, if they started before it
+came. There are no accounts, so the app notes in `meta/prefs.knows` which
+features a person needn't be told of. The first thing kept in an empty app
+writes all there are; a list with no note is from before. Trying one, having
+it on or closing the card adds it. The note syncs, and a device that joins a
+list takes the list's (`joining` in lessons.js). It stays after What's new is
+read, and the hints switch doesn't hide it. A new feature worth an invitation is an
+entry in `INVITES` in news.js, in the same change that adds the feature.
+Without one, nobody is invited.
 
 ## Trying a build
 

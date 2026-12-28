@@ -25,6 +25,7 @@ const fs = require("fs");
 const http = require("http");
 const os = require("os");
 const path = require("path");
+const { isDeepStrictEqual } = require("util");
 const { chromium, webkit, _android } = require("playwright");
 const jsQR = require("jsqr");
 const { PNG } = require("pngjs");
@@ -316,7 +317,16 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
     await until("an empty list that says so", async () => !!(await text("#testMsg")).trim() && (await page.locator("#testList li").count()) === 0);
     await note(page);
     await at("");
-    assert.ok(await page.isHidden("#news"), "the card stayed after its news was read");
+    // The news is read, but the list is from before Exam prep, so the invitation to it stays until it's closed.
+    const invited = async () => (await page.isVisible("#newsTries [data-try=practice]")) && page.isHidden("#newsOpen");
+    await until("only the invitation", invited);
+    if (process.env.PICTURES) await page.screenshot({ path: path.join(process.env.PICTURES, name + "-invite-alone.png") });
+    await page.reload();
+    await until("the invitation again", invited);
+    await page.click("#newsClose");
+    await until("the card gone", () => page.isHidden("#news"));
+    assert.deepStrictEqual((await data()).meta.prefs.knows, { practice: true });
+    await page.evaluate(() => localStorage.removeItem("kept")); // that was a change; the step that ticks a task wants to be the first
     await page.reload();
     await until("rows", async () => (await page.locator("#list .row").count()) > 3);
     assert.ok(await page.isHidden("#news"), "the card came back");
@@ -327,6 +337,32 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
     await page.click("#newsClose");
     await until("the card gone", () => page.isHidden("#news"));
     assert.notStrictEqual(await seen(), "0.13.0");
+  });
+  it("invites someone from before Exam prep to try it, in one press that Undo takes back", async () => {
+    const p = await device(viewport, `window.TaskSample = ${JSON.stringify({ items: { a: { tab: "other", type: "task", source: "page", title: "Read a book", due: "2026-12-29" } }, ticks: {}, meta: { prefs: { features: { calendar: false } } }, awaiting: {}, skipped: {}, past: {}, exams: {} })}`, browser, false);
+    await p.goto(base);
+    const prefs = async () => (await data(p)).meta.prefs, offer = () => p.isVisible("#news [data-try=practice]");
+    await until("the invitation", offer);
+    assert.ok(await p.isVisible("#newsOpen"), "it's in the card with the update's news");
+    assert.strictEqual(await p.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0);
+    await note(p);
+    if (process.env.PICTURES) await p.screenshot({ path: path.join(process.env.PICTURES, name + "-invite.png") });
+    await p.click("[data-try=practice]");
+    await until("Exam prep", () => p.isVisible("#prep"));
+    await until("its place in the bar", () => p.isVisible(".tab[data-tab=practice]"));
+    assert.deepStrictEqual(await prefs(), { features: { calendar: false, practice: true }, knows: { practice: true } });
+    if (process.env.PICTURES) await p.screenshot({ path: path.join(process.env.PICTURES, name + "-invite-tried.png") });
+    await p.click("#undoBtn");
+    await until("it off again", async () => !(await p.locator(".tab[data-tab=practice]").count()));
+    assert.deepStrictEqual(await prefs(), { features: { calendar: false }, knows: {} });
+    await p.click(".tab[data-tab=today]");
+    await until("the invitation back", offer);
+    // Switched on somewhere else, it's no news any more, and the update's stays.
+    await at("#settings/features", p);
+    await p.click("[data-feature=practice]");
+    await at("", p);
+    await until("no invitation", async () => (await p.isVisible("#news")) && !(await offer()));
+    await p.context().close();
   });
   if (android) it("keeps the field being typed in above the on-screen keyboard", async () => {
     const seen = (sel) => page.evaluate((q) => {
@@ -465,7 +501,7 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
     assert.ok(!now.meta.prefs.tabs.bhome && now.meta.prefs.features.courses && now.meta.prefs.features.subtasks);
     await fresh.click("#undoBtn");
     await until("all of it back", async () => Object.values((await data(fresh)).items).some((i) => i.title === "First one"));
-    await until("the settings back", async () => JSON.stringify((await data(fresh)).meta.prefs) === JSON.stringify(was.meta.prefs));
+    await until("the settings back", async () => isDeepStrictEqual((await data(fresh)).meta.prefs, was.meta.prefs));
     await same(fresh, was);
     assert.strictEqual(await fresh.evaluate(() => document.documentElement.dataset.theme), "ocean");
   });

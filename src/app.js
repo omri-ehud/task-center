@@ -154,7 +154,7 @@
     TC.startSetMenu({ i18n, motion, store, sync, tasks, version: APP_VERSION });
     TC.startWelcome({ i18n, motion, store, sync, settings, theme, tasks, sure });
     const builds = K.platform.bundled ? null : TC.startBuilds({ i18n, releases });
-    TC.startNews({ i18n, motion, store, builds, locale: tasks.locale, version: APP_VERSION });
+    TC.startNews({ i18n, motion, store, sync, tasks, banks, builds, locale: tasks.locale, version: APP_VERSION });
     TC.startHints({ i18n, motion, store, sync, tasks });
     sync.now();
   });
