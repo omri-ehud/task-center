@@ -296,6 +296,8 @@ and marks.
 - `doubt` is also for a question that was read right but is unclear in the exam
   itself (`marks`, `clash`, `fit`), so any bank can have a list to check. What
   the file marks is on its card, covered. A whole sitting's mock keeps these.
+- A sync never redraws a page with a form on it (`drawAgain` in practice.js), so
+  what's typed or being chosen there stays.
 - Nothing in a sitting saved for a mock is in the list before that mock ends.
   The page only says how many wait.
 - Each exam is saved as soon as it's read. Until the last one is in, the files
