@@ -118,6 +118,14 @@ test("a question whose exam nobody knows is in no exam, and a guess is only a gu
   f.questions["s5-1"].maybe = { s: "s4", why: "same" };
   assert.strictEqual(B.checkQuestions(f).length, 2, "a question of a known exam has a guess");
 });
+test("each different question counts once, by the best answer any of its versions has", () => {
+  const q = (id, g, has) => ({ id, s: "s" + id, g, has }), none = { claude: {}, me: {} };
+  const list = [q("1", "a"), q("2", "a", ["marked"]), q("3", "b", ["student"]), q("4", "b"), q("5"), q("6"), q("7"), q("8", "", ["student", "official"])];
+  const p = { claude: { 1: {}, 4: {}, 5: {} }, me: { 5: {}, 6: {} } };
+  assert.deepStrictEqual(B.answerCounts(list, p), { all: 8, units: 6, answered: 5, by: { official: 2, student: 1, claude: 1, me: 1 } });
+  assert.deepStrictEqual(B.answerCounts(list, none), { all: 8, units: 6, answered: 3, by: { official: 2, student: 1, claude: 0, me: 0 } });
+  assert.deepStrictEqual(B.answerCounts([], none), { all: 0, units: 0, answered: 0, by: { official: 0, student: 0, claude: 0, me: 0 } });
+});
 test("the numbers an exam lacks are found, up to its last question", () => {
   const f = structuredClone(questions);
   delete f.questions["s4-2"];

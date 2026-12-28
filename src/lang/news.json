@@ -175,10 +175,11 @@
   "he": "דף פתיחה: בפעם הראשונה שהאפליקציה נפתחת בלי משימות."
  },
  "Add an exam yourself: press Add exam on the Courses tab, or pick Exam as the type of a new task. It gets its own page, with sittings and prep tasks.": {
-  "en": "Add an exam yourself: it gets its own page, with sittings and prep tasks.",
+  "en": "Add an exam yourself: it gets its own page, with sessions and prep tasks.",
   "he": "הוספת מבחן: כל מבחן מקבל דף משלו, עם מועדים ומשימות הכנה."
  },
  "An exam with no dates says so, instead of saying that every sitting is over.": {
+  "en": "An exam with no dates says so, instead of saying that every session is over.",
   "he": "מבחן בלי תאריכים אומר את זה, במקום לומר שכל המועדים עברו."
  },
  "Android and desktop: press and hold the app's icon (or right-click it) for an Add task shortcut.": {
@@ -232,8 +233,8 @@
   "he": "רמזים: טיפים קטנים שמופיעים בדיוק במקום שבו הם עוזרים, אחד בכל פעם."
  },
  "In English, an exam's sittings are called Sitting A, B and C instead of the Hebrew letters.": {
-  "en": "Sitting A, B and C: an exam's sittings have English names in English.",
-  "he": "שמות המועדים באנגלית: באפליקציה באנגלית המועדים נקראים Sitting A, B ו־C."
+  "en": "In English, an exam's sessions are named A, B and C, not by their Hebrew letters.",
+  "he": "שמות המועדים באנגלית: באפליקציה באנגלית המועדים נקראים Session A, B ו־C."
  },
  "Post on GitHub warns you before it publishes the activity log, and can post without it. The log goes in a comment that's deleted when the issue is closed, or after 30 days.": {
   "en": "A warning before you post: Post on GitHub asks before it publishes the activity log, which is deleted later.",
@@ -454,6 +455,7 @@
   "he": "שאלות שייתכן שנקראו לא נכון לא מופיעות בתרגול עד שבודקים אותן. כל אחת מוצגת כפי שהיא בדף, ונעלמת מהרשימה כשמסיימים איתה."
  },
  "Any question bank can list questions that are unclear in the exam itself, such as two marked answers. Ones in a sitting saved for a mock wait until that mock is over.": {
+  "en": "Any question bank can list questions that are unclear in the exam itself. Ones in an exam saved for later wait until you take it.",
   "he": "כל מאגר יכול להציג רשימה של שאלות לא ברורות במבחן עצמו, למשל כשמסומנות שתי תשובות. שאלות ממועד ששמור למבחן דמה מחכות עד סוף מבחן הדמה."
  },
  "What you type in a form in Exam prep is no longer cleared when something syncs.": {
@@ -506,7 +508,7 @@
  },
  "A question's page no longer names an exam you saved for later.": {
   "he": "דף של שאלה כבר לא מזכיר מבחן ששמור להמשך."
-  },
+ },
  "Pressing a term in an explanation shows its definition right there, opens the summary at it, or both. Two switches in Settings, Exam prep choose.": {
   "he": "לחיצה על מונח בהסבר מציגה את ההגדרה במקום, פותחת את הסיכום בנקודה המתאימה, או שניהם. בוחרים בשני מתגים בהגדרות, תחת הכנה למבחנים."
  },
@@ -515,5 +517,40 @@
  },
  "Pressing Join on a shared board's invitation no longer fails if the app is checking for news at that moment.": {
   "he": "לחיצה על הצטרפות בהזמנה ללוח משותף כבר לא נכשלת אם האפליקציה בודקת עדכונים באותו רגע."
+ },
+ "Terms: a page under Course material lists every term with its definition, from A to Z. You can search it, and filter by topic, by document, and by the terms in the bank's questions or in the ones you missed.": {
+  "he": "מונחים: דף תחת חומר הלימוד שמציג את כל המונחים עם ההגדרות, לפי האלף־בית. אפשר לחפש, ולסנן לפי נושא, לפי מסמך, ולפי מונחים שמופיעים בשאלות שבמאגר או בשאלות שפספסת.",
+  "en": "Terms: every term of the course material with its definition, with a search and filters."
+ },
+ "Links between the chapters of a course summary work: press a chapter's name in its table, or a mention such as \"chapter 3\", to go there. Beside a question, only the summary moves.": {
+  "he": "הקישורים בין הפרקים בסיכום הקורס עובדים: לחיצה על שם של פרק בטבלה, או על אזכור כמו ״פרק 3״, קופצת אליו. כשהסיכום פתוח ליד שאלה, רק הסיכום זז."
+ },
+ "Terms are highlighted in the chapters of a course summary. Press one for its definition and the questions that ask about it, and practise those. A switch in Settings, Exam prep turns the highlighting off.": {
+  "he": "מונחים מודגשים בפרקים של סיכום הקורס. לחיצה על מונח מציגה את ההגדרה ואת השאלות שעוסקות בו, ואפשר לתרגל אותן. מתג בהגדרות, הכנה למבחנים, מכבה את ההדגשה.",
+  "en": "Terms in a summary: press a highlighted one for its definition and the questions that ask about it."
+ },
+ "Practice settings: a button on each question in Exam prep changes them without leaving it. Text size, a timer, the topic, explanations, proposed answers, and when an answer appears.": {
+  "he": "הגדרות תרגול: כפתור ליד כל שאלה משנה אותן בלי לצאת ממנה. גודל טקסט, שעון, נושא, הסברים ומתי מופיעה תשובה.",
+  "en": "Practice settings: a button on each question changes text size, the timer, explanations and more"
+ },
+ "Explain terms: while you practise, the terms in a question and its options can be highlighted. Point at one or press it for its definition. Off until you turn it on in Practice settings.": {
+  "he": "הסבר מונחים: בזמן תרגול אפשר להדגיש את המונחים בשאלה ובתשובות. לחיצה על מונח מציגה את ההגדרה שלו.",
+  "en": "Explain terms: point at or press a term in a question for its definition"
+ },
+ "All questions in a bank opens with its numbers: how many questions there are, how many are different, how many of those have an answer, and whether it's official or made by Claude.": {
+  "he": "בראש הדף ״כל השאלות״ של מאגר יש עכשיו מספרים: כמה שאלות יש, כמה מהן שונות, לכמה מהשונות יש תשובה, והאם היא רשמית או של Claude."
+ },
+ "An exam's dates are called sessions now, such as Session A. Exam prep counts past exams, such as \"3 past exams\".": {
+  "he": "באנגלית מועד של מבחן נקרא עכשיו Session, למשל Session A. בעברית הוא נשאר מועד."
+ },
+ "New bank reads \"Session A\" in an exam file, and no longer takes a year or a question's number for the session.": {
+  "he": "יצירת מאגר מזהה Session A בקובץ מבחן, וכבר לא מתבלבלת בין המועד לבין שנה או מספר של שאלה."
+ },
+ "In Exam prep on a phone, \"Add course material\" no longer overlaps the words beside it.": {
+  "he": "בהכנה למבחנים בטלפון, \"הוספת חומר לימוד\" כבר לא עולה על המילים שלידו."
+ },
+ "Exam prep counts the questions you tried, such as \"1 of 6 tried, 1 missed\", with a bar that shows right and missed apart. A missed question no longer looks like an answer that wasn't saved.": {
+  "he": "הכנה למבחנים סופרת את השאלות שנוסו, למשל ״1 מתוך 6 נוסו, אחת פוספסה״, עם פס שמפריד בין נכונות לבין כאלה שפוספסו. שאלה שפוספסה כבר לא נראית כמו תשובה שלא נשמרה.",
+  "en": "Clearer counts in Exam prep: how many questions you tried and how many you missed."
  }
 }

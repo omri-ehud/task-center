@@ -175,7 +175,7 @@
 
   // ---- What a file is ----
   const YEAR = /(?:^|\D)(20[0-4]\d)(?:\s*[-–/]\s*(?:20)?\d\d)?(?!\d)/, HEBREW_YEAR = /תש["״']?פ["״']?([א-ט])|תשפ["״']([א-ט])/;
-  const MOED = /(?:מועד|moed|sitting)[\s_\-]*['"׳]?([אבגabc123])(?![א-תa-z])/i, NTH = /\b(first|second|third)[\s_-]+(?:sitting|session|exam|date)/i, SEM = /(?:סמסטר|semester|sem)[\s_\-]*['"׳]?([אבab12])(?![א-תa-z])/i;
+  const MOED = /(?:מועד|moed|sitting|(?:^|[^a-z])session)(?:[^\S\n]|[_\-])*['"׳]?([אבגabc123])(?![א-תa-z\d])/i, NTH = /\b(first|second|third)[\s_-]+(?:sitting|session|exam|date)/i, SEM = /(?:סמסטר|semester|sem)[\s_\-]*['"׳]?([אבab12])(?![א-תa-z])/i;
   const TURN = { "א": 1, a: 1, 1: 1, first: 1, "ב": 2, b: 2, 2: 2, second: 2, "ג": 3, c: 3, 3: 3, third: 3 };
   const STUDENT = /student|סטודנט|לא רשמי|unofficial/i, ANSWERED = /[\s_\-(]*(?:with[\s_-]+)?(?:answers?|answer[\s_-]*key|key|solutions?|solved|marked|highlighted|questions?|פתרון|פתרונות|פתור|תשובות|עם תשובות|מחוון|מסומן|שאלות|שאלון)[\s_)]*/gi;
   function dateOf(name, lines) {

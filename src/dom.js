@@ -23,20 +23,26 @@
     setTimeout(() => URL.revokeObjectURL(a.href), 10000);
   };
   // A <dialog> that comes and goes as every window here does: over the page, and a sheet from the bottom edge on a phone.
-  // onLeave(f) hears Escape and a press beside it; without it they close it.
+  // onLeave(f) hears Escape and a press beside it; without it they close it. `by`: { place (keel's), from() } for one that opens
+  // beside a button instead, on a wider screen.
   const onPhone = () => matchMedia("(max-width: 700px)").matches;
-  function createDialog(box, motion) {
+  function createDialog(box, motion, by) {
     let leave = shutBox;
     function showBox() {
       box.showModal();
-      if (onPhone()) motion.rise(box);
-      else motion.dialogIn(box);
+      Object.assign(box.style, { top: "", left: "", right: "", bottom: "", maxHeight: "", overflowY: "" });
+      if (onPhone()) return motion.rise(box);
+      if (!by) return motion.dialogIn(box);
+      const at = by.from().getBoundingClientRect();
+      // At its side, as far as there's room, so what the button is about stays in view.
+      by.place.menu(box, { left: at.right + 8, right: at.left - 8, top: at.top, bottom: at.top }, { gap: 0 });
+      motion.dropIn(box, at);
     }
     async function shutBox() {
       if (box.inert || !box.open) return; // already on its way out
       box.inert = true;
       box.classList.add("leaving");
-      await (onPhone() ? motion.sink(box) : motion.dialogOut(box));
+      await (onPhone() ? motion.sink(box) : by ? motion.dropOut(box, by.from() && by.from().getBoundingClientRect()) : motion.dialogOut(box));
       box.inert = false;
       box.classList.remove("leaving");
       box.close();

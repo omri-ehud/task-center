@@ -67,7 +67,7 @@
       if (!x) return { title: t("Exam not found"), up, html: "" };
       const qs = sheetOf(id, s), runs = mocks.runsOf(id, s), open = runs.find((m) => !m.ended), kept = isKept(id, s), can = qs.filter(canCheck).length, theirs = coursePast(id), pair = theirs.find((p) => p.id === (bankAbout(id).past || {})[s]);
       const aboutRow = (words, value, small = "") => `<div class="prow"><b>${words}${small ? `<small>${small}</small>` : ""}</b><small>${value}</small></div>`, safe = (u) => (/^https?:/i.test(u || "") ? u : ""), away = (u, words) => (safe(u) ? `<a class="act" target="_blank" rel="noopener noreferrer" href="${esc(u)}">${words}</a>` : "");
-      const files = pair ? away(pair.url, t("Exam file")) + away(pair.answers, t("Answers file")) : "", stateWords = { done: t("Done"), missed: t("Missed"), new: t("Not tried") };
+      const files = pair ? away(pair.url, t("Exam file")) + away(pair.answers, t("Answers file")) : "", stateWords = { done: t("Right", { _: "mine" }), missed: t("Missed"), new: t("Not tried") };
       const units = B.unitsOf(B.listQuestions(file)), stateHere = (q) => stateWords[B.stateOf(units.find((u) => u.all.some((y) => y.id === q.id)), did(id))];
       return {
         title: x.name, sub: file.info.bank.name, up,

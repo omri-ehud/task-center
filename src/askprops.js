@@ -148,7 +148,7 @@ console.log(Object.keys(claude).length + " proposals, " + left.length + " left" 
       aplook: lookSaid,
       aptake: takeProps,
       apstop: async (id) => {
-        if (await sure({ title: t("Stop waiting for Claude?"), text: t("The questions and what Claude made so far are deleted from your repo. A session that's open in Claude isn't stopped."), yes: t("Stop"), no: t("Keep waiting") }) && (await trySave(() => dropAsk(id)))) drawPrep(1);
+        if (await sure({ title: t("Stop waiting for Claude?"), text: t("The questions and what Claude made so far are deleted from your repo. A chat that's open in Claude isn't stopped."), yes: t("Stop"), no: t("Keep waiting") }) && (await trySave(() => dropAsk(id)))) drawPrep(1);
       },
       apdrop: async (id) => {
         const was = (await banks.proposals(id)).claude;

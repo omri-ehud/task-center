@@ -69,7 +69,7 @@ ${had.length ? `<section>${heading(t("Your mock exams"))}${had.map((m) => rowLin
     async function beginMock(form, how) {
       const id = form.dataset.bank, { name, qs, none } = pickQuestions(id);
       if (!qs.length) {
-        $("mockMsg").textContent = none || t("No questions fit. Untick the box, or turn sittings back on in the bank's settings.");
+        $("mockMsg").textContent = none || t("No questions fit. Untick the box, or turn exams back on in the bank's settings.");
         return;
       }
       await startRun({ bank: id, name, qs }, $("mockMin").value, how);
@@ -147,7 +147,7 @@ ${over ? "" : `<div class="eq">${doButton("mend", t("End exam"), { v: k, cls: "a
       const topics = Object.entries(by).filter(([, x]) => x.wrong).sort((a, b) => b[1].wrong - a[1].wrong);
       const card = async (q) => {
         const ok = B.rightOf(answers[q.id]), pick = m.picks[q.id], how = s.right.includes(q.id) ? "yes" : s.wrong.includes(q.id) ? "no" : "", state = (did(id)(q.id) || {}).s;
-        return `<section class="qcard"><div class="qtop"><b>${t("Question {n}", { n: m.qs.indexOf(q.id) + 1 })}</b><small class="verdict ${how}">${how === "yes" ? t("Right") : how === "no" ? (pick == null ? t("Not answered") : t("Not this one")) : t("Nothing official to check against")}</small></div>${questionHtml(q, plainOption(q, (n) => [pick === n ? "sel" : "", ok && ok.includes(n) ? "yes" : ok && pick === n ? "no" : ""].join(" ")))}${await mat.answerHtml(id, q, answers[q.id], { pick })}${how ? "" : `<div class="eq markit" role="group" aria-label="${t("How did it go?")}">${doButton("mmark", t("Missed"), { v: "missed", more: ` data-qn="${esc(q.id)}" data-bank="${esc(id)}" aria-pressed="${state === "missed"}"` })}${doButton("mmark", t("Done"), { v: "done", more: ` data-qn="${esc(q.id)}" data-bank="${esc(id)}" aria-pressed="${state === "done"}"` })}</div>`}<p class="qfoot"><span>${fromLine(id, q)}</span>${bankLink(id, "/q/" + esc(q.id), t("About this question"), "lk")}</p></section>`;
+        return `<section class="qcard"><div class="qtop"><b>${t("Question {n}", { n: m.qs.indexOf(q.id) + 1 })}</b><small class="verdict ${how}">${how === "yes" ? t("Right") : how === "no" ? (pick == null ? t("Not answered") : t("Not this one")) : t("Nothing official to check against")}</small></div>${questionHtml(q, plainOption(q, (n) => [pick === n ? "sel" : "", ok && ok.includes(n) ? "yes" : ok && pick === n ? "no" : ""].join(" ")))}${await mat.answerHtml(id, q, answers[q.id], { pick })}${how ? "" : `<div class="eq markit" role="group" aria-label="${t("How did it go?")}">${doButton("mmark", t("Missed"), { v: "missed", more: ` data-qn="${esc(q.id)}" data-bank="${esc(id)}" aria-pressed="${state === "missed"}"` })}${doButton("mmark", t("Right", { _: "mine" }), { v: "done", more: ` data-qn="${esc(q.id)}" data-bank="${esc(id)}" aria-pressed="${state === "done"}"` })}</div>`}<p class="qfoot"><span>${fromLine(id, q)}</span>${bankLink(id, "/q/" + esc(q.id), t("About this question"), "lk")}</p></section>`;
       };
       const cardGroup = async (words, list) => (list.length ? `<section>${heading(words, String(list.length))}${(await Promise.all(qs.filter((q) => list.includes(q.id)).map(card))).join("")}</section>` : "");
       return {
@@ -204,7 +204,7 @@ ${over ? "" : `<div class="eq">${doButton("mend", t("End exam"), { v: k, cls: "a
       },
     };
     const formChanged = (x) => !!x.closest("#mockForm") && (showMix(), true);
-    return { of, runsOf, startRun, runHash, scoreText, mockWhen, MINUTES, start: mockStart, page: mockPage, does, begin: beginMock, changed: formChanged };
+    return { of, clockText, runsOf, startRun, runHash, scoreText, mockWhen, MINUTES, start: mockStart, page: mockPage, does, begin: beginMock, changed: formChanged };
   }
 
   window.TaskCenter = window.TaskCenter || {};

@@ -2,7 +2,7 @@
 // the head; keel's files (src/keel/) load before this,
 // then the app's own: merge.js, store.js, sync.js, tasks.js, settings.js, welcome.js.
 (function () {
-  const APP_VERSION = "0.41.0";
+  const APP_VERSION = "0.42.0";
   const K = window.Keel, TC = window.TaskCenter;
   const { $ } = TC.dom;
 
@@ -144,7 +144,7 @@
     const banks = TC.createBanks({ sync });
     const moves = TC.createMoves({ motion });
     const tasks = TC.startTasks({ i18n, motion, banks, moves, groups, lessons: TC.createLessons({ i18n, store, sync, esc: TC.dom.esc }), expect: sync.expect });
-    TC.startPractice({ i18n, motion, moves, store, sync, banks, tasks, sure });
+    TC.startPractice({ i18n, motion, moves, place: K.place, store, sync, banks, tasks, sure });
     TC.startSharing({ i18n, motion, groups, sync, tasks, sure });
     const settings = TC.startSettings({ i18n, motion, store, sync, theme, tasks, version: APP_VERSION });
     TC.startTransfer({ i18n, store, sync, tasks, sure });

@@ -199,8 +199,8 @@
     // An exam's sittings are kept by their Hebrew letters, which the skills write. English shows A, B, C.
     const MOEDS = ["א", "ב", "ג", "מ"];
     const sitName = (m) => {
-      if (i18n.lang === "he" || !MOEDS.includes(m)) return i18n.t("Sitting {m}", { m });
-      return m === "מ" ? "Special sitting" /* en-only: Hebrew returned above */ : i18n.t("Sitting {m}", { m: "ABC"[MOEDS.indexOf(m)] });
+      if (i18n.lang === "he" || !MOEDS.includes(m)) return i18n.t("Session {m}", { m });
+      return m === "מ" ? "Special session" /* en-only: Hebrew returned above */ : i18n.t("Session {m}", { m: "ABC"[MOEDS.indexOf(m)] });
     };
     // Idleon tasks sit in sections by item.cat. A cat that isn't listed here gets a section of its own, named by its text.
     const CATS = { daily: i18n.t("Daily"), weekly: i18n.t("Weekly"), event: i18n.t("Event"), arcade: i18n.t("Arcade") },
@@ -387,7 +387,7 @@
       const parts = [];
       if (pe.length) parts.push(i18n.t("{a} of {b} past exams", { a: pd, b: pe.length }));
       const asked = isOn("practice") && prep.progress(x.id);
-      if (asked) parts.push(i18n.t("{a} of {b} questions", { a: asked.done, b: asked.all }));
+      if (asked) parts.push(i18n.t("{a} of {b} questions tried", { a: asked.tried, b: asked.all }));
       if (pr.length) parts.push(i18n.t("{a} of {b} prep tasks", { a: rd, b: pr.length }));
       return parts.join(" · ");
     }
@@ -411,7 +411,7 @@
         nx = nextSit(i),
         pg = exProg(i);
       const sum = ss.map((s) => `${sitName(s.moed)} ${fmt(sDay(s))}`).join(" · ");
-      return `<a class="excard" href="#exam/${esc(i.id)}"><span class="eico" aria-hidden="true">${icon("exam")}</span><div><div class="t" dir="auto">${prTag(i)}${esc(exName(i))}${calTag(i)}</div><div class="m" dir="auto">${sum ? esc(sum) : i18n.t("No dates yet")}</div>${pg ? `<div class="prog">${esc(pg)}</div>` : ""}</div><div class="due">${nx ? `<b>${left(sDay(nx))} ›</b>${i18n.t("next:")} ${esc(sitName(nx.moed))}` : !ss.length ? "<b>›</b>" : `<b>${i18n.t("passed")} ›</b>${i18n.t("all sittings over")}`}</div></a>`;
+      return `<a class="excard" href="#exam/${esc(i.id)}"><span class="eico" aria-hidden="true">${icon("exam")}</span><div><div class="t" dir="auto">${prTag(i)}${esc(exName(i))}${calTag(i)}</div><div class="m" dir="auto">${sum ? esc(sum) : i18n.t("No dates yet")}</div>${pg ? `<div class="prog">${esc(pg)}</div>` : ""}</div><div class="due">${nx ? `<b>${left(sDay(nx))} ›</b>${i18n.t("next:")} ${esc(sitName(nx.moed))}` : !ss.length ? "<b>›</b>" : `<b>${i18n.t("passed")} ›</b>${i18n.t("all sessions over")}`}</div></a>`;
     }
     function exSec(ex) {
       const add = hasExams(tab) && (fType === "all" || fType === "exam");
@@ -1131,7 +1131,7 @@
       $("exSub").textContent = nx
         ? i18n.t("{m} {w}, {d}", { m: sitName(nx.moed), w: left(sDay(nx)), d: tm(nx) ? i18n.t("{d} at {t}", { d: fmt(sDay(nx)), t: tm(nx) }) : fmt(sDay(nx)) })
         : ss.length
-          ? i18n.t("All sittings are over")
+          ? i18n.t("All sessions are over")
           : i18n.t("No dates yet");
       const sd = st.filter(isDone).length;
       const sc = pe
@@ -1140,7 +1140,7 @@
         .filter((n) => !isNaN(n));
       const asked = isOn("practice") && prep.progress(x.id);
       $("exMet").innerHTML =
-        (asked ? exMet(i18n.t("Questions"), asked.done, asked.all) : st.length ? exMet(i18n.t("Lectures"), sd, st.length) : "") +
+        (asked ? exMet(i18n.t("Questions tried"), asked.tried, asked.all) : st.length ? exMet(i18n.t("Lectures"), sd, st.length) : "") +
         (pr.length ? exMet(i18n.t("Prep tasks"), pr.filter(isDone).length, pr.length) : "") +
         (pe.length ? exMet(i18n.t("Past exams"), pe.filter((p) => ticked[p.id]).length, pe.length) : "");
       $("exBank").innerHTML = isOn("practice") ? prep.forExam(x.id) : banksIn && !offerOff ? prepOffer : "";
@@ -1178,7 +1178,7 @@
       $("exPast").innerHTML = hasPast ? `${asked ? prep.sameForm(x.id) : ""}<div class="xsec"><div class="xsh"><h2>${i18n.t("Past exams")}</h2><small id="exAvg">${average === null ? i18n.t("tick when solved, score is optional") : i18n.t("average score {n}", { n: average })}</small></div>${pe.length ? yKeys.map((k) => `<div class="yr">${esc(k)}</div>${byY[k].map(peRow).join("")}`).join("") : `<p class="empty">${i18n.t("No past exams on Moodle for this course yet. A run adds them when they appear.")}</p>`}</div>` : "";
       $("exStudy").innerHTML = st.length || usesSkills() ? `<div class="xsec"><div class="xsh"><h2>${i18n.t("Material to go over")}</h2><small>${st.length ? i18n.t("{a} of {b} gone over", { a: sd, b: st.length }) : i18n.t("from your lecture list")}</small></div>${stOpen.length ? stOpen.map(row).join("") : `<p class="empty">${st.length ? i18n.t("All lectures and recitations gone over.") : i18n.t("No lectures tracked for this course.")}</p>`}</div>` : "";
       const links = [{ title: i18n.t("Course page"), url: x.url }, ...(Array.isArray(x.links) ? x.links : [])].filter((l) => l && l.url);
-      $("exAbout").innerHTML = `<div class="xsec"><div class="xsh"><h2>${i18n.t("Sittings")}</h2></div>${
+      $("exAbout").innerHTML = `<div class="xsec"><div class="xsh"><h2>${i18n.t("Sessions")}</h2></div>${
         ss
           .map((s) => {
             const d = sDay(s),
@@ -1385,7 +1385,7 @@ ${infRows.length || usesSkills() ? `<div class="xinfo">${infRows.length ? `<dl>$
     const sitForm = (s, n) => {
       const m = [...new Set([...MOEDS, s.moed].filter(Boolean))],
         t = String(s.date || "").includes("T") ? String(s.date).slice(11, 16) : s.time || "";
-      return `<div class="esit" data-n="${n}"><select data-s="moed" aria-label="${i18n.t("Sitting")}">${m.map((x) => `<option value="${esc(x)}"${x === s.moed ? " selected" : ""}>${esc(sitName(x))}</option>`).join("")}</select><input data-s="room" dir="auto" aria-label="${i18n.t("Room")}" placeholder="${i18n.t("Room")}" value="${esc(s.room || "")}"><button type="button" class="rmx" data-ea="rmsit" aria-label="${i18n.t("Remove this sitting")}">×</button><input data-s="date" type="date" aria-label="${i18n.t("Date")}" value="${esc(String(s.date || "").slice(0, 10))}"><input data-s="time" type="time" aria-label="${i18n.t("Time")}" value="${esc(t)}"></div>`;
+      return `<div class="esit" data-n="${n}"><select data-s="moed" aria-label="${i18n.t("Session")}">${m.map((x) => `<option value="${esc(x)}"${x === s.moed ? " selected" : ""}>${esc(sitName(x))}</option>`).join("")}</select><input data-s="room" dir="auto" aria-label="${i18n.t("Room")}" placeholder="${i18n.t("Room")}" value="${esc(s.room || "")}"><button type="button" class="rmx" data-ea="rmsit" aria-label="${i18n.t("Remove this session")}">×</button><input data-s="date" type="date" aria-label="${i18n.t("Date")}" value="${esc(String(s.date || "").slice(0, 10))}"><input data-s="time" type="time" aria-label="${i18n.t("Time")}" value="${esc(t)}"></div>`;
     };
     const subForm = (s) =>
       `<div class="esub" data-n="${esc(s.id || "")}"><input data-sf="title" dir="auto" aria-label="${i18n.t("Subtask")}" placeholder="${i18n.t("Subtask")}" value="${esc(s.title || "")}"><button type="button" class="rmx" data-ea="rmsub" aria-label="${i18n.t("Remove this subtask")}">×</button></div>`;
@@ -1399,13 +1399,13 @@ ${infRows.length || usesSkills() ? `<div class="xinfo">${infRows.length ? `<dl>$
       return `${isNew && k === "own" && isOn("tpltiles") ? '<div id="ed-tpls"></div>' : ""}<div class="eg">${edF("title", k === "exam" ? i18n.t("Name") : i18n.t("Title"), edI("title", v.title, "", k === "exam" ? 'list="ed-courses"' : "") + (k === "own" && isNew ? '<div id="ed-sugg"></div>' : ""), 1)}
 ${k === "template" ? `<div class="ef ew"><span class="elb" id="ed-il">${i18n.t("Icon")}</span><input type="hidden" id="ed-icon" value="${esc(v.icon)}">${templates.picker(v.icon, "ed-il")}</div>` : ""}
 <div class="ef ew"><span class="elb" id="ed-pl">${i18n.t("Priority (1 is most important)")}</span><div class="epr" role="group" aria-labelledby="ed-pl">${["1", "2", "3", "4", "5", ""].map((p) => `<button type="button" data-p="${p}" aria-pressed="${p === v.prio}">${p || i18n.t("None")}</button>`).join("")}</div></div>
-${k === "template" || k === "weekly" ? "" : `<label class="swl ew" id="ed-exl"><span><b>${i18n.t("This is an exam")}</b><small>${i18n.t("Gives it sittings and its own prep page")}</small></span><input type="checkbox" class="sw" id="ed-exam"${k === "exam" ? " checked" : ""}></label>`}
+${k === "template" || k === "weekly" ? "" : `<label class="swl ew" id="ed-exl"><span><b>${i18n.t("This is an exam")}</b><small>${i18n.t("Gives it sessions and its own prep page")}</small></span><input type="checkbox" class="sw" id="ed-exam"${k === "exam" ? " checked" : ""}></label>`}
 ${v.type === "prep" ? "" : `<div class="ef ew"><span class="elb" id="ed-tl">${i18n.t("Tags")}</span><input type="hidden" id="ed-tags" value="${esc(v.tags)}"><div id="ed-tagbox" role="group" aria-labelledby="ed-tl"></div><div class="ehint" id="eh-tags"></div></div>`}
 ${k !== "own" ? "" : `<div class="ef ew" id="ed-whobox" hidden><span class="elb" id="ed-wl">${i18n.t("Who it's for")}</span><input type="hidden" id="ed-who" value="${esc(v.who)}"><div class="tagsin" role="group" aria-labelledby="ed-wl"></div><div class="ehint">${i18n.t("Pick one or more, or leave it for anyone.")}</div></div>`}
 ${where ? edF("place", i18n.t("Show in"), edS("place", v.place, where), k === "exam") : ""}${k === "exam" ? "" : edF("cat", i18n.t("Idleon section"), edS("cat", v.cat, Object.fromEntries(catKeys().map((c) => [c, catN(c)]))), 1)}${edF("course", i18n.t("Category"), edI("course", v.course, "", 'list="ed-courses"') + '<datalist id="ed-courses"></datalist>', k === "exam")}
 ${
   k === "exam"
-    ? `<div class="ef ew"><span class="elb">${i18n.t("Sittings")}</span><div id="ed-sits"></div><div class="eerr" id="ee-sits" aria-live="polite"></div><div><button type="button" class="act" data-ea="addsit">+ ${i18n.t("Add sitting")}</button></div></div>${edF("format", i18n.t("Exam format"), edI("format", v.format), 1)}${edF("material", i18n.t("Allowed material"), edI("material", v.material), 1)}${edF("coverage", i18n.t("What it covers"), edI("coverage", v.coverage), 1)}`
+    ? `<div class="ef ew"><span class="elb">${i18n.t("Sessions")}</span><div id="ed-sits"></div><div class="eerr" id="ee-sits" aria-live="polite"></div><div><button type="button" class="act" data-ea="addsit">+ ${i18n.t("Add session")}</button></div></div>${edF("format", i18n.t("Exam format"), edI("format", v.format), 1)}${edF("material", i18n.t("Allowed material"), edI("material", v.material), 1)}${edF("coverage", i18n.t("What it covers"), edI("coverage", v.coverage), 1)}`
     : k === "template" ? "" : `${edF("date", k === "moodle" && !STUDY[v.type] ? i18n.t("Your target date") : i18n.t("Date"), edI("date", v.date, "date"))}${edF("time", i18n.t("Time (optional)"), edI("time", v.time, "time"))}<div class="ew eq"><button type="button" class="act" data-q="1">${i18n.t("Tomorrow")}</button><button type="button" class="act" data-q="7">${i18n.t("+1 week")}</button><button type="button" class="act" data-q="x">${i18n.t("No date")}</button></div>${edF("takes", i18n.t("Time needed"), edI("takes", v.takes, "", 'maxlength="40" autocomplete="off" placeholder="1-2h"'), 1)}${k === "own" && (isOn("repeat") || v.repeat) ? edF("repeat", i18n.t("Repeats"), edS("repeat", v.repeat, { "": i18n.t("Never"), ...REPEATS }), 1) : ""}`
 }
 ${k === "moodle" && !STUDY[v.type] ? edF("opens", i18n.t("Opens"), edI("opens", v.opens, "datetime-local"), 1) : ""}${k === "weekly" || v.wait ? edF("wait", i18n.t("Waiting for (locks the checkbox)"), edI("wait", v.wait), 1) : ""}
@@ -1608,13 +1608,13 @@ ${k === "weekly" ? edF("scope", i18n.t("Apply changes to"), edS("scope", "week",
       }
       if (i.calPending)
         return `${moved()}<div class="eq">${open}${claude ? toClaude() : ""}${calB("caldone", i18n.t("It's done"))}</div>`;
-      if (!all.length) return calHead(i18n.t("Not on your calendar"), isExam(i) ? i18n.t("Add a sitting that's still ahead first, and save.") : i18n.t("Pick a date first, and save."));
+      if (!all.length) return calHead(i18n.t("Not on your calendar"), isExam(i) ? i18n.t("Add a session that's still ahead first, and save.") : i18n.t("Pick a date first, and save."));
       if (!left.length)
         return `${calHead(i18n.t("On your calendar"), esc(all.map((x) => calDay(x.due)).join(", ")))}<div class="eq">${open}${savedByMe(i) && !isExam(i) && !claude ? calB("calpaste", i18n.t("Attach an event")) : ""}${i.eventCal || savedByMe(i) || (i.eventId && !claude) ? calB("calunlink", i18n.t("Unlink")) : ""}</div>`;
       if (claude) return `${calBox(i)}<div class="eq">${toClaude()}</div><p class="ehint">${i18n.t("Opens the Claude app with this written out. You press send there.")}</p>`;
       const toGoogle = (x, words) => calA(calNew(i, x), words, !isExam(i), ` data-cal="${esc(x.tag)}"`);
       if (isExam(i))
-        return `${calHead(i18n.t("Add each sitting to your calendar"), i18n.t("Opens Google Calendar filled in. You press Save there."))}${all.map((x) => `<div class="calsit"><span>${esc(x.name)}<small>${esc(calDay(x.due))}</small></span>${x.on ? `<small>${i18n.t("On your calendar")}</small>` : toGoogle(x, i18n.t("Add to calendar"))}</div>`).join("")}`;
+        return `${calHead(i18n.t("Add each session to your calendar"), i18n.t("Opens Google Calendar filled in. You press Save there."))}${all.map((x) => `<div class="calsit"><span>${esc(x.name)}<small>${esc(calDay(x.due))}</small></span>${x.on ? `<small>${i18n.t("On your calendar")}</small>` : toGoogle(x, i18n.t("Add to calendar"))}</div>`).join("")}`;
       return `${calHead(i18n.t("Not on your calendar"), i18n.t("Opens Google Calendar filled in. You press Save there."))}<div class="eq">${toGoogle(all[0], i18n.t("Add to calendar"))}${calB("calpaste", i18n.t("Attach an event"))}</div>`;
     }
     const calBox = (i) => `<label class="swl"><span><b>${i18n.t("Put this on my calendar")}</b><small>${i18n.t("Claude makes the event the next time you talk about your tasks, and shows it to you first.")}</small></span><input type="checkbox" class="sw" id="ed-cal"${asksClaude(i) ? " checked" : ""}></label>`;
@@ -2236,7 +2236,7 @@ ${k === "weekly" ? edF("scope", i18n.t("Apply changes to"), edS("scope", "week",
         err("time", v.date ? i18n.t("Enter a full time.") : i18n.t("Pick a date too."));
       if (v.repeat && !v.date && !(v.place === "idleon" && v.cat === "daily")) err("date", i18n.t("Pick the first date it's due."));
       if (v.url && v.url !== ed.start.url && !/^https:\/\/\S+$/.test(v.url)) err("url", i18n.t("Links start with https://"));
-      if (rows && rows.some((r) => !r.date)) err("sits", i18n.t("Every sitting needs a date."));
+      if (rows && rows.some((r) => !r.date)) err("sits", i18n.t("Every session needs a date."));
       if (bad) {
         ($e(bad) || ed.node.querySelector(".esit input[type=date]")).focus();
         return;

@@ -26,7 +26,7 @@
     };
     const ROLE = { questions: t("Questions"), both: t("Questions with answers"), key: t("Answer key"), marked: t("Copy with the answers marked"), student: t("Copy a student marked"), guesses: t("A student's list of answers"), out: t("Leave out") };
     const WHY_FROM = { same: t("The same question is in that exam"), file: t("The file it's from suggests it") };
-    const NTH = ["", t("first sitting"), t("second sitting"), t("third sitting")];
+    const NTH = ["", t("first session"), t("second session"), t("third session")];
 
     const picName = (type) => "p-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 8) + "." + type;
     const claude = TC.createByClaude({ ...kit, picName });
@@ -112,7 +112,7 @@
         e.files.some((x) => jobFile(x).got.back) ? t("Its Hebrew was stored back to front and was turned around, so look it over") : "",
         sure ? tn(sure, "{n} unsure question", "{n} unsure questions") : "",
       ].filter(Boolean);
-      return `<details class="sheet mexam" data-mexam="${i}"${job.open === i ? " open" : ""}><summary><b dir="auto">${esc(e.name)}</b><small>${left ? whyOut(e) : !hasQs(e) ? t("Claude reads it from the page") : `${e.mixed ? t("Exam unknown") : intoOf(e) ? t("Part of {e}", { e: `<bdi>${esc(intoOf(e).name)}</bdi>` }) : roles}, ${tn(qs.length, "{n} question", "{n} questions")}`}</small>${notes.map((n) => `<small class="mnote">${n}</small>`).join("")}</summary><div class="stack">${canUse(e) ? `<label><span>${t("Exam and sitting")}</span><input type="text" data-mname="${i}" dir="auto" maxlength="80" value="${esc(e.name)}"></label>` : ""}${e.files.map(fileRow).join("")}${canUse(e) ? `<label class="pref"><input type="checkbox" data-mout="${i}"${e.out ? " checked" : ""}><span>${t("Leave this exam out")}</span></label>` : ""}</div></details>`;
+      return `<details class="sheet mexam" data-mexam="${i}"${job.open === i ? " open" : ""}><summary><b dir="auto">${esc(e.name)}</b><small>${left ? whyOut(e) : !hasQs(e) ? t("Claude reads it from the page") : `${e.mixed ? t("Exam unknown") : intoOf(e) ? t("Part of {e}", { e: `<bdi>${esc(intoOf(e).name)}</bdi>` }) : roles}, ${tn(qs.length, "{n} question", "{n} questions")}`}</small>${notes.map((n) => `<small class="mnote">${n}</small>`).join("")}</summary><div class="stack">${canUse(e) ? `<label><span>${t("Exam and session")}</span><input type="text" data-mname="${i}" dir="auto" maxlength="80" value="${esc(e.name)}"></label>` : ""}${e.files.map(fileRow).join("")}${canUse(e) ? `<label class="pref"><input type="checkbox" data-mout="${i}"${e.out ? " checked" : ""}><span>${t("Leave this exam out")}</span></label>` : ""}</div></details>`;
     }
     // What leaves the device, said before it does.
     function wayHtml(way) {

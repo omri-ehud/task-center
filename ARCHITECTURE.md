@@ -34,14 +34,16 @@ src/moves.js         how the list moves when it changes: rows glide, arrive and 
 src/menu.js          the app's own menu for every <select>, which stays as it is underneath
 src/skills.js        what the Claude skills found: their part of Settings, the line on Today, and answering them
 src/tasks.js         the lists, exam pages, and the add and edit form
-src/bank.js          what a question bank is: checking its files, repeats, sorting a list, what's missed, choosing a mock, the score. Draws and saves nothing
+src/bank.js          what a question bank is: checking its files, repeats, sorting a list, what's missed, choosing a mock, the score, whose answers there are. Draws and saves nothing
 src/bankstore.js     the banks on this device (IndexedDB) and in the person's repo
 src/practice.js      Exam prep, the pages at #prep: a bank, practising, a question's page, and its tie to an exam and prep tasks
 src/mock.js          its mock exams, and the pages for taking, checking and printing one
 src/pastexams.js     its past exams: the list, a page for each, and the same exam on the course's exam page
 src/bankpages.js     its list, statistics, answer sheet and settings, adding a question, and opening a bank from its files
 src/material.js      what a course's documents, their terms, explanations and proposed answers are: reading and checking them, and finding the terms in a text. Draws and saves nothing
-src/matpages.js      their pages: adding and reading a document, a term's definition, what stands beside an answer, and writing a proposal
+src/explain.js       a term's definition beside it in the question being practised
+src/practset.js      the settings of practising, in Settings and in a window over the question
+src/matpages.js      their pages: adding and reading a document, the list of every term, a term's definition, what stands beside an answer, and writing a proposal
 src/askprops.js      asking Claude for proposed answers through the private repo: what it's told, and the checks on what comes back
 src/handover.js      what Claude is told when it makes a bank, and the checks on what comes back
 src/byclaude.js      the two ways to let Claude make a bank: through the private repo, or in an ordinary chat
@@ -177,6 +179,9 @@ this device's own (`task-center-hide-gray` in localStorage), like the sort.
 A task turned into an exam has `was`, the fields to go back to. On a Moodle
 task the exam's `type`, `sittings` and `was` are all in its `mine`, so
 Moodle's own deadline stays. Its sittings stay when it's turned back.
+On screen a sitting is a "session" ("Session A"), or an exam where Exam prep
+counts past ones. The saved fields keep the older word, as people's lists and
+banks have it.
 
 A repeating task has `repeat` (daily, weekly, 2weeks, monthly, yearly)
 and a `due`. Ticking it writes no tick: it moves `due` to the next date,
@@ -266,6 +271,8 @@ the store's `practice` and syncs with the tasks; practice.js lists its keys.
 
 - Practising asks each question by its newest wording: questions with the same
   `g` are one unit. A missed one comes back after 2 days, then after 4.
+  On screen what's stored as `done` is "right", and "tried" is right and missed
+  together, so a missed question never looks like an answer that wasn't kept.
 - An answer reaches the page only after the person answered, asked for it, or
   opened it in the answer sheet. `meta/prefs.prep` says when. A mock never
   reads the answers file before Check my answers.
@@ -303,7 +310,21 @@ can be taken for one (the format is at the top of material.js):
   definition, found in a glossary table or list. A newer version of a document
   keeps the ids of the parts and terms that are still there, so links to them
   still work. `prefs.prep.terms` is what pressing a term does: `here`,
-  `summary`, or both when it's left out.
+  `summary`, or both when it's left out. `prefs.prep.explain` true highlights the
+  terms of the question being practised too (explain.js). It's off at first and
+  never in a mock exam, since a definition can hint at the answer.
+- A document's links to its own places are kept from Markdown, HTML and Word as
+  `[[words|part]]`. Where it names a chapter ("chapter 3") or has a part's title
+  in quotes, that's found when it's drawn (`placesIn` in material.js), so it
+  works for a PDF and for a document that was added before. The links drawn
+  inside a PDF aren't read.
+- A document's terms are tinted the first time each part says one, except where
+  a chapter link is or in a glossary, unless `prefs.prep.marks` is false.
+  Pressing one shows its definition there and the questions about it, which
+  `#prep/<bank>/go/about-<term>` practises. Those come from what practice may
+  show, so never from a sitting saved for a mock, and a question that has the
+  term only in an option is left out, since that would hint at its answer
+  (`termsAsked` in material.js). A term with none shows its definition alone.
 - `proposals.json`: `me` and `claude` hold proposed answers, `whys` explains
   supplied ones. Each maker has a collection of its own, since the merge would
   drop one of two new records with the same id.

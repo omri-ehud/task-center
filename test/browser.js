@@ -2222,6 +2222,18 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
     await until("done kept", async () => Object.values(await practised()).some((d) => d.s === "done"));
     await page.click("[data-prep=mark][data-v=missed]");
     await until("missed kept", async () => Object.values(await practised()).some((d) => d.s === "missed"));
+    // One missed question counts as tried, in its topic, in the bank's numbers and under what's next.
+    const asking = await page.evaluate(() => location.hash);
+    await at("#prep/" + bank);
+    await until("the bank's numbers", async () => isDeepStrictEqual((await page.locator("#stats b").allTextContents()).slice(0, 2), ["0", "1"]));
+    const tried = page.locator("#prep .prow.tall:has(.tries i)");
+    assert.strictEqual(await tried.count(), 1, "one topic was tried");
+    assert.ok(/1.*\d/.test(await tried.locator("small").textContent()), "its line doesn't say one was tried");
+    assert.deepStrictEqual([await tried.locator(".tries .yes").count(), await tried.locator(".tries .no").count()], [0, 1]);
+    assert.ok((await tried.locator(".tries .no").boundingBox()).width >= 8, "what was missed can't be seen in the bar");
+    await note(page);
+    await at(asking);
+    await until("the same question", () => page.isVisible(".after"));
     await page.click("[data-prep=next]");
     await until("the next question", async () => !(await page.locator(".after").count()));
   });
@@ -2262,6 +2274,20 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
   it("finds questions, covers an answer until it's asked for, and links to an earlier version instead of copying", async () => {
     await at("#prep/" + bank + "/list");
     await until("rows", async () => (await page.locator(".qrow").count()) === 15);
+    // The counts over the list open and close, and stay as they were left. An exam saved for later is in them.
+    const counts = () => page.locator("#qCounts .prow strong").allTextContents();
+    assert.strictEqual(await page.isVisible("#qCounts .prow"), false, "the counts start open");
+    await page.click("#qCounts summary");
+    await until("the counts", () => page.isVisible("#qCounts .prow"));
+    const [total, unlike, answered, ...whose] = (await counts()).map(Number);
+    assert.deepStrictEqual([total, unlike, whose.reduce((a, b) => a + b, 0)], [27, 15, answered]);
+    await until("kept open", () => page.evaluate(() => localStorage.getItem("task-center-bank-counts") === "1"));
+    await at("#prep/" + bank + "/stats");
+    await until("the statistics", () => page.isVisible(".heat"));
+    await at("#prep/" + bank + "/list");
+    await until("still open", () => page.isVisible("#qCounts .prow"));
+    await page.click("#qCounts summary");
+    await until("kept closed", () => page.evaluate(() => !localStorage.getItem("task-center-bank-counts")));
     await page.selectOption("#qSit", "s4");
     await until("one sitting", async () => (await page.locator(".qrow").count()) === 6);
     await page.selectOption("#qTopic", "t1");
@@ -2331,6 +2357,11 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
   it("adds course material, reads and searches it, brings in a newer version, and removes it with an undo", async () => {
     const SUMMARY = fs.readFileSync(path.join(__dirname, "fixtures", "sample-summary.md"), "utf8"), asFile = (n, words) => ({ name: n, mimeType: "text/plain", buffer: Buffer.from(words) });
     await at("#prep/" + bank);
+    // In English it's only tight at a phone's width.
+    if (name === "computer") await page.setViewportSize(PHONE);
+    const rows = await page.evaluate(() => [...document.querySelectorAll("#prep a.prow")].filter((r) => r.offsetWidth).map((r) => { const words = document.createRange(); words.selectNodeContents(r.querySelector("b")); const a = words.getBoundingClientRect(), b = r.querySelector("small").getBoundingClientRect(); return { name: r.textContent, over: !!b.width && Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1 }; }));
+    if (name === "computer") await page.setViewportSize(viewport);
+    assert.deepStrictEqual(rows.filter((r) => r.over), [], "a row's name is under its note");
     await page.click("#prep .prow[href$='/addmat']");
     await until("the form", () => page.isVisible("#matForm"));
     await page.setInputFiles("#matFile", [asFile("broken.docx", "not a Word file")]);
@@ -2351,7 +2382,89 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
     await page.click("#mRows .term");
     await until("the chapter, at its place", () => page.isVisible(".mread .here"));
     assert.strictEqual(await page.locator(".mback").count(), 0, "a way back to a question nobody came from");
+    // Its own links: from the list of chapters to one of them, and a page's links hold after they're pressed twice.
     await page.click("#prep .pback");
+    await page.fill("#mFind", "");
+    await page.click("#mRows .prow >> nth=0");
+    await until("the list of chapters", async () => (await page.locator(".mread .mtable .term").count()) === 3);
+    await note(page);
+    await page.click(".mread .mtable .term >> nth=1");
+    await until("the chapter it names", async () => /^2\. /.test(await text(".mread h2")));
+    await page.click(".mread p .term");
+    await until("the chapter named in a line", async () => /^3\. /.test(await text(".mread h2")));
+    // A term in a chapter opens its definition there, in a line and in a table, and goes to where it's taught from elsewhere.
+    await page.click(".mread p .tword");
+    await until("its definition under the line", () => page.isVisible(".mread p + .mdef"));
+    // Barometer is only an option in the questions, which would hint at the answer, so there's the definition alone.
+    assert.strictEqual(await page.locator(".mdef button").count(), 0, "a way to the place it's in already, or questions that only have it as an option");
+    await note(page);
+    await page.click(".mread p .tword");
+    await until("folded again", async () => !(await page.locator(".mdef").count()));
+    await page.click("#prep .eq a.act >> nth=0");
+    await until("the chapter before", async () => /^2\. /.test(await text(".mread h2")));
+    assert.strictEqual(await page.locator(".mread .term .tword, .mread .tword .term, .mread .tword .tword").count(), 0, "one inside another");
+    await page.click(".mread .mtable .tword >> nth=0");
+    await until("its definition under the table", () => page.isVisible(".mread .mtable + .mdef"));
+    await page.click(".mdef button");
+    await until("where it's taught", () => page.isVisible(".mread .here"));
+    const chapter = page.url().split("#")[1];
+    // The questions about a term: from one of them or all, and back to the place in the summary.
+    const word = page.locator(".mread p .tword", { hasText: "cold front" });
+    await word.click();
+    await until("a question about it", async () => (await page.locator(".mask button").count()) === 1);
+    await note(page);
+    for (const press of [".mask button", ".mdef .act"]) {
+      await page.click(press);
+      await until("the question itself", async () => page.url().includes("/go/about-") && (await text(".qt")).includes("cold front"));
+      assert.strictEqual(await page.locator(".given, .verdict").count(), 0, "its answer showed");
+      await page.click("[data-prep=next]");
+      await until("the end", () => page.isVisible(".pend"));
+      await page.click(".pend a.act");
+      await until("the summary, with the definition still open", async () => (await page.isVisible(".mread")) && (await page.isVisible(".mdef")));
+    }
+    // A sitting saved for a mock keeps its questions out of here too.
+    const about = async (saved) => { for (const s of ["s3", "s5"]) { await at("#prep/" + bank + "/exam/" + s); await page.locator(`[data-save="${s}"]`).setChecked(saved); await until("saved or not", async () => !!(((await practised())["b:" + bank] || {}).saved || {})[s] === saved); } await at("#" + chapter); await until("the chapter", () => word.isVisible()); await word.click(); await until("its definition", () => page.isVisible(".mread .mdef")); return page.locator(".mask button").count(); };
+    assert.strictEqual(await about(true), 0);
+    assert.strictEqual(await about(false), 1);
+    await at("#settings/prep");
+    await page.uncheck("#termMarks");
+    await until("kept", async () => (await data()).meta.prefs.prep.marks === false);
+    await at("#" + chapter);
+    await until("the chapter with nothing marked", async () => (await page.isVisible(".mread")) && !(await page.locator(".tword").count()));
+    await at("#settings/prep");
+    await page.check("#termMarks");
+    await until("on again", async () => (await data()).meta.prefs.prep.marks === true);
+    await at("#" + chapter);
+    await until("marked again", () => page.isVisible(".mread .tword"));
+    const fromPage = await page.evaluate(() => {
+      const M = window.TaskCenter.material, m = M.blank(), html = "<h1>Map</h1><p><a href='#a'>First</a>, <b><a href='#b%20b'>second</a></b>, <a href='#c'>third</a>, <a href='https://example.com/#a'>out</a></p><a href='#d'>Last</a><section id='a'><h1>Clouds</h1><p>Low.</p></section><a name='b b'></a><h1>Rain</h1><p>Wet.</p><h1>Wind</h1><p id='c'>Air.</p><h1><span id='d'>Snow</span></h1><p>Cold.</p>";
+      M.addTo(m, "Page", M.fromHtml(new DOMParser().parseFromString(html, "text/html").body));
+      return m.parts["d1-1"].b.map((b) => M.placesIn(b[1], m, "d1-1").filter((x) => x.to).map((x) => m.parts[x.to].t));
+    });
+    assert.deepStrictEqual(fromPage, [["Clouds", "Rain", "Wind"], ["Snow"]]);
+    await page.click("#prep .pback");
+    await at("#prep/" + bank);
+    await page.click("#prep .prow[href$='/terms']");
+    const names = () => page.locator("#tRows .tdet summary b").allTextContents();
+    await until("every term, by the alphabet", async () => (await names()).join() === "Air mass,Barometer,Cold front,Cumulonimbus, storm cloud,Warm front");
+    await page.fill("#tFind", "colder air");
+    await until("found by its definition", async () => (await names()).join() === "Warm front");
+    await page.fill("#tFind", "");
+    await page.selectOption("#tTopic", { index: 2 });
+    await until("one topic's", async () => (await names()).join() === "Air mass,Cold front,Warm front");
+    await page.selectOption("#tShow", "asked");
+    await until("only what the questions name", async () => { const n = await names(); return n.length > 0 && n.length < 3 && n.includes("Cold front"); });
+    await page.selectOption("#tShow", "");
+    await until("all of the topic", async () => (await names()).length === 3);
+    await page.click("#tRows .tdet:has-text('Cold front') summary");
+    await until("its definition", () => page.isVisible("#tRows [open] .mdef p"));
+    await note(page);
+    await page.click("#tRows [open] [data-prep=tplace]");
+    await until("its place", () => page.isVisible(".mread .here"));
+    await page.click("#prep .pback");
+    await until("the list as it was left", async () => (await page.isVisible("#tRows [open] .mdef")) && (await names()).length === 3);
+    await page.click("#prep .pback");
+    await page.click("#prep .prow[href*='/read/']");
     await page.click("a[href*='/addmat/']");
     await until("the form again", () => page.isVisible("#matForm"));
     await page.setInputFiles("#matFile", [asFile("newer.md", SUMMARY + "\n## 4. Climate zones\n\nA zone has its own weather all year.\n")]);
@@ -2363,6 +2476,77 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
     await until("gone", async () => page.isVisible(".go3").then(async (on) => on && !(await page.locator("#prep .prow[href*='/read/']").count())));
     await undo();
     await until("back", async () => (await page.locator("#prep .prow[href*='/read/']").count()) === 1);
+  });
+  it("explains the terms in a question and its options, without picking the option they're in", async () => {
+    // Answers wait until the round is over, so nothing pressed here is marked.
+    await at("#settings/prep");
+    const { show } = { show: "each", ...(await data()).meta.prefs.prep };
+    await page.selectOption("#prepShow", "end");
+    await until("answers at the end", async () => (await data()).meta.prefs.prep.show === "end");
+    const toCloud = async () => {
+      await at("#prep/" + bank + "/go/t2");
+      await until("a question, or the end", () => page.isVisible("#prep .qt, #prep .pend"));
+      if (await page.isVisible("[data-prep=again]")) await page.click("[data-prep=again]");
+      await until("a question", () => page.isVisible(".qt"));
+      for (let n = 0; n < 5 && !/thunder|רעם/i.test(await text(".qt")); n++) {
+        const was = await text(".qt");
+        await page.click("[data-prep=next]");
+        await until("the next question", async () => (await text(".qt")) !== was);
+      }
+    };
+    await toCloud();
+    assert.strictEqual(await page.locator(".ask .tword").count(), 0, "terms explained before it was turned on");
+    await at("#settings/prep");
+    await page.check("#termAsk");
+    await until("on", async () => (await data()).meta.prefs.prep.explain === true);
+    await toCloud();
+    const term = ".opt .tword", tip = "#termTip";
+    await until("a term in an option", () => page.isVisible(term));
+    await page.click(term);
+    await until("its definition", async () => /rain/.test((await page.isVisible(tip)) ? await text(tip) : ""));
+    assert.strictEqual(await page.locator(".opts [aria-pressed=true]").count(), 0, "the option was picked");
+    await note(page);
+    await page.click(term);
+    await until("closed", async () => !(await page.locator(tip).count()));
+    await page.click(term);
+    await until("open again", () => page.isVisible(tip));
+    await page.keyboard.press("Escape");
+    await until("closed with Escape", async () => !(await page.locator(tip).count()));
+    // Beside the term, the same option is picked as any other.
+    await page.locator(".opt:has(.tword) .optb").click({ position: { x: 8, y: 8 } });
+    await until("picked", async () => (await page.locator(".opt.sel .tword").count()) === 1);
+    // The settings of practising, over the question. What's changed there shows behind it at once, and in Settings.
+    const prep = async () => (await data()).meta.prefs.prep, openSet = async () => { await page.click("#pracSet"); await until("its window", () => page.isVisible("#pracBox #termAsk")); };
+    await openSet();
+    assert.strictEqual(await page.isVisible("#explainNone"), false, "said there are no terms");
+    await note(page);
+    await page.uncheck("#prepTopic");
+    await until("no topic", async () => !(await page.locator(".qtop .kind").count()));
+    await page.check("#prepTimer");
+    await until("the time", async () => /^\d+:\d\d$/.test(await text("#qClock")));
+    const big = () => page.evaluate(() => parseFloat(getComputedStyle(document.querySelector(".qt")).fontSize)), was = await big();
+    await page.click("#sizeL");
+    await until("larger", async () => (await big()) > was);
+    await page.click("#sizeS");
+    await until("smaller", async () => (await big()) < was);
+    await page.click("#sizeM");
+    await until("as it was", async () => (await big()) === was);
+    await page.uncheck("#prepWhys");
+    await until("no explanations", async () => (await prep()).whys === false);
+    await page.uncheck("#termAsk");
+    await until("no terms", async () => !(await page.locator(".ask .tword").count()));
+    await page.click("#pracDone");
+    await until("closed, back on its button", () => page.evaluate(() => !document.getElementById("pracBox").open && document.activeElement.id === "pracSet"));
+    await page.click("[data-prep=next]");
+    await until("the time starts over on the next one, or the answers show", async () => (await page.isVisible("#qClock")) || (await page.isVisible("[data-prep=goon]")));
+    await at("#settings/prep");
+    await until("the same controls", async () => (await page.isVisible("#prepTopic")) && !(await page.isChecked("#prepTopic")) && (await page.isChecked("#prepTimer")));
+    await page.check("#prepTopic");
+    await page.uncheck("#prepTimer");
+    await page.check("#prepWhys");
+    await until("back on", async () => { const p = await prep(); return p.topic && !p.timer && p.whys; });
+    await page.selectOption("#prepShow", show);
+    await until("as it was", async () => { const p = (await data()).meta.prefs.prep; return p.explain === false && p.show === show; });
   });
   it("proposes an answer and explains one, with terms that open the summary, and hides proposals in Settings", async () => {
     const q = "#prep/" + bank + "/q/s5-4";
@@ -2387,7 +2571,13 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
     await note(page);
     await page.click(".prop .term >> nth=0");
     await until("folded", async () => !(await page.locator(".mdef").count()));
-    if (room) await page.click("[data-prep=paneoff]");
+    if (room) {
+      // A link in the summary beside the question turns the summary, not the page.
+      await page.click("#mPane p .term");
+      await until("the other chapter beside it", async () => /^3\. /.test(await text("#mPane h2")));
+      assert.ok(page.url().endsWith(q) && (await page.isVisible(".prop[data-by=me]")), "the question went away");
+      await page.click("[data-prep=paneoff]");
+    }
     // One switch at a time, and turning off the last one turns the other on.
     const terms = async () => (await data()).meta.prefs.prep.terms;
     await at("#settings/prep");

@@ -11,13 +11,13 @@
     <link rel="manifest" href="manifest.json" />
     <link rel="icon" href="icon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="assets/icon-180.png" />
-    <script src="src/keel/errlog.js?v=0.41.0" data-key="task-center.log" data-keep="50" data-console></script>
-    <link rel="stylesheet" href="src/styles.css?v=0.41.0" />
-    <script src="src/keel/platform.js?v=0.41.0"></script>
-    <script src="src/keel/i18n.js?v=0.41.0"></script>
-    <script src="src/start.js?v=0.41.0"></script>
+    <script src="src/keel/errlog.js?v=0.42.0" data-key="task-center.log" data-keep="50" data-console></script>
+    <link rel="stylesheet" href="src/styles.css?v=0.42.0" />
+    <script src="src/keel/platform.js?v=0.42.0"></script>
+    <script src="src/keel/i18n.js?v=0.42.0"></script>
+    <script src="src/start.js?v=0.42.0"></script>
     <!-- Runs last, after the scripts at the end of the body. Nothing is painted until it has drawn the page. -->
-    <script src="src/app.js?v=0.41.0" defer blocking="render"></script>
+    <script src="src/app.js?v=0.42.0" defer blocking="render"></script>
   </head>
   <body>
     <header id="hdr">
@@ -98,6 +98,11 @@
     <dialog id="shareBox"></dialog>
     <dialog id="askBox"></dialog>
     <dialog id="sureBox"></dialog>
+    <dialog id="pracBox" aria-labelledby="pracName">
+      <h2 id="pracName" tabindex="-1" data-t>Practice settings</h2>
+      <div id="pracIn"></div>
+      <div class="eq"><button type="button" class="act go" id="pracDone" data-t>Close</button></div>
+    </dialog>
     <div id="settings" aria-labelledby="setName" hidden>
       <div id="setWin" tabindex="-1">
         <div id="setNav">
@@ -195,25 +200,64 @@
             </div>
             <div class="wrap">
               <div class="card">
-                <div class="stack">
-                  <label
-                    ><span data-t>When an answer appears</span
-                    ><select id="prepShow">
-                      <option value="each" data-t>After I answer each question</option>
-                      <option value="some" data-t>After a number of questions</option>
-                      <option value="end" data-t>When I finish the round</option>
-                      <option value="never" data-t>Never, only in the answer sheet</option>
-                    </select></label
-                  >
-                  <label id="prepNBox" hidden><span data-t>How many questions</span><input type="number" id="prepN" min="2" max="50" inputmode="numeric" /></label>
+                <div id="prepHome">
+                  <div id="prepLive">
+                    <h3 data-t>In the question</h3>
+                    <label class="swl"
+                      ><span
+                        ><b data-t>Explain terms</b
+                        ><small data-t>Highlights them in the question and its options. Point at one or press it. A definition can hint at the answer.</small></span
+                      ><input type="checkbox" class="sw" id="termAsk"
+                    /></label>
+                    <p class="hint" id="explainNone" hidden data-t>This bank has no terms yet. They come from the glossary of its course material.</p>
+                    <label class="swl"
+                      ><span
+                        ><b data-t>Show the topic</b
+                        ><small data-t>It can hint at the answer.</small></span
+                      ><input type="checkbox" class="sw" id="prepTopic"
+                    /></label>
+                    <label class="swl"
+                      ><span
+                        ><b data-t>Timer</b
+                        ><small data-t>How long you spend on each question.</small></span
+                      ><input type="checkbox" class="sw" id="prepTimer"
+                    /></label>
+                    <div class="swl">
+                      <b id="prepSizeName" data-t>Text size</b>
+                      <span class="sizes" id="prepSize" role="group" aria-labelledby="prepSizeName"
+                        ><button type="button" id="sizeS" value="s" aria-label="Small text" data-t-attr="aria-label">A</button
+                        ><button type="button" id="sizeM" value="m" aria-label="Regular text" data-t-attr="aria-label">A</button
+                        ><button type="button" id="sizeL" value="l" aria-label="Large text" data-t-attr="aria-label">A</button></span
+                      >
+                    </div>
+                    <h3 data-t>After I answer</h3>
+                    <div class="stack">
+                      <label
+                        ><span data-t>When an answer appears</span
+                        ><select id="prepShow">
+                          <option value="each" data-t>After I answer each question</option>
+                          <option value="some" data-t>After a number of questions</option>
+                          <option value="end" data-t>When I finish the round</option>
+                          <option value="never" data-t>Never, only in the answer sheet</option>
+                        </select></label
+                      >
+                      <label id="prepNBox" hidden><span data-t>How many questions</span><input type="number" id="prepN" min="2" max="50" inputmode="numeric" /></label>
+                    </div>
+                    <label class="swl"
+                      ><span
+                        ><b data-t>Show explanations</b
+                        ><small data-t>Why an answer is right, once it shows.</small></span
+                      ><input type="checkbox" class="sw" id="prepWhys"
+                    /></label>
+                    <label class="swl"
+                      ><span
+                        ><b data-t>Show proposed answers</b
+                        ><small data-t>Yours and Claude's, once a question's answer is shown, or that it has none. They never count in a score.</small></span
+                      ><input type="checkbox" class="sw" id="prepProposed"
+                    /></label>
+                  </div>
                 </div>
-                <p class="hint" data-t>In a past exam or a mock exam, answers wait until you end it and press Check my answers.</p>
-                <label class="swl"
-                  ><span
-                    ><b data-t>Show proposed answers</b
-                    ><small data-t>Yours and Claude's, once a question's answer is shown, or that it has none. They never count in a score.</small></span
-                  ><input type="checkbox" class="sw" id="prepProposed"
-                /></label>
+                <p class="hint" data-t>In a past exam or a mock exam, answers wait until you end it and press Check my answers. Terms aren't explained there.</p>
                 <h3 data-t>When you press a term in an explanation</h3>
                 <label class="swl"
                   ><span
@@ -226,6 +270,13 @@
                     ><b data-t>Open the summary at it</b
                     ><small data-t>Beside the question on a wide screen. On a phone, with both on, a link under the definition opens it.</small></span
                   ><input type="checkbox" class="sw" id="termSummary"
+                /></label>
+                <h3 data-t>In the chapters of a summary</h3>
+                <label class="swl"
+                  ><span
+                    ><b data-t>Highlight the terms</b
+                    ><small data-t>Each one the first time a part says it. Press it for its definition.</small></span
+                  ><input type="checkbox" class="sw" id="termMarks"
                 /></label>
               </div>
               <h2 id="prepByName" data-t>How a bank is made from files</h2>
@@ -741,69 +792,71 @@
       <button class="update-btn" id="updateBtn" type="button"></button>
       <button class="update-close" id="updateClose" type="button" aria-label="Not now" title="Not now" data-t-attr="aria-label,title">×</button>
     </div>
-    <script src="src/keel/releases.js?v=0.41.0"></script>
-    <script src="src/keel/update.js?v=0.41.0"></script>
-    <script src="src/keel/changelog.js?v=0.41.0"></script>
-    <script src="src/keel/motion.js?v=0.41.0"></script>
-    <script src="src/keel/place.js?v=0.41.0"></script>
-    <script src="src/keel/github.js?v=0.41.0"></script>
-    <script src="src/keel/syncguard.js?v=0.41.0"></script>
-    <script src="src/keel/qr.js?v=0.41.0"></script>
-    <script src="src/dom.js?v=0.41.0"></script>
-    <script src="src/merge.js?v=0.41.0"></script>
-    <script src="src/store.js?v=0.41.0"></script>
-    <script src="src/sync.js?v=0.41.0"></script>
-    <script src="src/bank.js?v=0.41.0"></script>
-    <script src="src/bankstore.js?v=0.41.0"></script>
-    <script src="src/mock.js?v=0.41.0"></script>
-    <script src="src/pastexams.js?v=0.41.0"></script>
-    <script src="src/bankpages.js?v=0.41.0"></script>
-    <script src="src/matpages.js?v=0.41.0"></script>
-    <script src="src/byclaude.js?v=0.41.0"></script>
-    <script src="src/askprops.js?v=0.41.0"></script>
-    <script src="src/making.js?v=0.41.0"></script>
-    <script src="src/practice.js?v=0.41.0"></script>
-    <script src="src/locks.js?v=0.41.0"></script>
-    <script src="src/together.js?v=0.41.0"></script>
-    <script src="src/groups.js?v=0.41.0"></script>
-    <script src="src/sharing.js?v=0.41.0"></script>
-    <script src="src/repeat.js?v=0.41.0"></script>
-    <script src="src/week.js?v=0.41.0"></script>
-    <script src="src/quickadd.js?v=0.41.0"></script>
-    <script src="src/addlink.js?v=0.41.0"></script>
-    <script src="src/calendar.js?v=0.41.0"></script>
-    <script src="src/askclaude.js?v=0.41.0"></script>
-    <script src="src/templates.js?v=0.41.0"></script>
-    <script src="src/tags.js?v=0.41.0"></script>
-    <script src="src/lessons.js?v=0.41.0"></script>
-    <script src="src/boards.js?v=0.41.0"></script>
-    <script src="src/moves.js?v=0.41.0"></script>
-    <script src="src/menu.js?v=0.41.0"></script>
-    <script src="src/skills.js?v=0.41.0"></script>
-    <script src="src/tasks.js?v=0.41.0"></script>
-    <script src="src/scan.js?v=0.41.0"></script>
-    <script src="src/formats.js?v=0.41.0"></script>
-    <script src="src/xlsx.js?v=0.41.0"></script>
-    <script src="src/docx.js?v=0.41.0"></script>
-    <script src="src/examread.js?v=0.41.0"></script>
-    <script src="src/material.js?v=0.41.0"></script>
-    <script src="src/handover.js?v=0.41.0"></script>
-    <script src="src/pdfread.js?v=0.41.0"></script>
-    <script src="src/sheets.js?v=0.41.0"></script>
-    <script src="src/timetable.js?v=0.41.0"></script>
-    <script src="src/schedule.js?v=0.41.0"></script>
-    <script src="src/transfer.js?v=0.41.0"></script>
-    <script src="src/settings.js?v=0.41.0"></script>
-    <script src="src/features.js?v=0.41.0"></script>
-    <script src="src/setmenu.js?v=0.41.0"></script>
-    <script src="src/welcome.js?v=0.41.0"></script>
-    <script src="src/guide.js?v=0.41.0"></script>
-    <script src="src/hints.js?v=0.41.0"></script>
-    <script src="src/invites.js?v=0.41.0"></script>
-    <script src="src/news.js?v=0.41.0"></script>
-    <script src="src/builds.js?v=0.41.0"></script>
-    <script src="src/history.js?v=0.41.0"></script>
-    <script src="src/activity.js?v=0.41.0"></script>
-    <script src="src/report.js?v=0.41.0"></script>
+    <script src="src/keel/releases.js?v=0.42.0"></script>
+    <script src="src/keel/update.js?v=0.42.0"></script>
+    <script src="src/keel/changelog.js?v=0.42.0"></script>
+    <script src="src/keel/motion.js?v=0.42.0"></script>
+    <script src="src/keel/place.js?v=0.42.0"></script>
+    <script src="src/keel/github.js?v=0.42.0"></script>
+    <script src="src/keel/syncguard.js?v=0.42.0"></script>
+    <script src="src/keel/qr.js?v=0.42.0"></script>
+    <script src="src/dom.js?v=0.42.0"></script>
+    <script src="src/merge.js?v=0.42.0"></script>
+    <script src="src/store.js?v=0.42.0"></script>
+    <script src="src/sync.js?v=0.42.0"></script>
+    <script src="src/bank.js?v=0.42.0"></script>
+    <script src="src/bankstore.js?v=0.42.0"></script>
+    <script src="src/mock.js?v=0.42.0"></script>
+    <script src="src/pastexams.js?v=0.42.0"></script>
+    <script src="src/bankpages.js?v=0.42.0"></script>
+    <script src="src/explain.js?v=0.42.0"></script>
+    <script src="src/practset.js?v=0.42.0"></script>
+    <script src="src/matpages.js?v=0.42.0"></script>
+    <script src="src/byclaude.js?v=0.42.0"></script>
+    <script src="src/askprops.js?v=0.42.0"></script>
+    <script src="src/making.js?v=0.42.0"></script>
+    <script src="src/practice.js?v=0.42.0"></script>
+    <script src="src/locks.js?v=0.42.0"></script>
+    <script src="src/together.js?v=0.42.0"></script>
+    <script src="src/groups.js?v=0.42.0"></script>
+    <script src="src/sharing.js?v=0.42.0"></script>
+    <script src="src/repeat.js?v=0.42.0"></script>
+    <script src="src/week.js?v=0.42.0"></script>
+    <script src="src/quickadd.js?v=0.42.0"></script>
+    <script src="src/addlink.js?v=0.42.0"></script>
+    <script src="src/calendar.js?v=0.42.0"></script>
+    <script src="src/askclaude.js?v=0.42.0"></script>
+    <script src="src/templates.js?v=0.42.0"></script>
+    <script src="src/tags.js?v=0.42.0"></script>
+    <script src="src/lessons.js?v=0.42.0"></script>
+    <script src="src/boards.js?v=0.42.0"></script>
+    <script src="src/moves.js?v=0.42.0"></script>
+    <script src="src/menu.js?v=0.42.0"></script>
+    <script src="src/skills.js?v=0.42.0"></script>
+    <script src="src/tasks.js?v=0.42.0"></script>
+    <script src="src/scan.js?v=0.42.0"></script>
+    <script src="src/formats.js?v=0.42.0"></script>
+    <script src="src/xlsx.js?v=0.42.0"></script>
+    <script src="src/docx.js?v=0.42.0"></script>
+    <script src="src/examread.js?v=0.42.0"></script>
+    <script src="src/material.js?v=0.42.0"></script>
+    <script src="src/handover.js?v=0.42.0"></script>
+    <script src="src/pdfread.js?v=0.42.0"></script>
+    <script src="src/sheets.js?v=0.42.0"></script>
+    <script src="src/timetable.js?v=0.42.0"></script>
+    <script src="src/schedule.js?v=0.42.0"></script>
+    <script src="src/transfer.js?v=0.42.0"></script>
+    <script src="src/settings.js?v=0.42.0"></script>
+    <script src="src/features.js?v=0.42.0"></script>
+    <script src="src/setmenu.js?v=0.42.0"></script>
+    <script src="src/welcome.js?v=0.42.0"></script>
+    <script src="src/guide.js?v=0.42.0"></script>
+    <script src="src/hints.js?v=0.42.0"></script>
+    <script src="src/invites.js?v=0.42.0"></script>
+    <script src="src/news.js?v=0.42.0"></script>
+    <script src="src/builds.js?v=0.42.0"></script>
+    <script src="src/history.js?v=0.42.0"></script>
+    <script src="src/activity.js?v=0.42.0"></script>
+    <script src="src/report.js?v=0.42.0"></script>
   </body>
 </html>

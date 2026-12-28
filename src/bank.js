@@ -243,7 +243,19 @@
     };
   }
 
-  const api = { FORMAT, checkQuestions, checkAnswers, tells, isMisread, refit, kindsOf: sourcesOf, listQuestions, examsOf, gapsIn, placeIn, guessExams, isRecent, unitsOf, inTurn, stateOf, isBack, marked, countUnits, weakTopics, sortUnits, queueOf, mockOf, rightOf, scoreOf, statsOf };
+  // How many questions there are, how many different ones, and whose answer each of those has: the best any of its versions has,
+  // in the order of `by`. claude and me are proposals (material.js), kept apart from what an exam supplied.
+  function answerCounts(list, proposals) {
+    const units = unitsOf(list), by = { official: 0, student: 0, claude: 0, me: 0 }, has = (kinds) => (q) => (q.has || []).some((f) => kinds.includes(f));
+    const CHECKS = { official: has(COUNTS), student: has(["student"]), claude: (q) => !!proposals.claude[q.id], me: (q) => !!proposals.me[q.id] };
+    for (const u of units) {
+      const whose = Object.keys(by).find((k) => u.all.some(CHECKS[k]));
+      if (whose) by[whose]++;
+    }
+    return { all: list.length, units: units.length, answered: Object.values(by).reduce((a, b) => a + b, 0), by };
+  }
+
+  const api = { FORMAT, checkQuestions, checkAnswers, tells, isMisread, refit, kindsOf: sourcesOf, listQuestions, examsOf, gapsIn, placeIn, guessExams, isRecent, unitsOf, inTurn, stateOf, isBack, marked, countUnits, weakTopics, sortUnits, queueOf, mockOf, rightOf, scoreOf, statsOf, answerCounts };
   if (typeof window !== "undefined") { window.TaskCenter = window.TaskCenter || {}; window.TaskCenter.bank = api; }
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })();

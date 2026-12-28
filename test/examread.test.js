@@ -104,6 +104,11 @@ const exam = (files) => R.putTogether(R.pairUp(files)[0], files);
     assert.deepStrictEqual(pair(["2024-25, Moed A", "2025-26, Moed A"], ["2025, first sitting"]), [], "either could be it");
     assert.deepStrictEqual(pair(["2024"], ["2024, first sitting"]), [], "it doesn't say which sitting");
   });
+  await test("a session's letter or number says which exam a file is, and a year or a question's number never does", () => {
+    const moed = (name, text = "") => words(name, text).moed || 0;
+    assert.deepStrictEqual(["2024 Session A.pdf", "2024_session_b.pdf", "Session C, 2024.pdf", "2024, second session.pdf", "2024 sitting B.pdf", "first session 2024.pdf", "Session 2024.pdf", "2024 obsession 3.pdf"].map((n) => moed(n)), [1, 2, 3, 2, 2, 1, 0, 0]);
+    assert.strictEqual(moed("x.pdf", "Weather 2024, second session\n1. What is hail?\nA. Ice\nB. Fog"), 2);
+  });
   await test("a fixed question's answers stay with what they name, and one that fits nothing is dropped", () => {
     const was = ["Hail", "Sleet", "Dew D. Drizzle"], now = ["Hail", "Sleet", "Dew", "Drizzle"], fit = (from, pick, o = now) => B.refit([{ from, pick }], was, o).map((g) => g.pick);
     assert.deepStrictEqual([fit("official", [3]), fit("marked", [1]), fit("marked", [2]), fit("marked", [1], ["Sleet", "Hail"]), fit("official", [4])], [[[3]], [[1]], [], [[0]], []]);
