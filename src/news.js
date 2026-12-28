@@ -18,7 +18,7 @@
 
   function startNews({ i18n, motion, store, sync, tasks, banks, builds, locale, version }) {
     const { t, tn } = i18n;
-    const { $ } = window.TaskCenter.dom;
+    const { $, wide } = window.TaskCenter.dom;
     const { load, parse, between, newer } = window.Keel.changelog;
     const HEADS = { Added: () => t("New"), Changed: () => t("Better"), Fixed: () => t("Fixed"), Removed: () => t("Taken out") };
 
@@ -170,10 +170,18 @@
         return box;
       }));
     }
+    // In the window the list stays in view behind it, so the card goes, and the list closes up, once Settings is closed.
+    let leaves = false;
     function opened() {
-      if (location.hash !== PAGE) return;
-      readIt();
-      drawPage();
+      if (location.hash === PAGE) {
+        markSeen();
+        leaves = wide.matches;
+        if (!leaves) readIt();
+        drawPage();
+      } else if (leaves && $("settings").matches("[hidden], .leaving")) {
+        leaves = false;
+        readIt();
+      }
     }
     $("newsMore").addEventListener("click", async () => {
       const at = shown;

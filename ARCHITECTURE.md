@@ -417,6 +417,11 @@ move, nor does anything before the first touch. A draw whose HTML is the
 same as the last leaves the page alone: saving a tick draws again, which
 would cut the move short.
 
+Every press in Settings changes the address, and so draws the list behind its
+window. What's above the list has its final place before `glide` measures
+(`todayBars`), or the list slides at each press. The news card also waits for
+the window to close before it goes.
+
 A `<select>` keeps its value, label and events. menu.js only stops the
 browser's own list from opening and shows its menu instead, so code that
 reads or changes a select needs nothing new. The boards window is a

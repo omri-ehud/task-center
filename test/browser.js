@@ -3573,10 +3573,12 @@ async function installed(browser, android) {
     adb("emu", "automation", "play", path.join(process.env.ANDROID_HOME, "emulator/resources/macros/Reset_position"));
     await app.click("#wConnect");
     await app.click("#scanGo");
-    // The site asks, then Android asks for Chrome.
-    await press(/^(Allow|Allow while visiting the site|While using the app)$/i);
-    await press(/^(While using the app|Allow|Allow while visiting the site)$/i, 6).catch(() => {});
-    await until("the camera's picture", () => app.evaluate(() => document.getElementById("scanVideo").videoWidth > 0));
+    // The site asks, then Android asks for Chrome, on a slow phone long after: each is answered whenever it comes.
+    await until("the camera's picture", async () => {
+      if (await soon(app.evaluate(() => document.getElementById("scanVideo").videoWidth > 0))) return true;
+      await press(/^(Allow|Allow while visiting the site|While using the app)$/i, 0).catch(() => {});
+      return false;
+    }, 70);
     adb("emu", "automation", "play", path.join(process.env.ANDROID_HOME, "emulator/resources/macros/Walk_to_image_room"));
     await until("the code read", () => app.evaluate((t) => document.getElementById("ghToken").value === t, TOKEN), 60);
     assert.ok(await app.evaluate(() => !document.getElementById("scanVideo").srcObject), "the camera is still on");
@@ -3989,6 +3991,53 @@ async function moving(browser, base, { name, viewport, lang, touch, android }) {
     await page.goto(base);
     await page.waitForSelector("#list .row");
     assert.strictEqual(await page.evaluate(() => document.getAnimations().length), 0);
+
+    step = "the list stays still behind Settings, whatever is pressed there";
+    await page.evaluate(() => {
+      const animate = Element.prototype.animate;
+      window.listMoves = [];
+      Element.prototype.animate = function (...how) {
+        if (this.closest("#list, .ghost")) window.listMoves.push(location.hash + " moved " + this.textContent.trim().slice(0, 40));
+        return animate.apply(this, how);
+      };
+    });
+    for (const tab of ["today", "university"]) {
+      await press(`.tab[data-tab=${tab}]`);
+      await still();
+      // Another board may move as it opens. Only what Settings does counts.
+      await page.evaluate(() => { window.listMoves = []; });
+      const where = () => page.evaluate(() => [scrollY, document.getElementById("list").getBoundingClientRect().top]);
+      await press("#setOpen");
+      await page.waitForSelector("#setMenu a");
+      await still();
+      const inWindow = await page.evaluate(() => document.getElementById("settings").classList.contains("over")), at = await where();
+      const go = async (sel, part) => {
+        await press(sel);
+        await page.waitForSelector(`[data-part="${part}"]:not([hidden])`);
+        await still();
+        if (inWindow) assert.deepStrictEqual(await where(), at, part + " moved the page behind");
+      };
+      for (const part of await page.$$eval("#setMenu a:not([hidden])", (all) => all.map((a) => a.dataset.to))) {
+        await go(`#setMenu [data-to=${part}]`, part);
+        for (const to of await page.$$eval(`[data-part=${part}] a.setrow[href^="#"]`, (all) => all.map((a) => a.getAttribute("href")))) {
+          await go(`[data-part=${part}] a.setrow[href="${to}"]`, to.split("/").pop().replace("#", ""));
+          await go(".setp:not([hidden]) .back", part);
+        }
+        if (!inWindow) {
+          await press(".setp:not([hidden]) .back");
+          await page.waitForSelector("#setNav:not([hidden])");
+          await still();
+        }
+      }
+      if (inWindow && tab === "today") assert.ok(await page.isVisible("#news"), "the news card went while Settings was over it");
+      await press(inWindow ? "#setX" : "#setNav .back");
+      await page.waitForFunction(() => document.getElementById("settings").hidden);
+      await still();
+      assert.ok(await page.isHidden("#news"), "the news card stayed after its news was read");
+      assert.deepStrictEqual(await page.evaluate(() => window.listMoves), [], "the list moved on " + tab);
+    }
+    await press(".tab[data-tab=today]");
+    await still();
 
     step = "a tick is saved before its move ends, and leaves nothing behind";
     const before = await ticks();
