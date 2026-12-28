@@ -19,8 +19,7 @@ const memory = () => {
   const m = new Map();
   return { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k) };
 };
-function device(h) {
-  const storage = memory();
+function device(h, storage = memory()) {
   const store = createStore({ key: "d", storage });
   const github = { ...real, client: (cfg) => real.client(cfg, { fetch: h.fetch }) };
   const sync = createSync({ store, storage, github, joining: window.TaskCenter.joining });
@@ -258,6 +257,21 @@ test("a task removed by hand just before many that were asked for doesn't stop t
   without(35);
   await a.sync.now();
   assert.deepStrictEqual([a.sync.state.mode, Object.keys(h.tasks("items")).length], ["missing", 39]);
+});
+
+test("a device updated to a version with a new collection gets what others put there, and keeps it", async () => {
+  const h = hub(), a = device(h), b = device(h);
+  await a.set("practice/b:x", { saved: { one: true } });
+  await a.join(); await b.join();
+  // What the version before left on b: the file's sha, and nothing of what's in it.
+  const base = JSON.parse(b.storage.getItem("task-center.base")), held = JSON.parse(b.storage.getItem("d"));
+  assert.ok(base.shas["tasks/practice.json"]);
+  delete base.docs.practice; delete held.practice;
+  b.storage.setItem("task-center.base", JSON.stringify(base)); b.storage.setItem("d", JSON.stringify(held));
+  const again = device(h, b.storage);
+  await again.set("practice/q:x:1", { last: "done" });
+  await again.sync.now(); await a.sync.now();
+  for (const d of [a, again]) assert.deepStrictEqual(d.store.all().practice, { "b:x": { saved: { one: true } }, "q:x:1": { last: "done" } });
 });
 
 test("data from a newer version is left alone", async () => {

@@ -71,6 +71,10 @@
     // { head, seen, shas, docs }: the commit both sides last agreed on, the
     // ones before it, each file's sha and what they held.
     let base = read(BASE) || fresh();
+    // A collection this version is the first to know: the version before noted its file's sha and dropped what it held, so
+    // the file is read again. Taking it for empty would write over what another device put there.
+    let unread = false;
+    for (const c of Object.keys(tidy({}))) if (base.shas[DIR + c + ".json"] && !base.docs[c]) { delete base.shas[DIR + c + ".json"]; unread = true; }
     let state = { mode: cfg ? "syncing" : "device", at: null };
     let running = null, again = false, timer = 0, heldUntil = 0;
     let expected = new Set(), lost = []; // what the person asked to remove, and what the last stop was about
@@ -127,7 +131,7 @@
         // GitHub can answer with a commit from just before our last write.
         // Taking it for news would undo that write here.
         if (base.seen.includes(head)) head = base.head;
-        const there = head === base.head ? { docs: tidy(base.docs), shas: base.shas } : await remote(head);
+        const there = head === base.head && !unread ? { docs: tidy(base.docs), shas: base.shas } : await remote(head);
         // A repo with tasks in it already: what a new, empty app starts with stays behind (lessons.js), and the settings
         // agreed on are the repo's.
         const fresh = !base.head && joining && Object.keys(there.docs.items).length ? joining(store.all(), there.docs) : null;
@@ -159,6 +163,7 @@
         // What was changed here while the sync ran goes on top.
         store.replace(merge.all(mine, store.all(), merged));
         keepBase(next);
+        unread = false;
         // Only what was removed while it ran is still to go.
         const here = new Set(ids(store.all()));
         expected = new Set(ids(merged).filter((p) => expected.has(p) && !here.has(p)));

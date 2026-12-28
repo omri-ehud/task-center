@@ -123,7 +123,7 @@
       };
     }
     function statsHead(n) {
-      return [[n.done, t("done")], [n.missed, t("questions|missed")], [n.new, t("not tried")]];
+      return [[n.done, t("done")], [n.missed, t("missed", { _: "questions" })], [n.new, t("not tried")]];
     }
     function bankPage(id) {
       const file = banks.get(id), qs = openQs(id), units = B.unitsOf(qs), n = B.countUnits(units, did(id)), now = Date.now();
@@ -283,10 +283,11 @@ ${q.was ? `<section><details><summary>${t("As it was before the fix")}</summary>
       const mine = ++token, page = await banks.ready.then(() => pageAt(at || "#prep"));
       if (mine !== token || root.hidden) return;
       const typing = document.activeElement && root.contains(document.activeElement) && document.activeElement.id;
-      $("headline").textContent = page.title;
-      $("headline").dir = "auto";
-      $("sub").textContent = page.sub || "";
-      $("sub").dir = "auto";
+      // In <bdi>, so an English name keeps its order and still starts where Hebrew does.
+      for (const [place, words] of [["headline", page.title], ["sub", page.sub]]) {
+        $(place).dir = "";
+        $(place).innerHTML = words ? `<bdi>${esc(words)}</bdi>` : "";
+      }
       $("stats").innerHTML = (page.stats || []).map(([n, words]) => `<div class="stat"><b>${n}</b><span>${words}</span></div>`).join("");
       root.innerHTML = (page.up ? `<a class="pback" href="${esc(page.up[0])}"><span aria-hidden="true" class="arr">←</span> <bdi>${esc(page.up[1])}</bdi></a>` : "") + page.html;
       for (const i of root.querySelectorAll("[data-w]")) i.style.width = i.dataset.w + "%";
