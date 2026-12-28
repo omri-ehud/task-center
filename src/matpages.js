@@ -18,16 +18,16 @@
     const chaptersOf = (m, d) => M.partsOf(m, d).filter((p) => p.h === 1);
 
     // ---- Drawing a document ----
-    // Its words are only ever text: everything goes through esc(), and ** is the one mark that's read.
-    const rich = (s) => esc(s).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>");
-    const itemHtml = (x) => `<li dir="auto">${typeof x === "string" ? rich(x) : rich(x[0]) + x[1].map(blockHtml).join("")}</li>`;
-    function blockHtml([kind, x]) {
-      if (kind === "p") return `<p dir="auto">${rich(x)}</p>`;
+    // Its words are only ever text: everything goes through esc(), and what's read in them is ** and the way to another part.
+    const rich = (s, m, part, isCell) => M.placesIn(s, m, part, isCell).map((x) => (x.to ? `<button type="button" class="term" data-prep="term" data-v="${esc(x.to)}">${esc(x.s)}</button>` : esc(x.s))).join("").replace(/\*\*(.+?)\*\*/g, "<b>$1</b>");
+    function blockHtml([kind, x], m, part) {
+      const itemHtml = (i) => `<li dir="auto">${typeof i === "string" ? rich(i, m, part) : rich(i[0], m, part) + i[1].map((b) => blockHtml(b, m, part)).join("")}</li>`;
+      if (kind === "p") return `<p dir="auto">${rich(x, m, part)}</p>`;
       if (kind !== "table") return `<${kind}>${x.map(itemHtml).join("")}</${kind}>`;
-      const tableRow = (r, tag) => `<tr>${r.map((c) => `<${tag}${tag === "th" ? ' scope="col"' : ""} dir="auto">${rich(c)}</${tag}>`).join("")}</tr>`;
+      const tableRow = (r, tag) => `<tr>${r.map((c) => `<${tag}${tag === "th" ? ' scope="col"' : ""} dir="auto">${rich(c, m, part, true)}</${tag}>`).join("")}</tr>`;
       return `<div class="mtable" tabindex="0" role="group" aria-label="${t("Table")}"><table>${tableRow(x[0], "th")}${x.slice(1).map((r) => tableRow(r, "td")).join("")}</table></div>`;
     }
-    const chapterHtml = (parts, at) => parts.map((p) => `<section class="mpart" id="p-${esc(p.id)}"><${p.h === 1 ? "h2" : "h3"} dir="auto"${p.id === at ? ' class="here"' : ""}>${esc(p.t || t("Beginning"))}</${p.h === 1 ? "h2" : "h3"}>${p.b.map(blockHtml).join("")}</section>`).join("");
+    const chapterHtml = (m, parts, at) => parts.map((p) => `<section class="mpart" id="p-${esc(p.id)}"><${p.h === 1 ? "h2" : "h3"} dir="auto"${p.id === at ? ' class="here"' : ""}>${esc(p.t || t("Beginning"))}</${p.h === 1 ? "h2" : "h3"}>${p.b.map((b) => blockHtml(b, m, p.id)).join("")}</section>`).join("");
     function chapterParts(m, part) {
       const { d, n } = m.parts[part], all = M.partsOf(m, d), from = all.filter((p) => p.h === 1 && p.n <= n).pop() || all[0], next = all.find((p) => p.h === 1 && p.n > from.n);
       return { parts: all.filter((p) => p.n >= from.n && (!next || p.n < next.n)), before: all.filter((p) => p.h === 1 && p.n < from.n).pop(), next };
@@ -58,7 +58,7 @@
       const chapterStep = (p, words) => (p ? `<a class="act" href="${esc(placeLink(id, p.id))}">${words}</a>` : "");
       return {
         title: m.docs[d].name, sub: term ? t("Opened at {w}", { w: term.w[0] }) : parts[0].t, up: [placeLink(id, d), t("All chapters")],
-        html: `<article class="mread" dir="${wayOf(parts)}">${chapterHtml(parts, at)}</article><div class="eq">${chapterStep(before, t("Chapter before"))}${chapterStep(next, t("Next chapter"))}</div>${from ? `<div class="mback"><span>${esc(from.words)}</span><a class="act go" href="${esc(from.hash)}">${t("Back to the question")}</a></div>` : ""}`,
+        html: `<article class="mread" dir="${wayOf(parts)}">${chapterHtml(m, parts, at)}</article><div class="eq">${chapterStep(before, t("Chapter before"))}${chapterStep(next, t("Next chapter"))}</div>${from ? `<div class="mback"><span>${esc(from.words)}</span><a class="act go" href="${esc(from.hash)}">${t("Back to the question")}</a></div>` : ""}`,
         ready: () => requestAnimationFrame(() => { if (parts[0].id !== at || term) showPlace(root, at, term); }),
       };
     }
@@ -66,7 +66,7 @@
     function contents(id, m, d) {
       const words = find.toLocaleLowerCase(), has = (s) => s.toLocaleLowerCase().includes(words);
       if (!words) return chaptersOf(m, d).map((p) => rowLink(placeLink(id, p.id), p.t || t("Beginning"), "")).join("");
-      const terms = Object.entries(m.terms).filter(([, x]) => x.d === d && x.w.some(has)).slice(0, 12), parts = M.partsOf(m, d).filter((p) => has(p.t) || has(JSON.stringify(p.b))).slice(0, 30);
+      const terms = Object.entries(m.terms).filter(([, x]) => x.d === d && x.w.some(has)).slice(0, 12), parts = M.partsOf(m, d).filter((p) => has(p.t) || has(M.plain(JSON.stringify(p.b)))).slice(0, 30);
       return terms.map(([k, x]) => `<div class="mterm" dir="auto">${doButton("term", esc(x.w.join(", ")), { v: k, cls: "term" })} <span>${esc(x.def)}</span></div>`).join("") + parts.map((p) => { const c = M.chapterOf(m, p.id); return `<a class="qrow" href="${esc(placeLink(id, p.id))}"><b dir="auto">${esc(p.t || t("Beginning"))}</b>${c && c.id !== p.id ? `<small dir="auto">${esc(c.t)}</small>` : ""}</a>`; }).join("") || `<p class="empty">${t("Nothing in it fits.")}</p>`;
     }
     const materialRows = async (id) => {
@@ -135,9 +135,13 @@
     const isQuestion = () => /^#prep\/[^/]+\/(go|q|mock)\b/.test(pageHere());
     async function openPlace(id, part, term) {
       if (isQuestion() && wide.matches) {
+        const inside = $("mPane") && $("mPane").contains(document.activeElement);
         paneAt = { id, part };
         await drawPrep();
-        return $("mPane") && showPlace($("mPane"), part, term, true);
+        if (!$("mPane")) return;
+        // The link that was pressed there is gone with its chapter.
+        if (inside) $("mPane").focus({ preventScroll: true });
+        return showPlace($("mPane"), part, term, true);
       }
       if (isQuestion()) back = { hash: pageHere(), words: $("headline").textContent };
       aim = { at: part, x: term };
@@ -191,7 +195,7 @@
       const m = await banks.material(paneAt.id);
       if (!m.parts[paneAt.part]) return html;
       const { parts } = chapterParts(m, paneAt.part);
-      return `<div class="mside"><div>${html}</div><aside id="mPane" class="mpane" aria-label="${t("Course material")}"><div class="eq"><b dir="auto">${esc(m.docs[m.parts[paneAt.part].d].name)}</b>${doButton("paneoff", t("Close"))}</div><article class="mread" dir="${wayOf(parts)}">${chapterHtml(parts, paneAt.part)}</article></aside></div>`;
+      return `<div class="mside"><div>${html}</div><aside id="mPane" class="mpane" tabindex="-1" aria-label="${t("Course material")}"><div class="eq"><b dir="auto">${esc(m.docs[m.parts[paneAt.part].d].name)}</b>${doButton("paneoff", t("Close"))}</div><article class="mread" dir="${wayOf(parts)}">${chapterHtml(m, parts, paneAt.part)}</article></aside></div>`;
     }
 
     const keepPlace = () => { if ($("mPane")) $("mPane").scrollTop = scrolled; if (unfolded) unfold(); };

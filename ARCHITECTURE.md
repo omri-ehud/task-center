@@ -292,6 +292,11 @@ can be taken for one (the format is at the top of material.js):
   keeps the ids of the parts and terms that are still there, so links to them
   still work. `prefs.prep.terms` is what pressing a term does: `here`,
   `summary`, or both when it's left out.
+- A document's links to its own places are kept from Markdown, HTML and Word as
+  `[[words|part]]`. Where it names a chapter ("chapter 3") or has a part's title
+  in quotes, that's found when it's drawn (`placesIn` in material.js), so it
+  works for a PDF and for a document that was added before. The links drawn
+  inside a PDF aren't read.
 - `proposals.json`: `me` and `claude` hold proposed answers, `whys` explains
   supplied ones. Each maker has a collection of its own, since the merge would
   drop one of two new records with the same id.

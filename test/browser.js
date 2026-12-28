@@ -2322,6 +2322,22 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
     await page.click("#mRows .term");
     await until("the chapter, at its place", () => page.isVisible(".mread .here"));
     assert.strictEqual(await page.locator(".mback").count(), 0, "a way back to a question nobody came from");
+    // Its own links: from the list of chapters to one of them, and a page's links hold after they're pressed twice.
+    await page.click("#prep .pback");
+    await page.fill("#mFind", "");
+    await page.click("#mRows .prow >> nth=0");
+    await until("the list of chapters", async () => (await page.locator(".mread .mtable .term").count()) === 3);
+    await note(page);
+    await page.click(".mread .mtable .term >> nth=1");
+    await until("the chapter it names", async () => /^2\. /.test(await text(".mread h2")));
+    await page.click(".mread p .term");
+    await until("the chapter named in a line", async () => /^3\. /.test(await text(".mread h2")));
+    const fromPage = await page.evaluate(() => {
+      const M = window.TaskCenter.material, m = M.blank(), html = "<h1>Map</h1><p><a href='#a'>First</a>, <b><a href='#b%20b'>second</a></b>, <a href='#c'>third</a>, <a href='https://example.com/#a'>out</a></p><a href='#d'>Last</a><section id='a'><h1>Clouds</h1><p>Low.</p></section><a name='b b'></a><h1>Rain</h1><p>Wet.</p><h1>Wind</h1><p id='c'>Air.</p><h1><span id='d'>Snow</span></h1><p>Cold.</p>";
+      M.addTo(m, "Page", M.fromHtml(new DOMParser().parseFromString(html, "text/html").body));
+      return m.parts["d1-1"].b.map((b) => M.placesIn(b[1], m, "d1-1").filter((x) => x.to).map((x) => m.parts[x.to].t));
+    });
+    assert.deepStrictEqual(fromPage, [["Clouds", "Rain", "Wind"], ["Snow"]]);
     await page.click("#prep .pback");
     await page.click("a[href*='/addmat/']");
     await until("the form again", () => page.isVisible("#matForm"));
@@ -2358,7 +2374,13 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
     await note(page);
     await page.click(".prop .term >> nth=0");
     await until("folded", async () => !(await page.locator(".mdef").count()));
-    if (room) await page.click("[data-prep=paneoff]");
+    if (room) {
+      // A link in the summary beside the question turns the summary, not the page.
+      await page.click("#mPane p .term");
+      await until("the other chapter beside it", async () => /^3\. /.test(await text("#mPane h2")));
+      assert.ok(page.url().endsWith(q) && (await page.isVisible(".prop[data-by=me]")), "the question went away");
+      await page.click("[data-prep=paneoff]");
+    }
     // One switch at a time, and turning off the last one turns the other on.
     const terms = async () => (await data()).meta.prefs.prep.terms;
     await at("#settings/prep");

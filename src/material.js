@@ -6,7 +6,8 @@
 //   material   { docs: { <doc>: { name, n } }, parts: { <doc>-<n>: {...} }, terms: { <doc>-t<n>: { d: doc, w: [its names], def, p: part } } }
 //     a part   { d: doc, n: its place, h: 1 for a chapter or 2 under one, t: title, b: [blocks] }
 //     a block  ["p", words], ["ul" or "ol", [items]] or ["table", [rows of cells], the first being its head]. An item is words,
-//              or [words, blocks] when there's more under it. In words, **these** are bold.
+//              or [words, blocks] when there's more under it. In words, **these** are bold and
+//              [[these|a part]] lead to a part of the same document.
 //   proposals  { me: { <question>: {...} }, claude: { <question>: {...} }, whys: { <question>: { text, by, from } } }
 //     a proposal  { pick: [option, from 0], text, sure: "sure", "likely" or "unsure", from: [parts it rests on], beyond: true when
 //              the material doesn't cover it, at }
@@ -18,6 +19,9 @@
 //   addTo(material, name, parts, doc)   puts it in, finds its terms, and gives its id. With `doc` it takes that one's place, and a
 //                                  part or a term that's still there keeps its id, so what links to it still does
 //   linksIn(text, material)        an explanation as [{ s, to: a term or a part, bold }]
+//   placesIn(words, material, part, isCell)   words of a document as [{ s, to: a part of it }]: its own links, and where it names
+//                                  a chapter ("see chapter 3") or has the title of a part in quotes. `part` is where they are
+//   plain(words)                   without what marks bold and links
 //   chapterFor(material, name)     the chapter a topic of the bank is about
 //   checkMaterial(file), checkProposals(file, questions, material)   what's wrong, as a list of lines
 (function () {
@@ -26,7 +30,11 @@
   const SURE = ["sure", "likely", "unsure"], WHO = ["me", "claude"], KINDS = ["p", "ul", "ol", "table"];
   const isMap = (v) => !!v && typeof v === "object" && !Array.isArray(v);
   const neat = (s) => s.replace(/[\u200e\u200f\ufeff]/g, "").replace(/\s+/g, " ").trim();
-  const unbold = (s) => s.replace(/\*\*/g, "");
+  const LINK = /\[\[([^\]|]+)\|([^\]|]+)\]\]/g;
+  const bareText = (s) => s.replace(LINK, "$1").replace(/\*\*/g, "");
+  // While a document is read, a link inside it is [[words|#where]]. addTo() turns "where" into a part, once the parts have ids.
+  const wayTo = (words, where) => (/^#./.test(where || "") && words.trim() && !/[\]|]/.test(words) ? `[[${words.trim()}|#${encodeURIComponent(inFull(where.slice(1))).replace(/\*/g, "%2A")}]]` : words);
+  const inFull = (s) => { try { return decodeURIComponent(s); } catch { return s; } };
 
   // ---- Reading a document ----
   // Headings of any depth become chapters and what's under them. One at the top that stands alone is the document's own title.
@@ -37,9 +45,9 @@
     const out = [];
     let now = null;
     for (const x of title ? list.slice(1) : list) {
-      if (x.h) out.push(now = { h: x.h <= depths[0] ? 1 : 2, t: unbold(x.t), b: [] });
+      if (x.h) out.push(now = { h: x.h <= depths[0] ? 1 : 2, t: bareText(x.t), b: [], ids: x.ids || [] });
       else {
-        if (!now) out.push(now = { h: 1, t: "", b: [] });
+        if (!now) out.push(now = { h: 1, t: "", b: [], ids: [] });
         now.b.push(x.b);
       }
     }
@@ -47,9 +55,9 @@
   }
   function fromHtml(body) {
     const out = [], SKIP = /^(SCRIPT|STYLE|NAV|HEAD|TEMPLATE|NOSCRIPT|BUTTON|SVG)$/i;
-    const nodeWords = (node) => neat([...node.childNodes].map((c) => (c.nodeType === 3 ? c.data : c.nodeType !== 1 || SKIP.test(c.nodeName) ? "" : c.nodeName === "BR" ? " " : /^(B|STRONG)$/.test(c.nodeName) && c.textContent.trim() ? " **" + neat(c.textContent) + "** " : /^(UL|OL|TABLE)$/.test(c.nodeName) ? "" : wordsIn(c))).join("")).replace(/ ([.,:;?!)])/g, "$1");
+    const nodeWords = (node) => neat([...node.childNodes].map((c) => (c.nodeType === 3 ? c.data : c.nodeType !== 1 || SKIP.test(c.nodeName) ? "" : c.nodeName === "BR" ? " " : /^(B|STRONG)$/.test(c.nodeName) && c.textContent.trim() ? " **" + nodeWords(c).replace(/\*\*/g, "") + "** " : /^(UL|OL|TABLE)$/.test(c.nodeName) ? "" : wordsIn(c))).join("")).replace(/ ([.,:;?!)])/g, "$1");
     // Words inside a line keep the space around them, which neat() takes away.
-    const wordsIn = (c) => { const s = nodeWords(c), all = c.textContent, block = /^(P|DIV|LI)$/.test(c.nodeName); return (block || /^\s/.test(all) ? " " : "") + s + (block || /\s$/.test(all) ? " " : ""); };
+    const wordsIn = (c) => { const s = c.nodeName === "A" ? wayTo(nodeWords(c), c.getAttribute("href")) : nodeWords(c), all = c.textContent, block = /^(P|DIV|LI)$/.test(c.nodeName); return (block || /^\s/.test(all) ? " " : "") + s + (block || /\s$/.test(all) ? " " : ""); };
     const nodeList = (node) => [node.nodeName.toLowerCase(), [...node.children].filter((x) => x.nodeName === "LI").map((li) => { const more = [...li.children].filter((x) => /^(UL|OL|TABLE)$/.test(x.nodeName)).map(blockOf); return more.length ? [nodeWords(li), more] : nodeWords(li); })];
     const tableOf = (node) => ["table", [...node.rows].map((r) => [...r.cells].map(nodeWords))];
     const blockOf = (node) => (node.nodeName === "TABLE" ? tableOf(node) : nodeList(node));
@@ -57,23 +65,40 @@
       for (const c of node.childNodes) {
         if (c.nodeType === 3) { if (c.data.trim()) out.push({ b: ["p", neat(c.data)] }); continue; }
         if (c.nodeType !== 1 || SKIP.test(c.nodeName)) continue;
-        if (/^H[1-6]$/.test(c.nodeName)) { if (c.textContent.trim()) out.push({ h: Number(c.nodeName[1]), t: neat(c.textContent) }); }
+        if (/^H[1-6]$/.test(c.nodeName)) { if (c.textContent.trim()) out.push({ h: Number(c.nodeName[1]), t: neat(c.textContent), node: c }); }
         else if (/^(UL|OL|TABLE)$/.test(c.nodeName)) out.push({ b: blockOf(c) });
         else if (c.querySelector("h1,h2,h3,h4,h5,h6,ul,ol,table,p,div")) walk(c);
-        else { const s = nodeWords(c); if (s) out.push({ b: ["p", s] }); }
+        else { const s = neat(wordsIn(c)); if (s) out.push({ b: ["p", s] }); }
       }
     })(body);
+    // Which heading each link leads to: the one it names or that's inside what it names, one right after an empty mark, or the last before it.
+    const heads = out.filter((x) => x.h), after = (a, b) => !!(a.compareDocumentPosition(b) & 4);
+    const gapTo = (a, b) => { const gap = body.ownerDocument.createRange(); gap.setStartAfter(a); gap.setEndBefore(b); return gap.toString().trim(); };
+    for (const at of new Set([...body.querySelectorAll("a[href^='#']")].map((a) => inFull(a.getAttribute("href").slice(1))))) {
+      const to = at && [...body.querySelectorAll("[id], a[name]")].find((x) => x.id === at || x.getAttribute("name") === at);
+      if (!to) continue;
+      const next = heads.find((x) => after(to, x.node)), head = heads.find((x) => x.node.contains(to) || to.contains(x.node)) || (next && !to.textContent.trim() && !gapTo(to, next.node) ? next : heads.filter((x) => after(x.node, to)).pop());
+      if (head) (head.ids = head.ids || []).push(at);
+    }
     return intoParts(out);
   }
   const cellsOf = (row) => row.trim().replace(/^\||\|$/g, "").split(/(?<!\\)\|/).map((c) => neat(c.replace(/\\\|/g, "|")));
   function fromMarkdown(text) {
-    const out = [], lines = text.replace(/\r/g, "").split("\n"), clean = (s) => neat(s.replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1").replace(/__/g, "**").replace(/\\([*_|#[\]])/g, "$1"));
-    let para = [];
+    const out = [], lines = text.replace(/\r/g, "").split("\n"), clean = (s) => neat(s.replace(/__/g, "**").replace(/\\([*_|#[\]])/g, "$1").replace(/(!?)\[([^\]]*)\]\(\s*([^)\s]*)[^)]*\)/g, (_, pic, words, to) => (pic ? words : wayTo(words, to))));
+    // <a id="fog"></a> before a heading or in it, or {#fog} at its end, is a name that links use.
+    const MARK = /<a\s+(?:id|name)=["']([^"']+)["']\s*(?:\/>|>\s*<\/a>)/gi;
+    let para = [], ids = [];
     const endLines = () => { if (para.length) out.push({ b: ["p", clean(para.join(" "))] }); para = []; };
     for (let i = 0; i < lines.length; i++) {
-      const l = lines[i], head = /^(#{1,6})\s+(.*?)#*\s*$/.exec(l), item = /^(\s*)(?:([-*+])|\d+[.)])\s+(.*)$/.exec(l);
-      if (head) { endLines(); out.push({ h: head[1].length, t: clean(head[2]) }); }
-      else if (/^\s*\|/.test(l) && /^\s*\|?[\s:|-]+$/.test(lines[i + 1] || "") && /-/.test(lines[i + 1])) {
+      const l = lines[i].replace(MARK, (_, id) => { ids.push(id); return ""; }), head = /^(#{1,6})\s+(.*?)#*\s*(?:\{#([^}\s]+)\})?\s*$/.exec(l), item = /^(\s*)(?:([-*+])|\d+[.)])\s+(.*)$/.exec(l);
+      if (head) { endLines(); out.push({ h: head[1].length, t: clean(head[2]), ids: head[3] ? [...ids, head[3]] : ids }); ids = []; }
+      else if (ids.length && l.trim()) {
+        // Words came first, so it names the part they're in.
+        const now = out.filter((x) => x.h).pop();
+        if (now) now.ids.push(...ids);
+        ids = [];
+        i--;
+      } else if (/^\s*\|/.test(l) && /^\s*\|?[\s:|-]+$/.test(lines[i + 1] || "") && /-/.test(lines[i + 1])) {
         endLines();
         const rows = [cellsOf(l).map(clean)];
         for (i += 2; /^\s*\|/.test(lines[i] || ""); i++) rows.push(cellsOf(lines[i]).map(clean));
@@ -99,11 +124,13 @@
     const sizes = lines.map((l) => l.size || 0).sort((a, b) => a - b), body = sizes[Math.floor(sizes.length / 2)] || 0, out = [];
     const bigs = [...new Set(lines.filter((l) => body && l.size > body * 1.12).map((l) => Math.round(l.size)))].sort((a, b) => b - a);
     const headDepth = (l) => (l.text.length > 120 ? 0 : l.head ? l.depth || 1 : body && l.size > body * 1.12 ? 1 + bigs.indexOf(Math.round(l.size)) : 0);
+    // A link over a tab, as in a table of contents, is what's before the tab.
+    const withLinks = (l) => (l.links || []).slice().sort((a, b) => b.from - a.from).reduce((s, x) => { const [words] = s.slice(x.from, x.to).split("\t"); return s.slice(0, x.from) + wayTo(words, "#" + x.at) + s.slice(x.from + words.length); }, l.text);
     for (const l of lines) {
-      const text = neat(l.text.replace(/\t/g, " ")), last = out[out.length - 1], h = headDepth(l);
+      const words = withLinks(l), text = neat(words.replace(/\t/g, " ")), last = out[out.length - 1], h = headDepth(l);
       if (!text) continue;
-      if (h) { out.push({ h, t: text }); continue; }
-      const cells = l.text.split("\t").map(neat), bullet = /^[•●▪◦–-]\s+(.*)$/.exec(text);
+      if (h) { out.push({ h, t: text, ids: l.names }); continue; }
+      const cells = words.split("\t").map(neat), bullet = /^[•●▪◦–-]\s+(.*)$/.exec(text);
       if (cells.length > 1 && !l.size) {
         if (last && last.b && last.b[0] === "table" && last.b[1][0].length === cells.length) last.b[1].push(cells);
         else out.push({ b: ["table", [cells]] });
@@ -116,19 +143,19 @@
   }
 
   // ---- Its terms ----
-  const wordsIn = (blocks) => blocks.flatMap(([kind, x]) => (kind === "p" ? [x] : kind === "table" ? x.flat() : x.flatMap((i) => (typeof i === "string" ? [i] : [i[0], ...wordsIn(i[1])])))).map(unbold);
+  const wordsIn = (blocks) => blocks.flatMap(([kind, x]) => (kind === "p" ? [x] : kind === "table" ? x.flat() : x.flatMap((i) => (typeof i === "string" ? [i] : [i[0], ...wordsIn(i[1])])))).map(bareText);
   // "Lateral sulcus (Sylvian fissure)" and "VPL, VPM" are two names each. A "/" inside a name isn't two.
-  const namesIn = (cell) => unbold(cell).split(/[(),;]/).map((s) => s.trim()).filter((s) => s.length > 1);
+  const namesIn = (cell) => bareText(cell).split(/[(),;]/).map((s) => s.trim()).filter((s) => s.length > 1);
   const NAME = /^(מונח|מושג|המונח|המושג|עברית|אנגלית|term|terms|word|name|english|hebrew|abbreviation|קיצור)$/i, MEANS = /הגדרה|פירוש|הסבר|definition|meaning|explanation/i, WHERE = /^(פרק|chapter|section)$/i;
   function glossaryOf(parts) {
     const out = [];
     for (const p of parts) {
       for (const [kind, x] of p.b) {
         if (kind === "table") {
-          const head = x[0].map(unbold), def = head.findIndex((c) => MEANS.test(c)), names = head.flatMap((c, i) => (NAME.test(c) ? [i] : [])), at = head.findIndex((c) => WHERE.test(c));
-          if (def >= 0 && names.length) for (const row of x.slice(1)) out.push({ w: names.flatMap((i) => namesIn(row[i] || "")), def: unbold(row[def] || ""), at: at >= 0 ? unbold(row[at] || "") : "", own: p });
+          const head = x[0].map(bareText), def = head.findIndex((c) => MEANS.test(c)), names = head.flatMap((c, i) => (NAME.test(c) ? [i] : [])), at = head.findIndex((c) => WHERE.test(c));
+          if (def >= 0 && names.length) for (const row of x.slice(1)) out.push({ w: names.flatMap((i) => namesIn(row[i] || "")), def: bareText(row[def] || ""), at: at >= 0 ? bareText(row[at] || "") : "", own: p });
         } else if (/מילון|מונחים|glossary|key terms/i.test(p.t) && kind !== "p") {
-          for (const i of x) { const m = /^(.{2,60}?)\s*(?::|\s[–-])\s+(.+)$/.exec(unbold(typeof i === "string" ? i : i[0])); if (m) out.push({ w: namesIn(m[1]), def: m[2], at: "", own: p }); }
+          for (const i of x) { const m = /^(.{2,60}?)\s*(?::|\s[–-])\s+(.+)$/.exec(bareText(typeof i === "string" ? i : i[0])); if (m) out.push({ w: namesIn(m[1]), def: m[2], at: "", own: p }); }
         }
       }
     }
@@ -152,16 +179,30 @@
     let most = Math.max(0, ...had.map(([id]) => Number(id.slice(first.length))));
     return (x) => (free.get(nameOf(x)) || []).shift() || first + ++most;
   }
+  const eachWords = (blocks, f) => blocks.map(([kind, x]) => [kind, kind === "p" ? f(x) : kind === "table" ? x.map((r) => r.map(f)) : x.map((i) => (typeof i === "string" ? f(i) : [f(i[0]), eachWords(i[1], f)]))]);
+  // The blocks of each part with its links leading to parts: by a name the document gives, then by a title written as an
+  // address ("#cold-front", or "#fog-1" for the second Fog), and then by the link's own words, since a file saved from an
+  // online document can name places that aren't in it. A link that leads nowhere is only words.
+  function withPlaces(list, place) {
+    const entries = list.map((p, i) => [place[i], p]), marks = marksOf(entries), byId = new Map(list.flatMap((p, i) => (p.ids || []).map((id) => [id, place[i]])).reverse());
+    const byTitle = (s) => { const [, first, n] = /^(.*)-(\d+)$/.exec(s) || [], nth = (words, k) => (entries.filter(([, p]) => p.t && bareWords(p.t) === bareWords(words))[k] || [])[0]; return nth(s, 0) || (first && nth(first, Number(n))); };
+    const byWords = (s) => { const m = marks.rule.exec(s); marks.rule.lastIndex = 0; return marks.titles.get(bareWords(s)) || (m && m.index === 0 && marks.chapters.get(numberKey(m[1], m[2]))) || chapterAmong(entries, s); };
+    return list.map((p) => eachWords(p.b, (s) => s.replace(LINK, (all, words, to) => {
+      if (to[0] !== "#") return all;
+      const at = inFull(to.slice(1)), found = byId.get(at) || byTitle(at) || byWords(bareText(words));
+      return found ? `[[${words}|${found}]]` : words;
+    })));
+  }
   const inPlace = (parts) => { let chapter = ""; return parts.map((p) => { if (p.h === 1) chapter = p.t; return p.h === 1 ? p.t : chapter + "\n" + p.t; }); };
   function addDoc(material, name, list, into) {
     const ids = Object.keys(material.docs), old = into && material.docs[into];
     let n = ids.length + 1;
     while (material.docs["d" + n]) n++;
     const d = old ? into : "d" + n, boldIn = (blocks) => [...JSON.stringify(blocks).matchAll(/\*\*(.+?)\*\*/g)].map((m) => m[1]);
-    const parts = list.map((p) => ({ ...p, words: { all: wordsIn(p.b).join("\n"), bold: boldIn(p.b) } })), chapters = [];
-    for (const p of parts) if (p.h === 1 || !chapters.length) chapters.push([p]); else chapters[chapters.length - 1].push(p);
-    const before = docParts(material, d), where = inPlace(before), named = inPlace(parts);
+    const before = docParts(material, d), where = inPlace(before), named = inPlace(list);
     const partId = idsFrom(before.map((p, i) => [p.id, where[i]]), d + "-", (s) => s), termId = idsFrom(Object.entries(material.terms).filter(([, x]) => x.d === d), d + "-t", (x) => x.w[0]), place = named.map(partId);
+    const linked = withPlaces(list, place), parts = list.map((p, i) => ({ ...p, b: linked[i], words: { all: wordsIn(linked[i]).join("\n"), bold: boldIn(linked[i]) } })), chapters = [];
+    for (const p of parts) if (p.h === 1 || !chapters.length) chapters.push([p]); else chapters[chapters.length - 1].push(p);
     dropFrom(material, d);
     material.docs[d] = { name, n: old ? old.n : 1 + Math.max(0, ...ids.map((k) => material.docs[k].n)) };
     parts.forEach((p, i) => { material.parts[place[i]] = { d, n: i + 1, h: p.h, t: p.t, b: p.b }; });
@@ -180,15 +221,57 @@
   const chapterOf = (material, id) => { const p = material.parts[id]; return p && docParts(material, p.d).filter((x) => x.n <= p.n && x.h === 1).pop(); };
   // A word without what's joined to its start, so "חדרים" and "החדרים" are the same.
   const stems = (s) => bareWords(s).split(" ").filter((w) => w.length > 2 && !/^\d+$/.test(w) && !/^(פרק|chapter|the|and|של|את|מערכת)$/.test(w)).map((w) => (/^[ושהבלמכ][א-ת]{3}/.test(w) ? w.replace(/^ו?[הבלמכש]?/, "") : w));
-  function chapterFor(material, name) {
+  const chapterFor = (material, name) => chapterAmong(Object.entries(material.parts), name);
+  function chapterAmong(entries, name) {
     const want = new Set(stems(name));
     let best = null, most = 0.6;
-    for (const [id, p] of Object.entries(material.parts)) {
+    for (const [id, p] of entries) {
       if (p.h !== 1 || !want.size) continue;
       const has = new Set(stems(p.t)), n = [...want].filter((w) => has.has(w)).length / want.size;
       if (n > most) { most = n; best = id; }
     }
     return best;
+  }
+  // Where a document names its own places: "chapter 3" or "בפרק 3" when a chapter has that number, and not a book's.
+  const numberKey = (word, n) => (/unit|יחידה/i.test(word) ? "unit " : "chapter ") + Number(n);
+  function marksOf(entries) {
+    const titles = new Map(), chapters = new Map(), twice = new Set();
+    for (const [id, p] of entries) {
+      const name = bareWords(p.t), m = p.h === 1 && /^(?:(chapter|unit|פרק|יחידה)\s+)?(\d{1,3})(?![\d\p{L}]|\.\d)/iu.exec(p.t), k = m && numberKey(m[1] || "", m[2]);
+      if (name && !titles.has(name)) titles.set(name, id);
+      if (k && chapters.has(k)) twice.add(k); else if (k) chapters.set(k, id);
+    }
+    for (const k of twice) chapters.delete(k);
+    const rule = new RegExp(`(?<![${LETTERS}])(chapter|unit|[ושהבלמכ]{0,3}(?:פרק|יחידה))\\s+(\\d{1,3})(?![${LETTERS}]|[.–-]\\d|\\s+(?:of|in)\\s|\\s+(?:ב|של |של ה|מתוך |מתוך ה)ספר)|(?<![${LETTERS}])[ושהבלמכ]{0,3}["“”„״]([^"“”„״]{2,90})["“”„״]`, "giu");
+    return { titles, chapters, rule };
+  }
+  const placeMarks = new WeakMap();
+  function placesIn(words, material, part, isCell) {
+    const { d } = material.parts[part], out = [];
+    if (!placeMarks.has(material)) placeMarks.set(material, {});
+    const mine = placeMarks.get(material), { titles, chapters, rule } = mine[d] = mine[d] || marksOf(docParts(material, d).map((p) => [p.id, p]));
+    const own = [part, (chapterOf(material, part) || {}).id];
+    const linkNames = (s) => {
+      let at = 0;
+      for (const m of s.matchAll(rule)) {
+        const to = m[3] ? titles.get(bareWords(m[3])) : chapters.get(numberKey(m[1], m[2]));
+        if (!to || own.includes(to)) continue;
+        // A cell that's a chapter's number and its name is a link as a whole.
+        const rest = isCell && !m[3] && !m.index && s === words && /^\s*[–—:-]\s*([^*[\]]{1,80})$/.exec(s.slice(m[0].length)), title = new Set(rest ? stems(material.parts[to].t) : []);
+        const from = m.index + (m[3] ? m[0].length - m[3].length - 1 : 0), link = rest && stems(rest[1]).some((w) => title.has(w)) ? s : m[3] || m[0];
+        out.push({ s: s.slice(at, from) }, { s: link, to });
+        at = from + link.length;
+      }
+      out.push({ s: s.slice(at) });
+    };
+    let at = 0;
+    for (const m of words.matchAll(LINK)) {
+      linkNames(words.slice(at, m.index));
+      out.push(material.parts[m[2]] ? { s: m[1], to: m[2] } : { s: m[1] });
+      at = m.index + m[0].length;
+    }
+    linkNames(words.slice(at));
+    return out.filter((x) => x.s);
   }
   const finders = new WeakMap();
   function finderOf(material) {
@@ -262,7 +345,7 @@
     return bad;
   }
 
-  const api = { SURE, fromHtml, fromMarkdown, fromLines, addTo: addDoc, dropFrom, blank, partsOf: docParts, chapterOf, chapterFor, linksIn, checkMaterial, checkProposals };
+  const api = { SURE, fromHtml, fromMarkdown, fromLines, addTo: addDoc, dropFrom, blank, partsOf: docParts, chapterOf, chapterFor, linksIn, placesIn, plain: bareText, checkMaterial, checkProposals };
   if (typeof window !== "undefined") { window.TaskCenter = window.TaskCenter || {}; window.TaskCenter.material = api; }
   if (isNode) module.exports = api;
 })();

@@ -5141,6 +5141,19 @@ label.opt:has(input:checked) {
   text-align: start;
   vertical-align: top;
 }
+@media (pointer: coarse) {
+  .mtable tr:has(td > .term:only-child) td {
+    padding-block: 11px;
+  }
+  .mtable td > .term:only-child {
+    position: relative;
+  }
+  .mtable td > .term:only-child::after {
+    content: "";
+    position: absolute;
+    inset: -11px -9px;
+  }
+}
 #matForm summary {
   min-height: 44px;
   padding: 10px 0;

@@ -485,5 +485,8 @@
  },
  "Opening Earlier versions a second time no longer shows \"Show older\" before the list has loaded.": {
   "he": "בפתיחה חוזרת של הגרסאות הקודמות, הכפתור להצגת גרסאות ישנות יותר כבר לא מופיע לפני שהרשימה נטענה."
+ },
+ "Links between the chapters of a course summary work: press a chapter's name in its table, or a mention such as \"chapter 3\", to go there. Beside a question, only the summary moves.": {
+  "he": "הקישורים בין הפרקים בסיכום הקורס עובדים: לחיצה על שם של פרק בטבלה, או על אזכור כמו ״פרק 3״, קופצת אליו. כשהסיכום פתוח ליד שאלה, רק הסיכום זז."
  }
 }
