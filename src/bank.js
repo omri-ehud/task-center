@@ -130,18 +130,19 @@
       return { id, left: n.new + n.missed, weak: (n.new + 2 * n.missed) / its.length };
     }).filter((x) => x.left).sort((a, b) => b.weak - a.weak || b.left - a.left);
   }
-  // The rows of a list in another order: `asked` most first, by `topic`, the `weak` topics first, or `old`: never practised, then
-  // longest ago. Rows alike in that stay as they were, by `turn`; the times one question was asked stay together under `asked`.
+  // The rows of a list, sorted by each of `how` in turn: `recent` sittings first, the most `asked`, by `topic`, or `old`: never
+  // practised, then the day longest ago. Rows alike in all of it: one question's times together under `asked`, then by `turn`.
   function sortUnits(rows, how, { file, did, asked, turn }) {
-    const byTopic = (ids) => { const at = new Map(ids.map((id, n) => [id, n])); return (u) => at.get(u.q.topic) ?? ids.length; };
+    const topics = new Map(inTurn(file).map((x, n) => [x.id, n])), sittings = new Map();
+    for (const u of rows) sittings.set(u.q.s, Math.min(turn.get(u.q.id), sittings.get(u.q.s) ?? Infinity));
     const by = {
+      recent: (u) => sittings.get(u.q.s),
       asked: (u) => -asked(u),
-      topic: byTopic(inTurn(file).map((x) => x.id)),
-      weak: byTopic(weakTopics(unitsOf(rows.map((u) => u.q)), did).map((x) => x.id)),
-      old: (u) => Date.parse((lastOf(u, did) || {}).at) || 0,
-    }[how] || (() => 0);
-    const unitAt = (u) => (how === "asked" ? turn.get(u.id) : 0);
-    return rows.map((u) => ({ u, k: by(u) })).sort((a, b) => a.k - b.k || unitAt(a.u) - unitAt(b.u) || turn.get(a.u.q.id) - turn.get(b.u.q.id)).map((x) => x.u);
+      topic: (u) => topics.get(u.q.topic) ?? topics.size,
+      old: (u) => Date.parse(((lastOf(u, did) || {}).at || "").slice(0, 10)) || 0,
+    };
+    const keys = [...how.map((x) => by[x]), ...(how.includes("asked") ? [(u) => turn.get(u.id)] : []), (u) => turn.get(u.q.id)];
+    return rows.map((u) => ({ u, at: keys.map((k) => k(u)) })).sort((a, b) => a.at.reduce((d, x, n) => d || x - b.at[n], 0)).map((x) => x.u);
   }
   // What to practise, in order: the missed ones whose day came, then what wasn't tried, most repeated first.
   function queueOf(units, did, now) {

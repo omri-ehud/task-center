@@ -4463,6 +4463,29 @@ section:first-child > .fhead {
 .menu [aria-selected="true"]:is(:focus-visible, :hover) {
   background: var(--g);
 }
+/* One that takes several: each one's place in the order at its end */
+.menu.many button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+.menu.many button + button {
+  margin-top: 2px;
+}
+.menu.many i {
+  flex: none;
+  width: 24px;
+  border-radius: 50%;
+  font-size: 14px;
+  font-style: normal;
+  line-height: 24px;
+  text-align: center;
+}
+.menu.many [aria-selected="true"] i {
+  background: var(--on-g);
+  color: var(--g);
+}
 select.opened {
   border-color: var(--brand);
 }

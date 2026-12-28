@@ -14,9 +14,9 @@
     const newestFirst = (file) => Object.entries(file.sittings).sort((a, b) => (b[1].n || 0) - (a[1].n || 0));
 
     // ---- All questions ----
-    const blank = { bank: "", topic: "", sit: "", state: "", all: false, sort: "", find: "", max: SHOW };
+    const blank = { bank: "", topic: "", sit: "", state: "", all: false, sort: ["recent"], find: "", max: SHOW };
     let look = blank;
-    const SORTS = () => ({ "": t("Recent"), asked: t("Most asked"), topic: t("Topic"), weak: t("Weakest topics"), old: t("Longest since practised") });
+    const SORTS = () => ({ recent: t("Recent"), asked: t("Most asked"), topic: t("Topic"), old: t("Longest since practised") });
     function questionRows(id) {
       const file = banks.get(id), list = B.listQuestions(file, (q) => (look.sit ? q.s === look.sit : sitOn(id, file, q.s)) && isSure(id, q)), units = B.unitsOf(list), words = look.find.toLocaleLowerCase();
       // Repeats count over the whole bank, also when one sitting is open.
@@ -28,7 +28,7 @@
       const out = B.sortUnits(fits, look.sort, { file, did: did(id), asked, turn: new Map(list.map((q, n) => [q.id, n])) });
       const STATE = { done: t("Done"), missed: t("Missed"), new: "" };
       const questionRow = (u) => { const n = asked(u), s = STATE[B.stateOf(u, did(id))]; return `<a class="qrow" href="#prep/${esc(id)}/q/${esc(u.q.id)}"><b dir="${way(u.q)}">${esc(u.q.t)}</b><span class="qtags"><span class="kind" dir="auto">${esc(topicName(file, u.q.topic))}</span>${n > 1 ? `<small>${tn(n, "Asked in {n} sitting", "Asked in {n} sittings")}</small>` : ""}${s ? `<small>${s}</small>` : ""}</span><small>${sitLine(file, u.q)}</small></a>`; };
-      return `<p class="hint" role="status">${tn(out.length, "{n} question", "{n} questions")}${look.sort ? " · " + SORTS()[look.sort] : ""}</p>${out.slice(0, look.max).map(questionRow).join("") || `<p class="empty">${t("No question fits.")}</p>`}${out.length > look.max ? `<div class="eq">${doButton("lmore", t("Show more"))}</div>` : ""}`;
+      return `<p class="hint" role="status">${tn(out.length, "{n} question", "{n} questions")}${look.sort.join() === "recent" ? "" : " · " + look.sort.map((x) => SORTS()[x]).join(", ")}</p>${out.slice(0, look.max).map(questionRow).join("") || `<p class="empty">${t("No question fits.")}</p>`}${out.length > look.max ? `<div class="eq">${doButton("lmore", t("Show more"))}</div>` : ""}`;
     }
     function listPage(id) {
       if (look.bank !== id) look = { ...blank, bank: id };
@@ -38,7 +38,7 @@
         html: `<form class="pfilt" id="lookForm"><label class="find"><span>${t("Search the questions")}</span><input type="search" id="qFind" dir="auto" autocomplete="off" value="${esc(look.find)}"></label>
 <label><span>${t("Topic")}</span><select id="qTopic">${options([["", t("All topics")], ...B.inTurn(file).map((x) => [x.id, x.name])], look.topic)}</select></label>
 <label><span>${t("Sitting")}</span><select id="qSit">${options([["", t("All sittings")], ...newestFirst(file).map(([k, s]) => [k, s.name])], look.sit)}</select></label>
-<div class="qshow"><label><span>${t("Show")}</span><select id="qState">${options([["", t("All of them")], ["new", t("Not tried")], ["missed", t("Missed")], ["done", t("Done")], ["again", t("Asked more than once")]], look.state)}</select></label><div class="qsort"><select id="qSort" aria-label="${t("Sort by")}" title="${t("Sort by")}">${options(Object.entries(SORTS()), look.sort)}</select><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M7 12h10M10 17h4" /></svg></div></div>
+<div class="qshow"><label><span>${t("Show")}</span><select id="qState">${options([["", t("All of them")], ["new", t("Not tried")], ["missed", t("Missed")], ["done", t("Done")], ["again", t("Asked more than once")]], look.state)}</select></label><div class="qsort"><select id="qSort" data-picks="${look.sort.join(" ")}" aria-label="${t("Sort by")}" title="${t("Sort by")}">${options(Object.entries(SORTS()), look.sort[0])}</select><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M7 12h10M10 17h4" /></svg></div></div>
 <label class="pref"><input type="checkbox" id="qOnce"${look.all ? "" : " checked"}><span>${t("Hide repeated questions")}</span></label>${making.unsure(id) ? `<label class="pref"><input type="checkbox" id="qUnsure" data-bank="${esc(id)}"${bankAbout(id).unsure ? " checked" : ""}><span>${tn(making.unsure(id), "Show the {n} unsure question, here and in practice", "Show the {n} unsure questions, here and in practice")}</span></label>` : ""}</form><div id="qRows" data-bank="${esc(id)}">${questionRows(id)}</div>`,
       };
     }
@@ -56,7 +56,7 @@
       const again = s.seen.slice(1).reverse();
       return {
         title: t("Statistics"), sub: file.info.bank.name, up: upTo(id), stats: [[total, t("questions")], [s.units.length, t("different ones")], [s.repeats.length, t("came back")]],
-        html: `<section>${heading(t("Most repeated"), t("counted once in each sitting"))}${s.repeats.slice(0, 12).map((u) => `<a class="qrow" href="#prep/${esc(id)}/q/${esc(u.q.id)}"><b dir="${way(u.q)}">${esc(u.q.t)}</b><small>${tn(u.times, "{n} sitting", "{n} sittings")}${u.all.some((q) => q.w) ? ", " + t("some reworded") : ""}</small></a>`).join("") || `<p class="empty">${t("Nothing came back so far.")}</p>`}${s.repeats.length > 12 ? `<div class="eq">${openList(tn(s.repeats.length, "See all {n}", "See all {n}"), { state: "again", sort: "asked" })}</div>` : ""}</section>
+        html: `<section>${heading(t("Most repeated"), t("counted once in each sitting"))}${s.repeats.slice(0, 12).map((u) => `<a class="qrow" href="#prep/${esc(id)}/q/${esc(u.q.id)}"><b dir="${way(u.q)}">${esc(u.q.t)}</b><small>${tn(u.times, "{n} sitting", "{n} sittings")}${u.all.some((q) => q.w) ? ", " + t("some reworded") : ""}</small></a>`).join("") || `<p class="empty">${t("Nothing came back so far.")}</p>`}${s.repeats.length > 12 ? `<div class="eq">${openList(tn(s.repeats.length, "See all {n}", "See all {n}"), { state: "again", sort: ["asked"] })}</div>` : ""}</section>
 <section>${heading(t("Topics by sitting"), t("how many questions each had"))}<div class="heatbox" tabindex="0" role="group" aria-label="${t("Topics by sitting")}"><table class="heat"><thead><tr><th scope="col">${t("Topic")}</th>${sits.map(([, x]) => `<th scope="col"><span dir="auto">${esc(x.name)}</span></th>`).join("")}<th scope="col">${t("All")}</th></tr></thead><tbody>${s.topics.filter((x) => x.qs.length).map((x) => `<tr><th scope="row"><button type="button" class="lk" data-prep="lgo" data-v="${esc(JSON.stringify({ topic: x.id }))}" dir="auto">${esc(x.name)}</button></th>${sits.map(([k]) => heatCell(x, k)).join("")}<td><b>${x.qs.length}</b></td></tr>`).join("")}</tbody></table></div></section>
 <section>${heading(t("How much came back"), t("questions that were asked before"))}${again.length ? again.map((x) => `<div class="prow tall"><b dir="auto">${esc(x.name)}</b><small>${t("{a} of {b}", { a: x.again.length, b: x.qs.length })}</small>${kit.barLine(x.again.length, x.qs.length)}</div>`).join("") : `<p class="empty">${t("It takes two sittings with a known year.")}</p>`}</section>
 <section>${heading(t("Topics that changed"), t("older sittings against newer ones"))}${moved.length ? moved.map((x) => `<div class="prow"><b dir="auto">${esc(x.name)}</b><small>${t("{a} before, {b} lately", { a: pct(x.was), b: pct(x.is) })}</small></div>`).join("") : `<p class="empty">${t("None of them moved much.")}</p>`}</section>
@@ -229,10 +229,11 @@ ${q ? "" : `<label><span>${t("Exam and sitting")}</span><input type="text" id="a
         tasks.toast(t("Question removed."), () => banks.edit(id, (f) => { f.questions[k] = q; }, a ? (x) => { x[k] = a; } : null));
       },
     };
-    const LOOK = { qTopic: "topic", qSit: "sit", qState: "state", qSort: "sort" };
+    const LOOK = { qTopic: "topic", qSit: "sit", qState: "state" };
     function pageChanged(x) {
       const id = x.dataset.bank;
       if (LOOK[x.id]) { look = { ...look, [LOOK[x.id]]: x.value, max: SHOW }; redrawRows(); }
+      else if (x.id === "qSort") { look = { ...look, sort: x.dataset.picks.split(" "), max: SHOW }; redrawRows(); }
       else if (x.id === "qOnce") { look = { ...look, all: !x.checked, max: SHOW }; redrawRows(); }
       else if (x.id === "qUnsure") trySave(() => setAbout(id, { unsure: x.checked })).then(redrawRows);
       else if (x.id === "bFiles") openFiles([...x.files], x.dataset.exam).finally(() => { x.value = ""; });

@@ -1348,7 +1348,6 @@ Keel.i18n.strings("he", {
   "Asked more than once": "נשאלו יותר מפעם אחת",
   "Recent": "החדשות קודם",
   "Most asked": "הנפוצות קודם",
-  "Weakest topics": "הנושאים החלשים קודם",
   "Longest since practised": "מה שלא תורגל הכי הרבה זמן",
   "Only {y} and later": "רק מ־{y} והלאה",
   "Open a bank file": "פתיחת קובץ מאגר",

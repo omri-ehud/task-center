@@ -509,7 +509,9 @@ the window to close before it goes.
 
 A `<select>` keeps its value, label and events. menu.js only stops the
 browser's own list from opening and shows its menu instead, so code that
-reads or changes a select needs nothing new. The boards window is a
+reads or changes a select needs nothing new. A select with `data-picks`
+(the question list's sort) takes several in order: read the attribute, not
+the value, which is only the first of them. The boards window is a
 `<dialog>`, above everything else, so a menu for a select in it goes inside.
 
 ## A new release on the web
