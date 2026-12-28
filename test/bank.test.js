@@ -58,6 +58,25 @@ test("the weakest topic has the biggest share missed or not tried", () => {
   assert.ok(!B.weakTopics(units, did).some((x) => x.id === "t2"));
   assert.deepStrictEqual(B.countUnits(units, none), { done: 0, missed: 0, new: 15 });
 });
+test("a list sorts by one thing or by several in their order, and stays by date where they tie", () => {
+  const list = B.listQuestions(questions), turn = new Map(list.map((q, n) => [q.id, n])), asked = (u) => u.times;
+  const did = (id) => (questions.questions[id].topic === "t2" ? { s: "missed", at: "2027-01-02T00:00:00Z" } : questions.questions[id].topic === "t1" ? { s: "done", at: "2027-01-01T00:00:00Z" } : null);
+  const each = units.flatMap((u) => u.all.map((q) => ({ ...u, q })));
+  const sorted = (how, rows = units) => B.sortUnits(rows, how, { file: questions, did, asked, turn });
+  const topicAt = new Map(B.inTurn(questions).map((x, n) => [x.id, n])), sitAt = new Map([...new Set(list.map((q) => q.s))].map((s, n) => [s, n]));
+  const KEYS = { recent: (u) => sitAt.get(u.q.s), asked: (u) => -u.times, topic: (u) => topicAt.get(u.q.topic), old: (u) => Date.parse((did(u.q.id) || {}).at) || 0 };
+  const inOrder = (rows, how) => rows.every((u, n) => { if (!n) return true; for (const k of how) { const d = KEYS[k](u) - KEYS[k](rows[n - 1]); if (d) return d > 0; } return true; });
+  for (const rows of [units, each]) for (const how of [["recent"], ["asked"], ["topic"], ["old"], ["recent", "topic", "asked"], ["topic", "recent"], ["asked", "topic"], ["old", "asked", "recent", "topic"]]) {
+    const out = sorted(how, rows);
+    assert.ok(inOrder(out, how), how.join());
+    assert.strictEqual(new Set(out.map((u) => u.q.id)).size, rows.length, how.join() + " lost a question");
+  }
+  assert.deepStrictEqual(sorted(["recent"]).map((u) => u.id), units.map((u) => u.id));
+  assert.deepStrictEqual(sorted(["recent"], each).map((u) => u.q.id), list.map((q) => q.id));
+  assert.notDeepStrictEqual(sorted(["topic", "recent"], each).map((u) => u.q.id), sorted(["recent", "topic"], each).map((u) => u.q.id));
+  // A row for each time: one question's stay together under "asked".
+  assert.strictEqual(sorted(["asked"], each).filter((u, i, l) => !i || l[i - 1].id !== u.id).length, units.length);
+});
 test("a mock has as many as asked, each repeat once, with the topics in proportion", () => {
   for (const n of [5, 10, 15, 40]) {
     const m = B.mockOf(units, all, n, () => 0.4);
@@ -80,6 +99,29 @@ test("statistics need no answers, and a sitting with no year stays out of what c
   assert.strictEqual(st.repeats[0].times, 4);
   assert.deepStrictEqual([st.kinds.neg.length, st.kinds.clin.length, st.kinds.pic.length], [4, 1, 1]);
   assert.ok(!JSON.stringify(st).includes("given"));
+});
+
+test("a question whose exam nobody knows is in no exam, and a guess is only a guess until it's placed", () => {
+  const f = structuredClone(questions);
+  f.sittings.s0 = { name: "?", mixed: true };
+  f.questions.x1 = { ...f.questions["s4-1"], s: "s0", n: 2 };
+  f.questions.x2 = { s: "s0", n: 9, t: "What is fog?", o: ["A", "B"] };
+  B.guessExams(f, ["x1", "x2"]);
+  assert.deepStrictEqual([f.questions.x1.maybe, f.questions.x2.maybe, B.checkQuestions(f)], [{ s: "s4", why: "same" }, undefined, []]);
+  assert.ok(!B.examsOf(f).some((x) => x.id === "s0"));
+  assert.strictEqual(B.listQuestions(f).pop().loose, true);
+  const timesOf = (file) => B.unitsOf(B.listQuestions(file)).find((u) => u.all.some((q) => q.id === "s4-1")).times;
+  assert.strictEqual(timesOf(f), timesOf(questions), "the copy counts as one more exam");
+  B.placeIn(f, "x1", "s4");
+  assert.deepStrictEqual([f.questions.x1.s, f.questions.x1.n, f.questions.x1.maybe], ["s4", 0, undefined]);
+  for (const bad of [{ s: "s0", why: "same" }, { s: "s9", why: "same" }, { s: "s4", why: "it's b" }]) { f.questions.x2.maybe = bad; assert.strictEqual(B.checkQuestions(f).length, 1); }
+  f.questions["s5-1"].maybe = { s: "s4", why: "same" };
+  assert.strictEqual(B.checkQuestions(f).length, 2, "a question of a known exam has a guess");
+});
+test("the numbers an exam lacks are found, up to its last question", () => {
+  const f = structuredClone(questions);
+  delete f.questions["s4-2"];
+  assert.deepStrictEqual([B.gapsIn(f, "s4"), B.gapsIn(f, "s5")], [[2], []]);
 });
 
 console.log(passed + " passed");

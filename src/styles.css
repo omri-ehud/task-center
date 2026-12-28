@@ -1256,6 +1256,11 @@ a.excard {
   color: var(--ink);
   margin-inline-start: 6px;
 }
+.peacts .mk {
+  border-color: var(--g);
+  background: var(--g);
+  color: var(--on-g);
+}
 .peacts {
   display: flex;
   flex-wrap: wrap;
@@ -2972,8 +2977,7 @@ input.sw:checked::after {
 #sureBox,
 #boardBox,
 #shareBox,
-#askBox,
-#termBox {
+#askBox {
   width: min(480px, 100% - 32px);
   max-height: 90dvh;
   overflow: auto;
@@ -3018,8 +3022,7 @@ input.sw:checked::after {
 }
 #boardBox .eq,
 #shareBox .eq,
-#askBox .eq,
-#termBox .eq {
+#askBox .eq {
   margin-top: 14px;
 }
 .bico {
@@ -3123,7 +3126,6 @@ input.sw:checked::after {
   }
   #boardBox,
   #shareBox,
-  #termBox,
   #askBox {
     width: 100%;
     max-width: none;
@@ -4463,6 +4465,29 @@ section:first-child > .fhead {
 .menu [aria-selected="true"]:is(:focus-visible, :hover) {
   background: var(--g);
 }
+/* One that takes several: each one's place in the order at its end */
+.menu.many button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+.menu.many button + button {
+  margin-top: 2px;
+}
+.menu.many i {
+  flex: none;
+  width: 24px;
+  border-radius: 50%;
+  font-size: 14px;
+  font-style: normal;
+  line-height: 24px;
+  text-align: center;
+}
+.menu.many [aria-selected="true"] i {
+  background: var(--on-g);
+  color: var(--g);
+}
 select.opened {
   border-color: var(--brand);
 }
@@ -4759,8 +4784,40 @@ select.opened {
 }
 .go3 {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 8px;
+}
+@media (max-width: 480px) {
+  .go3 {
+    gap: 6px;
+  }
+  .go3 .act {
+    padding-inline: 4px;
+    font-size: 14px;
+  }
+}
+.examnote {
+  max-width: 620px;
+  margin: 12px 0 0;
+  padding: 11px 14px;
+  border-radius: 10px;
+  background: var(--lime);
+  color: var(--on-lime);
+  font-size: 15px;
+}
+.examnote .lk {
+  color: inherit;
+}
+#sameForm .pref small {
+  display: block;
+  color: var(--mut);
+}
+.examnote + #takeForm {
+  margin-top: 16px;
+}
+.xfrom {
+  color: var(--brand);
+  font-weight: 600;
 }
 .go3 .act {
   justify-content: center;
@@ -4832,6 +4889,11 @@ div.prow {
 .pform .pref {
   display: grid;
 }
+.mtopics {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 0 16px;
+}
 .pform .pref input,
 .pfilt .pref input {
   width: 24px;
@@ -4854,6 +4916,39 @@ div.prow {
   padding: 0;
   color: var(--mut);
   font-size: 13px;
+}
+/* Show, and beside it the sort: three lines over a select */
+.qshow {
+  display: flex;
+  gap: 8px;
+  align-items: end;
+  grid-column: 1 / -1;
+}
+@media (min-width: 641px) {
+  .qshow {
+    grid-column: span 2;
+  }
+}
+.qshow label {
+  flex: 1;
+  min-width: 0;
+}
+.qsort {
+  position: relative;
+  flex: none;
+  width: 44px;
+}
+.pfilt .qsort select {
+  appearance: none;
+  padding: 0;
+  color: transparent;
+  cursor: pointer;
+}
+.qsort .ic {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  pointer-events: none;
 }
 .pfilt .find,
 .pfilt .pref {
@@ -5201,27 +5296,32 @@ label.opt:has(input:checked) {
   padding: 10px 0;
   background: var(--card);
 }
-#termBox::backdrop {
-  background: #001e1966;
+.term[aria-expanded] {
+  border-radius: 4px;
+  background: var(--lime);
+  color: var(--on-lime);
 }
-#termBox h2 {
+.mdef {
+  margin: 8px 0;
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: var(--lime);
+  color: var(--on-lime);
+}
+.mdef p {
   margin: 0;
-  outline: 0;
 }
-#termBox p {
-  margin: 8px 0 0;
-  line-height: 1.5;
-}
-#termBox .hint {
-  color: var(--mut);
-  font-size: 14px;
-}
-@media (min-width: 701px) {
-  #termBox {
-    position: fixed;
-    width: 360px;
-    margin: 0;
-  }
+.mdef .lk {
+  margin: 0;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  cursor: pointer;
 }
 .vers {
   margin: 0;

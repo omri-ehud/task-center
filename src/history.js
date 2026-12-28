@@ -228,6 +228,7 @@
       $("hisOn").hidden = !on;
       if (!on) return;
       $("hisList").replaceChildren();
+      $("hisMore").hidden = true; // left from last time, and nothing to add to yet
       say("hisMsg", t("Reading earlier versions…"));
       await sync.now(); // what was just changed here is a version too
       if (location.hash === "#history") restart();

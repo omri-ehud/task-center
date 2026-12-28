@@ -90,6 +90,33 @@ test("a second board needs one press on each side, and can be turned down", asyn
   assert.strictEqual(noa.groups.invites().length, 1, "asked again, it's offered again");
 });
 
+test("an invitation can be joined while its sender's messages are being read again, and goes once it's taken back", async () => {
+  const { dana, noa } = await shared(), { locks } = window.TaskCenter, { open, between } = locks;
+  await dana.set("items/t1", { title: "Book the train", tab: "btrip", source: "page" });
+  const trip = await dana.groups.begin({ name: "Trip", icon: "star" }, ["t1"]);
+  const other = await dana.groups.begin({ name: "Garden", icon: "home" }, []);
+  for (const b of [trip, other]) await dana.groups.ask(b, "noa");
+  await round(dana, noa);
+  const invited = () => noa.groups.invites().map((i) => i.name).sort();
+  assert.deepStrictEqual(invited(), ["Garden", "Trip"]);
+  // Dana takes one back, so Noa's app reads the messages again; the press comes while it unlocks the first of Noa's.
+  await dana.groups.takeOff(other, "noa");
+  await round(dana);
+  const mine = noa.store.all().meta.groups.pair[1];
+  let key, there, press;
+  locks.between = async (own, theirs) => { const k = await between(own, theirs); if (own === mine) key = k; return k; };
+  locks.open = (k, text) => {
+    if (k === key && !press) {
+      there = invited().includes("Trip");
+      press = noa.groups.join(trip);
+    }
+    return open(k, text);
+  };
+  try { await noa.go(); await press; } finally { Object.assign(locks, { open, between }); }
+  assert.ok(there, "the invitation was gone while the messages were read");
+  await round(dana, noa);
+  assert.deepStrictEqual([invited(), noa.groups.about(trip).people.length, dana.groups.about(trip).people.length], [[], 2, 2]);
+});
 test("two people change one task: different fields both stay, and the later change of one field wins", async () => {
   const { dana, noa, k } = await shared();
   const was = dana.items().s1;

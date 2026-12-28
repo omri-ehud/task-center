@@ -34,13 +34,14 @@ src/moves.js         how the list moves when it changes: rows glide, arrive and 
 src/menu.js          the app's own menu for every <select>, which stays as it is underneath
 src/skills.js        what the Claude skills found: their part of Settings, the line on Today, and answering them
 src/tasks.js         the lists, exam pages, and the add and edit form
-src/bank.js          what a question bank is: checking its files, repeats, what's missed, choosing a mock, the score. Draws and saves nothing
+src/bank.js          what a question bank is: checking its files, repeats, sorting a list, what's missed, choosing a mock, the score. Draws and saves nothing
 src/bankstore.js     the banks on this device (IndexedDB) and in the person's repo
 src/practice.js      Exam prep, the pages at #prep: a bank, practising, a question's page, and its tie to an exam and prep tasks
-src/mock.js          its mock exams: made, taken, checked, printed
+src/mock.js          its mock exams, and the pages for taking, checking and printing one
+src/pastexams.js     its past exams: the list, a page for each, and the same exam on the course's exam page
 src/bankpages.js     its list, statistics, answer sheet and settings, adding a question, and opening a bank from its files
 src/material.js      what a course's documents, their terms, explanations and proposed answers are: reading and checking them, and finding the terms in a text. Draws and saves nothing
-src/matpages.js      their pages: adding and reading a document, a term's window, what stands beside an answer, and writing a proposal
+src/matpages.js      their pages: adding and reading a document, a term's definition, what stands beside an answer, and writing a proposal
 src/askprops.js      asking Claude for proposed answers through the private repo: what it's told, and the checks on what comes back
 src/handover.js      what Claude is told when it makes a bank, and the checks on what comes back
 src/byclaude.js      the two ways to let Claude make a bank: through the private repo, or in an ordinary chat
@@ -279,8 +280,19 @@ the store's `practice` and syncs with the tasks; practice.js lists its keys.
   ticks each one once.
 - `meta/prefs.prepOffer` is false once the offer to turn Exam prep on was
   closed, on every exam's page.
-- Sittings saved for a mock (`b:<bank>.saved`) stay out of practice and
-  the list until that mock ends.
+- Exams saved for later (`b:<bank>.saved`) stay out of practice, mocks and
+  the lists until they're taken, and no other page names them on a question.
+- **A past exam isn't a mock.** A mock is a person's own mix. An attempt at a
+  real exam is kept beside the mocks (`m:<id>`) with `s`, its sitting, and
+  mock.js shows both. One from before `s` is known by the exam's name.
+- `b:<bank>.past` pairs a sitting with the same exam in the course's
+  `pastExams`. The app suggests pairs by their dates and a person confirms.
+  The first checked attempt then ticks it there, and fills an empty score box
+  when at least 80% of the questions have something official to check against.
+- A question whose exam nobody knows is in a sitting with `mixed`: practised
+  and in mocks, but in no past exam. `maybe` is a guess with its reason, and
+  only a person makes it certain. An app from before them refuses a bank file
+  with these two fields.
 
 ### Course material and proposed answers
 
@@ -290,7 +302,8 @@ can be taken for one (the format is at the top of material.js):
 - `material.json`: documents as chapters, parts under them, and terms with a
   definition, found in a glossary table or list. A newer version of a document
   keeps the ids of the parts and terms that are still there, so links to them
-  still work.
+  still work. `prefs.prep.terms` is what pressing a term does: `here`,
+  `summary`, or both when it's left out.
 - `proposals.json`: `me` and `claude` hold proposed answers, `whys` explains
   supplied ones. Each maker has a collection of its own, since the merge would
   drop one of two new records with the same id.
@@ -303,8 +316,8 @@ can be taken for one (the format is at the top of material.js):
   supplied.
 - **Asking Claude** (askprops.js) puts the questions with no supplied answer
   and the course material on a branch of their own, `proposals-<bank>-<time>`.
-  No supplied answer is ever in it, nor a question of a sitting saved for a
-  mock. What comes back is taken only for the questions that were asked and
+  No supplied answer is ever in it, nor a question of an exam saved for
+  later. What comes back is taken only for the questions that were asked and
   only if material.js finds nothing wrong, and then the branches are deleted.
 - A document's words are drawn as text. An HTML file is parsed apart from the
   page (DOMParser), so nothing in it runs or loads.
@@ -326,16 +339,19 @@ and marks.
   until `b:<bank>.unsure` is switched on in the list.
 - `doubt` is also for a question that was read right but is unclear in the exam
   itself (`marks`, `clash`, `fit`), so any bank can have a list to check. What
-  the file marks is on its card, covered. A whole sitting's mock keeps these.
+  the file marks is on its card, covered. Taking the whole exam keeps these.
 - A sync never redraws a page with a form on it, or one where nothing changed
   (`drawAgain` in practice.js), so buttons stay under the finger and
   what's typed or being chosen there stays.
-- Nothing in a sitting saved for a mock is in the list before that mock ends.
+- Nothing in an exam saved for later is in the list before it was taken.
   The page only says how many wait.
 - Each exam is saved as soon as it's read. Until the last one is in, the files
   themselves wait in `banks.aside`, which never syncs, so it can go on after a
   stop. The picture of an unsure question's page is there too, and goes once
   the question is checked.
+- A file with several exams is cut where its numbers start again under another
+  exam's date (`splitExams`). A file with no date is asked about, and one that
+  holds several exams nobody can name goes to the `mixed` sitting.
 - Topics come from a syllabus, a list Claude gave in a chat, or the person.
   No question is sorted before the list is approved.
 - **Claude instead of the device** is a choice in Settings, Exam prep
@@ -509,7 +525,9 @@ the window to close before it goes.
 
 A `<select>` keeps its value, label and events. menu.js only stops the
 browser's own list from opening and shows its menu instead, so code that
-reads or changes a select needs nothing new. The boards window is a
+reads or changes a select needs nothing new. A select with `data-picks`
+(the question list's sort) takes several in order: read the attribute, not
+the value, which is only the first of them. The boards window is a
 `<dialog>`, above everything else, so a menu for a select in it goes inside.
 
 ## A new release on the web

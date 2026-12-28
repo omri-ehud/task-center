@@ -6,13 +6,14 @@
 //   questions { info: { bank: { name, format, recent } }, sittings: { <id>: {...} }, topics: { <id>: { name, n } }, questions: { <id>: {...} } }
 //   answers   { answers: { <question>: { given: [{ from, pick: [option, from 0], text }] } } }
 //
-//   a sitting   { name, year, n, made }    n: its place in time, none when the year isn't known. made: "again" for one
-//               people wrote down from memory
+//   a sitting   { name, year, n, made, mixed }    n: its place in time, none when the year isn't known. made: "again" for one
+//               people wrote down from memory. mixed: no exam at all, but the place of the questions whose exam nobody knows
 //   a question  { s: sitting, n: its number there, t: text, o: [options], topic, lead: text shared with its neighbours,
 //               pic: [names], g: its repeat group, w: "reworded" beside the others of the group, rel: [questions close to it],
 //               neg, clin: asks what isn't so, tells of a patient, gap: part of it is missing in the source,
 //               has: which kinds of answer the other file holds, note, was: { t, o } from before a fix,
-//               apart: the group a person took it out of, doubt: why it needs a look, until a person checked it }
+//               apart: the group a person took it out of, doubt: why it needs a look, until a person checked it,
+//               maybe: { s, why }, only in a mixed sitting: the exam it's probably from, until a person says }
 //
 // `from` is "official" (the course's key), "marked" (a copy with the answers highlighted) or "student" (a guess). Only the
 // first two count towards a score.
@@ -26,9 +27,9 @@
 
   // ---- Checking a file ----
   const FIELDS = {
-    sittings: ["name", "year", "n", "made"],
+    sittings: ["name", "year", "n", "made", "mixed"],
     topics: ["name", "n"],
-    questions: ["s", "n", "t", "o", "topic", "lead", "pic", "g", "w", "rel", "neg", "clin", "gap", "has", "note", "was", "apart", "doubt"],
+    questions: ["s", "n", "t", "o", "topic", "lead", "pic", "g", "w", "rel", "neg", "clin", "gap", "has", "note", "was", "apart", "doubt", "maybe"],
   };
   const tells = (s) => /תשובה נכונה|התשובה הנכונה היא|correct answer:|the answer is/i.test(s || "");
   // Why a question read from a file may be wrong, for its `doubt`: too few options, none, two marked, an answer nobody could
@@ -36,6 +37,8 @@
   const MISREAD = ["few", "none", "two", "key", "odd", "picture", "words"];
   // Read right, but the exam file itself is unclear: it marks several options, gives two answers, or its words don't fit.
   const DOUBTS = [...MISREAD, "marks", "clash", "fit"];
+  // Why an exam is only probable: the same question is in it, or the file the question is from suggests it.
+  const MAYBES = ["same", "file"];
   const isMisread = (q) => (q.doubt || []).some((d) => MISREAD.includes(d));
   // What's wrong with a questions file, as a list of lines; empty when it's fine. A field it doesn't know is refused, so an
   // answer can't come in under another name.
@@ -57,6 +60,7 @@
       if (!file.sittings[q.s]) bad.push(id + " is from no sitting");
       if (q.topic && !file.topics[q.topic]) bad.push(id + " has an unknown topic");
       if (q.doubt && (!Array.isArray(q.doubt) || !q.doubt.length || q.doubt.some((d) => !DOUBTS.includes(d)))) bad.push(id + " has an unknown doubt");
+      if (q.maybe && !(isObject(q.maybe) && MAYBES.includes(q.maybe.why) && file.sittings[q.maybe.s] && !file.sittings[q.maybe.s].mixed && (file.sittings[q.s] || {}).mixed)) bad.push(id + " has an exam it can't be from");
       if (q.has && (!Array.isArray(q.has) || q.has.some((f) => !FROM.includes(f)))) bad.push(id + " has an unknown kind of answer");
       if ([q.t, q.lead, q.note, ...(Array.isArray(q.o) ? q.o : [])].some(tells)) bad.push(id + " tells its answer");
     }
@@ -86,10 +90,32 @@
   const sourcesOf = (answer) => FROM.filter((f) => ((answer || {}).given || []).some((g) => g.from === f));
 
   // ---- Reading a bank ----
-  // Newest sitting first and in its order there; the ones with no year come last.
+  // Newest sitting first and in its order there; the ones with no year come last. `loose`: nobody knows which exam it's from.
   function listQuestions(file, pick = () => true) {
     const sitTurn = (q) => (file.sittings[q.s] || {}).n || 0;
-    return Object.entries(file.questions).filter(([, q]) => pick(q)).map(([id, q]) => ({ ...q, id })).sort((a, b) => sitTurn(b) - sitTurn(a) || a.s.localeCompare(b.s) || a.n - b.n);
+    return Object.entries(file.questions).filter(([, q]) => pick(q)).map(([id, q]) => ({ ...q, id, ...((file.sittings[q.s] || {}).mixed ? { loose: true } : {}) })).sort((a, b) => sitTurn(b) - sitTurn(a) || !!a.loose - !!b.loose || a.s.localeCompare(b.s) || (a.n || Infinity) - (b.n || Infinity) || 0);
+  }
+  // The real exams of a bank, newest first, and the numbers one lacks between its first question and its last.
+  const examsOf = (file) => Object.entries(file.sittings).filter(([, s]) => !s.mixed).map(([id, s]) => ({ ...s, id })).sort((a, b) => (b.n || 0) - (a.n || 0));
+  function gapsIn(file, s) {
+    const ns = new Set(Object.values(file.questions).filter((q) => q.s === s).map((q) => q.n)), out = [];
+    for (let n = 1; n < Math.max(0, ...ns); n++) if (!ns.has(n)) out.push(n);
+    return out;
+  }
+  // Puts a question whose exam wasn't known in that exam. Its number stays only if nothing there has it.
+  function placeIn(file, id, s) {
+    const q = file.questions[id];
+    if (Object.values(file.questions).some((x) => x !== q && x.s === s && x.n === q.n)) q.n = 0;
+    q.s = s;
+    delete q.maybe;
+  }
+  // Guesses for the questions with no exam, among `ids`: one that's also in a known exam is probably from there. Never settled here.
+  function guessExams(file, ids) {
+    const known = listQuestions(file, (q) => q.g && !file.sittings[q.s].mixed);
+    for (const id of ids) {
+      const q = file.questions[id], there = file.sittings[q.s].mixed && q.g && !q.maybe && known.find((x) => x.g === q.g);
+      if (there) q.maybe = { s: there.s, why: "same" };
+    }
   }
   const isRecent = (file, sid) => ((file.sittings[sid] || {}).year || "") >= (file.info.bank.recent || "");
   // Questions that repeat are one thing to learn: { id, all: [newest first], q: the newest, times: in how many sittings }.
@@ -100,7 +126,7 @@
       if (by.has(k)) by.get(k).push(q);
       else by.set(k, [q]);
     }
-    return [...by.values()].map((all) => ({ id: all[0].id, all, q: all[0], times: new Set(all.map((q) => q.s)).size }));
+    return [...by.values()].map((all) => ({ id: all[0].id, all, q: all[0], times: new Set(all.filter((q) => !q.loose).map((q) => q.s)).size || 1 }));
   }
   const inTurn = (file) => Object.entries(file.topics).map(([id, x]) => ({ ...x, id })).sort((a, b) => a.n - b.n);
 
@@ -129,6 +155,20 @@
       const n = countUnits(its, did);
       return { id, left: n.new + n.missed, weak: (n.new + 2 * n.missed) / its.length };
     }).filter((x) => x.left).sort((a, b) => b.weak - a.weak || b.left - a.left);
+  }
+  // The rows of a list, sorted by each of `how` in turn: `recent` sittings first, the most `asked`, by `topic`, or `old`: never
+  // practised, then the day longest ago. Rows alike in all of it: one question's times together under `asked`, then by `turn`.
+  function sortUnits(rows, how, { file, did, asked, turn }) {
+    const topics = new Map(inTurn(file).map((x, n) => [x.id, n])), sittings = new Map();
+    for (const u of rows) sittings.set(u.q.s, Math.min(turn.get(u.q.id), sittings.get(u.q.s) ?? Infinity));
+    const by = {
+      recent: (u) => sittings.get(u.q.s),
+      asked: (u) => -asked(u),
+      topic: (u) => topics.get(u.q.topic) ?? topics.size,
+      old: (u) => Date.parse(((lastOf(u, did) || {}).at || "").slice(0, 10)) || 0,
+    };
+    const keys = [...how.map((x) => by[x]), ...(how.includes("asked") ? [(u) => turn.get(u.id)] : []), (u) => turn.get(u.q.id)];
+    return rows.map((u) => ({ u, at: keys.map((k) => k(u)) })).sort((a, b) => a.at.reduce((d, x, n) => d || x - b.at[n], 0)).map((x) => x.u);
   }
   // What to practise, in order: the missed ones whose day came, then what wasn't tried, most repeated first.
   function queueOf(units, did, now) {
@@ -203,7 +243,7 @@
     };
   }
 
-  const api = { FORMAT, checkQuestions, checkAnswers, tells, isMisread, refit, kindsOf: sourcesOf, listQuestions, isRecent, unitsOf, inTurn, stateOf, isBack, marked, countUnits, weakTopics, queueOf, mockOf, rightOf, scoreOf, statsOf };
+  const api = { FORMAT, checkQuestions, checkAnswers, tells, isMisread, refit, kindsOf: sourcesOf, listQuestions, examsOf, gapsIn, placeIn, guessExams, isRecent, unitsOf, inTurn, stateOf, isBack, marked, countUnits, weakTopics, sortUnits, queueOf, mockOf, rightOf, scoreOf, statsOf };
   if (typeof window !== "undefined") { window.TaskCenter = window.TaskCenter || {}; window.TaskCenter.bank = api; }
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })();

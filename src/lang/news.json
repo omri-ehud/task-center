@@ -479,5 +479,41 @@
  },
  "Claude can propose an answer to each question that has none, with an explanation that rests on your course summary. It works through your private repo, doesn't see the supplied answers, and you can try 5 questions first.": {
   "he": "אפשר לבקש מ־Claude תשובה מוצעת עם הסבר לכל שאלה בלי תשובה במקור, לפי סיכום הקורס. זה עובר דרך המאגר הפרטי שלך ב־GitHub, ואפשר לנסות קודם על 5 שאלות."
+ },
+ "All questions in a bank can be sorted by recent, most asked, topic and longest since practised, by several at once in the order you press them.": {
+  "he": "אפשר למיין את כל השאלות במאגר לפי החדשות, הנפוצות, הנושא ומה שלא תורגל הכי הרבה זמן, וגם לפי כמה מהם יחד, בסדר הלחיצה."
+ },
+ "\"Hide repeated questions\" shows a question that came back once. Switch it off to see it in every exam it was in.": {
+  "he": "\"הסתרת שאלות שחוזרות\" מציגה פעם אחת שאלה שחזרה. אפשר לכבות כדי לראות אותה בכל מבחן שבו הופיעה."
+ },
+ "When you make your own mock exam, check the topics to include. Buttons check all, uncheck all, swap what's checked, or pick your 3 weakest topics.": {
+  "he": "ביצירת מבחן דמה משלך אפשר לסמן אילו נושאים לכלול. יש כפתורים לסימון הכול, לניקוי הכול, להיפוך הסימון ולבחירת 3 הנושאים החלשים."
+ },
+ "Exam prep has a Past exams page. Each real exam has a page of its own, where you take it, print it, see what's missing in it, or save it for later.": {
+  "he": "בהכנה למבחנים יש דף מבחני עבר. לכל מבחן אמיתי יש דף משלו, ובו אפשר לעשות אותו, להדפיס אותו, לראות מה חסר בו או לשמור אותו להמשך."
+ },
+ "Every question says which exam it came from and where else it was asked, and each name opens that exam.": {
+  "he": "ליד כל שאלה כתוב מאיזה מבחן היא ואיפה עוד היא נשאלה, ולחיצה על שם פותחת את המבחן."
+ },
+ "The course's exam page suggests which of its past exams are in your question bank. A connected exam is ticked once you check your answers, and its score is filled in if the box is empty.": {
+  "he": "דף המבחן של הקורס מציע אילו ממבחני העבר שלו נמצאים במאגר השאלות. מבחן מחובר מסומן אחרי בדיקת התשובות, והציון מתמלא אם התיבה ריקה."
+ },
+ "New bank splits a file that holds several exams, and asks about a file that doesn't say which exam it is. Questions from no known exam are kept apart, and a guess waits for you to confirm it.": {
+  "he": "יצירת מאגר מפצלת קובץ שיש בו כמה מבחנים, ושואלת על קובץ שלא כתוב בו איזה מבחן הוא. שאלות שהמבחן שלהן לא ידוע נשמרות בנפרד, וניחוש מחכה לאישור."
+ },
+ "A mock exam is now only your own mix of questions. Real exams moved to Past exams, and the ones you already took moved with them.": {
+  "he": "מבחן דמה הוא עכשיו רק תערובת שאלות משלך. המבחנים האמיתיים עברו למבחני עבר, וגם אלה שכבר נעשו."
+ },
+ "A question's page no longer names an exam you saved for later.": {
+  "he": "דף של שאלה כבר לא מזכיר מבחן ששמור להמשך."
+  },
+ "Pressing a term in an explanation shows its definition right there, opens the summary at it, or both. Two switches in Settings, Exam prep choose.": {
+  "he": "לחיצה על מונח בהסבר מציגה את ההגדרה במקום, פותחת את הסיכום בנקודה המתאימה, או שניהם. בוחרים בשני מתגים בהגדרות, תחת הכנה למבחנים."
+ },
+ "Opening Earlier versions a second time no longer shows \"Show older\" before the list has loaded.": {
+  "he": "בפתיחה חוזרת של הגרסאות הקודמות, הכפתור להצגת גרסאות ישנות יותר כבר לא מופיע לפני שהרשימה נטענה."
+ },
+ "Pressing Join on a shared board's invitation no longer fails if the app is checking for news at that moment.": {
+  "he": "לחיצה על הצטרפות בהזמנה ללוח משותף כבר לא נכשלת אם האפליקציה בודקת עדכונים באותו רגע."
  }
 }

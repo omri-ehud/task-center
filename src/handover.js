@@ -18,7 +18,7 @@
 
   function nameFiles(exams, files) {
     let n = 0;
-    return exams.map((e) => ({ ...e, files: e.files.filter((x) => x.role !== "out").map((x) => { const f = files[x.at], kind = (/\.(\w+)$/.exec(f.name) || ["", "txt"])[1].toLowerCase(); n++; return { at: x.at, role: x.role, name: f.name.split("/").pop(), as: String(n).padStart(2, "0") + "." + kind, read: String(n).padStart(2, "0") + ".txt" }; }) }));
+    return exams.map((e) => ({ ...e, files: e.files.filter((x) => x.role !== "out").map((x) => { const f = files[x.at], kind = (/\.(\w+)$/.exec(f.name) || ["", "txt"])[1].toLowerCase(); n++; return { at: x.at, role: x.role, name: f.name.split("/").pop(), ...(f.part == null ? {} : { part: true }), as: String(n).padStart(2, "0") + "." + kind, read: String(n).padStart(2, "0") + ".txt" }; }) }));
   }
   function markedText(lines, pics = {}) {
     return lines.map((l) => {
@@ -70,7 +70,18 @@
 - "from" is "official" for the course's own key, "marked" for a copy with answers marked, "student" for a student's answers.
 - When two sources differ, keep both. When two options are marked, keep both picks and add "two" to the question's "doubt".`;
   const HOW = { questions: "questions", both: "questions with answers", key: "official answer key", marked: "copy with the answers marked", student: "copy a student marked", guesses: "a student's list of answers" };
-  const fileLines = (e, dir) => e.files.map((f) => `  - ${dir}${f.as}: ${HOW[f.role]}`).join("\n");
+  const fileLines = (e, dir) => e.files.map((f) => `  - ${dir}${f.as}: ${HOW[f.role]}${f.part ? `. This file has several exams. Take only the part that's in the text the app read` : ""}`).join("\n");
+  // Only when some of the files don't say which exam they are.
+  const looseRules = (e) => (e ? `
+## Questions with no known exam
+
+${e.s} isn't an exam. Its files don't say which exam their questions are from.
+
+- Where a file names the exam of a question, and it's one of the exams above, give the question that exam's id as its "s".
+- Where a file only suggests one, leave the question in ${e.s} and add "maybe": { "s": "s1", "why": "file" } with that exam's id. The person decides.
+- Otherwise leave it in ${e.s}. Never guess an exam from what a question is about.
+- Give ${e.s} "mixed": true in "sittings".
+` : "");
   const speak = (lang) => `Write to the person in ${lang === "he" ? "Hebrew" : "English"}, in short plain sentences.`;
 
   function repoRules({ id, name, exams, lang, syllabus }) {
@@ -88,6 +99,7 @@ ${exams.map((e) => `- ${e.s}: ${JSON.stringify(e.name)}${e.year ? `, year ${e.ye
 
 read/ holds what the app itself read from each file, under the same number: read/01.txt is files/01. What was highlighted, coloured or bold in the file is written [[lit|words]] or with another sign before the bar. That comes from the file, so trust it over your eyes about what is marked. The words there can be in the wrong order, so trust the page about those.${syllabus ? `\n\n${syllabus} is the course's summary or syllabus.` : ""}
 
+${looseRules(exams.find((e) => e.mixed))}
 ## What to do
 
 1. Take the exams one at a time. Look at every page as a picture. For Word files, open the pictures inside them too.
@@ -158,7 +170,7 @@ for (const id of fs.readdirSync("banks")) {
     const whole = asJson(text.trim());
     return whole ? [whole] : [...text.matchAll(/```\w*\s*\n([\s\S]*?)```/g)].map((m) => asJson(m[1])).filter(Boolean);
   }
-  // `sits`: the exams it was asked for, { <id>: { name, year, n } }. Only those come in, under the names the person gave them.
+  // `sits`: the exams it was asked for, { <id>: { name, year, n, mixed } }. Only those come in, under the names the person gave them.
   function takeBack({ questions, answers }, { sits, name }) {
     const no = (bad) => ({ questions: null, answers: {}, bad });
     if (!questions || !questions.info) return no(["not a questions file"]);
@@ -168,6 +180,7 @@ for (const id of fs.readdirSync("banks")) {
     for (const [k, q] of Object.entries(file.questions)) {
       if (!ID.test(k)) bad.push("a question's id can't be used");
       if (!sits[q.s]) bad.push(k + " is from an exam that wasn't asked for");
+      if (q.maybe && !sits[q.maybe.s]) bad.push(k + " has an exam that wasn't asked for");
       if (q.pic && (!Array.isArray(q.pic) || q.pic.some((p) => !PIC.test(p)))) bad.push(k + " has a picture name that can't be used");
       const has = B.kindsOf(given[k]);
       delete q.has;
