@@ -1,7 +1,9 @@
 // The app's drop-downs, on window.TaskCenter.startMenus. Every <select> stays
 // one, for its value, its label and screen readers; pressing it opens this
 // menu in place of the browser's. keel's place.js puts it by the select, clear
-// of the phone's bars, and it grows out of it.
+// of the phone's bars, and it grows out of it. A select with data-picks takes
+// several, in the order they were pressed: each shows its place, pressing it
+// again takes it out, and the menu stays open. One is always left.
 (function () {
   function startMenus({ motion, place }) {
     let menu = null, from = null, top = 0, since = 0, across = 0; // top: where the select was when its menu opened; since: when the screen last changed
@@ -24,6 +26,24 @@
       if (!changed) return;
       for (const type of ["input", "change"]) sel.dispatchEvent(new Event(type, { bubbles: true }));
     }
+    const picksOf = (sel) => (sel.dataset.picks == null ? null : sel.dataset.picks.split(" ").filter(Boolean));
+    function pressPick(n) {
+      const sel = from, value = sel.options[n].value, was = picksOf(sel);
+      const now = was.includes(value) ? was.filter((x) => x !== value) : [...was, value];
+      sel.dataset.picks = (now.length ? now : [sel.options[0].value]).join(" ");
+      sel.value = picksOf(sel)[0];
+      number();
+      sel.dispatchEvent(new Event("change", { bubbles: true }));
+    }
+    // Each one's place in the order, beside its name.
+    function number() {
+      const picks = picksOf(from);
+      [...menu.children].forEach((b, n) => {
+        const at = picks.indexOf(from.options[n].value);
+        b.setAttribute("aria-selected", at >= 0);
+        b.lastChild.textContent = at < 0 ? "" : at + 1;
+      });
+    }
     function open(sel) {
       shutMenu();
       from = sel;
@@ -39,9 +59,15 @@
         b.disabled = o.disabled;
         b.dir = "auto";
         b.textContent = o.textContent;
-        b.addEventListener("click", () => choose(n));
+        if (picksOf(sel)) b.append(document.createElement("i"));
+        b.addEventListener("click", () => (picksOf(sel) ? pressPick(n) : choose(n)));
         menu.append(b);
       });
+      if (picksOf(sel)) {
+        menu.setAttribute("aria-multiselectable", true);
+        menu.classList.add("many");
+        number();
+      }
       const at = sel.getBoundingClientRect();
       top = at.top;
       since = Date.now();

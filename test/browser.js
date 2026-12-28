@@ -1652,6 +1652,11 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
     await page.click(`#themes [data-th=${scheme}]`);
     assert.strictEqual((await looks()).theme, scheme);
   });
+  // A few at a time: opening them all at once, a slow machine doesn't load the last in time.
+  const inTurns = async (list, each) => {
+    const left = [...list];
+    await Promise.all([1, 2, 3].map(async () => { while (left.length) await each(left.shift()); }));
+  };
   const T = (title, more) => ({ tab: "other", type: "task", source: "page", title, ...more });
   const many = (n, f) => Object.fromEntries(Array.from({ length: n }, (_, k) => ["t" + k, f(k)]));
   const hinted = async (items, prefs = {}, tabNow = "other") => {
@@ -1692,7 +1697,7 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
     await until("the guide's end", async () => !(await p.locator(".guide").count()));
   };
   it("shows each hint where it's about, and Proceed guides through it", async () => {
-    await Promise.all(CASES.map(async ([id, its, prefs, act, steps, done, tabNow]) => {
+    await inTurns(CASES, async ([id, its, prefs, act, steps, done, tabNow]) => {
       const p = await hinted(its, prefs, tabNow);
       if (act) { if (id !== "sort") await quiet(p, id + " came too early"); await act(p); }
       await tip(p, id);
@@ -1707,7 +1712,7 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
       }
       await until(id + " gone", async () => !(await p.locator(`.tip[data-hint=${id}]`).count()));
       await p.context().close();
-    }));
+    });
   });
   it("lists what can be improved, removes, undoes and resets, and Proceed there opens the task it's about", async () => {
     const p = await hinted({ ...many(12, (k) => T("Task " + k)), m: T("Move flat", { note: "Boxes\nVan\nKeys" }), w1: T("Water the plants", { due: "2026-12-29" }), w2: T("Water the plants", { due: "2027-01-05" }), p1: { tab: "university", type: "task", source: "page", title: "Physics exam", due: "2027-01-20" } });
@@ -1761,7 +1766,7 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
     const all = { ...many(16, (k) => T("Task " + k, k < 4 ? { due: "2026-12-31" } : {})), g1: T("Tagged", { tags: ["Red", "Green", "Blue"] }), m1: T("Buy milk"), m2: T("Buy milk"), m3: T("Buy milk"), w1: T("Water the plants", { due: "2026-12-29" }), w2: T("Water the plants", { due: "2027-01-05" }), old: { tab: "b1", type: "task", source: "page", title: "Old one", added: "2026-10-01" }, ...exam };
     const tabs = Object.fromEntries(["b1", "b2", "b3", "b4"].map((k, n) => [k, { made: true, name: "Board " + k, icon: "work", n: 4 + n }]));
     const PLACES = { boards: "[data-feature=boardpage]", repeat: "#ed-repeat", templates: ".edf [data-ic]", prep: "#prepTitle", backup: "#setup", week: ".strip", sort: "#sortA", quiet: "#bd-show", tags: "[data-feature=tagtype]" };
-    await Promise.all(Object.entries(PLACES).map(async ([id, sel]) => {
+    await inTurns(Object.entries(PLACES), async ([id, sel]) => {
       const p = await device(viewport, `window.TaskSample = ${JSON.stringify({ items: all, ticks: { old: { done: "2026-10-02" } }, meta: { prefs: { tabs } }, awaiting: {}, skipped: {}, past: {}, exams: {} })}`, browser, false);
       await p.goto(base + "#hints");
       await p.click(`[data-hintgo=${id}]`);
@@ -1774,7 +1779,7 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
       if (process.env.PICTURES) await p.screenshot({ path: path.join(process.env.PICTURES, `${name}-to-${id}.png`) });
       await p.click("#guideStop");
       await p.context().close();
-    }));
+    });
   });
   it("explains hints from the question mark, keeps what was typed, and turns them into bulbs, off and back", async () => {
     const p = await hinted({ ...one }), hints = async () => (await data(p)).meta.prefs.hints || {};
@@ -2263,12 +2268,36 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
     await until("one topic of it", async () => (await page.locator(".qrow").count()) === 1);
     await page.selectOption("#qTopic", "");
     await page.selectOption("#qSit", "");
-    await page.check("#qMost");
+    await page.selectOption("#qState", "again");
     await until("repeats", async () => (await page.locator(".qrow").count()) === 8);
     await page.selectOption("#qState", "missed");
-    await page.uncheck("#qMost");
     await until("the missed", async () => (await page.locator(".qrow").count()) < 15);
     await page.selectOption("#qState", "");
+    const first = () => page.locator(".qrow small", { hasText: /\d/ }).first().textContent();
+    // The sort takes several: each press adds one at the end or takes it out, with its place beside it.
+    const sorts = () => page.locator(".menu [role=option]").evaluateAll((a) => a.map((b) => b.lastChild.textContent || "-").join("")), press = (n) => page.locator(".menu [role=option]").nth(n).click();
+    await page.click("#qSort");
+    await until("recent alone", async () => (await sorts()) === "1---");
+    await press(2);
+    await press(1);
+    assert.strictEqual(await sorts(), "132-");
+    assert.ok(/Recent, Topic, Most asked|החדשות קודם, נושא, הנפוצות קודם/.test(await text("#qRows .hint")), "the list doesn't say its order");
+    await press(0);
+    assert.strictEqual(await sorts(), "-21-", "the rest move up");
+    await press(2);
+    await until("the most asked first", async () => /4/.test(await first()));
+    await press(3);
+    assert.strictEqual(await sorts(), "-1-2");
+    assert.strictEqual(await page.locator(".qrow").count(), 15, "sorting lost a question");
+    await press(3);
+    await press(1);
+    assert.strictEqual(await sorts(), "1---", "one is always left");
+    await page.keyboard.press("Escape");
+    await until("closed", async () => !(await page.locator(".menu").count()));
+    await page.uncheck("#qOnce");
+    await until("every time each was asked", async () => /27/.test(await text("#qRows .hint")));
+    await page.check("#qOnce");
+    await until("each once", async () => (await page.locator(".qrow").count()) === 15);
     await page.fill("#qFind", "sailor");
     await until("one found", async () => (await page.locator(".qrow").count()) === 1);
     await page.fill("#qFind", "");

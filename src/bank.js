@@ -130,6 +130,20 @@
       return { id, left: n.new + n.missed, weak: (n.new + 2 * n.missed) / its.length };
     }).filter((x) => x.left).sort((a, b) => b.weak - a.weak || b.left - a.left);
   }
+  // The rows of a list, sorted by each of `how` in turn: `recent` sittings first, the most `asked`, by `topic`, or `old`: never
+  // practised, then the day longest ago. Rows alike in all of it: one question's times together under `asked`, then by `turn`.
+  function sortUnits(rows, how, { file, did, asked, turn }) {
+    const topics = new Map(inTurn(file).map((x, n) => [x.id, n])), sittings = new Map();
+    for (const u of rows) sittings.set(u.q.s, Math.min(turn.get(u.q.id), sittings.get(u.q.s) ?? Infinity));
+    const by = {
+      recent: (u) => sittings.get(u.q.s),
+      asked: (u) => -asked(u),
+      topic: (u) => topics.get(u.q.topic) ?? topics.size,
+      old: (u) => Date.parse(((lastOf(u, did) || {}).at || "").slice(0, 10)) || 0,
+    };
+    const keys = [...how.map((x) => by[x]), ...(how.includes("asked") ? [(u) => turn.get(u.id)] : []), (u) => turn.get(u.q.id)];
+    return rows.map((u) => ({ u, at: keys.map((k) => k(u)) })).sort((a, b) => a.at.reduce((d, x, n) => d || x - b.at[n], 0)).map((x) => x.u);
+  }
   // What to practise, in order: the missed ones whose day came, then what wasn't tried, most repeated first.
   function queueOf(units, did, now) {
     const back = units.filter((u) => isBack(u, did, now)), fresh = units.filter((u) => stateOf(u, did) === "new");
@@ -203,7 +217,7 @@
     };
   }
 
-  const api = { FORMAT, checkQuestions, checkAnswers, tells, isMisread, refit, kindsOf: sourcesOf, listQuestions, isRecent, unitsOf, inTurn, stateOf, isBack, marked, countUnits, weakTopics, queueOf, mockOf, rightOf, scoreOf, statsOf };
+  const api = { FORMAT, checkQuestions, checkAnswers, tells, isMisread, refit, kindsOf: sourcesOf, listQuestions, isRecent, unitsOf, inTurn, stateOf, isBack, marked, countUnits, weakTopics, sortUnits, queueOf, mockOf, rightOf, scoreOf, statsOf };
   if (typeof window !== "undefined") { window.TaskCenter = window.TaskCenter || {}; window.TaskCenter.bank = api; }
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })();

@@ -34,7 +34,7 @@ src/moves.js         how the list moves when it changes: rows glide, arrive and 
 src/menu.js          the app's own menu for every <select>, which stays as it is underneath
 src/skills.js        what the Claude skills found: their part of Settings, the line on Today, and answering them
 src/tasks.js         the lists, exam pages, and the add and edit form
-src/bank.js          what a question bank is: checking its files, repeats, what's missed, choosing a mock, the score. Draws and saves nothing
+src/bank.js          what a question bank is: checking its files, repeats, sorting a list, what's missed, choosing a mock, the score. Draws and saves nothing
 src/bankstore.js     the banks on this device (IndexedDB) and in the person's repo
 src/practice.js      Exam prep, the pages at #prep: a bank, practising, a question's page, and its tie to an exam and prep tasks
 src/mock.js          its mock exams: made, taken, checked, printed
@@ -509,7 +509,9 @@ the window to close before it goes.
 
 A `<select>` keeps its value, label and events. menu.js only stops the
 browser's own list from opening and shows its menu instead, so code that
-reads or changes a select needs nothing new. The boards window is a
+reads or changes a select needs nothing new. A select with `data-picks`
+(the question list's sort) takes several in order: read the attribute, not
+the value, which is only the first of them. The boards window is a
 `<dialog>`, above everything else, so a menu for a select in it goes inside.
 
 ## A new release on the web

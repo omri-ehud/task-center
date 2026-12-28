@@ -479,5 +479,11 @@
  },
  "Claude can propose an answer to each question that has none, with an explanation that rests on your course summary. It works through your private repo, doesn't see the supplied answers, and you can try 5 questions first.": {
   "he": "אפשר לבקש מ־Claude תשובה מוצעת עם הסבר לכל שאלה בלי תשובה במקור, לפי סיכום הקורס. זה עובר דרך המאגר הפרטי שלך ב־GitHub, ואפשר לנסות קודם על 5 שאלות."
+ },
+ "All questions in a bank can be sorted by recent, most asked, topic and longest since practised, by several at once in the order you press them.": {
+  "he": "אפשר למיין את כל השאלות במאגר לפי החדשות, הנפוצות, הנושא ומה שלא תורגל הכי הרבה זמן, וגם לפי כמה מהם יחד, בסדר הלחיצה."
+ },
+ "\"Hide repeated questions\" shows a question that came back once. Switch it off to see it in every exam it was in.": {
+  "he": "\"הסתרת שאלות שחוזרות\" מציגה פעם אחת שאלה שחזרה. אפשר לכבות כדי לראות אותה בכל מבחן שבו הופיעה."
  }
 }
