@@ -51,8 +51,10 @@
 
     // ---- A bank as the person set it ----
     const sitOn = (id, file, sid) => { const a = bankAbout(id); return !(a.saved || {})[sid] && !(a.recent && !B.isRecent(file, sid)) && !(a.noAgain && file.sittings[sid].made); };
-    // A question that may have been read wrong is left out until it's checked, unless the person wants those too.
-    const isSure = (id, q) => !q.doubt || !!bankAbout(id).unsure;
+    // An unsure question is left out until it's checked, unless the person wants those too. One in a sitting saved for a
+    // mock isn't asked about before that mock, which would show it early.
+    const isUnsure = (id, q) => !!q.doubt && !(bankAbout(id).saved || {})[q.s];
+    const isSure = (id, q) => !isUnsure(id, q) || !!bankAbout(id).unsure;
     // What there is to practise: without the sittings saved for a mock and what was switched off.
     const openQs = (id) => { const file = banks.get(id); return B.listQuestions(file, (q) => sitOn(id, file, q.s) && isSure(id, q)); };
     const topicName = (file, k) => (file.topics[k] || { name: t("No topic") }).name;
@@ -229,7 +231,7 @@
       const version = (x) => `<li class="${x.id === k ? "here" : ""}"><a href="#prep/${esc(id)}/q/${esc(x.id)}"><span>${sitLine(file, x)}</span><small>${[x.w ? t("Reworded") : "", (x.has || []).map((f) => FROM[f]).join(", ") || t("No answer supplied")].filter(Boolean).join(", ")}</small></a></li>`;
       return {
         title: t("Question {n}", { n: q.n }), sub: file.sittings[q.s].name, up: ["#prep/" + id, file.info.bank.name],
-        html: `<section class="qcard"><div class="qtop"><span class="kind" dir="auto">${esc(topicName(file, q.topic))}</span><small>${state === "done" ? t("Done") : state === "missed" ? t("Missed") : t("Not tried")}</small></div>${questionHtml(q, plainOption(q))}${q.doubt ? `<p class="hint">${t("This question may have been read wrong.")} ${bankLink(id, "/check", t("Check it"), "lk")}</p>` : ""}${isSaved ? `<p class="hint">${t("This sitting is saved for a mock exam.")}</p>` : never ? `<p class="hint">${t("Answers are only in the answer sheet. You can change that in Settings.")}</p>` : answer || shown === k ? givenHtml(q, answer) + elsewhere(id, q) : (q.has || []).length ? `<div class="cover"><span>${t("The supplied answer is covered")}</span>${doButton("reveal", t("Show"), { v: k })}</div>` : givenHtml(q) + elsewhere(id, q)}
+        html: `<section class="qcard"><div class="qtop"><span class="kind" dir="auto">${esc(topicName(file, q.topic))}</span><small>${state === "done" ? t("Done") : state === "missed" ? t("Missed") : t("Not tried")}</small></div>${questionHtml(q, plainOption(q))}${isUnsure(id, q) ? `<p class="hint">${t("This is one of the unsure questions.")} ${bankLink(id, "/check", t("Check it"), "lk")}</p>` : ""}${isSaved ? `<p class="hint">${t("This sitting is saved for a mock exam.")}</p>` : never ? `<p class="hint">${t("Answers are only in the answer sheet. You can change that in Settings.")}</p>` : answer || shown === k ? givenHtml(q, answer) + elsewhere(id, q) : (q.has || []).length ? `<div class="cover"><span>${t("The supplied answer is covered")}</span>${doButton("reveal", t("Show"), { v: k })}</div>` : givenHtml(q) + elsewhere(id, q)}
 <label class="pnote"><span>${t("Your note")}</span><textarea id="pNote" rows="2" dir="auto" data-qn="${esc(k)}">${esc(mine.note || "")}</textarea></label></section>
 <section>${heading(all.length > 1 ? tn(all.length, "Asked {n} time", "Asked {n} times") : t("Asked once"))}<ul class="vers">${all.map(version).join("")}</ul>${all.length > 1 ? `<div class="eq">${doButton("split", t("This isn't the same question"), { v: k })}</div>` : ""}${near.length ? `<h3>${t("Close to it")}</h3><ul class="vers">${near.map((x) => version({ ...file.questions[x], id: x })).join("")}</ul>` : ""}</section>
 ${q.was ? `<section><details><summary>${t("As it was before the fix")}</summary>${questionHtml({ ...q, ...q.was }, plainOption(q))}<div class="eq">${doButton("unfix", t("Bring the original back"), { v: k })}</div></details></section>` : ""}
@@ -316,7 +318,7 @@ ${q.was ? `<section><details><summary>${t("As it was before the fix")}</summary>
     // A bank that's started on an exam's page is connected to that exam.
     const examNamed = (examId) => examId && tasks.exams().find((x) => x.id === examId);
     const upFrom = (x) => (x ? [toExam(x), x.title] : ["#prep/banks", t("Your banks")]);
-    const kit = { i18n, store, sync, t, tn, esc, el, $, download, sure, motion, moves, slug, upTo, upFrom, examNamed, isSure, root, LOC, banks, B, tasks, FROM, kept, did, bankAbout, setAbout, keepDoc, unwrite, trySave, openQs, sitOn, topicName, examDay, toExam, bankLink, doButton, rowLink, barLine, heading, letter, way, sitLine, questionHtml, plainOption, givenHtml, markQ, drawPrep, goTo, settleTasks };
+    const kit = { i18n, store, sync, t, tn, esc, el, $, download, sure, motion, moves, slug, upTo, upFrom, examNamed, isSure, isUnsure, root, LOC, banks, B, tasks, FROM, kept, did, bankAbout, setAbout, keepDoc, unwrite, trySave, openQs, sitOn, topicName, examDay, toExam, bankLink, doButton, rowLink, barLine, heading, letter, way, sitLine, questionHtml, plainOption, givenHtml, markQ, drawPrep, goTo, settleTasks };
     const mocks = createMocks(kit), making = createMaking(kit), pages = createBankPages({ ...kit, making });
     let at = "", token = 0, drawnAt = null;
     function goTo(hash) {

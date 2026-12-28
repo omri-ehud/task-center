@@ -5295,6 +5295,15 @@ p.given.none {
   border: 1px solid var(--field);
   border-radius: 8px;
 }
+.msource details {
+  margin: 0;
+}
+.msource summary {
+  padding: 12px 0;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+}
 .msource .eq {
   margin-top: 8px;
 }

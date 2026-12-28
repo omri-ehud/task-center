@@ -12,7 +12,7 @@
 //               pic: [names], g: its repeat group, w: "reworded" beside the others of the group, rel: [questions close to it],
 //               neg, clin: asks what isn't so, tells of a patient, gap: part of it is missing in the source,
 //               has: which kinds of answer the other file holds, note, was: { t, o } from before a fix,
-//               apart: the group a person took it out of, doubt: why it may have been read wrong, until a person checked it }
+//               apart: the group a person took it out of, doubt: why it needs a look, until a person checked it }
 //
 // `from` is "official" (the course's key), "marked" (a copy with the answers highlighted) or "student" (a guess). Only the
 // first two count towards a score.
@@ -33,7 +33,10 @@
   const tells = (s) => /תשובה נכונה|התשובה הנכונה היא|correct answer:|the answer is/i.test(s || "");
   // Why a question read from a file may be wrong, for its `doubt`: too few options, none, two marked, an answer nobody could
   // place, something out of order, a picture that isn't here, words that differ from the file's own.
-  const DOUBTS = ["few", "none", "two", "key", "odd", "picture", "words"];
+  const MISREAD = ["few", "none", "two", "key", "odd", "picture", "words"];
+  // Read right, but the exam file itself is unclear: it marks several options, gives two answers, or its words don't fit.
+  const DOUBTS = [...MISREAD, "marks", "clash", "fit"];
+  const isMisread = (q) => (q.doubt || []).some((d) => MISREAD.includes(d));
   // What's wrong with a questions file, as a list of lines; empty when it's fine. A field it doesn't know is refused, so an
   // answer can't come in under another name.
   function checkQuestions(file) {
@@ -200,7 +203,7 @@
     };
   }
 
-  const api = { FORMAT, checkQuestions, checkAnswers, tells, refit, kindsOf: sourcesOf, listQuestions, isRecent, unitsOf, inTurn, stateOf, isBack, marked, countUnits, weakTopics, queueOf, mockOf, rightOf, scoreOf, statsOf };
+  const api = { FORMAT, checkQuestions, checkAnswers, tells, isMisread, refit, kindsOf: sourcesOf, listQuestions, isRecent, unitsOf, inTurn, stateOf, isBack, marked, countUnits, weakTopics, queueOf, mockOf, rightOf, scoreOf, statsOf };
   if (typeof window !== "undefined") { window.TaskCenter = window.TaskCenter || {}; window.TaskCenter.bank = api; }
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })();

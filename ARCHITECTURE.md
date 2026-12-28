@@ -293,6 +293,11 @@ and marks.
 - A question that may have been read wrong has `doubt`. It's in the bank, but
   practice, mocks, statistics and the list leave it out until it's checked, or
   until `b:<bank>.unsure` is switched on in the list.
+- `doubt` is also for a question that was read right but is unclear in the exam
+  itself (`marks`, `clash`, `fit`), so any bank can have a list to check. What
+  the file marks is on its card, covered. A whole sitting's mock keeps these.
+- Nothing in a sitting saved for a mock is in the list before that mock ends.
+  The page only says how many wait.
 - Each exam is saved as soon as it's read. Until the last one is in, the files
   themselves wait in `banks.aside`, which never syncs, so it can go on after a
   stop. The picture of an unsure question's page is there too, and goes once

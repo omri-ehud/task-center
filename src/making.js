@@ -4,7 +4,7 @@
 //   #prep/new              the name and the files, then the exams found in them
 //   #prep/<bank>/topics    the list of topics, which waits to be approved
 //   #prep/<bank>/made      the report: how many questions, from where, and what was left out
-//   #prep/<bank>/check     the questions that may have been read wrong, each gone from the page once it's done with
+//   #prep/<bank>/check     the unsure questions, each gone from the page once it's done with
 //
 // docx.js and pdfread.js open the files and examread.js finds the questions. Each exam is saved in the bank as soon as it's
 // read, and until the last one is in, the files wait in banks.aside, so closing the app loses nothing. An unsure question
@@ -14,11 +14,12 @@
   const MOST = 3e8, SHOW = 20;
 
   function createMaking(kit) {
-    const { t, tn, esc, $, banks, B, FROM, trySave, tasks, doButton, bankLink, rowLink, barLine, heading, way, sitLine, questionHtml, plainOption, slug, upTo, upFrom, examNamed, setAbout, motion, moves, root, drawPrep, goTo } = kit;
+    const { t, tn, esc, $, banks, B, FROM, trySave, tasks, doButton, bankLink, rowLink, barLine, heading, way, sitLine, questionHtml, plainOption, givenHtml, isUnsure, slug, upTo, upFrom, examNamed, setAbout, motion, moves, root, drawPrep, goTo } = kit;
     const TC = window.TaskCenter, R = TC.examRead;
     const WHY = {
       few: t("Fewer options than the other questions"), none: t("No options were found"), two: t("Two options are marked"), key: t("Its answer couldn't be matched to an option"),
       odd: t("Something in it is out of order"), picture: t("It speaks of a picture that isn't here"), words: t("Its words differ from the file's own text"),
+      marks: t("The exam file marks more than one option"), clash: t("The exam file gives two different answers"), fit: t("Its wording doesn't fit its options"),
     };
     const OUT = {
       scan: t("A scan, which can't be read here"), none: t("No questions found"), old: t("An old Word file. Save it as .docx or PDF"), bad: t("It can't be opened"), big: t("Too big"), key: t("An answer key with no exam"),
@@ -267,7 +268,7 @@ ${plan.asks ? `<div class="card stack"><p>${t("Copy the questions, paste them in
     }
 
     // ---- The report ----
-    const unsureOf = (id) => B.listQuestions(banks.get(id), (q) => (q.doubt || []).length);
+    const unsureOf = (id) => B.listQuestions(banks.get(id), (q) => isUnsure(id, q));
     async function madePage(id) {
       const file = banks.get(id), qs = B.listQuestions(file), made = (await banks.aside.get(id + "/.made")) || { left: [], missing: {} }, unsure = unsureOf(id).length, back = B.unitsOf(qs).filter((u) => u.times > 1).length, bare = qs.filter((q) => !q.topic).length;
       const countRow = (name, small, n) => `<div class="prow"><b dir="auto">${esc(name)}${small ? `<small>${small}</small>` : ""}</b><small>${n}</small></div>`;
@@ -299,13 +300,16 @@ ${made.left.length ? `<section>${heading(t("Files left out"))}${made.left.map((x
       const keep = q.doubt.includes("picture") && rec.bytes && !rec.covered ? `<div class="eq">${doButton("ckeep", t("Use this as its picture"), { v: k })}</div>` : "";
       return `<div class="msource"><p class="hint">${rec.bytes ? t("On the page") : t("In the file")}</p>${shut}${keep}</div>`;
     }
-    const checkStats = (id) => { const n = unsureOf(id).length, all = Object.keys(banks.get(id).questions).length; return [[all, t("questions")], [all - n, t("look fine")], [n, t("unsure", { _: "questions" })]]; };
+    const checkStats = (id) => { const n = unsureOf(id).length, qs = Object.values(banks.get(id).questions); return [[qs.length, t("questions")], [qs.filter((q) => !q.doubt).length, t("look fine")], [n, t("unsure", { _: "questions" })]]; };
     async function checkPage(id) {
       const file = banks.get(id), list = unsureOf(id);
-      const checkCard = async (q) => `<section class="qcard mcheck" data-check="${esc(q.id)}"><div class="qtop"><b>${sitLine(file, q)}</b></div><ul class="mwhy">${q.doubt.map((d) => `<li>${WHY[d]}</li>`).join("")}</ul>${await sourceHtml(id, q.id, q)}<div><p class="hint">${t("What the app read")}</p>${questionHtml(q, plainOption(q))}</div><div class="eq">${doButton("cok", t("Looks right"), { cls: "act go", v: q.id })}${bankLink(id, "/add/" + esc(q.id), t("Fix it"))}${doButton("cout", t("Leave out", { _: "question" }), { v: q.id })}</div></section>`;
+      const answers = await banks.answers(id), held = B.listQuestions(file, (q) => q.doubt && !isUnsure(id, q)).length, later = held ? `<p class="hint">${tn(held, "{n} more is in an exam saved for a mock. It shows here after that mock.", "{n} more are in exams saved for mocks. They show here after those mocks.")}</p>` : "";
+      // Where the exam file itself is unclear, what it marks is there to look at, covered: it's the answer.
+      const marksHtml = (q) => (!B.isMisread(q) && !q.doubt.includes("fit") && answers[q.id] ? `<div class="msource"><details><summary>${t("Show what the file marks. It gives the answer away.")}</summary>${givenHtml(q, answers[q.id])}</details></div>` : "");
+      const checkCard = (q, source) => `<section class="qcard mcheck" data-check="${esc(q.id)}"><div class="qtop"><b>${sitLine(file, q)}</b></div><ul class="mwhy">${q.doubt.map((d) => `<li>${WHY[d]}</li>`).join("")}</ul>${source}<div>${source ? `<p class="hint">${t("What the app read")}</p>` : ""}${questionHtml(q, plainOption(q))}</div>${marksHtml(q)}<div class="eq">${doButton("cok", B.isMisread(q) ? t("Looks right") : t("Keep as it is"), { cls: "act go", v: q.id })}${bankLink(id, "/add/" + esc(q.id), t("Fix it"))}${doButton("cout", t("Leave out", { _: "question" }), { v: q.id })}</div></section>`;
       return {
         title: t("Check the questions"), sub: file.info.bank.name, up: upTo(id), stats: checkStats(id),
-        html: list.length ? `<p class="hint">${t("These may have been read wrong, so practice leaves them out until you check them. Each one goes away once you're done with it.")}</p><div class="mlist">${(await Promise.all(list.slice(0, most).map(checkCard))).join("")}</div>${list.length > most ? `<div class="eq">${doButton("cmore", t("Show more"))}</div>` : ""}` : `<section class="pend"><p class="big">${t("Nothing is left to check.")}</p><div class="eq">${bankLink(id, "", t("Open the bank"), "act go")}</div></section>`,
+        html: list.length ? `<p class="hint">${t("Practice leaves these out until you check them. Each one goes away once you're done with it.")}</p>${later}<div class="mlist">${(await Promise.all(list.slice(0, most).map(async (q) => checkCard(q, await sourceHtml(id, q.id, q))))).join("")}</div>${list.length > most ? `<div class="eq">${doButton("cmore", t("Show more"))}</div>` : ""}` : `<section class="pend"><p class="big">${t("Nothing is left to check.")}</p>${later}<div class="eq">${bankLink(id, "", t("Open the bank"), "act go")}</div></section>`,
       };
     }
     function letGo(key) {

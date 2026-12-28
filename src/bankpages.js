@@ -101,7 +101,7 @@ ${which ? `<section>${heading(t("What to practise"))}<div class="card">${which}<
       const file = banks.get(id), q = k && file.questions[k], sits = newestFirst(file), was = q || { t: "", o: ["", "", "", ""], topic: "", s: (sits[0] || [""])[0] };
       const sitName = (file.sittings[was.s] || {}).name || "", name = q ? topicName(file, q.topic) : "";
       // One that was read wrong can have an option missing.
-      const spare = !q ? [""] : q.doubt ? Array(Math.max(1, 4 - q.o.length)).fill("") : [];
+      const spare = !q ? [""] : B.isMisread(q) ? Array(Math.max(1, 4 - q.o.length)).fill("") : [];
       return {
         title: q ? t("Fix a question") : t("Add a question"), sub: file.info.bank.name, up: !q ? upTo(id) : q.doubt ? ["#prep/" + id + "/check", t("Check the questions")] : ["#prep/" + id + "/q/" + k, t("Question {n}", { n: q.n })],
         html: `${q && q.doubt ? await making.sourceHtml(id, k, q) : ""}<form id="addForm" class="stack pform" data-bank="${esc(id)}" data-qn="${esc(k || "")}"><label><span>${t("Question")}</span><textarea id="aText" rows="3" dir="auto" required>${esc(was.t)}</textarea></label>
@@ -129,7 +129,7 @@ ${q ? "" : `<label><span>${t("Exam and sitting")}</span><input type="text" id="a
         if (!f.topics[at]) f.topics[at] = { name: topic, n: 1 + Math.max(0, ...Object.values(f.topics).map((x) => x.n)) };
         q.topic = at;
       } else delete q.topic;
-      if (q.t && !q.doubt && (q.t !== text || JSON.stringify(q.o) !== JSON.stringify(o)) && !q.was) q.was = { t: q.t, o: q.o };
+      if (q.t && !B.isMisread(q) && (q.t !== text || JSON.stringify(q.o) !== JSON.stringify(o)) && !q.was) q.was = { t: q.t, o: q.o };
       Object.assign(q, { t: text, o });
       if (same.startsWith("q:")) {
         const other = same.slice(2);
@@ -142,11 +142,11 @@ ${q ? "" : `<label><span>${t("Exam and sitting")}</span><input type="text" id="a
     async function saveQuestion(form) {
       const { bank: id, qn: k } = form.dataset, file = banks.get(id), o = [...form.querySelectorAll("[data-opt]")].filter((x) => x.value.trim()), wrong = (words) => { $("aErr").textContent = words; };
       if (!$("aText").value.trim()) return wrong(t("Write the question first."));
-      if (k && file.questions[k].doubt) return making.fixed(id, k, o.map((x) => x.value.trim()), (f) => putQuestion(f, form, k));
+      if (k && B.isMisread(file.questions[k])) return making.fixed(id, k, o.map((x) => x.value.trim()), (f) => putQuestion(f, form, k));
       if (k) {
         // An answer names an option by its place, so taking one away could make it name another.
         if (o.length !== file.questions[k].o.length && (file.questions[k].has || []).length) return wrong(t("This question has an answer, so it keeps as many options as it has."));
-        if (await trySave(() => banks.edit(id, (f) => { putQuestion(f, form, k); }), t("Saved"))) goTo("#prep/" + id + "/q/" + k);
+        if (await trySave(() => banks.edit(id, (f) => { delete putQuestion(f, form, k).doubt; }), t("Saved"))) goTo("#prep/" + id + (file.questions[k].doubt ? "/check" : "/q/" + k));
         return;
       }
       const sit = $("aSit").value.trim(), pick = $("aPick").value;
