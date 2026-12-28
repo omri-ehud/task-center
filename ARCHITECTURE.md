@@ -261,7 +261,7 @@ the store's `practice` and syncs with the tasks; practice.js lists its keys.
   which says how much practice finishes them, and `tickPrep` in tasks.js
   ticks each one once.
 - Sittings saved for a mock (`b:<bank>.saved`) stay out of practice and
-  the list until they're unticked in the bank's settings.
+  the list until that mock ends.
 
 ## Group boards
 

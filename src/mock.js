@@ -10,7 +10,7 @@
   const SIZE = 30, MINUTES = 90;
 
   function createMocks(kit) {
-    const { t, tn, esc, el, $, sure, LOC, banks, B, tasks, kept, did, bankAbout, keepDoc, unwrite, trySave, openQs, topicName, bankLink, doButton, rowLink, heading, letter, way, sitLine, questionHtml, plainOption, givenHtml, markQ, drawPrep, goTo, settleTasks } = kit;
+    const { t, tn, esc, el, $, sure, LOC, banks, B, tasks, kept, did, bankAbout, setAbout, keepDoc, unwrite, trySave, openQs, topicName, bankLink, doButton, rowLink, heading, letter, way, sitLine, questionHtml, plainOption, givenHtml, markQ, drawPrep, goTo, settleTasks } = kit;
     const of = (id) => Object.entries(kept()).filter(([k, m]) => k.startsWith("m:") && m.bank === id).map(([k, m]) => ({ ...m, id: k.slice(2) })).sort((a, b) => (a.at < b.at ? 1 : -1));
     const mockWhen = (iso) => new Date(iso).toLocaleDateString(LOC, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
     const changeMock = (k, c) => keepDoc("m:" + k, { ...kept()["m:" + k], ...c });
@@ -144,6 +144,9 @@ ${over ? "" : `<div class="eq">${doButton("mend", t("End exam"), { v: k, cls: "a
         const m = kept()["m:" + k], blank = m.qs.length - Object.keys(m.picks).length;
         if (blank && !(await sure({ title: t("End the exam?"), text: tn(blank, "{n} question has no answer yet.", "{n} questions have no answer yet."), yes: t("End exam"), no: t("Keep going") }))) return;
         if (await trySave(() => changeMock(k, { ended: new Date().toISOString() }))) {
+          // A sitting saved for a mock has been seen now, so practice has it from here on.
+          const { saved } = bankAbout(m.bank), left = Object.fromEntries(Object.entries(saved || {}).filter(([s, on]) => on && !B.listQuestions(banks.get(m.bank), (q) => q.s === s).every((q) => m.qs.includes(q.id))));
+          if (saved) await trySave(() => setAbout(m.bank, { saved: left }));
           drawPrep(1);
           settleTasks();
         }

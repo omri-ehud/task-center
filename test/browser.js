@@ -2285,6 +2285,7 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
     await sure(page, true);
     await until("ended", () => page.isVisible("[data-prep=mcheck]"));
     assert.strictEqual(await page.locator(".given, .opt.yes, .opt.no").count(), 0, "an answer shows before it's checked");
+    await until("the sitting no longer saved", async () => !(await practised())["b:" + bank].saved.s4);
     await until("its prep task ticked", async () => { const d = await data(), [id] = Object.entries(d.items).find(([, i]) => i.prac); return !!d.ticks[id]; });
     await page.evaluate(() => { window.print = () => { window.printedMock = document.getElementById("printed").textContent; }; });
     await page.click("[data-prep=mprint]");
