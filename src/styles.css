@@ -4879,6 +4879,26 @@ div.prow {
   border-radius: 3px;
   background: var(--g);
 }
+/* What's right is solid and what's missed is striped, so they differ without the colours too. */
+#prep .tries,
+.xbank .tries {
+  display: flex;
+  gap: 2px;
+  height: 8px;
+  border-radius: 4px;
+}
+#prep .tries i,
+.xbank .tries i {
+  min-width: 8px;
+}
+#prep .tries .yes,
+.xbank .tries .yes {
+  background: var(--ok);
+}
+#prep .tries .no,
+.xbank .tries .no {
+  background: repeating-linear-gradient(135deg, var(--late) 0 3px, var(--line) 3px 5px);
+}
 .pintro {
   max-width: 60ch;
 }

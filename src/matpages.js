@@ -232,7 +232,7 @@ ${docs.length > 1 ? `<label><span>${t("Document")}</span><select data-seek="doc"
       // Beside a question there's only the definition: practising others would leave that one.
       if (inside && !from.closest(".mpane") && units.length) {
         askedAt = { id, k: at.k, part: inside.id.slice(2) };
-        const state = { done: t("Done"), missed: t("Missed"), new: t("Not tried") };
+        const state = { done: t("Right", { _: "mine" }), missed: t("Missed"), new: t("Not tried") };
         box.insertAdjacentHTML("beforeend", `<h4>${tn(units.length, "{n} question asks about it", "{n} questions ask about it")}</h4><div class="mask">${units.map((u) => doButton("about", `<span dir="auto">${esc(u.q.t)}</span><small>${state[B.stateOf(u, did(id))]}</small>`, { v: at.k, cls: "", more: ` data-qn="${esc(u.q.id)}"` })).join("")}</div>${doButton("about", tn(units.length, "Practise it", "Practise these {n}"), { v: at.k, cls: "act go" })}`);
       }
       from.setAttribute("aria-expanded", "true");

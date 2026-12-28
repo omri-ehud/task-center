@@ -84,6 +84,10 @@
     const go = '<svg class="ic arr" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>';
     const rowLink = (href, name, small) => `<a class="prow" href="${esc(href)}"><b dir="auto">${esc(name)}</b><small>${small}</small>${go}</a>`;
     const barLine = (a, b) => `<div class="xbar"><i data-w="${b ? Math.round((a / b) * 100) : 0}"></i></div>`;
+    // How far someone is, from bank.js countUnits: "4 of 6 tried, 1 missed", and a bar with what's right, then what's missed.
+    const triedOf = (n) => n.done + n.missed, sumOf = (n) => triedOf(n) + n.new;
+    const triedLine = (n) => [t("{a} of {b} tried", { a: triedOf(n), b: sumOf(n) }), n.missed ? tn(n.missed, "{n} missed", "{n} missed") : ""].filter(Boolean).join(", ");
+    const triedBar = (n) => `<div class="xbar tries">${[["yes", n.done], ["no", n.missed]].map(([c, x]) => (x ? `<i class="${c}" data-w="${Math.round((x / sumOf(n)) * 100)}"></i>` : "")).join("")}</div>`;
     const options = (list, now) => list.map(([v, name]) => `<option value="${esc(v)}"${v === now ? " selected" : ""}>${esc(name)}</option>`).join("");
     const heading = (words, small) => `<h2>${words}${small ? `<small>${small}</small>` : ""}</h2>`;
     const isHe = (s) => /[\u0590-\u05ff]/.test(s || "");
@@ -144,25 +148,25 @@
       }
       return {
         title: t("Exam prep"), sub: tn(list.length, "{n} question bank", "{n} question banks"),
-        html: `<section>${list.map((b) => { const n = B.countUnits(B.unitsOf(openQs(b.id)), did(b.id)), all = n.done + n.missed + n.new, day = examDay(b.id); return `<a class="prow tall" href="#prep/${esc(b.id)}"><b dir="auto">${esc(b.name)}</b><small>${t("{a} of {b} done", { a: n.done, b: all })}</small>${day && daysTo(day) ? `<span class="hint">${daysTo(day)}</span>` : ""}${barLine(n.done, all)}</a>`; }).join("")}${making.claude.waitingRows()}</section><div class="eq"><a class="act" href="#prep/new">${t("New bank")}</a><a class="act" href="#prep/open">${t("Open a bank file")}</a></div>`,
+        html: `<section>${list.map((b) => { const n = B.countUnits(B.unitsOf(openQs(b.id)), did(b.id)), day = examDay(b.id); return `<a class="prow tall" href="#prep/${esc(b.id)}"><b dir="auto">${esc(b.name)}</b><small>${triedLine(n)}</small>${day && daysTo(day) ? `<span class="hint">${daysTo(day)}</span>` : ""}${triedBar(n)}</a>`; }).join("")}${making.claude.waitingRows()}</section><div class="eq"><a class="act" href="#prep/new">${t("New bank")}</a><a class="act" href="#prep/open">${t("Open a bank file")}</a></div>`,
       };
     }
     function statsHead(n) {
-      return [[n.done, t("done")], [n.missed, t("missed", { _: "questions" })], [n.new, t("not tried")]];
+      return [[n.done, t("right")], [n.missed, t("missed", { _: "questions" })], [n.new, t("not tried")]];
     }
     async function bankPage(id) {
       const file = banks.get(id), qs = openQs(id), units = B.unitsOf(qs), n = B.countUnits(units, did(id)), now = Date.now();
-      const back = units.filter((u) => B.isBack(u, did(id), now)).length, weak = B.weakTopics(units, did(id))[0], day = examDay(id), itsExam = examOf(id), unsure = making.unsure(id) + making.toPlace(id).length, exams = B.examsOf(file);
+      const back = units.filter((u) => B.isBack(u, did(id), now)).length, weak = B.weakTopics(units, did(id))[0], ofWeak = weak && B.countUnits(units.filter((u) => u.q.topic === weak.id), did(id)), day = examDay(id), itsExam = examOf(id), unsure = making.unsure(id) + making.toPlace(id).length, exams = B.examsOf(file);
       const sub = [day && daysTo(day), tn(Object.keys(file.questions).length, "{n} question", "{n} questions"), tn(exams.length, "{n} exam", "{n} exams")].filter(Boolean).join(", ");
       const next = [
-        weak ? rowLink("#prep/" + id + "/go/" + weak.id, topicName(file, weak.id), tn(weak.left, "{n} not done", "{n} not done")) : "",
+        weak ? rowLink("#prep/" + id + "/go/" + weak.id, topicName(file, weak.id), [ofWeak.new ? tn(ofWeak.new, "{n} not tried", "{n} not tried") : "", ofWeak.missed ? tn(ofWeak.missed, "{n} missed", "{n} missed") : ""].filter(Boolean).join(", ")) : "",
         back ? rowLink("#prep/" + id + "/go/missed", t("Questions you missed"), tn(back, "{n} to repeat", "{n} to repeat")) : "",
         making.claude.noteRow(id),
         unsure ? rowLink("#prep/" + id + "/check", t("Check the questions"), tn(unsure, "{n} unsure", "{n} unsure")) : "",
       ].join("");
       const topics = B.inTurn(file).map((x) => {
         const its = units.filter((u) => u.q.topic === x.id), c = B.countUnits(its, did(id));
-        return its.length ? `<a class="prow tall" href="#prep/${esc(id)}/go/${esc(x.id)}"><b dir="auto">${esc(x.name)}</b><small>${t("{a} of {b} done", { a: c.done, b: its.length })}</small>${barLine(c.done, its.length)}</a>` : "";
+        return its.length ? `<a class="prow tall" href="#prep/${esc(id)}/go/${esc(x.id)}"><b dir="auto">${esc(x.name)}</b><small>${triedLine(c)}</small>${triedBar(c)}</a>` : "";
       }).join("");
       const mocked = mocks.of(id);
       return {
@@ -170,7 +174,7 @@
         html: !Object.keys(file.questions).length
           ? `<p class="empty">${t("No questions yet.")}</p>${making.claude.noteRow(id)}<div class="eq">${bankLink(id, "/add", t("Add a question"), "act go")}${bankLink(id, "/set", t("Bank settings"))}${itsExam ? `<a class="act" href="${esc(toExam(itsExam))}">${t("Exam page")}</a>` : ""}</div>`
           : `<div class="go3">${bankLink(id, "/go", t("Practise"), "act go")}${bankLink(id, "/exams", t("Past exams"))}${bankLink(id, "/mock", t("Mock exam"))}${bankLink(id, "/list", t("All questions"))}</div>
-<div class="pcols"><div><section>${heading(t("Practise next"))}${next || `<p class="empty">${units.length ? t("All done. Questions you missed come back here after a few days.") : t("Every exam is saved for later or switched off.")}</p>`}</section>
+<div class="pcols"><div><section>${heading(t("Practise next"))}${next || `<p class="empty">${units.length ? t("You got every question right. One you miss comes back here after a few days.") : t("Every exam is saved for later or switched off.")}</p>`}</section>
 <section>${heading(t("More"))}${itsExam ? rowLink(toExam(itsExam), itsExam.title, t("Exam page")) : ""}${rowLink("#prep/" + id + "/stats", t("Statistics"), t("Repeats and topics by year"))}${rowLink("#prep/" + id + "/answers", t("Answer sheet"), t("Every supplied answer"))}${await ask.row(id)}${mocked.length ? rowLink("#prep/" + id + "/mock", t("Your mock exams"), String(mocked.length)) : ""}${rowLink("#prep/" + id + "/set", t("Bank settings"), t("Exam, topics and files"))}${banks.list().length === 1 ? rowLink("#prep/banks", t("Your banks"), t("Add another")) : ""}</section>${await mat.rows(id)}</div>
 <section>${heading(t("Topics"))}${topics || `<p class="empty">${t("No topics yet.")}</p>`}</section></div>`,
       };
@@ -236,7 +240,7 @@
       if (seen) {
         const verdict = ok ? `<p class="verdict ${ok.includes(pick) ? "yes" : "no"}" role="status">${ok.includes(pick) ? t("Right") : t("Not this one")}</p>` : "";
         const said = show === "never" ? `<p class="hint">${t("Answers are only in the answer sheet. You can change that in Settings.")}</p>` : (ok ? verdict : "") + (await mat.answerHtml(id, q, answer, { pick })) + elsewhere(id, q);
-        end = `<div class="after">${said}<div class="eq markit" role="group" aria-label="${t("How did it go?")}">${doButton("mark", t("Missed"), { v: "missed", more: ` aria-pressed="${state === "missed"}"` })}${doButton("mark", t("Done"), { v: "done", more: ` aria-pressed="${state === "done"}"` })}${doButton("next", t("Next"), { cls: "act go" })}</div></div>`;
+        end = `<div class="after">${said}<div class="eq markit" role="group" aria-label="${t("How did it go?")}">${doButton("mark", t("Missed"), { v: "missed", more: ` aria-pressed="${state === "missed"}"` })}${doButton("mark", t("Right", { _: "mine" }), { v: "done", more: ` aria-pressed="${state === "done"}"` })}${doButton("next", t("Next"), { cls: "act go" })}</div></div>`;
       } else {
         const waits = run.wait.length && show !== "never" ? doButton("answers", t("See {n} answers", { n: run.wait.length })) : "";
         end = `<div class="eq">${doButton("next", pick != null && !showNow() ? t("Next") : t("Skip"), { cls: pick != null ? "act go" : "act" })}${waits}</div>`;
@@ -252,7 +256,7 @@
       const { id } = run, file = banks.get(id), answers = await banks.answers(id);
       return `<p class="hint">${t("Questions with an official answer or a highlighted copy are marked for you. Mark the others yourself.")}</p>${(await Promise.all(run.wait.map(async (k) => {
         const q = { ...file.questions[k], id: k }, ok = B.rightOf(answers[k]), pick = run.picks[k], state = (did(id)(k) || {}).s;
-        return `<section class="qcard">${questionHtml(q, plainOption(q, (n) => [pick === n ? "sel" : "", ok && ok.includes(n) ? "yes" : ok && pick === n ? "no" : ""].join(" ")))}${await mat.answerHtml(id, q, answers[k], { pick })}${elsewhere(id, q)}<div class="eq markit" role="group" aria-label="${t("How did it go?")}">${doButton("mark", t("Missed"), { v: "missed", more: ` data-qn="${esc(k)}" aria-pressed="${state === "missed"}"` })}${doButton("mark", t("Done"), { v: "done", more: ` data-qn="${esc(k)}" aria-pressed="${state === "done"}"` })}</div></section>`;
+        return `<section class="qcard">${questionHtml(q, plainOption(q, (n) => [pick === n ? "sel" : "", ok && ok.includes(n) ? "yes" : ok && pick === n ? "no" : ""].join(" ")))}${await mat.answerHtml(id, q, answers[k], { pick })}${elsewhere(id, q)}<div class="eq markit" role="group" aria-label="${t("How did it go?")}">${doButton("mark", t("Missed"), { v: "missed", more: ` data-qn="${esc(k)}" aria-pressed="${state === "missed"}"` })}${doButton("mark", t("Right", { _: "mine" }), { v: "done", more: ` data-qn="${esc(k)}" aria-pressed="${state === "done"}"` })}</div></section>`;
       }))).join("")}<div class="eq">${doButton("goon", t("Go on"), { cls: "act go" })}</div>`;
     }
     async function autoMark(id, q) {
@@ -283,7 +287,7 @@
       const version = (x) => `<li class="${x.id === k ? "here" : ""}"><a href="#prep/${esc(id)}/q/${esc(x.id)}"><span>${sitLine(file, x)}</span><small>${[x.w ? t("Reworded") : "", (x.has || []).map((f) => FROM[f]).join(", ") || t("No answer supplied")].filter(Boolean).join(", ")}</small></a></li>`;
       return {
         title: q.n ? t("Question {n}", { n: q.n }) : t("Question"), sub: file.sittings[q.s].mixed ? t("Exam unknown") : file.sittings[q.s].name, up: ["#prep/" + id, file.info.bank.name],
-        html: `<section class="qcard"><div class="qtop"><span class="kind" dir="auto">${esc(topicName(file, q.topic))}</span><small>${state === "done" ? t("Done") : state === "missed" ? t("Missed") : t("Not tried")}</small></div>${questionHtml(q, plainOption(q))}${isUnsure(id, q) ? `<p class="hint">${t("This is one of the unsure questions.")} ${bankLink(id, "/check", t("Check it"), "lk")}</p>` : ""}${isSaved ? `<p class="hint">${t("This exam is saved for later.")}</p>` : never ? `<p class="hint">${t("Answers are only in the answer sheet. You can change that in Settings.")}</p>` : shown === k ? (await mat.answerHtml(id, q, answer)) + elsewhere(id, q) : `<div class="cover"><span>${hasKey ? t("The supplied answer is covered") : t("No answer was supplied, but one is proposed")}</span>${doButton("reveal", t("Show"), { v: k })}</div>`}
+        html: `<section class="qcard"><div class="qtop"><span class="kind" dir="auto">${esc(topicName(file, q.topic))}</span><small>${state === "done" ? t("Right", { _: "mine" }) : state === "missed" ? t("Missed") : t("Not tried")}</small></div>${questionHtml(q, plainOption(q))}${isUnsure(id, q) ? `<p class="hint">${t("This is one of the unsure questions.")} ${bankLink(id, "/check", t("Check it"), "lk")}</p>` : ""}${isSaved ? `<p class="hint">${t("This exam is saved for later.")}</p>` : never ? `<p class="hint">${t("Answers are only in the answer sheet. You can change that in Settings.")}</p>` : shown === k ? (await mat.answerHtml(id, q, answer)) + elsewhere(id, q) : `<div class="cover"><span>${hasKey ? t("The supplied answer is covered") : t("No answer was supplied, but one is proposed")}</span>${doButton("reveal", t("Show"), { v: k })}</div>`}
 <p class="qfoot"><span>${fromLine(id, q)}</span></p><label class="pnote"><span>${t("Your note")}</span><textarea id="pNote" rows="2" dir="auto" data-qn="${esc(k)}">${esc(mine.note || "")}</textarea></label></section>
 <section>${heading(all.length > 1 ? tn(all.length, "Asked {n} time", "Asked {n} times") : t("Asked once"))}<ul class="vers">${all.map(version).join("")}</ul>${all.length > 1 ? `<div class="eq">${doButton("split", t("This isn't the same question"), { v: k })}</div>` : ""}${near.length ? `<h3>${t("Close to it")}</h3><ul class="vers">${near.map((x) => version({ ...file.questions[x], id: x })).join("")}</ul>` : ""}</section>
 ${q.was ? `<section><details><summary>${t("As it was before the fix")}</summary>${questionHtml({ ...q, ...q.was }, plainOption(q))}<div class="eq">${doButton("unfix", t("Bring the original back"), { v: k })}</div></details></section>` : ""}
@@ -313,11 +317,11 @@ ${q.was ? `<section><details><summary>${t("As it was before the fix")}</summary>
     }
     // ---- On an exam's page, which tasks.js draws ----
     const banksFor = (examId) => banks.list().filter((b) => bankAbout(b.id).exam === examId);
-    const countOf = (id) => { const n = B.countUnits(B.unitsOf(openQs(id)), did(id)); return { ...n, all: n.done + n.missed + n.new }; };
-    // The questions done over all of an exam's banks, or null with none to do. `any`: also for banks with nothing in them.
+    const countOf = (id) => { const n = B.countUnits(B.unitsOf(openQs(id)), did(id)); return { ...n, all: sumOf(n) }; };
+    // The questions tried over all of an exam's banks, or null with none to do. `any`: also for banks with nothing in them.
     function progress(examId, any) {
       const its = banksFor(examId).map((b) => countOf(b.id)), all = its.reduce((n, c) => n + c.all, 0);
-      return all || (any && its.length) ? { done: its.reduce((n, c) => n + c.done, 0), all } : null;
+      return all || (any && its.length) ? { tried: its.reduce((n, c) => n + triedOf(c), 0), all } : null;
     }
     function forExam(examId) {
       const mine = banksFor(examId), to = encodeURIComponent(examId);
@@ -327,7 +331,7 @@ ${q.was ? `<section><details><summary>${t("As it was before the fix")}</summary>
       }
       return mine.map((b) => {
         const n = countOf(b.id), open = bankLink(b.id, "", t("Open the bank"));
-        return `<section class="card xbank"><h2 dir="auto">${mine.length > 1 ? esc(b.name) : t("Question bank")}</h2>${b.n ? `<p class="big">${n.all ? t("{a} of {b} questions done", { a: n.done, b: n.all }) : t("Every exam is saved for later or switched off.")}</p>${n.missed ? `<p>${tn(n.missed, "{n} missed", "{n} missed")}</p>` : ""}${barLine(n.done, n.all)}<div class="eq">${bankLink(b.id, "/go", t("Practise"), "act go")}${bankLink(b.id, "/exams", t("Past exams"))}${bankLink(b.id, "/mock", t("Mock exam"))}${open}</div>` : `<p>${t("No questions yet.")}</p><div class="eq">${bankLink(b.id, "/add", t("Add a question"), "act go")}${open}</div>`}</section>`;
+        return `<section class="card xbank"><h2 dir="auto">${mine.length > 1 ? esc(b.name) : t("Question bank")}</h2>${b.n ? `<p class="big">${n.all ? t("{a} of {b} questions tried", { a: triedOf(n), b: n.all }) : t("Every exam is saved for later or switched off.")}</p>${n.missed ? `<p>${tn(n.missed, "{n} missed", "{n} missed")}</p>` : ""}${n.all ? triedBar(n) : ""}<div class="eq">${bankLink(b.id, "/go", t("Practise"), "act go")}${bankLink(b.id, "/exams", t("Past exams"))}${bankLink(b.id, "/mock", t("Mock exam"))}${open}</div>` : `<p>${t("No questions yet.")}</p><div class="eq">${bankLink(b.id, "/add", t("Add a question"), "act go")}${open}</div>`}</section>`;
       }).join("");
     }
     // The prep tasks its banks suggest, without the ones that are already waiting among the tasks.

@@ -387,7 +387,7 @@
       const parts = [];
       if (pe.length) parts.push(i18n.t("{a} of {b} past exams", { a: pd, b: pe.length }));
       const asked = isOn("practice") && prep.progress(x.id);
-      if (asked) parts.push(i18n.t("{a} of {b} questions", { a: asked.done, b: asked.all }));
+      if (asked) parts.push(i18n.t("{a} of {b} questions tried", { a: asked.tried, b: asked.all }));
       if (pr.length) parts.push(i18n.t("{a} of {b} prep tasks", { a: rd, b: pr.length }));
       return parts.join(" · ");
     }
@@ -1140,7 +1140,7 @@
         .filter((n) => !isNaN(n));
       const asked = isOn("practice") && prep.progress(x.id);
       $("exMet").innerHTML =
-        (asked ? exMet(i18n.t("Questions"), asked.done, asked.all) : st.length ? exMet(i18n.t("Lectures"), sd, st.length) : "") +
+        (asked ? exMet(i18n.t("Questions tried"), asked.tried, asked.all) : st.length ? exMet(i18n.t("Lectures"), sd, st.length) : "") +
         (pr.length ? exMet(i18n.t("Prep tasks"), pr.filter(isDone).length, pr.length) : "") +
         (pe.length ? exMet(i18n.t("Past exams"), pe.filter((p) => ticked[p.id]).length, pe.length) : "");
       $("exBank").innerHTML = isOn("practice") ? prep.forExam(x.id) : banksIn && !offerOff ? prepOffer : "";

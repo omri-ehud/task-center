@@ -548,5 +548,9 @@
  },
  "In Exam prep on a phone, \"Add course material\" no longer overlaps the words beside it.": {
   "he": "בהכנה למבחנים בטלפון, \"הוספת חומר לימוד\" כבר לא עולה על המילים שלידו."
+ },
+ "Exam prep counts the questions you tried, such as \"1 of 6 tried, 1 missed\", with a bar that shows right and missed apart. A missed question no longer looks like an answer that wasn't saved.": {
+  "he": "הכנה למבחנים סופרת את השאלות שנוסו, למשל ״1 מתוך 6 נוסו, אחת פוספסה״, עם פס שמפריד בין נכונות לבין כאלה שפוספסו. שאלה שפוספסה כבר לא נראית כמו תשובה שלא נשמרה.",
+  "en": "Clearer counts in Exam prep: how many questions you tried and how many you missed."
  }
 }

@@ -271,6 +271,8 @@ the store's `practice` and syncs with the tasks; practice.js lists its keys.
 
 - Practising asks each question by its newest wording: questions with the same
   `g` are one unit. A missed one comes back after 2 days, then after 4.
+  On screen what's stored as `done` is "right", and "tried" is right and missed
+  together, so a missed question never looks like an answer that wasn't kept.
 - An answer reaches the page only after the person answered, asked for it, or
   opened it in the answer sheet. `meta/prefs.prep` says when. A mock never
   reads the answers file before Check my answers.

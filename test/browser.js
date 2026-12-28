@@ -2222,6 +2222,18 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
     await until("done kept", async () => Object.values(await practised()).some((d) => d.s === "done"));
     await page.click("[data-prep=mark][data-v=missed]");
     await until("missed kept", async () => Object.values(await practised()).some((d) => d.s === "missed"));
+    // One missed question counts as tried, in its topic, in the bank's numbers and under what's next.
+    const asking = await page.evaluate(() => location.hash);
+    await at("#prep/" + bank);
+    await until("the bank's numbers", async () => isDeepStrictEqual((await page.locator("#stats b").allTextContents()).slice(0, 2), ["0", "1"]));
+    const tried = page.locator("#prep .prow.tall:has(.tries i)");
+    assert.strictEqual(await tried.count(), 1, "one topic was tried");
+    assert.ok(/1.*\d/.test(await tried.locator("small").textContent()), "its line doesn't say one was tried");
+    assert.deepStrictEqual([await tried.locator(".tries .yes").count(), await tried.locator(".tries .no").count()], [0, 1]);
+    assert.ok((await tried.locator(".tries .no").boundingBox()).width >= 8, "what was missed can't be seen in the bar");
+    await note(page);
+    await at(asking);
+    await until("the same question", () => page.isVisible(".after"));
     await page.click("[data-prep=next]");
     await until("the next question", async () => !(await page.locator(".after").count()));
   });
