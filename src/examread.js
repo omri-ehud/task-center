@@ -178,6 +178,8 @@
   const MOED = /(?:מועד|moed|sitting)[\s_\-]*['"׳]?([אבגabc123])(?![א-תa-z])/i, NTH = /\b(first|second|third)[\s_-]+(?:sitting|session|exam|date)/i, SEM = /(?:סמסטר|semester|sem)[\s_\-]*['"׳]?([אבab12])(?![א-תa-z])/i;
   const TURN = { "א": 1, a: 1, 1: 1, first: 1, "ב": 2, b: 2, 2: 2, second: 2, "ג": 3, c: 3, 3: 3, third: 3 };
   const STUDENT = /student|סטודנט|לא רשמי|unofficial/i, ANSWERED = /[\s_\-(]*(?:with[\s_-]+)?(?:answers?|answer[\s_-]*key|key|solutions?|solved|marked|highlighted|questions?|פתרון|פתרונות|פתור|תשובות|עם תשובות|מחוון|מסומן|שאלות|שאלון)[\s_)]*/gi;
+  const KEY_NAME = /answer[\s_-]*key|(?:^|[\s_(-])key(?![a-z])|answers|solutions?|תשובות|פתרון|פתרונות|מחוון/i, KEY_TOP = /תשובות נכונות|correct answers|answer key/i;
+  const saysKey = (name, lines) => KEY_NAME.test(asRead(name).replace(/^.*\//, "")) || KEY_TOP.test(lines.slice(0, 12).map((l) => l.text).join("\n"));
   function dateOf(name, lines) {
     const file = asRead(name).replace(/^.*\//, "").replace(/\.\w+$/, ""), top = lines.slice(0, 12).map((l) => l.text).join("\n"), out = {};
     for (const s of [file, asRead(name), top]) {
@@ -200,7 +202,7 @@
   function readExam({ name, lines: given, thin = false, date }) {
     const clean = given.map((l) => ({ ...l, text: asRead(l.text) })), back = isBackward(clean), lines = back ? clean.map(forward) : clean;
     const { qs, tail } = splitUp(lines), whole = qs.filter((q) => q.o.length > 1), names = date || dateOf(name, lines), student = STUDENT.test(name);
-    const base = { name, back, student, ...names };
+    const base = { name, back, student, saysKey: saysKey(name, lines), ...names };
     const alone = keyIn(lines);
     // A key's own lines can look like questions, but they have no options.
     if (alone && whole.length < 2) return { ...base, kind: "key", key: alone, qs: [], lines };
@@ -254,6 +256,9 @@
     return a.qs.length && has.size ? a.qs.filter((q) => has.has(bareWords(q.t))).length / Math.min(a.qs.length, b.qs.length) : 0;
   };
   const isNamed = (f) => !!f.year, sameName = (a, b) => (isNamed(a) && isNamed(b) ? a.year === b.year && (a.moed || 0) === (b.moed || 0) && (a.sem || 0) === (b.sem || 0) : !isNamed(a) && !isNamed(b) && bareWords(a.stem) === bareWords(b.stem));
+  // Another file of an exam often says less in its name: a key without the semester its exam gives. What only one of them says doesn't count.
+  const near = (e, f) => isNamed(e) && e.year === f.year && !["moed", "sem"].some((k) => e[k] && f[k] && e[k] !== f[k]);
+  const theExam = (exams, f) => { const same = exams.filter((e) => sameName(e, f)), fits = same.length ? same : exams.filter((e) => near(e, f)); return fits.length === 1 ? fits[0] : null; };
   const ROLES = { questions: "questions", both: "both", marked: "marked", key: "key", scan: "out", none: "out" };
   // Two files are one exam when most of their questions are the same and neither says another date.
   // Exams, newest first: { files: [{ at: its place in the list, role }], year, moed, sem, stem, out }.
@@ -271,12 +276,19 @@
     });
     files.forEach((f, at) => {
       if (f.kind !== "key") return;
-      const fits = exams.filter((e) => sameName(e, f)), e = fits.length === 1 ? fits[0] : null;
+      const e = theExam(exams, f);
       if (e) putFile(e, at, f.student ? "guesses" : "key");
       else newExam(f, at);
     });
     for (const e of exams) e.out = !e.files.some((x) => files[x.at].qs.length);
-    files.forEach((f, at) => { if (!f.qs.length && f.kind !== "key") newExam(f, at).out = true; });
+    // One that says it's a key, but in a way that isn't read here, still goes with its exam, for Claude to read.
+    const found = exams.filter((e) => !e.out);
+    files.forEach((f, at) => {
+      if (f.qs.length || f.kind === "key") return;
+      const e = f.saysKey ? theExam(found, f) : null;
+      if (e) putFile(e, at, "key");
+      else newExam(f, at).out = true;
+    });
     return exams.sort((a, b) => a.out - b.out || (b.year || "").localeCompare(a.year || "") || b.sem - a.sem || b.moed - a.moed);
   }
 

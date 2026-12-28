@@ -515,5 +515,9 @@
  },
  "Pressing Join on a shared board's invitation no longer fails if the app is checking for news at that moment.": {
   "he": "לחיצה על הצטרפות בהזמנה ללוח משותף כבר לא נכשלת אם האפליקציה בודקת עדכונים באותו רגע."
+ },
+ "Making a question bank: an answer key now joins its exam when its name says less than the exam does, and when the app can't read it itself, so Claude gets both as one exam.": {
+  "en": "Answer keys: a key joins its exam by itself when you make a question bank, even one only Claude can read.",
+  "he": "יצירת מאגר שאלות: דף תשובות מצטרף עכשיו למבחן שלו גם כששמו אומר פחות משם המבחן, וגם כשהאפליקציה לא יכולה לקרוא אותו בעצמה, כך ש-Claude מקבל את שניהם כמבחן אחד."
  }
 }

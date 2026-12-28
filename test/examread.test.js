@@ -87,6 +87,14 @@ const exam = (files) => R.putTogether(R.pairUp(files)[0], files);
     const files = [words("notes.pdf", "Some words about the weather."), words("2024.pdf", "1. A?\nA. x\nB. y\n2. B?\nA. z\nB. w"), R.readFile({ name: "scan.pdf", lines: [], thin: true })];
     assert.deepStrictEqual(R.pairUp(files).map((e) => [files[e.files[0].at].kind, e.out]), [["questions", false], ["none", true], ["scan", true]]);
   });
+  await test("a key joins its exam when it says less about it, and when it can't be read here", () => {
+    const three = "1. A?\nA. x\nB. y\n2. B?\nA. z\nB. w\n3. C?\nA. v\nB. u", exam = words("Midterm 2024 moed B.pdf", "Weather, semester 1\n" + three), readable = words("Midterm 2024 moed B key.pdf", "1. a\n2. b\n3. a"), table = words("Midterm 2024 moed B - Answer Key.pdf", "Weather\n1 1 3\n2 2 1"), other = words("Midterm 2024 moed A.pdf", three.replace(/\?/g, " then?"));
+    const joined = (files) => R.pairUp(files).map((e) => e.files.map((x) => [x.at, x.role]));
+    assert.deepStrictEqual([exam.sem, readable.kind, table.kind], [1, "key", "none"]);
+    assert.deepStrictEqual(joined([exam, readable]), [[[0, "questions"], [1, "key"]]]);
+    assert.deepStrictEqual(joined([table, exam, other]), [[[1, "questions"], [0, "key"]], [[2, "questions"]]]);
+    assert.strictEqual(joined([words("Midterm 2024 key.pdf", "1. a\n2. b\n3. a"), exam, other]).length, 3, "one that fits two exams is left for the person");
+  });
   await test("a file with several exams is split by the dates in it, and a part with none is from no known exam", () => {
     const three = (words) => [1, 2, 3].map((n) => `${n}. ${words} ${n}?\nA. a${n}\nB. b${n}`).join("\n"), all = ["Weather 2023, first sitting", three("Rain"), "Weather 2024, second sitting", three("Snow"), "More questions", three("Fog"), "Answer key 2023, first sitting", "1. a\n2. b\n3. a"].join("\n");
     const parts = R.splitExams(words("all.docx", all));
