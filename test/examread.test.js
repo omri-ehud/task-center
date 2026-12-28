@@ -87,6 +87,23 @@ const exam = (files) => R.putTogether(R.pairUp(files)[0], files);
     const files = [words("notes.pdf", "Some words about the weather."), words("2024.pdf", "1. A?\nA. x\nB. y\n2. B?\nA. z\nB. w"), R.readFile({ name: "scan.pdf", lines: [], thin: true })];
     assert.deepStrictEqual(R.pairUp(files).map((e) => [files[e.files[0].at].kind, e.out]), [["questions", false], ["none", true], ["scan", true]]);
   });
+  await test("a file with several exams is split by the dates in it, and a part with none is from no known exam", () => {
+    const three = (words) => [1, 2, 3].map((n) => `${n}. ${words} ${n}?\nA. a${n}\nB. b${n}`).join("\n"), all = ["Weather 2023, first sitting", three("Rain"), "Weather 2024, second sitting", three("Snow"), "More questions", three("Fog"), "Answer key 2023, first sitting", "1. a\n2. b\n3. a"].join("\n");
+    const parts = R.splitExams(words("all.docx", all));
+    assert.deepStrictEqual(parts.map((p) => [p.kind, p.year || "", p.moed || 0, p.qs.length, !!p.loose]), [["questions", "2023", 1, 3, false], ["questions", "2024", 2, 3, false], ["questions", "", 0, 3, true], ["key", "2023", 1, 0, false]]);
+    const pairs = R.pairUp(parts);
+    assert.deepStrictEqual(pairs.map((e) => [e.year, e.files.length, !!e.mixed]), [["2024", 1, false], ["2023", 2, false], ["", 1, true]]);
+    assert.deepStrictEqual(R.putTogether(pairs[1], parts).qs.map((q) => q.given[0].pick), [[0], [1], [0]]);
+    const one = words("2024 moed a.docx", three("Rain") + "\nAnswers\n1. a\n2. b\n3. a");
+    assert.strictEqual(R.splitExams(one)[0], one, "an exam with its own key was split");
+  });
+  await test("a course's past exam is matched to a sitting by its dates, only when nothing else fits", () => {
+    const pair = (sits, past) => R.pairPast(sits.map((name, id) => ({ id, name })), past.map((title, id) => ({ id, title }))).map(([s, p]) => [s.name, p.title]);
+    assert.deepStrictEqual(pair(["2024-25, Moed A", "2024-25, Moed B"], ["2025, first sitting", "2025, second sitting", "2022, first sitting"]), [["2024-25, Moed A", "2025, first sitting"], ["2024-25, Moed B", "2025, second sitting"]]);
+    assert.deepStrictEqual(pair(["תשפ\"ד, מועד א"], ["2024, first sitting"]), [["תשפ\"ד, מועד א", "2024, first sitting"]]);
+    assert.deepStrictEqual(pair(["2024-25, Moed A", "2025-26, Moed A"], ["2025, first sitting"]), [], "either could be it");
+    assert.deepStrictEqual(pair(["2024"], ["2024, first sitting"]), [], "it doesn't say which sitting");
+  });
   await test("a fixed question's answers stay with what they name, and one that fits nothing is dropped", () => {
     const was = ["Hail", "Sleet", "Dew D. Drizzle"], now = ["Hail", "Sleet", "Dew", "Drizzle"], fit = (from, pick, o = now) => B.refit([{ from, pick }], was, o).map((g) => g.pick);
     assert.deepStrictEqual([fit("official", [3]), fit("marked", [1]), fit("marked", [2]), fit("marked", [1], ["Sleet", "Hail"]), fit("official", [4])], [[[3]], [[1]], [], [[0]], []]);

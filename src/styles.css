@@ -1256,6 +1256,11 @@ a.excard {
   color: var(--ink);
   margin-inline-start: 6px;
 }
+.peacts .mk {
+  border-color: var(--g);
+  background: var(--g);
+  color: var(--on-g);
+}
 .peacts {
   display: flex;
   flex-wrap: wrap;
@@ -4782,8 +4787,40 @@ select.opened {
 }
 .go3 {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 8px;
+}
+@media (max-width: 480px) {
+  .go3 {
+    gap: 6px;
+  }
+  .go3 .act {
+    padding-inline: 4px;
+    font-size: 14px;
+  }
+}
+.examnote {
+  max-width: 620px;
+  margin: 12px 0 0;
+  padding: 11px 14px;
+  border-radius: 10px;
+  background: var(--lime);
+  color: var(--on-lime);
+  font-size: 15px;
+}
+.examnote .lk {
+  color: inherit;
+}
+#sameForm .pref small {
+  display: block;
+  color: var(--mut);
+}
+.examnote + #takeForm {
+  margin-top: 16px;
+}
+.xfrom {
+  color: var(--brand);
+  font-weight: 600;
 }
 .go3 .act {
   justify-content: center;
@@ -4854,6 +4891,11 @@ div.prow {
 }
 .pform .pref {
   display: grid;
+}
+.mtopics {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 0 16px;
 }
 .pform .pref input,
 .pfilt .pref input {

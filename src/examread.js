@@ -4,6 +4,8 @@
 //
 //   linesOf(items, width)     the lines of a PDF page, in reading order, from the pieces of text a PDF has
 //   readExam({ name, lines, thin })   what one file is: { kind, qs, key, year, moed, sem, says, ... }
+//   splitExams(file)          a file that names several exams, as one file for each; any other file as it is
+//   pairPast(sittings, past)  which of a course's past exams is which sitting, by their dates: [[sitting, past exam]]
 //   pairUp(files)             the exams: files that are the same exam go together, each with its role
 //   putTogether(exam, files)  an exam's questions, their answers apart, and why some are unsure
 //   topicsIn(lines), topicsFrom(text)   a list of topics from a syllabus, or as Claude wrote it
@@ -194,10 +196,10 @@
     const as = ["color", "bold", "under"].find((x) => whole.length > 2 && whole.filter((q) => litOf(q, x).length === 1).length >= whole.length * 0.6);
     return as ? { as, picked: litOf } : null;
   }
-  // `thin`: a page of it has a picture and hardly any words, as a scan does.
-  function readExam({ name, lines: given, thin = false }) {
+  // `thin`: a page of it has a picture and hardly any words, as a scan does. `date`: when the file itself doesn't say (splitExams).
+  function readExam({ name, lines: given, thin = false, date }) {
     const clean = given.map((l) => ({ ...l, text: asRead(l.text) })), back = isBackward(clean), lines = back ? clean.map(forward) : clean;
-    const { qs, tail } = splitUp(lines), whole = qs.filter((q) => q.o.length > 1), names = dateOf(name, lines), student = STUDENT.test(name);
+    const { qs, tail } = splitUp(lines), whole = qs.filter((q) => q.o.length > 1), names = date || dateOf(name, lines), student = STUDENT.test(name);
     const base = { name, back, student, ...names };
     const alone = keyIn(lines);
     // A key's own lines can look like questions, but they have no options.
@@ -207,6 +209,42 @@
     if (look) for (const q of qs) q.lit = look.picked(q, look.as);
     const says = /(?:^|\D)(\d{1,3})\s*(?:שאלות|questions)/i.exec(lines.slice(0, 40).map((l) => l.text).join("\n"));
     return { ...base, kind: look ? "marked" : key || said ? "both" : "questions", key: key || null, qs, says: says ? Number(says[1]) : 0, lines };
+  }
+
+  // ---- A file with several exams ----
+  // It starts its numbers from 1 again, and above each 1 there's a line with that exam's date. A part with no date above it is
+  // `loose`: nobody knows which exam it's from. A key at the end stays with the exam its date names.
+  function splitExams(file) {
+    const { lines, name } = file, firsts = lines.map((l, i) => (Number((WORD_HEAD.exec(l.text) || HEAD.exec(l.text) || [])[1]) === 1 ? i : -1)).filter((i) => i >= 0);
+    if (firsts.length < 2) return [file];
+    const cuts = [], own = dateOf(name, []), idOf = (d) => [d.year, d.moed, d.sem].map((x) => x || 0).join("-");
+    for (const i of firsts) {
+      let from = i;
+      while (from > 0 && i - from < 8 && !OPTION.test(lines[from - 1].text) && !HEAD.test(lines[from - 1].text)) from--;
+      const above = lines.slice(from, i), at = above.findIndex((l) => l.text.length <= 90 && (YEAR.test(l.text) || HEBREW_YEAR.test(l.text)));
+      const { stem, ...date } = dateOf("", at < 0 ? [] : above.slice(at));
+      if (at >= 0) cuts.push({ at: from + at, date, id: idOf(date) });
+      else if (cuts.length || !own.year) cuts.push({ at: i, date: {}, id: "" });
+    }
+    const dated = new Set(cuts.map((c) => c.id).filter(Boolean));
+    if (dated.size < 2) return [file];
+    const parts = [];
+    for (const [n, c] of cuts.entries()) {
+      const last = parts[parts.length - 1], sub = lines.slice(n ? c.at : 0, (cuts[n + 1] || { at: lines.length }).at);
+      if (last && c.id === last.id) { last.lines.push(...sub); continue; }
+      parts.push({ ...c, lines: sub });
+    }
+    return parts.map((p) => ({ ...readExam({ name, lines: p.lines, date: { ...p.date, stem: own.stem } }), back: file.back, ...(p.id ? {} : { loose: true }) })).filter((f) => f.qs.length || f.key);
+  }
+  // A course's page may say 2025 where a bank says 2024-25, so either year of a pair fits. Only a pair with no other candidate counts.
+  function pairPast(sittings, past) {
+    const examDates = (name, year) => {
+      const s = asRead(name), { moed, sem } = dateOf(s, []), h = HEBREW_YEAR.exec(s), y = /(20[0-4]\d)(?:\s*[-–/]\s*(?:20)?(\d\d)(?!\d))?/.exec(s + " " + (year || "")), end = h && 2020 + HEB.indexOf(h[1] || h[2]) + 1;
+      return { moed, sem, years: end ? [end - 1, end] : y ? [Number(y[1]), ...(y[2] ? [2000 + Number(y[2])] : [])] : [] };
+    };
+    const sameDate = (a, b) => a.moed && a.moed === b.moed && !(a.sem && b.sem && a.sem !== b.sem) && a.years.some((y) => b.years.includes(y));
+    const here = sittings.map((x) => [x, examDates(x.name, x.year)]), there = past.map((p) => [p, examDates(p.title, p.year)]);
+    return here.flatMap(([x, d]) => { const own = there.filter(([, e]) => sameDate(d, e)); return own.length === 1 && here.filter(([, e]) => sameDate(e, own[0][1])).length === 1 ? [[x, own[0][0]]] : []; });
   }
 
   // ---- Files that are one exam ----
@@ -221,7 +259,7 @@
   // Exams, newest first: { files: [{ at: its place in the list, role }], year, moed, sem, stem, out }.
   function pairUp(files) {
     const exams = [], putFile = (e, at, role) => e.files.push({ at, role });
-    const newExam = (f, at) => { const e = { files: [], year: f.year || "", moed: f.moed || 0, sem: f.sem || 0, stem: f.stem }; exams.push(e); putFile(e, at, f.student && f.kind === "marked" ? "student" : ROLES[f.kind]); return e; };
+    const newExam = (f, at) => { const e = { files: [], year: f.year || "", moed: f.moed || 0, sem: f.sem || 0, stem: f.stem, ...(f.loose ? { mixed: true } : {}) }; exams.push(e); putFile(e, at, f.student && f.kind === "marked" ? "student" : ROLES[f.kind]); return e; };
     const firstFile = (e) => files[e.files[0].at];
     files.forEach((f, at) => {
       if (!f.qs.length) return;
@@ -229,6 +267,7 @@
       if (!twin) return void newExam(f, at);
       putFile(twin, at, f.student && f.kind === "marked" ? "student" : ROLES[f.kind]);
       for (const k of ["year", "moed", "sem"]) twin[k] = twin[k] || f[k] || (k === "year" ? "" : 0);
+      if (twin.year) delete twin.mixed;
     });
     files.forEach((f, at) => {
       if (f.kind !== "key") return;
@@ -336,7 +375,7 @@
     return out;
   }
 
-  const api = { linesOf, readFile: readExam, pairUp, putTogether, joinSame, topicsIn, topicsFrom, sortBy, bareWords };
+  const api = { linesOf, readFile: readExam, splitExams, pairPast, pairUp, putTogether, joinSame, topicsIn, topicsFrom, sortBy, bareWords };
   if (typeof window !== "undefined") { window.TaskCenter = window.TaskCenter || {}; window.TaskCenter.examRead = api; }
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })();

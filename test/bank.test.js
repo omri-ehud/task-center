@@ -101,4 +101,27 @@ test("statistics need no answers, and a sitting with no year stays out of what c
   assert.ok(!JSON.stringify(st).includes("given"));
 });
 
+test("a question whose exam nobody knows is in no exam, and a guess is only a guess until it's placed", () => {
+  const f = structuredClone(questions);
+  f.sittings.s0 = { name: "?", mixed: true };
+  f.questions.x1 = { ...f.questions["s4-1"], s: "s0", n: 2 };
+  f.questions.x2 = { s: "s0", n: 9, t: "What is fog?", o: ["A", "B"] };
+  B.guessExams(f, ["x1", "x2"]);
+  assert.deepStrictEqual([f.questions.x1.maybe, f.questions.x2.maybe, B.checkQuestions(f)], [{ s: "s4", why: "same" }, undefined, []]);
+  assert.ok(!B.examsOf(f).some((x) => x.id === "s0"));
+  assert.strictEqual(B.listQuestions(f).pop().loose, true);
+  const timesOf = (file) => B.unitsOf(B.listQuestions(file)).find((u) => u.all.some((q) => q.id === "s4-1")).times;
+  assert.strictEqual(timesOf(f), timesOf(questions), "the copy counts as one more exam");
+  B.placeIn(f, "x1", "s4");
+  assert.deepStrictEqual([f.questions.x1.s, f.questions.x1.n, f.questions.x1.maybe], ["s4", 0, undefined]);
+  for (const bad of [{ s: "s0", why: "same" }, { s: "s9", why: "same" }, { s: "s4", why: "it's b" }]) { f.questions.x2.maybe = bad; assert.strictEqual(B.checkQuestions(f).length, 1); }
+  f.questions["s5-1"].maybe = { s: "s4", why: "same" };
+  assert.strictEqual(B.checkQuestions(f).length, 2, "a question of a known exam has a guess");
+});
+test("the numbers an exam lacks are found, up to its last question", () => {
+  const f = structuredClone(questions);
+  delete f.questions["s4-2"];
+  assert.deepStrictEqual([B.gapsIn(f, "s4"), B.gapsIn(f, "s5")], [[2], []]);
+});
+
 console.log(passed + " passed");
