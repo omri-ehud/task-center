@@ -517,5 +517,8 @@
  },
  "New bank reads \"Session A\" in an exam file, and no longer takes a year or a question's number for the session.": {
   "he": "יצירת מאגר מזהה Session A בקובץ מבחן, וכבר לא מתבלבלת בין המועד לבין שנה או מספר של שאלה."
+ },
+ "In Exam prep on a phone, \"Add course material\" no longer overlaps the words beside it.": {
+  "he": "בהכנה למבחנים בטלפון, \"הוספת חומר לימוד\" כבר לא עולה על המילים שלידו."
  }
 }

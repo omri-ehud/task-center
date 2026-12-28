@@ -4826,7 +4826,8 @@ select.opened {
 }
 .prow {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto auto;
+  /* a long note wraps, so the name keeps its room */
+  grid-template-columns: minmax(0, 1fr) fit-content(55%) auto;
   gap: 4px 10px;
   align-items: center;
   min-height: 48px;
@@ -4841,6 +4842,10 @@ div.prow {
 }
 .prow b {
   font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.prow > small {
+  text-align: end;
 }
 .prow b small {
   display: block;

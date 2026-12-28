@@ -3,3 +3,4 @@
 
 ### Fixed
 - New bank reads "Session A" in an exam file, and no longer takes a year or a question's number for the session.
+- In Exam prep on a phone, "Add course material" no longer overlaps the words beside it.
