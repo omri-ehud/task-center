@@ -4,6 +4,23 @@ Every release of Task Center, newest first, in words a person using it would
 use. Written only by `node tools/release.js x.y.z`, from the notes in
 `changes/`.
 
+## [0.40.0] - 2026-12-28
+
+### Added
+- Claude can make a question bank from your exam files, if you choose it in Settings, Exam prep. It works through your private repo, or in a normal chat with a free account.
+- After Claude makes a bank through your repo, the app asks whether to delete the exam files. It shows their size, your repo's size and GitHub's maximum.
+- New bank can make a question bank from a folder of PDF and Word exams. It reads them on your device, joins copies of the same exam, takes answers from keys and marked copies, and sorts the questions by topics you approve.
+- Questions that may have been read wrong stay out of practice until you check them. Each one shows how it looks on its page and goes from the list once you're done with it.
+- Any question bank can list questions that are unclear in the exam itself, such as two marked answers. Ones in a sitting saved for a mock wait until that mock is over.
+- Exam prep can hold course material: a summary or any other document, from a Word file, a PDF, a web page or text. It has chapters and a search, and practising a topic offers its chapter first.
+- An answer can have an explanation. Terms from your course material are links in it: press one for its definition, and open its place in the summary, on a computer beside the question.
+- You can propose your own answer to a question you got wrong, or to one with no supplied answer. It never changes the supplied answer or your score. A switch in Settings, Exam prep hides proposed answers.
+- Claude can propose an answer to each question that has none, with an explanation that rests on your course summary. It works through your private repo, doesn't see the supplied answers, and you can try 5 questions first.
+
+### Fixed
+- A bank's settings no longer show an empty box under What to practise.
+- What you type in a form in Exam prep is no longer cleared when something syncs.
+
 ## [0.39.0] - 2026-12-28
 
 ### Added
