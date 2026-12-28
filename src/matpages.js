@@ -175,7 +175,8 @@
     const keepPlace = () => { if ($("mPane")) $("mPane").scrollTop = scrolled; };
 
     // ---- Beside an answer ----
-    const linked = (text, m) => M.linksIn(text, m).map((x) => { const s = x.to ? `<button type="button" class="term" data-prep="term" data-v="${esc(x.to)}">${esc(x.s)}</button>` : esc(x.s); return x.bold ? `<b>${s}</b>` : s; }).join("");
+    // A line can break after a button, so what ends the words after a term is held to it (U+2060).
+    const linked = (text, m) => M.linksIn(text, m).map((x, i, all) => { const s = x.to ? `<button type="button" class="term" data-prep="term" data-v="${esc(x.to)}">${esc(x.s)}</button>` : (i && all[i - 1].to && /^[.,:;?!)]/.test(x.s) ? "\u2060" : "") + esc(x.s); return x.bold ? `<b>${s}</b>` : s; }).join("");
     const wordsHtml = (text, m) => (text || "").split(/\n+/).filter(Boolean).map((s) => `<p dir="auto">${linked(s, m)}</p>`).join("");
     const restsOn = (id, x, m) => (x.beyond ? `<p class="hint">${t("This isn't in your course material.")}</p>` : (x.from || []).some((p) => m.parts[p]) ? `<p class="hint">${t("From:")} ${x.from.filter((p) => m.parts[p]).map((p) => `<button type="button" class="term" data-prep="term" data-v="${esc(p)}"><bdi>${esc(m.parts[p].t)}</bdi></button>`).join(", ")}</p>` : "");
     // Whoever got it wrong can propose, and so can anyone when nothing was supplied.

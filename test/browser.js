@@ -2385,6 +2385,14 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
     await page.click("#propForm [type=submit]");
     await until("the explanation", () => page.isVisible(".prop .term"));
     assert.strictEqual(await page.locator(".given").count(), 1, "the supplied answer changed");
+    // Its file brings both back, and a bank opened with a proposal that points at nothing is refused.
+    await at("#prep/" + bank + "/set");
+    const kept = await download(() => page.click("[data-prep=outm]")), wrong = JSON.parse(kept.text);
+    assert.strictEqual(Object.keys(JSON.parse(kept.text).proposals.me).length, 1);
+    wrong.proposals.me["s5-4"].pick = [9];
+    await at("#prep/open");
+    await page.setInputFiles("#bFiles", [jsonFile("q.json", BANK.questions), jsonFile("m.json", wrong)]);
+    await until("told why not", async () => !!(await text("#bMsg")).trim());
     for (const k of ["s3-3/why", "s5-4"]) {
       await at("#prep/" + bank + "/propose/" + k);
       await until("the form", () => page.isVisible("[data-prep=propdrop]"));

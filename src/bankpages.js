@@ -9,7 +9,7 @@
   const SHOW = 40;
 
   function createBankPages(kit) {
-    const { t, tn, esc, $, download, sure, root, banks, B, tasks, FROM, did, bankAbout, setAbout, trySave, openQs, sitOn, isSure, slug, upTo, making, topicName, toExam, doButton, rowLink, heading, way, sitLine, givenHtml, mat, drawPrep, goTo } = kit;
+    const { t, tn, esc, $, download, sure, root, banks, B, tasks, FROM, did, bankAbout, setAbout, trySave, openQs, sitOn, isSure, slug, upTo, making, topicName, toExam, doButton, rowLink, heading, way, sitLine, givenHtml, mat, drawPrep, goTo } = kit, M = window.TaskCenter.material;
     const options = (list, now) => list.map(([v, name]) => `<option value="${esc(v)}"${v === now ? " selected" : ""}>${esc(name)}</option>`).join("");
     const newestFirst = (file) => Object.entries(file.sittings).sort((a, b) => (b[1].n || 0) - (a[1].n || 0));
 
@@ -81,7 +81,7 @@ ${thin.length ? `<section>${heading(t("Topics with few questions"), t("study the
 
     // ---- A bank's settings ----
     async function setPage(id) {
-      const file = banks.get(id), report = await banks.aside.get(id + "/.made"), a = bankAbout(id), exams = tasks.isOn("exams") ? tasks.exams() : [], recent = file.info.bank.recent;
+      const file = banks.get(id), report = await banks.aside.get(id + "/.made"), a = bankAbout(id), hasMore = Object.keys((await banks.material(id)).docs).length > 0, exams = tasks.isOn("exams") ? tasks.exams() : [], recent = file.info.bank.recent;
       const sw = (name, words, on, note) => `<label class="swl"><span><b>${words}</b>${note ? `<small>${note}</small>` : ""}</span><input type="checkbox" class="sw" id="${name}" data-bank="${esc(id)}"${on ? " checked" : ""}></label>`;
       const linked = exams.find((x) => x.id === a.exam);
       const which = (recent ? sw("bRecent", t("Only {y} and later", { y: `<bdi>${esc(recent)}</bdi>` }), a.recent, t("Practice, mock exams and statistics leave the older ones out.")) : "") + (Object.values(file.sittings).some((s) => s.made) ? sw("bAgain", t("Exams written down from memory"), !a.noAgain, t("Their wording may be a little off.")) : "");
@@ -93,7 +93,7 @@ ${linked ? "" : `<label><span>${t("Exam date")}</span><input type="date" id="bDa
 ${linked ? `<section>${heading(t("Prep tasks"))}${rowLink(toExam(linked), linked.title, t("Suggested on the exam's page"))}</section>` : ""}
 ${which ? `<section>${heading(t("What to practise"))}<div class="card">${which}</div></section>` : ""}
 <section>${heading(t("Save a sitting for a mock"))}<p class="hint">${t("Its questions stay out of practice and the list until you take it as a mock exam.")}</p><div class="card">${newestFirst(file).map(([k, s]) => `<label class="swl"><span><b dir="auto">${esc(s.name)}</b><small>${tn(B.listQuestions(file, (q) => q.s === k).length, "{n} question", "{n} questions")}</small></span><input type="checkbox" class="sw" data-save="${esc(k)}" data-bank="${esc(id)}"${(a.saved || {})[k] ? " checked" : ""}></label>`).join("")}</div></section>
-<section>${heading(t("Questions and files"))}${rowLink("#prep/" + id + "/add", t("Add a question"), "")}${rowLink("#prep/" + id + "/topics", t("Topics"), t("Change the list and sort the questions"))}${report ? rowLink("#prep/" + id + "/made", t("How it was made"), t("What was read from each file")) : ""}${making.claude.setRow(id)}<div class="eq">${doButton("outq", t("Save the questions as a file"), { v: id })}${doButton("outa", t("Save the answers as a file"), { v: id })}</div><p class="hint">${t("Two files, so you can give the questions to someone without the answers.")}</p><div class="eq">${doButton("bdrop", t("Remove this bank"), { v: id, cls: "act warn" })}</div></section>`,
+<section>${heading(t("Questions and files"))}${rowLink("#prep/" + id + "/add", t("Add a question"), "")}${rowLink("#prep/" + id + "/topics", t("Topics"), t("Change the list and sort the questions"))}${report ? rowLink("#prep/" + id + "/made", t("How it was made"), t("What was read from each file")) : ""}${making.claude.setRow(id)}<div class="eq">${doButton("outq", t("Save the questions as a file"), { v: id })}${doButton("outa", t("Save the answers as a file"), { v: id })}${hasMore ? doButton("outm", t("Save the course material and proposals"), { v: id }) : ""}</div><p class="hint">${t("Two files, so you can give the questions to someone without the answers.")}</p><div class="eq">${doButton("bdrop", t("Remove this bank"), { v: id, cls: "act warn" })}</div></section>`,
       };
     }
 
@@ -173,21 +173,22 @@ ${q ? "" : `<label><span>${t("Exam and sitting")}</span><input type="text" id="a
     // Started on an exam's page, the bank is connected to that exam.
     const openPage = (examId) => ({
       title: t("Open a bank file"), up: kit.upFrom(kit.examNamed(examId)),
-      html: `<div class="pform"><p>${t("Choose the questions file, and the answers and pictures too if you have them. Nothing leaves this device unless sync is on, and then it goes to your own private repo.")}</p><label class="act go file">${t("Choose files")}<input type="file" id="bFiles" data-exam="${esc((kit.examNamed(examId) || {}).id || "")}" multiple accept=".json,.png,.jpg,.webp,application/json,image/*"></label><p class="msg" id="bMsg" role="status"></p></div>`,
+      html: `<div class="pform"><p>${t("Choose the questions file, and the answers, pictures and course material too if you have them. Nothing leaves this device unless sync is on, and then it goes to your own private repo.")}</p><label class="act go file">${t("Choose files")}<input type="file" id="bFiles" data-exam="${esc((kit.examNamed(examId) || {}).id || "")}" multiple accept=".json,.png,.jpg,.webp,application/json,image/*"></label><p class="msg" id="bMsg" role="status"></p></div>`,
     });
     async function openFiles(files, exam) {
       const fileSay = (words) => { $("bMsg").textContent = words; $("bMsg").classList.add("bad"); }, pictures = {};
-      let questions = null, answers = null;
+      let questions = null, answers = null, material, proposals;
       try {
         for (const f of files) {
           if (/\.(png|jpg|webp)$/.test(f.name)) { pictures[f.name] = new Uint8Array(await f.arrayBuffer()); continue; }
           const got = JSON.parse(await f.text());
           if (got.questions) questions = got;
           else if (got.answers) answers = got;
+          else if (got.material && got.proposals) ({ material, proposals } = got);
         }
       } catch (e) { return fileSay(t("That isn't a bank file.")); }
       if (!questions) return fileSay(t("Choose the questions file too."));
-      const bad = [...B.checkQuestions(questions), ...(answers ? B.checkAnswers(answers, questions) : [])];
+      const bad = [...B.checkQuestions(questions), ...(answers ? B.checkAnswers(answers, questions) : []), ...(material ? M.checkMaterial(material) : []), ...(proposals ? M.checkProposals(proposals, questions, material) : [])];
       if (bad.length) return fileSay(t("This file can't be used: {why}", { why: bad.slice(0, 3).join(", ") }));
       // The same bank again takes the place of the one here, after asking.
       const same = banks.list().find((b) => b.name === questions.info.bank.name);
@@ -199,7 +200,7 @@ ${q ? "" : `<label><span>${t("Exam and sitting")}</span><input type="text" id="a
         if (has.length) q.has = has;
         else delete q.has;
       }
-      if (await trySave(() => banks.put(id, { questions, answers: answers ? answers.answers : {}, pictures }), tn(Object.keys(questions.questions).length, "{n} question added.", "{n} questions added.")) && (!exam || (await trySave(() => setAbout(id, { exam }))))) goTo("#prep/" + id);
+      if (await trySave(() => banks.put(id, { questions, answers: answers ? answers.answers : {}, pictures, material, proposals }), tn(Object.keys(questions.questions).length, "{n} question added.", "{n} questions added.")) && (!exam || (await trySave(() => setAbout(id, { exam }))))) goTo("#prep/" + id);
     }
 
     // ---- What's pressed, typed and sent ----
@@ -207,6 +208,7 @@ ${q ? "" : `<label><span>${t("Exam and sitting")}</span><input type="text" id="a
       lmore: () => { look.max += SHOW; redrawRows(); },
       lgo: (v) => { const id = location.hash.split("/")[1]; look = { ...blank, bank: id, ...JSON.parse(v) }; goTo("#prep/" + id + "/list"); },
       outq: (id) => download(id + "-questions.json", "application/json", JSON.stringify(banks.get(id), null, 1)),
+      outm: async (id) => download(id + "-material.json", "application/json", JSON.stringify({ material: await banks.material(id), proposals: await banks.proposals(id) }, null, 1)),
       outa: async (id) => download(id + "-answers.json", "application/json", JSON.stringify({ answers: await banks.answers(id) }, null, 1)),
       bdrop: async (id) => {
         const b = banks.list().find((x) => x.id === id);
