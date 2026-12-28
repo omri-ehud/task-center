@@ -43,7 +43,7 @@
 
 {
  "info": { "bank": { "name": "...", "format": 1 } },
- "sittings": { "s1": { "name": "2024, first sitting", "year": "2024", "n": 1 } },
+ "sittings": { "s1": { "name": "2024, first session", "year": "2024", "n": 1 } },
  "topics": { "t1": { "name": "...", "n": 1 } },
  "questions": {
   "s1-1": { "s": "s1", "n": 1, "t": "The question", "o": ["First option", "Second option"], "topic": "t1" }

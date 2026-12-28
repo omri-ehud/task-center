@@ -73,12 +73,12 @@
         when: (f) => !field("exam").checked && EXAM.test(f.form.title) && { title: f.form.title },
         where: onBoard,
         title: (x) => t("Make “{t}” an exam", { t: x.title }),
-        text: () => t("Is this an exam? Switch this on for sittings and a prep page."),
+        text: () => t("Is this an exam? Switch this on for sessions and a prep page."),
         start: toBoard,
         steps: (x) => [
           openTask(x),
-          { at: () => $("ed-exl"), done: () => !!field("sits"), text: () => t("Switch on “This is an exam”. Its date becomes the first sitting.") },
-          { at: () => field("sits"), text: () => t("Check the sitting's date. You can add more sittings later.") },
+          { at: () => $("ed-exl"), done: () => !!field("sits"), text: () => t("Switch on “This is an exam”. Its date becomes the first session.") },
+          { at: () => field("sits"), text: () => t("Check the session's date. You can add more sessions later.") },
         ],
       },
       {

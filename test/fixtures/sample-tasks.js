@@ -16,7 +16,7 @@ items:{
  l2:{course:PH,type:"recitation",title:"Recitation 8",due:day(-1),url:M,source:"moodle"},
  l3:{course:LA,type:"lecture",title:"Lecture 8: Determinants",due:day(-7),url:M,source:"moodle"},
  "exam-la":{course:LA,courseFull:LA,type:"exam",title:"Exam",due:day(35),url:M,source:"moodle",sittings:[{moed:"א",date:day(35,"09:00")},{moed:"ב",date:day(63,"09:00")}],info:{format:"Three hours, five questions",material:"One formula sheet"},
-  pastExams:[{id:"pe-1",title:"2026, first sitting",year:2026,url:M,answers:M},{id:"pe-2",title:"2025, second sitting",year:2025,url:M,answers:M},{id:"pe-3",title:"2025, first sitting",year:2025,url:M}]},
+  pastExams:[{id:"pe-1",title:"2026, first session",year:2026,url:M,answers:M},{id:"pe-2",title:"2025, second session",year:2025,url:M,answers:M},{id:"pe-3",title:"2025, first session",year:2025,url:M}]},
  "exam-ph":{course:PH,courseFull:PH,type:"exam",title:"Exam",due:day(42),url:M,source:"moodle",sittings:[{moed:"א",date:day(42,"13:00")}]},
  p1:{type:"prep",tab:"university",examId:"exam-la",course:LA,title:"Write the formula sheet",due:day(11),source:"page"},
  p2:{type:"prep",tab:"university",examId:"exam-la",course:LA,title:"Redo problem sets 1 to 3",source:"page"},

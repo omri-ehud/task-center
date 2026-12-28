@@ -68,7 +68,7 @@ token and repo, and sees only the boards they're on.
 ## Features
 
 - Today, Week and boards of your own, each with its name, icon and settings
-- Exam pages: sittings, past exams with scores, prep tasks, lectures to go over
+- Exam pages: sessions, past exams with scores, prep tasks, lectures to go over
 - Add, edit, remove and undo; priorities, search, filters and sorting
 - English and Hebrew, light and dark
 - Group boards, shared with other people: who a task is for, who did what

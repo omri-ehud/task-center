@@ -177,6 +177,9 @@ this device's own (`task-center-hide-gray` in localStorage), like the sort.
 A task turned into an exam has `was`, the fields to go back to. On a Moodle
 task the exam's `type`, `sittings` and `was` are all in its `mine`, so
 Moodle's own deadline stays. Its sittings stay when it's turned back.
+On screen a sitting is a "session" ("Session A"), or an exam where Exam prep
+counts past ones. The saved fields keep the older word, as people's lists and
+banks have it.
 
 A repeating task has `repeat` (daily, weekly, 2weeks, monthly, yearly)
 and a `due`. Ticking it writes no tick: it moves `due` to the next date,
