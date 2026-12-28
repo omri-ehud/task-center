@@ -482,5 +482,8 @@
  },
  "Pressing a term in an explanation shows its definition right there, opens the summary at it, or both. Two switches in Settings, Exam prep choose.": {
   "he": "לחיצה על מונח בהסבר מציגה את ההגדרה במקום, פותחת את הסיכום בנקודה המתאימה, או שניהם. בוחרים בשני מתגים בהגדרות, תחת הכנה למבחנים."
+ },
+ "Opening Earlier versions a second time no longer shows \"Show older\" before the list has loaded.": {
+  "he": "בפתיחה חוזרת של הגרסאות הקודמות, הכפתור להצגת גרסאות ישנות יותר כבר לא מופיע לפני שהרשימה נטענה."
  }
 }

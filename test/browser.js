@@ -3535,6 +3535,14 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
     await page.click("a[href='#history']");
     const rows = page.locator("#hisList .li");
     await until("the first page", async () => (await page.isVisible("#hisMore")) && page.isEnabled("#hisMore")); // it's off while a page is being read
+    // Opened again, last time's button isn't there to press while the list is still empty.
+    await at("#settings");
+    const early = await page.evaluate(() => new Promise((done) => {
+      window.addEventListener("hashchange", () => requestAnimationFrame(() => done([document.getElementById("hisMore").checkVisibility(), document.querySelectorAll("#hisList .li").length].join())), { once: true });
+      location.hash = "#history";
+    }));
+    assert.notEqual(early, "true,0", "Show older was there before the list");
+    await until("the first page once more", async () => (await page.isVisible("#hisMore")) && page.isEnabled("#hisMore"));
     const first = await rows.count();
     await note(page);
     await page.click("#hisMore");
