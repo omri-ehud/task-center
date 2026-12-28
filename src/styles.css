@@ -5511,6 +5511,23 @@ label.opt:has(input:checked) {
   margin-inline-start: 10px;
   color: var(--mut);
 }
+.tdet summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 12px;
+  align-items: center;
+  justify-content: space-between;
+}
+.tdet summary b {
+  font-weight: 600;
+}
+.tdet summary small {
+  margin: 0;
+  font-size: 14px;
+}
+.tdet[open] summary {
+  color: var(--brand);
+}
 .srow {
   display: grid;
   grid-template-columns: 2em minmax(0, 1fr);

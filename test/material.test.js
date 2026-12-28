@@ -35,6 +35,14 @@ it("lists every document's terms by the alphabet, whatever the case, each with i
   assert.strictEqual(all.find((x) => x.w[0] === "Cold front").chapter.t, "2. Fronts and storms");
   assert.deepStrictEqual(M.allTerms(M.blank()), []);
 });
+it("finds the questions that name a term, in every document that has it, and in options only when asked", () => {
+  const m = made();
+  M.addTo(m, "Lab notes", M.fromMarkdown("## Glossary\n\n- Barometer: the one in the lab.\n- חזית: קו בין שני גושי אוויר.\n"));
+  const qs = [{ id: "a", t: "What does a barometer do?", o: ["Air mass"] }, { id: "b", lead: "Two cold fronts met.", t: "ומה קורה בחזית?", o: [] }];
+  const named = (opts) => [...M.termsAsked(qs, m, opts)].map(([id, ids]) => m.terms[id].d + " " + m.terms[id].w[0] + ": " + ids).sort();
+  assert.deepStrictEqual(named(), ["d1 Barometer: a", "d1 Cold front: b", "d2 Barometer: a", "d2 חזית: b"]);
+  assert.ok(named({ options: true }).includes("d1 Air mass: a"));
+});
 it("keeps the ids of what's still there in a newer version, and never gives an old one to something else", () => {
   const m = made(), had = structuredClone(m);
   made(text.replace("### Fog", "### Mist\n\nThin fog.\n\n### Fog").replace("### Storms", "### Big storms").replace("| Air mass |", "| Trade wind | It blows toward the equator. | 3 |\n| Air mass |"), m, "d1");

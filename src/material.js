@@ -19,6 +19,7 @@
 //                                  part or a term that's still there keeps its id, so what links to it still does
 //   linksIn(text, material)        an explanation as [{ s, to: a term or a part, bold }]
 //   allTerms(material)             every document's terms by the alphabet, each with the chapter it's taught in
+//   termsAsked(questions, material, { options })   the questions that name each term, by the term's id
 //   chapterFor(material, name)     the chapter a topic of the bank is about
 //   checkMaterial(file), checkProposals(file, questions, material)   what's wrong, as a list of lines
 (function () {
@@ -228,6 +229,18 @@
     return out.filter((x) => x.s);
   }
 
+  // Which questions name each term: Map of a term's id to the questions' ids. The caller gives only questions that may be shown.
+  // Options count only when asked for, since a way from a term to a question that has it as an option can tell its answer.
+  function termsAsked(questions, material, { options = false } = {}) {
+    const same = new Map(), out = new Map(), keyOf = (s) => s.toLowerCase();
+    for (const [id, x] of Object.entries(material.terms)) for (const s of x.w) same.set(keyOf(s), [...(same.get(keyOf(s)) || []), id]);
+    for (const q of questions) {
+      const found = linksIn([q.lead, q.t, ...(options ? q.o : [])].filter(Boolean).join("\n"), material).flatMap((x) => (material.terms[x.to] ? material.terms[x.to].w : []));
+      for (const id of new Set(found.flatMap((s) => same.get(keyOf(s))))) out.set(id, [...(out.get(id) || []), q.id]);
+    }
+    return out;
+  }
+
   // ---- Checking a file ----
   const isId = (s) => /^d\d{1,3}(?:-t?\d{1,5})?$/.test(s), areWords = (s) => typeof s === "string";
   const isBlock = (b, deep = 0) => Array.isArray(b) && b.length === 2 && KINDS.includes(b[0]) && deep < 6 && (b[0] === "p" ? areWords(b[1]) : Array.isArray(b[1]) && b[1].every((x) => (b[0] === "table" ? Array.isArray(x) && x.every(areWords) : areWords(x) || (Array.isArray(x) && x.length === 2 && areWords(x[0]) && Array.isArray(x[1]) && x[1].every((y) => isBlock(y, deep + 1))))));
@@ -265,7 +278,7 @@
     return bad;
   }
 
-  const api = { SURE, fromHtml, fromMarkdown, fromLines, addTo: addDoc, dropFrom, blank, partsOf: docParts, chapterOf, chapterFor, allTerms, linksIn, checkMaterial, checkProposals };
+  const api = { SURE, fromHtml, fromMarkdown, fromLines, addTo: addDoc, dropFrom, blank, partsOf: docParts, chapterOf, chapterFor, allTerms, linksIn, termsAsked, checkMaterial, checkProposals };
   if (typeof window !== "undefined") { window.TaskCenter = window.TaskCenter || {}; window.TaskCenter.material = api; }
   if (isNode) module.exports = api;
 })();
