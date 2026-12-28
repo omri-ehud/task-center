@@ -5055,6 +5055,21 @@ p.given.none {
   text-underline-offset: 3px;
   cursor: pointer;
 }
+/* A term inside a document is a tint, so it never looks like the dotted line of a link to another part. */
+.tword {
+  display: inline;
+  padding: 0 2px;
+  border: 0;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--brand) 13%, transparent);
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+.mhit .tword {
+  background: none;
+}
 .prop {
   margin-top: 12px;
   padding: 12px 14px;
@@ -5211,7 +5226,8 @@ label.opt:has(input:checked) {
   padding: 10px 0;
   background: var(--card);
 }
-.term[aria-expanded] {
+.term[aria-expanded],
+.tword[aria-expanded] {
   border-radius: 4px;
   background: var(--lime);
   color: var(--on-lime);

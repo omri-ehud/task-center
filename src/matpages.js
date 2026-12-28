@@ -6,7 +6,7 @@
 //   #prep/<bank>/propose/<question>   the person's own answer to a question, or an explanation of the supplied one
 //
 // A proposal never touches the supplied answer or a score, and shows only where that answer, or that there's none, already
-// does. `prefs.prep.proposed` false hides proposals.
+// does. `prefs.prep.proposed` false hides proposals, and `prefs.prep.marks` false leaves a document's terms unmarked.
 (function () {
   function createMaterialPages(kit) {
     const { t, tn, esc, el, $, sure, root, banks, B, FROM, did, tasks, trySave, upTo, letter, way, questionHtml, plainOption, givenHtml, doButton, rowLink, heading, drawPrep, goTo, showPrefs, pageHere } = kit;
@@ -18,16 +18,24 @@
     const chaptersOf = (m, d) => M.partsOf(m, d).filter((p) => p.h === 1);
 
     // ---- Drawing a document ----
-    // Its words are only ever text: everything goes through esc(), and what's read in them is ** and the way to another part.
-    const rich = (s, m, part, isCell) => M.placesIn(s, m, part, isCell).map((x) => (x.to ? `<button type="button" class="term" data-prep="term" data-v="${esc(x.to)}">${esc(x.s)}</button>` : esc(x.s))).join("").replace(/\*\*(.+?)\*\*/g, "<b>$1</b>");
-    function blockHtml([kind, x], m, part) {
-      const itemHtml = (i) => `<li dir="auto">${typeof i === "string" ? rich(i, m, part) : rich(i[0], m, part) + i[1].map((b) => blockHtml(b, m, part)).join("")}</li>`;
-      if (kind === "p") return `<p dir="auto">${rich(x, m, part)}</p>`;
+    // Its words are only ever text: everything goes through esc(), and what's read in them is **, the way to another part, and
+    // a term the first time each part says it. `on`: { m, part, seen: the terms that part has said, or null for none }.
+    const wordHtml = (x, does) => `<button type="button" class="${does === "word" ? "tword" : "term"}" data-prep="${does}" data-v="${esc(x.to)}">${esc(x.s)}</button>`;
+    const pieceHtml = (x, { m, seen }) => (x.to ? wordHtml(x, "term") : seen ? M.termsIn(x.s, m, seen).map((y) => (y.to ? wordHtml(y, "word") : esc(y.s))).join("") : esc(x.s));
+    const rich = (s, on, isCell) => M.placesIn(s, on.m, on.part, isCell).map((x) => pieceHtml(x, on)).join("").replace(/\*\*(.+?)\*\*/g, "<b>$1</b>");
+    function blockHtml([kind, x], on) {
+      const itemHtml = (i) => `<li dir="auto">${typeof i === "string" ? rich(i, on) : rich(i[0], on) + i[1].map((b) => blockHtml(b, on)).join("")}</li>`;
+      if (kind === "p") return `<p dir="auto">${rich(x, on)}</p>`;
       if (kind !== "table") return `<${kind}>${x.map(itemHtml).join("")}</${kind}>`;
-      const tableRow = (r, tag) => `<tr>${r.map((c) => `<${tag}${tag === "th" ? ' scope="col"' : ""} dir="auto">${rich(c, m, part, true)}</${tag}>`).join("")}</tr>`;
+      const tableRow = (r, tag) => `<tr>${r.map((c) => `<${tag}${tag === "th" ? ' scope="col"' : ""} dir="auto">${rich(c, on, true)}</${tag}>`).join("")}</tr>`;
       return `<div class="mtable" tabindex="0" role="group" aria-label="${t("Table")}"><table>${tableRow(x[0], "th")}${x.slice(1).map((r) => tableRow(r, "td")).join("")}</table></div>`;
     }
-    const chapterHtml = (m, parts, at) => parts.map((p) => `<section class="mpart" id="p-${esc(p.id)}"><${p.h === 1 ? "h2" : "h3"} dir="auto"${p.id === at ? ' class="here"' : ""}>${esc(p.t || t("Beginning"))}</${p.h === 1 ? "h2" : "h3"}>${p.b.map((b) => blockHtml(b, m, p.id)).join("")}</section>`).join("");
+    // A glossary has each definition beside its term already, so nothing is marked there.
+    function partBlocks(m, p) {
+      const seen = showPrefs().marks === false ? null : new Set();
+      return p.b.map((b) => blockHtml(b, { m, part: p.id, seen: M.isGlossary(b, p.t) ? null : seen })).join("");
+    }
+    const chapterHtml = (m, parts, at) => parts.map((p) => `<section class="mpart" id="p-${esc(p.id)}"><${p.h === 1 ? "h2" : "h3"} dir="auto"${p.id === at ? ' class="here"' : ""}>${esc(p.t || t("Beginning"))}</${p.h === 1 ? "h2" : "h3"}>${partBlocks(m, p)}</section>`).join("");
     function chapterParts(m, part) {
       const { d, n } = m.parts[part], all = M.partsOf(m, d), from = all.filter((p) => p.h === 1 && p.n <= n).pop() || all[0], next = all.find((p) => p.h === 1 && p.n > from.n);
       return { parts: all.filter((p) => p.n >= from.n && (!next || p.n < next.n)), before: all.filter((p) => p.h === 1 && p.n < from.n).pop(), next };
@@ -149,7 +157,14 @@
     }
     // A definition open in place: { i, k, line }, the term's place among the page's terms, the term, and the words it's in.
     let unfolded = null;
-    const termsHere = () => [...root.querySelectorAll(".prop .term")];
+    const termsHere = () => [...root.querySelectorAll(".prop .term, .mread .tword")];
+    // What a definition opens under: the term's line, or the whole table it's in. In a list it opens inside the item.
+    const lineOf = (b) => b.closest(".mtable, li, p");
+    function wordsOf(line) {
+      const copy = line.cloneNode(true);
+      for (const x of copy.querySelectorAll(".mdef")) x.remove();
+      return copy.textContent;
+    }
     // Put back after each drawing, unless the page has other words now.
     async function unfold() {
       const at = unfolded, id = bankHere(), m = at && (await banks.material(id));
@@ -158,20 +173,21 @@
       if (old) old.remove();
       for (const b of termsHere()) b.removeAttribute("aria-expanded");
       const from = at && termsHere()[at.i], x = at && m.terms[at.k];
-      if (!x || !from || from.dataset.v !== at.k || from.closest("p").textContent !== at.line) { unfolded = null; return; }
-      const box = el("div", "mdef"), def = el("p", ""), chapter = M.chapterOf(m, x.p);
+      if (!x || !from || from.dataset.v !== at.k || wordsOf(lineOf(from)) !== at.line) { unfolded = null; return; }
+      const box = el("div", "mdef"), def = el("p", ""), chapter = M.chapterOf(m, x.p), line = lineOf(from), inside = from.closest(".mpart");
       def.dir = "auto";
       def.append(el("b", "", x.w.join(", ") + ":"), " ", x.def);
       box.append(def);
-      if (!$("mPane")) {
-        const more = el("button", "lk", t("Open in the summary"));
+      // Not when the place it would open is the one it's in, or is beside it already.
+      if (inside ? inside.id !== "p-" + x.p : !$("mPane")) {
+        const more = el("button", "lk", inside ? t("Go to where it's taught") : t("Open in the summary"));
         more.type = "button";
         more.title = chapter ? chapter.t : "";
         more.addEventListener("click", () => openPlace(id, x.p, x));
         box.append(more);
       }
       from.setAttribute("aria-expanded", "true");
-      from.closest("p").after(box);
+      if (line.nodeName === "LI") line.insertBefore(box, line.querySelector(":scope > ul, :scope > ol, :scope > .mtable")); else line.after(box);
     }
     // `prefs.prep.terms`: "here" unfolds the definition under its line, "summary" opens the place in the summary, and
     // "both", when it's left out, does the two. On a narrow screen the summary would hide the question, so there "both"
@@ -180,9 +196,23 @@
       const id = bankHere(), m = await banks.material(id), x = m.terms[k], { terms = "both" } = showPrefs(), i = termsHere().indexOf(b);
       if (!x) return m.parts[k] ? openPlace(id, k) : undefined;
       if (terms === "summary" || i < 0) return openPlace(id, x.p, x);
-      const again = unfolded && unfolded.i === i && unfolded.k === k;
-      unfolded = again ? null : { i, k, line: b.closest("p").textContent };
+      const again = foldAt(b, k, i);
       if (!again && terms === "both" && wide.matches && isQuestion()) await openPlace(id, x.p, x);
+      await showFold(i);
+    }
+    // A term in the summary itself always opens where it's read: "the summary" is already here.
+    async function openWord(k, b) {
+      const i = termsHere().indexOf(b);
+      foldAt(b, k, i);
+      await showFold(i);
+    }
+    // Opens a term's definition, or closes it when it's the one that's open, and tells which.
+    function foldAt(b, k, i) {
+      const again = !!unfolded && unfolded.i === i && unfolded.k === k;
+      unfolded = again ? null : { i, k, line: wordsOf(lineOf(b)) };
+      return again;
+    }
+    async function showFold(i) {
       await unfold();
       const now = termsHere()[i], box = root.querySelector(".mdef");
       if (now) now.focus({ preventScroll: true });
@@ -250,6 +280,7 @@
 
     const does = {
       term: (v, b) => openTerm(v, b),
+      word: (v, b) => openWord(v, b),
       paneoff: () => { paneAt = null; drawPrep(); },
       matread: () => takeDoc(async () => textParts($("matText").value, /<(p|h[1-6]|table|ul|ol)\b/i.test($("matText").value)), t("Course summary")),
       matdrop: async (d) => {

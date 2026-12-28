@@ -21,6 +21,8 @@
 //   linksIn(text, material)        an explanation as [{ s, to: a term or a part, bold }]
 //   placesIn(words, material, part, isCell)   words of a document as [{ s, to: a part of it }]: its own links, and where it names
 //                                  a chapter ("see chapter 3") or has the title of a part in quotes. `part` is where they are
+//   termsIn(words, material, seen)  plain words as [{ s, to: a term }], without the terms in `seen`, a Set that gains the ones it finds
+//   isGlossary(block, title)       whether a block under that title only lists terms with their definitions
 //   plain(words)                   without what marks bold and links
 //   chapterFor(material, name)     the chapter a topic of the bank is about
 //   checkMaterial(file), checkProposals(file, questions, material)   what's wrong, as a list of lines
@@ -161,6 +163,7 @@
     }
     return out.filter((x) => x.w.length && x.def);
   }
+  const isGlossary = (block, title) => glossaryOf([{ t: title, b: [block] }]).length > 0;
   const LETTERS = "\\p{L}\\p{N}";
   const ruleSafe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   // A Hebrew name is found with its first letters joined on ("ובתלמוס"), and an English one by itself or as several.
@@ -283,19 +286,22 @@
     }
     return finders.get(material);
   }
+  function termsIn(words, material, seen) {
+    const { all, rule } = finderOf(material), out = [];
+    let at = 0;
+    if (rule) for (const m of words.matchAll(rule)) {
+      const { id } = all[m.slice(1).findIndex((x) => x != null)];
+      if (seen.has(id)) continue;
+      seen.add(id);
+      out.push({ s: words.slice(at, m.index) }, { s: m[0], to: id });
+      at = m.index + m[0].length;
+    }
+    out.push({ s: words.slice(at) });
+    return out.filter((x) => x.s);
+  }
   function linksIn(text, material) {
-    const { all, rule } = finderOf(material), seen = new Set(), out = [], isPlace = (id) => !!(material.terms[id] || material.parts[id]);
-    const plainPart = (s, bold) => {
-      let at = 0;
-      if (rule) for (const m of s.matchAll(rule)) {
-        const { id } = all[m.slice(1).findIndex((x) => x != null)];
-        if (seen.has(id)) continue;
-        seen.add(id);
-        out.push({ s: s.slice(at, m.index), bold }, { s: m[0], to: id, bold });
-        at = m.index + m[0].length;
-      }
-      out.push({ s: s.slice(at), bold });
-    };
+    const seen = new Set(), out = [], isPlace = (id) => !!(material.terms[id] || material.parts[id]);
+    const plainPart = (s, bold) => out.push(...termsIn(s, material, seen).map((x) => ({ ...x, bold })));
     // The ones it names itself come first, so the same term isn't a link a second time before it.
     const cut = text.split(/(\[\[[^\]|]+\|[\w-]+\]\]|\*\*[^*]+\*\*)/), marked = (s) => /^\[\[([^\]|]+)\|([\w-]+)\]\]$/.exec(s);
     for (const s of cut) { const m = marked(s); if (m) seen.add(m[2]); }
@@ -345,7 +351,7 @@
     return bad;
   }
 
-  const api = { SURE, fromHtml, fromMarkdown, fromLines, addTo: addDoc, dropFrom, blank, partsOf: docParts, chapterOf, chapterFor, linksIn, placesIn, plain: bareText, checkMaterial, checkProposals };
+  const api = { SURE, fromHtml, fromMarkdown, fromLines, addTo: addDoc, dropFrom, blank, partsOf: docParts, chapterOf, chapterFor, linksIn, placesIn, termsIn, isGlossary, plain: bareText, checkMaterial, checkProposals };
   if (typeof window !== "undefined") { window.TaskCenter = window.TaskCenter || {}; window.TaskCenter.material = api; }
   if (isNode) module.exports = api;
 })();
