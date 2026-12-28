@@ -1838,4 +1838,9 @@ Keel.i18n.strings("he", {
   "{n} more are in exams saved for later. They show here once you took those exams.": { one: "עוד אחת נמצאת במבחן ששמור להמשך. היא תופיע כאן אחרי שעושים אותו.", other: "עוד {n} נמצאות במבחנים ששמורים להמשך. הן יופיעו כאן אחרי שעושים אותם." },
   "{n} questions have a part missing in the source.": { one: "לשאלה אחת חסר חלק במקור.", other: "ל־{n} שאלות חסר חלק במקור." },
   "{n} questions may have been read wrong, so they're left out.": { one: "שאלה אחת אולי נקראה לא נכון, ולכן היא לא נכללת.", other: "{n} שאלות אולי נקראו לא נכון, ולכן הן לא נכללות." },
+  "When you press a term in an explanation": "כשלוחצים על מונח בהסבר",
+  "Show its definition in place": "להציג את ההגדרה במקום",
+  "It unfolds under the line you're reading.": "היא נפתחת מתחת לשורה שקוראים.",
+  "Open the summary at it": "לפתוח את הסיכום במקום המתאים",
+  "Beside the question on a wide screen. On a phone, with both on, a link under the definition opens it.": "ליד השאלה במסך רחב. בטלפון, כששני המתגים פועלים, קישור מתחת להגדרה פותח אותו.",
 });

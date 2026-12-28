@@ -219,12 +219,14 @@
       }
       if (was.pub !== said.pub) keepCache({ ...cache, known: { ...cache.known, [login]: { gist, pub: said.pub } } });
       const key = await locks.between(ownSide().pair[1], said.pub);
-      for (const [k, i] of invites) if (i.from === login) invites.delete(k);
+      const heard = [];
       for (const text of said.box) {
-        let m;
-        try { m = await locks.open(key, text); } catch (e) { continue; } // for someone else
-        if (m && KEY.test(m.board)) await receive(login, m);
+        try { heard.push(await locks.open(key, text)); } catch (e) { /* for someone else */ }
       }
+      const ours = heard.filter((m) => m && KEY.test(m.board));
+      // Only what's no longer said goes: the rest can be joined while this runs.
+      for (const [k, i] of invites) if (i.from === login && !ours.some((m) => m.k === "in" && m.board === k)) invites.delete(k);
+      for (const m of ours) await receive(login, m);
       tellAll();
     }
     async function receive(from, m) {

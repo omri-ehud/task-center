@@ -506,5 +506,14 @@
  },
  "A question's page no longer names an exam you saved for later.": {
   "he": "דף של שאלה כבר לא מזכיר מבחן ששמור להמשך."
+  },
+ "Pressing a term in an explanation shows its definition right there, opens the summary at it, or both. Two switches in Settings, Exam prep choose.": {
+  "he": "לחיצה על מונח בהסבר מציגה את ההגדרה במקום, פותחת את הסיכום בנקודה המתאימה, או שניהם. בוחרים בשני מתגים בהגדרות, תחת הכנה למבחנים."
+ },
+ "Opening Earlier versions a second time no longer shows \"Show older\" before the list has loaded.": {
+  "he": "בפתיחה חוזרת של הגרסאות הקודמות, הכפתור להצגת גרסאות ישנות יותר כבר לא מופיע לפני שהרשימה נטענה."
+ },
+ "Pressing Join on a shared board's invitation no longer fails if the app is checking for news at that moment.": {
+  "he": "לחיצה על הצטרפות בהזמנה ללוח משותף כבר לא נכשלת אם האפליקציה בודקת עדכונים באותו רגע."
  }
 }
