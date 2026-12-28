@@ -316,7 +316,7 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
     await until("an empty list that says so", async () => !!(await text("#testMsg")).trim() && (await page.locator("#testList li").count()) === 0);
     await note(page);
     await at("");
-    assert.ok(await page.isHidden("#news"), "the card stayed after its news was read");
+    await until("the card gone, now that its news was read", () => page.isHidden("#news"));
     await page.reload();
     await until("rows", async () => (await page.locator("#list .row").count()) > 3);
     assert.ok(await page.isHidden("#news"), "the card came back");
@@ -3593,6 +3593,53 @@ async function moving(browser, base, { name, viewport, lang, touch, android }) {
     await page.goto(base);
     await page.waitForSelector("#list .row");
     assert.strictEqual(await page.evaluate(() => document.getAnimations().length), 0);
+
+    step = "the list stays still behind Settings, whatever is pressed there";
+    await page.evaluate(() => {
+      const animate = Element.prototype.animate;
+      window.listMoves = [];
+      Element.prototype.animate = function (...how) {
+        if (this.closest("#list, .ghost")) window.listMoves.push(location.hash + " moved " + this.textContent.trim().slice(0, 40));
+        return animate.apply(this, how);
+      };
+    });
+    for (const tab of ["today", "university"]) {
+      await press(`.tab[data-tab=${tab}]`);
+      await still();
+      // Another board may move as it opens. Only what Settings does counts.
+      await page.evaluate(() => { window.listMoves = []; });
+      const where = () => page.evaluate(() => [scrollY, document.getElementById("list").getBoundingClientRect().top]);
+      await press("#setOpen");
+      await page.waitForSelector("#setMenu a");
+      await still();
+      const inWindow = await page.evaluate(() => document.getElementById("settings").classList.contains("over")), at = await where();
+      const go = async (sel, part) => {
+        await press(sel);
+        await page.waitForSelector(`[data-part="${part}"]:not([hidden])`);
+        await still();
+        if (inWindow) assert.deepStrictEqual(await where(), at, part + " moved the page behind");
+      };
+      for (const part of await page.$$eval("#setMenu a:not([hidden])", (all) => all.map((a) => a.dataset.to))) {
+        await go(`#setMenu [data-to=${part}]`, part);
+        for (const to of await page.$$eval(`[data-part=${part}] a.setrow[href^="#"]`, (all) => all.map((a) => a.getAttribute("href")))) {
+          await go(`[data-part=${part}] a.setrow[href="${to}"]`, to.split("/").pop().replace("#", ""));
+          await go(".setp:not([hidden]) .back", part);
+        }
+        if (!inWindow) {
+          await press(".setp:not([hidden]) .back");
+          await page.waitForSelector("#setNav:not([hidden])");
+          await still();
+        }
+      }
+      if (inWindow && tab === "today") assert.ok(await page.isVisible("#news"), "the news card went while Settings was over it");
+      await press(inWindow ? "#setX" : "#setNav .back");
+      await page.waitForFunction(() => document.getElementById("settings").hidden);
+      await still();
+      assert.ok(await page.isHidden("#news"), "the news card stayed after its news was read");
+      assert.deepStrictEqual(await page.evaluate(() => window.listMoves), [], "the list moved on " + tab);
+    }
+    await press(".tab[data-tab=today]");
+    await still();
 
     step = "a tick is saved before its move ends, and leaves nothing behind";
     const before = await ticks();

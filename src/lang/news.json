@@ -413,5 +413,8 @@
  "Importing from any app can put the tasks on a new board, not only from a spreadsheet.": {
   "en": "Importing from any app: the tasks can go to a new board.",
   "he": "בייבוא מכל אפליקציה, אפשר להכניס את המשימות ללוח חדש."
+ },
+ "Pressing About or anything else in the Settings window no longer makes the list behind it jump and slide back.": {
+  "he": "לחיצה בחלון ההגדרות, למשל על ״על האפליקציה״, כבר לא מקפיצה את הרשימה שמאחוריו."
  }
 }

@@ -669,6 +669,12 @@
     // What the list is showing. A change within it moves; another board, day or search doesn't.
     const view = () => [find, tab, tab === "week" ? week.chosen() + week.columns() : ""].join("|");
     const asMove = (draw) => moves.glide($("list"), view, draw);
+    // Quick add and the question to Claude, on Today only. Settings can redraw the list from its own page, where neither shows.
+    function todayBars() {
+      const here = tab === "today" && !find && !$("list").hidden;
+      $("askWrap").hidden = !here || !isOn("askbar");
+      $("quick").hidden = !here || !isOn("tplbar");
+    }
     let drawn = null; // the list's HTML as last drawn
     const render = () => asMove(drawTasks);
     function drawTasks() {
@@ -678,7 +684,7 @@
       const board = !find && boards.list().find((b) => b.key === tab);
       if (skills) skills.line();
       $("askTop").hidden = !isOn("asktop");
-      $("askWrap").hidden = !isOn("askbar") || !!find || tab !== "today" || $("list").hidden; // Settings can redraw it from its own page
+      todayBars();
       $("boardSet").hidden = !board;
       $("boardSet").dataset.board = tab;
       document.body.dataset.tab = find ? "find" : tab;
@@ -762,7 +768,6 @@
       if (html === drawn) for (const c of $("list").querySelectorAll("input[type=checkbox]")) c.checked = c.defaultChecked;
       else $("list").innerHTML = drawn = html;
       drawBars($("list"));
-      $("quick").hidden = tab !== "today" || !!find || !isOn("tplbar") || $("list").hidden;
       drawTpls();
       week.drawn($("list"));
       const inTab = items.filter(inTabF);
@@ -975,7 +980,8 @@
       const m = h.match(/^#exam\/(.+)$/);
       curExam = m ? decodeURIComponent(m[1]) : null;
       $("exampage").hidden = !curExam;
-      for (const id of ["hdr", "tabs", "bar", "tools", "startBox", "quick", "askWrap", "list", "foot"]) $(id).hidden = page || !!curExam;
+      for (const id of ["hdr", "tabs", "bar", "tools", "startBox", "list", "foot"]) $(id).hidden = page || !!curExam;
+      todayBars(); // before the list is drawn: a bar that shows for a moment pushes it down, and it slides back
       if (page || curExam) $("linkOff").hidden = true;
       if (skills) skills.line();
       if (curExam) window.scrollTo(0, 0);
