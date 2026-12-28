@@ -126,6 +126,15 @@ test("each different question counts once, by the best answer any of its version
   assert.deepStrictEqual(B.answerCounts(list, none), { all: 8, units: 6, answered: 3, by: { official: 2, student: 1, claude: 0, me: 0 } });
   assert.deepStrictEqual(B.answerCounts([], none), { all: 0, units: 0, answered: 0, by: { official: 0, student: 0, claude: 0, me: 0 } });
 });
+test("Claude disagrees only when its proposal has none of the supplied options", () => {
+  const a = (...given) => ({ given: given.map(([from, ...pick]) => ({ from, pick })) }), says = (...pick) => ({ pick });
+  assert.ok(B.disagrees(says(1), a(["official", 2])));
+  assert.ok(!B.disagrees(says(2), a(["official", 1, 2])), "one of several that count");
+  assert.ok(B.disagrees(says(1), a(["student", 1], ["official", 2])), "the official answer goes before a student's");
+  assert.ok(!B.disagrees(says(1), a(["student", 1], ["student", 2])), "one of the students says the same");
+  assert.ok(B.disagrees(says(0), a(["student", 1])));
+  for (const [x, y] of [[undefined, a(["official", 1])], [{ text: "words alone" }, a(["official", 1])], [says(1), undefined], [says(1), a(["official"])]]) assert.ok(!B.disagrees(x, y));
+});
 test("the numbers an exam lacks are found, up to its last question", () => {
   const f = structuredClone(questions);
   delete f.questions["s4-2"];

@@ -3,25 +3,27 @@
 // fixing a question, and opening a bank from its files. practice.js shows
 // them under #prep/<bank>/<name> and has the pieces they share.
 //
-// Statistics and the list work from the questions file alone. The answer sheet
-// reads a sitting's answers only when it's opened there.
+// Statistics work from the questions file alone. The list reads the answers only
+// to know where Claude's proposal differs, and shows none of them. The answer
+// sheet reads a sitting's answers only when it's opened there.
 (function () {
   const SHOW = 40, COUNTKEY = "task-center-bank-counts"; // whether the counts over the list are open, on this device
 
   function createBankPages(kit) {
-    const { i18n, t, tn, esc, $, download, sure, root, banks, B, tasks, FROM, did, bankAbout, setAbout, trySave, openQs, sitOn, isHeld, isSure, slug, upTo, making, topicName, toExam, doButton, rowLink, heading, way, sitLine, givenHtml, mat, drawPrep, goTo } = kit, M = window.TaskCenter.material;
+    const { i18n, t, tn, esc, $, download, sure, root, banks, B, tasks, FROM, did, bankAbout, setAbout, trySave, openQs, sitOn, showPrefs, isHeld, isSure, slug, upTo, making, topicName, toExam, doButton, rowLink, heading, way, sitLine, givenHtml, mat, drawPrep, goTo } = kit, M = window.TaskCenter.material;
     const { options, sortButton, topicsOf, topicSelect, topicPicks, hasTopic, SORTS } = kit;
     const newestFirst = (file) => Object.entries(file.sittings).sort((a, b) => (b[1].n || 0) - (a[1].n || 0));
 
     // ---- All questions ----
     const blank = { bank: "", topic: null, sit: "", state: "", all: false, sort: ["recent"], find: "", max: SHOW };
-    let look = blank;
+    let look = blank, contested = new Set(); // contested: where Claude's proposal isn't the supplied answer
     function questionRows(id) {
       const file = banks.get(id), list = B.listQuestions(file, (q) => (look.sit ? q.s === look.sit : sitOn(id, file, q.s) && !isHeld(id, q)) && isSure(id, q)), units = B.unitsOf(list), words = look.find.toLocaleLowerCase();
       // Repeats count over the whole bank, also when one sitting is open. An exam saved for later doesn't show in them.
       const every = new Map(B.unitsOf(B.listQuestions(file, (q) => q.s === look.sit || !isHeld(id, q))).flatMap((u) => u.all.map((q) => [q.id, u.times]))), asked = (u) => every.get(u.q.id);
-      const holds = (q) => hasTopic(look.topic, q.topic) && (!words || [q.t, q.lead, ...q.o].join(" ").toLocaleLowerCase().includes(words));
-      const rows = units.filter((u) => (look.state === "again" ? (look.sit ? asked(u) : u.times) > 1 : !look.state || B.stateOf(u, did(id)) === look.state));
+      const differs = (q) => contested.has(q.id);
+      const holds = (q) => (look.state !== "differs" || differs(q)) && hasTopic(look.topic, q.topic) && (!words || [q.t, q.lead, ...q.o].join(" ").toLocaleLowerCase().includes(words));
+      const rows = look.state === "differs" ? units.filter((u) => u.all.some(differs)).map((u) => ({ ...u, q: u.all.find(differs) })) : units.filter((u) => (look.state === "again" ? (look.sit ? asked(u) : u.times) > 1 : !look.state || B.stateOf(u, did(id)) === look.state));
       // A question that repeats is one row, its newest wording, or with `all` a row for each time it was asked.
       const fits = look.all ? rows.flatMap((u) => u.all.filter(holds).map((q) => ({ ...u, q }))) : rows.filter((u) => hasTopic(look.topic, u.q.topic) && u.all.some((q) => holds({ ...q, topic: u.q.topic })));
       const out = B.sortUnits(fits, look.sort, { file, did: did(id), asked, turn: new Map(list.map((q, n) => [q.id, n])) });
@@ -42,15 +44,23 @@
       if (e.target.id !== "qCounts") return;
       try { localStorage.setItem(COUNTKEY, e.target.open ? "1" : ""); } catch { /* storage is off: it's closed next time */ }
     }, true);
+    // An exam saved for later doesn't count, so the choice doesn't tell of one.
+    async function contestedIn(id) {
+      if (showPrefs().proposed === false) return new Set();
+      const [{ claude }, answers] = await Promise.all([banks.proposals(id), banks.answers(id)]);
+      return new Set(B.listQuestions(banks.get(id), (q) => !isHeld(id, q)).map((q) => q.id).filter((k) => B.disagrees(claude[k], answers[k])));
+    }
     async function listPage(id) {
       if (look.bank !== id) look = { ...blank, bank: id };
       const file = banks.get(id);
+      contested = await contestedIn(id);
+      if (look.state === "differs" && !contested.size) look = { ...look, state: "" };
       return {
         title: t("All questions"), sub: file.info.bank.name, up: upTo(id),
         html: `${await countsHtml(id)}<form class="pfilt" id="lookForm"><label class="find"><span>${t("Search the questions")}</span><input type="search" id="qFind" dir="auto" autocomplete="off" value="${esc(look.find)}"></label>
 <label><span>${t("Topic")}</span>${topicSelect('id="qTopic"', topicsOf(file, B.listQuestions(file)), look.topic)}</label>
 <label><span>${t("Exam")}</span><select id="qSit">${options([["", t("All exams")], ...newestFirst(file).filter(([k]) => !(bankAbout(id).saved || {})[k]).map(([k, s]) => [k, s.name])], look.sit)}</select></label>
-<div class="qshow"><label><span>${t("Show")}</span><select id="qState">${options([["", t("All of them")], ["new", t("Not tried")], ["missed", t("Missed")], ["done", t("Right", { _: "mine" })], ["again", t("Asked more than once")]], look.state)}</select></label>${sortButton('id="qSort"', SORTS(), look.sort)}</div>
+<div class="qshow"><label><span>${t("Show")}</span><select id="qState">${options([["", t("All of them")], ["new", t("Not tried")], ["missed", t("Missed")], ["done", t("Right", { _: "mine" })], ["again", t("Asked more than once")], ...(contested.size ? [["differs", t("Claude disagrees")]] : [])], look.state)}</select></label>${sortButton('id="qSort"', SORTS(), look.sort)}</div>
 <label class="pref"><input type="checkbox" id="qOnce"${look.all ? "" : " checked"}><span>${t("Hide repeated questions")}</span></label>${making.unsure(id) ? `<label class="pref"><input type="checkbox" id="qUnsure" data-bank="${esc(id)}"${bankAbout(id).unsure ? " checked" : ""}><span>${tn(making.unsure(id), "Show the {n} unsure question, here and in practice", "Show the {n} unsure questions, here and in practice")}</span></label>` : ""}</form><div id="qRows" data-bank="${esc(id)}">${questionRows(id)}</div>`,
       };
     }

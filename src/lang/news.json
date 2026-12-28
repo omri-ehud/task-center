@@ -582,5 +582,9 @@
  },
  "A summary marks each term once in a chapter instead of once in every part of it.": {
   "he": "בסיכום כל מונח מודגש פעם אחת בפרק, ולא פעם אחת בכל חלק שלו."
+ },
+ "Exam prep: Show in All questions has \"Claude disagrees\", the questions where Claude's proposal isn't the supplied answer. It's there only when there are some, and it leaves out exams saved for later.": {
+  "he": "הכנה למבחנים: בכל השאלות אפשר להציג רק שאלות שבהן ההצעה של Claude שונה מהתשובה שהגיעה עם המבחן.",
+  "en": "Exam prep: All questions can show only the ones where Claude's proposal isn't the supplied answer."
  }
 }

@@ -1364,6 +1364,7 @@ Keel.i18n.strings("he", {
   "On for as long as tasks are off.": "פעיל כל עוד המשימות כבויות.",
   "Hide repeated questions": "הסתרת שאלות שחוזרות",
   "Asked more than once": "נשאלו יותר מפעם אחת",
+  "Claude disagrees": "הצעה אחרת של Claude",
   "Recent": "החדשות קודם",
   "Most asked": "הנפוצות קודם",
   "Longest since practised": "מה שלא תורגל הכי הרבה זמן",

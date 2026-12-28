@@ -2734,6 +2734,31 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
       await until("back at the question", () => page.isVisible(".vers"));
       assert.strictEqual(await page.locator(".prop").count(), 0);
     }
+    // Show lists where Claude's proposal isn't the supplied answer, and doesn't tell of one in an exam saved for later.
+    const says = (pick) => ({ pick: [pick], text: "The question can be read this way.", sure: "likely" }), differing = { me: {}, whys: {}, claude: { "s3-3": says(2), "s2-2": says(2), "s5-4": says(0) } }, choices = () => page.locator("#qState option").evaluateAll((a) => a.map((o) => o.value));
+    await at("#prep/open");
+    await page.setInputFiles("#bFiles", [jsonFile("q.json", { ...BANK.questions, info: { ...BANK.questions.info, bank: { ...BANK.questions.info.bank, name: "Another weather bank" } } }), jsonFile("a.json", BANK.answers), jsonFile("m.json", { ...JSON.parse(kept.text), proposals: differing })]);
+    await until("the second bank", async () => /^#prep\/(?!open)/.test(await page.evaluate(() => location.hash)));
+    const next = (await page.evaluate(() => location.hash)).split("/")[1];
+    assert.notStrictEqual(next, bank);
+    await at("#prep/" + next + "/list");
+    await page.selectOption("#qState", "differs");
+    await until("the one that differs", async () => (await page.locator(".qrow").count()) === 1);
+    assert.ok((await page.getAttribute(".qrow", "href")).endsWith("/q/s3-3"), "it opens another version than the one Claude disagrees on");
+    await note(page);
+    await at("#prep/" + next + "/exam/s3");
+    await page.click(".swl:has(#xSave)");
+    await until("saved for later", async () => (await practised())["b:" + next].saved.s3 === true);
+    await at("#prep/" + next + "/list");
+    await until("the whole list", async () => (await page.locator(".qrow").count()) > 1);
+    assert.ok(!(await choices()).includes("differs"), "it tells of one in a saved exam");
+    await at("#prep/" + next + "/set");
+    await page.click("[data-prep=bdrop]");
+    await sure(page, true);
+    await until("one bank", async () => (await page.evaluate(() => location.hash)) === "#prep/banks" && (await page.locator("#prep .prow").count()) === 1);
+    await at("#prep/" + bank + "/list");
+    await until("its list", () => page.locator(".qrow").count());
+    assert.ok(!(await choices()).includes("differs"), "a choice with nothing behind it");
   });
   it("ties a bank to an exam, saves a sitting, and offers prep tasks that tick themselves", async () => {
     await at("#prep/" + bank + "/set");
