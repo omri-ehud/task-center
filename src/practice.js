@@ -327,7 +327,7 @@ ${q.was ? `<section><details><summary>${t("As it was before the fix")}</summary>
     const mat = createMaterialPages(kit);
     kit.mat = mat;
     const mocks = createMocks(kit), making = createMaking(kit), pages = createBankPages({ ...kit, making }), ask = createAskProposals({ ...kit, making });
-    let at = "", token = 0, drawnAt = null, leftAt = {}; // leftAt: how far down the page was that a summary or a form was opened from
+    let at = "", token = 0, drawnAt = null, drawn = "", leftAt = {}; // leftAt: how far down the page was that a summary or a form was opened from
     function goTo(hash) {
       if (location.hash === hash) drawPrep();
       else location.hash = hash;
@@ -345,12 +345,16 @@ ${q.was ? `<section><details><summary>${t("As it was before the fix")}</summary>
       return draw ? draw(it, more, last) : bankPage(it);
     }
     // `turn`: which way the page slides in, for a next question.
-    async function drawPrep(turn) {
+    async function drawPrep(turn, synced) {
       if (!root || root.hidden) return;
       const mine = ++token, isAside = (hash) => /\/(read|propose)\//.test(hash || "");
       if (at !== drawnAt) mat.left(at);
       const page = await banks.ready.then(() => pageAt(at || "#prep")), body = await mat.beside(page.html);
       if (mine !== token || root.hidden) return;
+      // A sync that changes nothing here leaves the page alone, so a button isn't swapped under a finger.
+      const now = JSON.stringify([at, page.title, page.sub, page.stats, page.up, body]), same = now === drawn;
+      drawn = now;
+      if (synced && same) return;
       if (isAside(at) && !isAside(drawnAt)) leftAt = { hash: drawnAt, y: window.scrollY };
       const typing = document.activeElement && root.contains(document.activeElement) && document.activeElement.id;
       // In <bdi>, so an English name keeps its order and still starts where Hebrew does.
@@ -441,7 +445,7 @@ ${q.was ? `<section><details><summary>${t("As it was before the fix")}</summary>
     store.doc("meta/prefs").onSnapshot(() => { drawPrefs(); drawAgain(); });
     // Drawn again because something synced, not because of a press. A page with a form waits for the person: what's
     // typed there would be lost, and a file being chosen would come back to a box that's gone.
-    const drawAgain = () => { const [, id, page] = at.split("/"); if (!["new", "open"].includes(id) && !(["add", "topics", "chat", "addmat", "propose"].includes(page) && banks.get(id))) drawPrep(); };
+    const drawAgain = () => { const [, id, page] = at.split("/"); if (!["new", "open"].includes(id) && !(["add", "topics", "chat", "addmat", "propose"].includes(page) && banks.get(id))) drawPrep(0, true); };
     // An answer pressed here draws its own page; what another device did shows on the pages that only count.
     store.collection("practice").onSnapshot(() => { if (!/\/(go|mock|q|set|add)\b/.test(at)) drawAgain(); });
     banks.onChange(() => { if (!making.isStill()) drawAgain(); });
