@@ -1527,6 +1527,7 @@ Keel.i18n.strings("he", {
   "In the file": "בקובץ",
   "It can't be opened": "אי אפשר לפתוח אותו",
   "It speaks of a picture that isn't here": "היא מזכירה תמונה שאין כאן",
+  "Its answer key can't be read here, so its answers are left out": "אי אפשר לקרוא כאן את דף התשובות שלו, אז התשובות נשארות בחוץ",
   "Its Hebrew was stored back to front and was turned around, so look it over": "העברית בקובץ נשמרה הפוך ותוקנה, אז כדאי לעבור עליה",
   "Its answer couldn't be matched to an option": "לא הייתה התאמה בין התשובה לאחת האפשרויות",
   "Leave it as it is": "להשאיר כמו שהוא",

@@ -87,4 +87,12 @@ test("a question whose words aren't in the file is unsure, unless the file's tex
   H.compareWords(scan, { s1: "page 1" });
   assert.ok(!Object.values(scan).some((q) => q.doubt));
 });
+test("a mixed Hebrew and English question whose line is out of order in the PDF isn't unsure, and one with another word is", () => {
+  const text = "1. מה מודד את ה- wind speed בחוץ ?\n2. מה זה fog ?\n3. מה זה hail ?", q = (n, t) => ({ s: "s1", n, t, o: [] });
+  const qs = { a: q(1, "מה מודד wind speed את ה- בחוץ ?"), b: q(2, "מה זה fog ?"), c: q(3, "מה זה hail ?") }, other = { ...qs, a: q(1, "מה מודד wind force את ה- בחוץ ?") };
+  H.compareWords(qs, { s1: text });
+  assert.ok(!Object.values(qs).some((x) => x.doubt));
+  H.compareWords(other, { s1: text });
+  assert.deepStrictEqual(other.a.doubt, ["words"]);
+});
 console.log(passed + " passed");

@@ -103,13 +103,14 @@
       const roles = [...new Set(e.files.filter((x) => x.role !== "out").map((x) => ROLE[x.role]))].join(" + "), sure = qs.filter((q) => q.doubt.length).length;
       const others = job.exams.map((x, n) => [n, x]).filter(([n, x]) => n !== i && !x.gone && !(x.out && !canUse(x)));
       const fileRow = (x, n) => {
-        const { got } = jobFile(x), scan = e.toRead && forClaude(x), can = scan ? ["questions", "both", "marked", "student", "key", "out"] : got.kind === "key" ? ["key", "guesses", "out"] : got.key || got.qs.some((q) => q.said != null) ? ["both", "marked", "student", "out"] : ["questions", "marked", "student", "out"];
+        const { got } = jobFile(x), scan = forClaude(x), can = scan ? ["questions", "both", "marked", "student", "key", "out"] : got.kind === "key" ? ["key", "guesses", "out"] : got.key || got.qs.some((q) => q.said != null) ? ["both", "marked", "student", "out"] : ["questions", "marked", "student", "out"];
         return `<div class="mfile"><p class="hint" dir="auto">${esc(short(jobFile(x).name))}</p>${got.kind === "key" || got.qs.length || (scan && canUse(e)) ? `<label><span>${t("What it is")}</span><select data-mrole="${i}.${n}">${can.map((r) => `<option value="${r}"${r === x.role ? " selected" : ""}>${ROLE[r]}</option>`).join("")}</select></label>${others.length || e.files.length > 1 ? `<label><span>${t("Which exam it's from")}</span><select data-mmove="${i}.${n}"><option value="">${esc(e.name)}</option>${others.map(([k, o]) => `<option value="${k}">${esc(o.name)}</option>`).join("")}${e.files.length > 1 ? `<option value="new">${t("An exam of its own")}</option>` : ""}</select></label>` : ""}` : ""}</div>`;
       };
       const notes = [
         missing.length ? t("Not found: question {list}", { list: missing.slice(0, 12).join(", ") + (missing.length > 12 ? "…" : "") }) : "",
         told ? tn(told, "{n} question has its answer inside its words and is left out", "{n} questions have their answer inside their words and are left out") : "",
         e.files.some((x) => jobFile(x).got.back) ? t("Its Hebrew was stored back to front and was turned around, so look it over") : "",
+        byWay() === "device" && e.files.some((x) => x.role === "key" && forClaude(x)) ? t("Its answer key can't be read here, so its answers are left out") : "",
         sure ? tn(sure, "{n} unsure question", "{n} unsure questions") : "",
       ].filter(Boolean);
       return `<details class="sheet mexam" data-mexam="${i}"${job.open === i ? " open" : ""}><summary><b dir="auto">${esc(e.name)}</b><small>${left ? whyOut(e) : !hasQs(e) ? t("Claude reads it from the page") : `${e.mixed ? t("Exam unknown") : intoOf(e) ? t("Part of {e}", { e: `<bdi>${esc(intoOf(e).name)}</bdi>` }) : roles}, ${tn(qs.length, "{n} question", "{n} questions")}`}</small>${notes.map((n) => `<small class="mnote">${n}</small>`).join("")}</summary><div class="stack">${canUse(e) ? `<label><span>${t("Exam and session")}</span><input type="text" data-mname="${i}" dir="auto" maxlength="80" value="${esc(e.name)}"></label>` : ""}${e.files.map(fileRow).join("")}${canUse(e) ? `<label class="pref"><input type="checkbox" data-mout="${i}"${e.out ? " checked" : ""}><span>${t("Leave this exam out")}</span></label>` : ""}</div></details>`;
@@ -427,7 +428,7 @@ ${made.left.length ? `<section>${heading(t("Files left out"))}${made.left.map((x
       else if (mrole) { const { i, n, e } = exam(mrole); e.files[n].role = x.value; job.open = i; drawPrep(); }
       else if (mmove) {
         const { i, n, e } = exam(mmove), [f] = e.files.splice(n, 1);
-        if (x.value === "new") { const { got } = job.files[f.at], own = { files: [f], year: got.year || "", moed: got.moed || 0, sem: got.sem || 0, stem: got.stem, out: false }; job.exams.push({ ...own, name: got.stem }); job.open = job.exams.length - 1; }
+        if (x.value === "new") { const { got } = job.files[f.at], own = { files: [f], year: got.year || "", moed: got.moed || 0, sem: got.sem || 0, stem: got.stem, out: false, ...(forClaude(f) ? { toRead: true } : {}) }; job.exams.push({ ...own, name: got.stem }); job.open = job.exams.length - 1; }
         else { const to = job.exams[Number(x.value)]; to.files.push(f); if (to.out && hasQs(to)) to.out = false; job.open = Number(x.value); }
         if (!e.files.length) e.gone = true;
         if (job.open === i) job.open = -1;
