@@ -4,6 +4,24 @@ Every release of Task Center, newest first, in words a person using it would
 use. Written only by `node tools/release.js x.y.z`, from the notes in
 `changes/`.
 
+## [0.42.0] - 2026-12-28
+
+### Added
+- All questions in a bank opens with its numbers: how many questions there are, how many are different, how many of those have an answer, and whether it's official or made by Claude.
+- Practice settings: a button on each question in Exam prep changes them without leaving it. Text size, a timer, the topic, explanations, proposed answers, and when an answer appears.
+- Explain terms: while you practise, the terms in a question and its options can be highlighted. Point at one or press it for its definition. Off until you turn it on in Practice settings.
+- Terms are highlighted in the chapters of a course summary. Press one for its definition and the questions that ask about it, and practise those. A switch in Settings, Exam prep turns the highlighting off.
+- Terms: a page under Course material lists every term with its definition, from A to Z. You can search it, and filter by topic, by document, and by the terms in the bank's questions or in the ones you missed.
+
+### Changed
+- Exam prep counts the questions you tried, such as "1 of 6 tried, 1 missed", with a bar that shows right and missed apart. A missed question no longer looks like an answer that wasn't saved.
+- An exam's dates are called sessions now, such as Session A. Exam prep counts past exams, such as "3 past exams".
+
+### Fixed
+- New bank reads "Session A" in an exam file, and no longer takes a year or a question's number for the session.
+- In Exam prep on a phone, "Add course material" no longer overlaps the words beside it.
+- Links between the chapters of a course summary work: press a chapter's name in its table, or a mention such as "chapter 3", to go there. Beside a question, only the summary moves.
+
 ## [0.41.0] - 2026-12-28
 
 ### Added
