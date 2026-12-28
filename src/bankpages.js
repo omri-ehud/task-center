@@ -1,6 +1,6 @@
 // The other pages of a question bank, on window.TaskCenter.createBankPages: the
 // list of its questions, statistics, the answer sheet, its settings, adding and
-// fixing a question, a new bank, and opening one from files. practice.js shows
+// fixing a question, and opening a bank from its files. practice.js shows
 // them under #prep/<bank>/<name> and has the pieces they share.
 //
 // Statistics and the list work from the questions file alone. The answer sheet
@@ -9,9 +9,7 @@
   const SHOW = 40;
 
   function createBankPages(kit) {
-    const { t, tn, esc, $, download, sure, root, banks, B, tasks, FROM, did, bankAbout, setAbout, trySave, openQs, sitOn, topicName, toExam, doButton, rowLink, heading, way, sitLine, givenHtml, drawPrep, goTo } = kit;
-    const slug = (s) => (s.toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 24) || "bank") + "-" + Date.now().toString(36).slice(-4);
-    const upTo = (id) => ["#prep/" + id, banks.get(id).info.bank.name];
+    const { t, tn, esc, $, download, sure, root, banks, B, tasks, FROM, did, bankAbout, setAbout, trySave, openQs, sitOn, isSure, slug, upTo, making, topicName, toExam, doButton, rowLink, heading, way, sitLine, givenHtml, mat, drawPrep, goTo } = kit, M = window.TaskCenter.material;
     const options = (list, now) => list.map(([v, name]) => `<option value="${esc(v)}"${v === now ? " selected" : ""}>${esc(name)}</option>`).join("");
     const newestFirst = (file) => Object.entries(file.sittings).sort((a, b) => (b[1].n || 0) - (a[1].n || 0));
 
@@ -19,7 +17,7 @@
     const blank = { bank: "", topic: "", sit: "", state: "", most: false, find: "", max: SHOW };
     let look = blank;
     function questionRows(id) {
-      const file = banks.get(id), list = B.listQuestions(file, (q) => (look.sit ? q.s === look.sit : sitOn(id, file, q.s))), units = B.unitsOf(list), words = look.find.toLocaleLowerCase();
+      const file = banks.get(id), list = B.listQuestions(file, (q) => (look.sit ? q.s === look.sit : sitOn(id, file, q.s)) && isSure(id, q)), units = B.unitsOf(list), words = look.find.toLocaleLowerCase();
       const fits = units.filter((u) => (!look.topic || u.q.topic === look.topic) && (!look.state || B.stateOf(u, did(id)) === look.state) && (!look.most || u.times > 1) && (!words || u.all.some((q) => [q.t, q.lead, ...q.o].join(" ").toLocaleLowerCase().includes(words))));
       // Repeats count over the whole bank, also when one sitting is open.
       const every = new Map(B.unitsOf(B.listQuestions(file)).flatMap((u) => u.all.map((q) => [q.id, u.times])));
@@ -37,7 +35,7 @@
 <label><span>${t("Topic")}</span><select id="qTopic">${options([["", t("All topics")], ...B.inTurn(file).map((x) => [x.id, x.name])], look.topic)}</select></label>
 <label><span>${t("Sitting")}</span><select id="qSit">${options([["", t("All sittings")], ...newestFirst(file).map(([k, s]) => [k, s.name])], look.sit)}</select></label>
 <label><span>${t("Show")}</span><select id="qState">${options([["", t("All of them")], ["new", t("Not tried")], ["missed", t("Missed")], ["done", t("Done")]], look.state)}</select></label>
-<label class="pref"><input type="checkbox" id="qMost"${look.most ? " checked" : ""}><span>${t("Only repeats, most asked first")}</span></label></form><div id="qRows" data-bank="${esc(id)}">${questionRows(id)}</div>`,
+<label class="pref"><input type="checkbox" id="qMost"${look.most ? " checked" : ""}><span>${t("Only repeats, most asked first")}</span></label>${making.unsure(id) ? `<label class="pref"><input type="checkbox" id="qUnsure" data-bank="${esc(id)}"${bankAbout(id).unsure ? " checked" : ""}><span>${tn(making.unsure(id), "Show the {n} unsure question, here and in practice", "Show the {n} unsure questions, here and in practice")}</span></label>` : ""}</form><div id="qRows" data-bank="${esc(id)}">${questionRows(id)}</div>`,
       };
     }
     const redrawRows = () => { $("qRows").innerHTML = questionRows(look.bank); };
@@ -76,35 +74,39 @@ ${thin.length ? `<section>${heading(t("Topics with few questions"), t("study the
       if (!d.matches("[data-sheet]")) return;
       const id = d.dataset.bank, file = banks.get(id), box = d.querySelector("div");
       if (!d.open) return box.replaceChildren(); // closed, they're off the page again
-      const got = await banks.answers(id);
-      box.innerHTML = B.listQuestions(file, (q) => q.s === d.dataset.sheet).map((q) => `<div class="srow"><b>${q.n}</b><div><a href="#prep/${esc(id)}/q/${esc(q.id)}" dir="${way(q)}">${esc(q.t)}</a>${givenHtml(q, got[q.id])}</div></div>`).join("");
+      // One saved for a mock gives only what was supplied.
+      const got = await banks.answers(id), isSaved = (bankAbout(id).saved || {})[d.dataset.sheet];
+      box.innerHTML = (await Promise.all(B.listQuestions(file, (q) => q.s === d.dataset.sheet).map(async (q) => `<div class="srow"><b>${q.n}</b><div><a href="#prep/${esc(id)}/q/${esc(q.id)}" dir="${way(q)}">${esc(q.t)}</a>${isSaved ? givenHtml(q, got[q.id]) : await mat.answerHtml(id, q, got[q.id], { quiet: true })}</div></div>`))).join("");
     }, true);
 
     // ---- A bank's settings ----
-    function setPage(id) {
-      const file = banks.get(id), a = bankAbout(id), exams = tasks.isOn("exams") ? tasks.exams() : [], recent = file.info.bank.recent;
+    async function setPage(id) {
+      const file = banks.get(id), report = await banks.aside.get(id + "/.made"), a = bankAbout(id), hasMore = Object.keys((await banks.material(id)).docs).length > 0, exams = tasks.isOn("exams") ? tasks.exams() : [], recent = file.info.bank.recent;
       const sw = (name, words, on, note) => `<label class="swl"><span><b>${words}</b>${note ? `<small>${note}</small>` : ""}</span><input type="checkbox" class="sw" id="${name}" data-bank="${esc(id)}"${on ? " checked" : ""}></label>`;
       const linked = exams.find((x) => x.id === a.exam);
+      const which = (recent ? sw("bRecent", t("Only {y} and later", { y: `<bdi>${esc(recent)}</bdi>` }), a.recent, t("Practice, mock exams and statistics leave the older ones out.")) : "") + (Object.values(file.sittings).some((s) => s.made) ? sw("bAgain", t("Exams written down from memory"), !a.noAgain, t("Their wording may be a little off.")) : "");
       return {
         title: t("Bank settings"), sub: file.info.bank.name, up: upTo(id),
         html: `<div class="card"><div class="stack"><label><span>${t("Name")}</span><input type="text" id="bName" dir="auto" maxlength="80" value="${esc(file.info.bank.name)}" data-bank="${esc(id)}"></label>
 ${exams.length ? `<label><span>${t("Exam")}</span><select id="bExam" data-bank="${esc(id)}">${options([["", t("No exam from my tasks")], ...exams.map((x) => [x.id, x.title])], a.exam || "")}</select></label>` : ""}
 ${linked ? "" : `<label><span>${t("Exam date")}</span><input type="date" id="bDate" value="${esc(a.date || "")}" data-bank="${esc(id)}"></label>`}</div></div>
 ${linked ? `<section>${heading(t("Prep tasks"))}${rowLink(toExam(linked), linked.title, t("Suggested on the exam's page"))}</section>` : ""}
-<section>${heading(t("What to practise"))}<div class="card">${recent ? sw("bRecent", t("Only {y} and later", { y: `<bdi>${esc(recent)}</bdi>` }), a.recent, t("Practice, mock exams and statistics leave the older ones out.")) : ""}${Object.values(file.sittings).some((s) => s.made) ? sw("bAgain", t("Exams written down from memory"), !a.noAgain, t("Their wording may be a little off.")) : ""}</div></section>
+${which ? `<section>${heading(t("What to practise"))}<div class="card">${which}</div></section>` : ""}
 <section>${heading(t("Save a sitting for a mock"))}<p class="hint">${t("Its questions stay out of practice and the list until you take it as a mock exam.")}</p><div class="card">${newestFirst(file).map(([k, s]) => `<label class="swl"><span><b dir="auto">${esc(s.name)}</b><small>${tn(B.listQuestions(file, (q) => q.s === k).length, "{n} question", "{n} questions")}</small></span><input type="checkbox" class="sw" data-save="${esc(k)}" data-bank="${esc(id)}"${(a.saved || {})[k] ? " checked" : ""}></label>`).join("")}</div></section>
-<section>${heading(t("Questions and files"))}${rowLink("#prep/" + id + "/add", t("Add a question"), "")}<div class="eq">${doButton("outq", t("Save the questions as a file"), { v: id })}${doButton("outa", t("Save the answers as a file"), { v: id })}</div><p class="hint">${t("Two files, so you can give the questions to someone without the answers.")}</p><div class="eq">${doButton("bdrop", t("Remove this bank"), { v: id, cls: "act warn" })}</div></section>`,
+<section>${heading(t("Questions and files"))}${rowLink("#prep/" + id + "/add", t("Add a question"), "")}${rowLink("#prep/" + id + "/topics", t("Topics"), t("Change the list and sort the questions"))}${report ? rowLink("#prep/" + id + "/made", t("How it was made"), t("What was read from each file")) : ""}${making.claude.setRow(id)}<div class="eq">${doButton("outq", t("Save the questions as a file"), { v: id })}${doButton("outa", t("Save the answers as a file"), { v: id })}${hasMore ? doButton("outm", t("Save the course material and proposals"), { v: id }) : ""}</div><p class="hint">${t("Two files, so you can give the questions to someone without the answers.")}</p><div class="eq">${doButton("bdrop", t("Remove this bank"), { v: id, cls: "act warn" })}</div></section>`,
       };
     }
 
     // ---- Adding and fixing a question ----
-    function addPage(id, k) {
+    async function addPage(id, k) {
       const file = banks.get(id), q = k && file.questions[k], sits = newestFirst(file), was = q || { t: "", o: ["", "", "", ""], topic: "", s: (sits[0] || [""])[0] };
       const sitName = (file.sittings[was.s] || {}).name || "", name = q ? topicName(file, q.topic) : "";
+      // One that was read wrong can have an option missing.
+      const spare = !q ? [""] : B.isMisread(q) ? Array(Math.max(1, 4 - q.o.length)).fill("") : [];
       return {
-        title: q ? t("Fix a question") : t("Add a question"), sub: file.info.bank.name, up: q ? ["#prep/" + id + "/q/" + k, t("Question {n}", { n: q.n })] : upTo(id),
-        html: `<form id="addForm" class="stack pform" data-bank="${esc(id)}" data-qn="${esc(k || "")}"><label><span>${t("Question")}</span><textarea id="aText" rows="3" dir="auto" required>${esc(was.t)}</textarea></label>
-<fieldset class="aopts"><legend>${t("Options, in the order of the exam")}</legend>${[...was.o, ...(q ? [] : [""])].map((o, n) => `<label><span class="vh">${t("Option {n}", { n: n + 1 })}</span><input type="text" data-opt dir="auto" value="${esc(o)}" placeholder="${t("Option {n}", { n: n + 1 })}"></label>`).join("")}</fieldset>
+        title: q ? t("Fix a question") : t("Add a question"), sub: file.info.bank.name, up: !q ? upTo(id) : q.doubt ? ["#prep/" + id + "/check", t("Check the questions")] : ["#prep/" + id + "/q/" + k, t("Question {n}", { n: q.n })],
+        html: `${q && q.doubt ? await making.sourceHtml(id, k, q) : ""}<form id="addForm" class="stack pform" data-bank="${esc(id)}" data-qn="${esc(k || "")}"><label><span>${t("Question")}</span><textarea id="aText" rows="3" dir="auto" required>${esc(was.t)}</textarea></label>
+<fieldset class="aopts"><legend>${t("Options, in the order of the exam")}</legend>${[...was.o, ...spare].map((o, n) => `<label><span class="vh">${t("Option {n}", { n: n + 1 })}</span><input type="text" data-opt dir="auto" value="${esc(o)}" placeholder="${t("Option {n}", { n: n + 1 })}"></label>`).join("")}</fieldset>
 <label><span>${t("Topic")}</span><input type="text" id="aTopic" list="aTopics" dir="auto" autocomplete="off" value="${esc(q && q.topic ? name : "")}"></label><datalist id="aTopics">${B.inTurn(file).map((x) => `<option value="${esc(x.name)}">`).join("")}</datalist>
 ${q ? "" : `<label><span>${t("Exam and sitting")}</span><input type="text" id="aSit" list="aSits" dir="auto" autocomplete="off" value="${esc(sitName)}" placeholder="${t("Such as 2025, first sitting")}" required></label><datalist id="aSits">${sits.map(([, s]) => `<option value="${esc(s.name)}">`).join("")}</datalist>
 <label><span>${t("Its answer")}</span><select id="aPick"><option value="">${t("I don't have it")}</option>${[1, 2, 3, 4, 5].map((n) => `<option value="${n - 1}">${t("Option {n}", { n })}</option>`).join("")}</select></label><label><span>${t("Where the answer is from")}</span><select id="aFrom">${options(Object.entries(FROM), "official")}</select></label>`}
@@ -128,7 +130,7 @@ ${q ? "" : `<label><span>${t("Exam and sitting")}</span><input type="text" id="a
         if (!f.topics[at]) f.topics[at] = { name: topic, n: 1 + Math.max(0, ...Object.values(f.topics).map((x) => x.n)) };
         q.topic = at;
       } else delete q.topic;
-      if (q.t && (q.t !== text || JSON.stringify(q.o) !== JSON.stringify(o)) && !q.was) q.was = { t: q.t, o: q.o };
+      if (q.t && !B.isMisread(q) && (q.t !== text || JSON.stringify(q.o) !== JSON.stringify(o)) && !q.was) q.was = { t: q.t, o: q.o };
       Object.assign(q, { t: text, o });
       if (same.startsWith("q:")) {
         const other = same.slice(2);
@@ -141,10 +143,11 @@ ${q ? "" : `<label><span>${t("Exam and sitting")}</span><input type="text" id="a
     async function saveQuestion(form) {
       const { bank: id, qn: k } = form.dataset, file = banks.get(id), o = [...form.querySelectorAll("[data-opt]")].filter((x) => x.value.trim()), wrong = (words) => { $("aErr").textContent = words; };
       if (!$("aText").value.trim()) return wrong(t("Write the question first."));
+      if (k && B.isMisread(file.questions[k])) return making.fixed(id, k, o.map((x) => x.value.trim()), (f) => putQuestion(f, form, k));
       if (k) {
         // An answer names an option by its place, so taking one away could make it name another.
         if (o.length !== file.questions[k].o.length && (file.questions[k].has || []).length) return wrong(t("This question has an answer, so it keeps as many options as it has."));
-        if (await trySave(() => banks.edit(id, (f) => { putQuestion(f, form, k); }), t("Saved"))) goTo("#prep/" + id + "/q/" + k);
+        if (await trySave(() => banks.edit(id, (f) => { delete putQuestion(f, form, k).doubt; }), t("Saved"))) goTo("#prep/" + id + (file.questions[k].doubt ? "/check" : "/q/" + k));
         return;
       }
       const sit = $("aSit").value.trim(), pick = $("aPick").value;
@@ -166,31 +169,26 @@ ${q ? "" : `<label><span>${t("Exam and sitting")}</span><input type="text" id="a
       $("aText").focus();
     }
 
-    // ---- A new bank, and one from files ----
-    // Both can start on an exam's page, and then the bank is connected to that exam.
-    const examNamed = (examId) => examId && tasks.exams().find((x) => x.id === examId);
-    const upFrom = (x) => (x ? [toExam(x), x.title] : ["#prep/banks", t("Your banks")]);
-    const newPage = (examId) => ({
-      title: t("New bank"), up: upFrom(examNamed(examId)),
-      html: `<form id="newForm" class="stack pform" data-exam="${esc((examNamed(examId) || {}).id || "")}"><label><span>${t("What is it about?")}</span><input type="text" id="nName" dir="auto" maxlength="80" placeholder="${t("Such as Statistics")}" required></label><div class="eq"><button type="submit" class="act go">${t("Make it")}</button></div></form>`,
-    });
+    // ---- A bank from its files ----
+    // Started on an exam's page, the bank is connected to that exam.
     const openPage = (examId) => ({
-      title: t("Open a bank file"), up: upFrom(examNamed(examId)),
-      html: `<div class="pform"><p>${t("Choose the questions file, and the answers and pictures too if you have them. Nothing leaves this device unless sync is on, and then it goes to your own private repo.")}</p><label class="act go file">${t("Choose files")}<input type="file" id="bFiles" data-exam="${esc((examNamed(examId) || {}).id || "")}" multiple accept=".json,.png,.jpg,.webp,application/json,image/*"></label><p class="msg" id="bMsg" role="status"></p></div>`,
+      title: t("Open a bank file"), up: kit.upFrom(kit.examNamed(examId)),
+      html: `<div class="pform"><p>${t("Choose the questions file, and the answers, pictures and course material too if you have them. Nothing leaves this device unless sync is on, and then it goes to your own private repo.")}</p><label class="act go file">${t("Choose files")}<input type="file" id="bFiles" data-exam="${esc((kit.examNamed(examId) || {}).id || "")}" multiple accept=".json,.png,.jpg,.webp,application/json,image/*"></label><p class="msg" id="bMsg" role="status"></p></div>`,
     });
     async function openFiles(files, exam) {
       const fileSay = (words) => { $("bMsg").textContent = words; $("bMsg").classList.add("bad"); }, pictures = {};
-      let questions = null, answers = null;
+      let questions = null, answers = null, material, proposals;
       try {
         for (const f of files) {
           if (/\.(png|jpg|webp)$/.test(f.name)) { pictures[f.name] = new Uint8Array(await f.arrayBuffer()); continue; }
           const got = JSON.parse(await f.text());
           if (got.questions) questions = got;
           else if (got.answers) answers = got;
+          else if (got.material && got.proposals) ({ material, proposals } = got);
         }
       } catch (e) { return fileSay(t("That isn't a bank file.")); }
       if (!questions) return fileSay(t("Choose the questions file too."));
-      const bad = [...B.checkQuestions(questions), ...(answers ? B.checkAnswers(answers, questions) : [])];
+      const bad = [...B.checkQuestions(questions), ...(answers ? B.checkAnswers(answers, questions) : []), ...(material ? M.checkMaterial(material) : []), ...(proposals ? M.checkProposals(proposals, questions, material) : [])];
       if (bad.length) return fileSay(t("This file can't be used: {why}", { why: bad.slice(0, 3).join(", ") }));
       // The same bank again takes the place of the one here, after asking.
       const same = banks.list().find((b) => b.name === questions.info.bank.name);
@@ -202,7 +200,7 @@ ${q ? "" : `<label><span>${t("Exam and sitting")}</span><input type="text" id="a
         if (has.length) q.has = has;
         else delete q.has;
       }
-      if (await trySave(() => banks.put(id, { questions, answers: answers ? answers.answers : {}, pictures }), tn(Object.keys(questions.questions).length, "{n} question added.", "{n} questions added.")) && (!exam || (await trySave(() => setAbout(id, { exam }))))) goTo("#prep/" + id);
+      if (await trySave(() => banks.put(id, { questions, answers: answers ? answers.answers : {}, pictures, material, proposals }), tn(Object.keys(questions.questions).length, "{n} question added.", "{n} questions added.")) && (!exam || (await trySave(() => setAbout(id, { exam }))))) goTo("#prep/" + id);
     }
 
     // ---- What's pressed, typed and sent ----
@@ -210,6 +208,7 @@ ${q ? "" : `<label><span>${t("Exam and sitting")}</span><input type="text" id="a
       lmore: () => { look.max += SHOW; redrawRows(); },
       lgo: (v) => { const id = location.hash.split("/")[1]; look = { ...blank, bank: id, ...JSON.parse(v) }; goTo("#prep/" + id + "/list"); },
       outq: (id) => download(id + "-questions.json", "application/json", JSON.stringify(banks.get(id), null, 1)),
+      outm: async (id) => download(id + "-material.json", "application/json", JSON.stringify({ material: await banks.material(id), proposals: await banks.proposals(id) }, null, 1)),
       outa: async (id) => download(id + "-answers.json", "application/json", JSON.stringify({ answers: await banks.answers(id) }, null, 1)),
       bdrop: async (id) => {
         const b = banks.list().find((x) => x.id === id);
@@ -231,6 +230,7 @@ ${q ? "" : `<label><span>${t("Exam and sitting")}</span><input type="text" id="a
       const id = x.dataset.bank;
       if (LOOK[x.id]) { look = { ...look, [LOOK[x.id]]: x.value, max: SHOW }; redrawRows(); }
       else if (x.id === "qMost") { look = { ...look, most: x.checked, max: SHOW }; redrawRows(); }
+      else if (x.id === "qUnsure") trySave(() => setAbout(id, { unsure: x.checked })).then(redrawRows);
       else if (x.id === "bFiles") openFiles([...x.files], x.dataset.exam).finally(() => { x.value = ""; });
       else if (x.id === "bName") { if (x.value.trim()) trySave(() => banks.edit(id, (f) => { f.info.bank.name = x.value.trim(); }), t("Saved")); }
       else if (x.id === "bExam") trySave(() => setAbout(id, { exam: x.value })).then(() => drawPrep());
@@ -246,12 +246,8 @@ ${q ? "" : `<label><span>${t("Exam and sitting")}</span><input type="text" id="a
     }
     async function sent(form) {
       if (form.id === "addForm") return saveQuestion(form);
-      if (form.id === "newForm") {
-        const name = $("nName").value.trim(), id = slug(name);
-        if (name && (await trySave(() => banks.put(id, { questions: { info: { bank: { name, format: B.FORMAT } }, sittings: {}, topics: {}, questions: {} } }))) && (!form.dataset.exam || (await trySave(() => setAbout(id, { exam: form.dataset.exam }))))) goTo("#prep/" + id + "/add");
-      }
     }
-    return { list: listPage, stats, answers, set: setPage, add: addPage, new: newPage, open: openPage, does, changed: pageChanged, typed: pageTyped, sent };
+    return { list: listPage, stats, answers, set: setPage, add: addPage, open: openPage, does, changed: pageChanged, typed: pageTyped, sent };
   }
 
   window.TaskCenter = window.TaskCenter || {};

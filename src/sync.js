@@ -26,7 +26,9 @@
 //   sync.link(address)  a link that connects another device
 //   sync.head           the commit the tasks were last read from
 //   sync.repo           the repo's other files, for the question banks: tree(head),
-//                       blob(sha), keepBlob(bytes), commit(files, message, head)
+//                       blob(sha), keepBlob(bytes), commit(files, message, head).
+//                       And its other branches: branches(), startBranch(name, files,
+//                       message), dropBranch(name), and size() of the repo in bytes
 //   sync.api(method, path, { body, etag })  GitHub outside the repo, for group
 //                       boards: { data, etag }, null for a 404, or { same: true }
 //                       when what `etag` names hasn't changed
@@ -292,6 +294,15 @@
       blob: (sha) => gh.blob(sha),
       keepBlob: (bytes) => gh.createBlob(bytes),
       commit: (files, message, head) => gh.commitFiles(files, message, { parent: head }),
+      // Branches beside the one that syncs, which it never reads: exam files on their way to Claude (byclaude.js).
+      branches: async () => (await gh.json("GET", "git/matching-refs/heads/") || []).map((r) => ({ name: r.ref.replace("refs/heads/", ""), sha: r.object.sha })).filter((b) => b.name !== cfg.branch),
+      startBranch: (name, files, message) => gh.commitFiles(files, message, { branch: name, root: async () => [] }),
+      async dropBranch(name) {
+        if (name === cfg.branch) throw fail("error", "that's the branch that syncs");
+        const r = await gh.request(github.API + "/repos/" + cfg.owner + "/" + cfg.repo + "/git/refs/heads/" + name.split("/").map(encodeURIComponent).join("/"), { method: "DELETE" });
+        if (!r.ok && r.status !== 404 && r.status !== 422) throw github.httpError(r.status, await r.text(), r);
+      },
+      size: async () => (await gh.repoInfo()).size * 1024,
     };
 
     store.onEdit(soon);

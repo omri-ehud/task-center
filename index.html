@@ -11,13 +11,13 @@
     <link rel="manifest" href="manifest.json" />
     <link rel="icon" href="icon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="assets/icon-180.png" />
-    <script src="src/keel/errlog.js?v=0.39.0" data-key="task-center.log" data-keep="50" data-console></script>
-    <link rel="stylesheet" href="src/styles.css?v=0.39.0" />
-    <script src="src/keel/platform.js?v=0.39.0"></script>
-    <script src="src/keel/i18n.js?v=0.39.0"></script>
-    <script src="src/start.js?v=0.39.0"></script>
+    <script src="src/keel/errlog.js?v=0.40.0" data-key="task-center.log" data-keep="50" data-console></script>
+    <link rel="stylesheet" href="src/styles.css?v=0.40.0" />
+    <script src="src/keel/platform.js?v=0.40.0"></script>
+    <script src="src/keel/i18n.js?v=0.40.0"></script>
+    <script src="src/start.js?v=0.40.0"></script>
     <!-- Runs last, after the scripts at the end of the body. Nothing is painted until it has drawn the page. -->
-    <script src="src/app.js?v=0.39.0" defer blocking="render"></script>
+    <script src="src/app.js?v=0.40.0" defer blocking="render"></script>
   </head>
   <body>
     <header id="hdr">
@@ -98,6 +98,7 @@
     <dialog id="shareBox"></dialog>
     <dialog id="askBox"></dialog>
     <dialog id="sureBox"></dialog>
+    <dialog id="termBox"></dialog>
     <div id="settings" aria-labelledby="setName" hidden>
       <div id="setWin" tabindex="-1">
         <div id="setNav">
@@ -208,6 +209,31 @@
                   <label id="prepNBox" hidden><span data-t>How many questions</span><input type="number" id="prepN" min="2" max="50" inputmode="numeric" /></label>
                 </div>
                 <p class="hint" data-t>In a mock exam, answers wait until you end it and press Check my answers.</p>
+                <label class="swl"
+                  ><span
+                    ><b data-t>Show proposed answers</b
+                    ><small data-t>Yours and Claude's, once a question's answer is shown, or that it has none. They never count in a score.</small></span
+                  ><input type="checkbox" class="sw" id="prepProposed"
+                /></label>
+              </div>
+              <h2 id="prepByName" data-t>How a bank is made from files</h2>
+              <div class="ways" id="prepBy" role="radiogroup" aria-labelledby="prepByName">
+                <label
+                  ><input type="radio" name="prepby" id="byDevice" value="device" /><span
+                    ><b data-t>On this device</b><small data-t>Free and private. You check and fix more yourself. It can't read scans.</small></span
+                  ></label
+                >
+                <label
+                  ><input type="radio" name="prepby" id="byRepo" value="repo" /><span
+                    ><b data-t>Claude, through my private repo</b
+                    ><small data-t>Reads scans and pictures, and sorts by topic. Needs Claude Pro or higher. The files go to your repo and to Claude.</small></span
+                  ></label
+                >
+                <label
+                  ><input type="radio" name="prepby" id="byChat" value="chat" /><span
+                    ><b data-t>Claude, in a normal chat</b><small data-t>For a free Claude account. You attach the files the app prepares, and open what Claude makes.</small></span
+                  ></label
+                >
               </div>
             </div>
           </section>
@@ -587,6 +613,7 @@
                 <a class="setrow" href="https://github.com/danielnoam/keel" target="_blank" rel="noopener"><b><bdi>Keel</bdi><small data-t>The code under the app: updates, languages, motion and builds</small><small data-t>Used with permission</small></b><small dir="ltr">danielnoam</small><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 16L17 7M9 7h8v8" /></svg></a>
                 <a class="setrow" href="https://github.com/danielnoam/waypage" target="_blank" rel="noopener"><b><bdi>Waypage</bdi><small data-t>The model for Settings and this page</small><small data-t>Used with permission</small></b><small dir="ltr">danielnoam</small><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 16L17 7M9 7h8v8" /></svg></a>
                 <a class="setrow" href="https://github.com/cozmo/jsQR" target="_blank" rel="noopener"><b><bdi>jsQR</bdi><small data-t>Reads the QR code that adds a device</small></b><small dir="ltr">cozmo · Apache 2.0</small><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 16L17 7M9 7h8v8" /></svg></a>
+                <a class="setrow" href="https://github.com/mozilla/pdf.js" target="_blank" rel="noopener"><b><bdi>PDF.js</bdi><small data-t>Reads PDF files when you make a question bank</small></b><small dir="ltr">mozilla · Apache 2.0</small><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 16L17 7M9 7h8v8" /></svg></a>
               </div>
               <h3 class="seth" data-t>Fonts</h3>
               <div class="card setrows">
@@ -702,59 +729,68 @@
       <button class="update-btn" id="updateBtn" type="button"></button>
       <button class="update-close" id="updateClose" type="button" aria-label="Not now" title="Not now" data-t-attr="aria-label,title">×</button>
     </div>
-    <script src="src/keel/releases.js?v=0.39.0"></script>
-    <script src="src/keel/update.js?v=0.39.0"></script>
-    <script src="src/keel/changelog.js?v=0.39.0"></script>
-    <script src="src/keel/motion.js?v=0.39.0"></script>
-    <script src="src/keel/place.js?v=0.39.0"></script>
-    <script src="src/keel/github.js?v=0.39.0"></script>
-    <script src="src/keel/syncguard.js?v=0.39.0"></script>
-    <script src="src/keel/qr.js?v=0.39.0"></script>
-    <script src="src/dom.js?v=0.39.0"></script>
-    <script src="src/merge.js?v=0.39.0"></script>
-    <script src="src/store.js?v=0.39.0"></script>
-    <script src="src/sync.js?v=0.39.0"></script>
-    <script src="src/bank.js?v=0.39.0"></script>
-    <script src="src/bankstore.js?v=0.39.0"></script>
-    <script src="src/mock.js?v=0.39.0"></script>
-    <script src="src/bankpages.js?v=0.39.0"></script>
-    <script src="src/practice.js?v=0.39.0"></script>
-    <script src="src/locks.js?v=0.39.0"></script>
-    <script src="src/together.js?v=0.39.0"></script>
-    <script src="src/groups.js?v=0.39.0"></script>
-    <script src="src/sharing.js?v=0.39.0"></script>
-    <script src="src/repeat.js?v=0.39.0"></script>
-    <script src="src/week.js?v=0.39.0"></script>
-    <script src="src/quickadd.js?v=0.39.0"></script>
-    <script src="src/addlink.js?v=0.39.0"></script>
-    <script src="src/calendar.js?v=0.39.0"></script>
-    <script src="src/askclaude.js?v=0.39.0"></script>
-    <script src="src/templates.js?v=0.39.0"></script>
-    <script src="src/tags.js?v=0.39.0"></script>
-    <script src="src/lessons.js?v=0.39.0"></script>
-    <script src="src/boards.js?v=0.39.0"></script>
-    <script src="src/moves.js?v=0.39.0"></script>
-    <script src="src/menu.js?v=0.39.0"></script>
-    <script src="src/skills.js?v=0.39.0"></script>
-    <script src="src/tasks.js?v=0.39.0"></script>
-    <script src="src/scan.js?v=0.39.0"></script>
-    <script src="src/formats.js?v=0.39.0"></script>
-    <script src="src/xlsx.js?v=0.39.0"></script>
-    <script src="src/sheets.js?v=0.39.0"></script>
-    <script src="src/timetable.js?v=0.39.0"></script>
-    <script src="src/schedule.js?v=0.39.0"></script>
-    <script src="src/transfer.js?v=0.39.0"></script>
-    <script src="src/settings.js?v=0.39.0"></script>
-    <script src="src/features.js?v=0.39.0"></script>
-    <script src="src/setmenu.js?v=0.39.0"></script>
-    <script src="src/welcome.js?v=0.39.0"></script>
-    <script src="src/guide.js?v=0.39.0"></script>
-    <script src="src/hints.js?v=0.39.0"></script>
-    <script src="src/invites.js?v=0.39.0"></script>
-    <script src="src/news.js?v=0.39.0"></script>
-    <script src="src/builds.js?v=0.39.0"></script>
-    <script src="src/history.js?v=0.39.0"></script>
-    <script src="src/activity.js?v=0.39.0"></script>
-    <script src="src/report.js?v=0.39.0"></script>
+    <script src="src/keel/releases.js?v=0.40.0"></script>
+    <script src="src/keel/update.js?v=0.40.0"></script>
+    <script src="src/keel/changelog.js?v=0.40.0"></script>
+    <script src="src/keel/motion.js?v=0.40.0"></script>
+    <script src="src/keel/place.js?v=0.40.0"></script>
+    <script src="src/keel/github.js?v=0.40.0"></script>
+    <script src="src/keel/syncguard.js?v=0.40.0"></script>
+    <script src="src/keel/qr.js?v=0.40.0"></script>
+    <script src="src/dom.js?v=0.40.0"></script>
+    <script src="src/merge.js?v=0.40.0"></script>
+    <script src="src/store.js?v=0.40.0"></script>
+    <script src="src/sync.js?v=0.40.0"></script>
+    <script src="src/bank.js?v=0.40.0"></script>
+    <script src="src/bankstore.js?v=0.40.0"></script>
+    <script src="src/mock.js?v=0.40.0"></script>
+    <script src="src/bankpages.js?v=0.40.0"></script>
+    <script src="src/matpages.js?v=0.40.0"></script>
+    <script src="src/byclaude.js?v=0.40.0"></script>
+    <script src="src/askprops.js?v=0.40.0"></script>
+    <script src="src/making.js?v=0.40.0"></script>
+    <script src="src/practice.js?v=0.40.0"></script>
+    <script src="src/locks.js?v=0.40.0"></script>
+    <script src="src/together.js?v=0.40.0"></script>
+    <script src="src/groups.js?v=0.40.0"></script>
+    <script src="src/sharing.js?v=0.40.0"></script>
+    <script src="src/repeat.js?v=0.40.0"></script>
+    <script src="src/week.js?v=0.40.0"></script>
+    <script src="src/quickadd.js?v=0.40.0"></script>
+    <script src="src/addlink.js?v=0.40.0"></script>
+    <script src="src/calendar.js?v=0.40.0"></script>
+    <script src="src/askclaude.js?v=0.40.0"></script>
+    <script src="src/templates.js?v=0.40.0"></script>
+    <script src="src/tags.js?v=0.40.0"></script>
+    <script src="src/lessons.js?v=0.40.0"></script>
+    <script src="src/boards.js?v=0.40.0"></script>
+    <script src="src/moves.js?v=0.40.0"></script>
+    <script src="src/menu.js?v=0.40.0"></script>
+    <script src="src/skills.js?v=0.40.0"></script>
+    <script src="src/tasks.js?v=0.40.0"></script>
+    <script src="src/scan.js?v=0.40.0"></script>
+    <script src="src/formats.js?v=0.40.0"></script>
+    <script src="src/xlsx.js?v=0.40.0"></script>
+    <script src="src/docx.js?v=0.40.0"></script>
+    <script src="src/examread.js?v=0.40.0"></script>
+    <script src="src/material.js?v=0.40.0"></script>
+    <script src="src/handover.js?v=0.40.0"></script>
+    <script src="src/pdfread.js?v=0.40.0"></script>
+    <script src="src/sheets.js?v=0.40.0"></script>
+    <script src="src/timetable.js?v=0.40.0"></script>
+    <script src="src/schedule.js?v=0.40.0"></script>
+    <script src="src/transfer.js?v=0.40.0"></script>
+    <script src="src/settings.js?v=0.40.0"></script>
+    <script src="src/features.js?v=0.40.0"></script>
+    <script src="src/setmenu.js?v=0.40.0"></script>
+    <script src="src/welcome.js?v=0.40.0"></script>
+    <script src="src/guide.js?v=0.40.0"></script>
+    <script src="src/hints.js?v=0.40.0"></script>
+    <script src="src/invites.js?v=0.40.0"></script>
+    <script src="src/news.js?v=0.40.0"></script>
+    <script src="src/builds.js?v=0.40.0"></script>
+    <script src="src/history.js?v=0.40.0"></script>
+    <script src="src/activity.js?v=0.40.0"></script>
+    <script src="src/report.js?v=0.40.0"></script>
   </body>
 </html>

@@ -3,7 +3,8 @@
 // there glides from where it was, a new one arrives, and one that went
 // leaves as a copy while the rest close up. The rows are in their final
 // places from the start and only look like they're moving, so nothing waits
-// for a move and a tap lands on what's under the finger.
+// for a move and a tap lands on what's under the finger. away({ el, r }) sends
+// off a copy of one thing that went from any page.
 (function () {
   const MANY = 3; // more than this coming or going at once, as when filtering, is only a short fade
 
@@ -69,7 +70,7 @@
       come.forEach((el) => arrive(el, come.length > MANY));
       if (go.length <= MANY) go.forEach(slideAway);
     }
-    return { glide };
+    return { glide, away: slideAway };
   }
 
   window.TaskCenter = window.TaskCenter || {};

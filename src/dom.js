@@ -24,8 +24,8 @@
   };
   // A <dialog> that comes and goes as every window here does: over the page, and a sheet from the bottom edge on a phone.
   // onLeave(f) hears Escape and a press beside it; without it they close it.
+  const onPhone = () => matchMedia("(max-width: 700px)").matches;
   function createDialog(box, motion) {
-    const onPhone = () => matchMedia("(max-width: 700px)").matches;
     let leave = shutBox;
     function showBox() {
       box.showModal();
@@ -94,5 +94,5 @@
     html.style.scrollbarGutter = over && innerWidth > html.clientWidth ? "stable" : "";
     html.classList.toggle("held", over);
   }
-  window.TaskCenter.dom = { $, say, el, esc, bdi, download, wide, setCover, createDialog, createSure };
+  window.TaskCenter.dom = { $, say, el, esc, bdi, download, wide, isPhone: onPhone, setCover, createDialog, createSure };
 })();

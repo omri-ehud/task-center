@@ -84,4 +84,4 @@ token and repo, and sees only the boards they're on.
 - **[Waypage](https://github.com/danielnoam/waypage)** by danielnoam: the model
   for Settings and About, used with permission.
 
-The fonts, jsQR and the services are in the app, under Settings, About, Credits.
+The fonts, jsQR, PDF.js and the services are in the app, under Settings, About, Credits.

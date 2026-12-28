@@ -3,8 +3,8 @@
 //
 //   node tools/build-www.js [outDir] [--desktop]
 //
-// The list of files is sw.js's ASSETS, the same list the browser's offline
-// cache is built from, so there is one statement of what the app is made
+// The list of files is sw.js's ASSETS and LATER, the same lists the browser's
+// offline cache is built from, so there is one statement of what the app is made
 // of, and a file missing from it is missing from both. Before copying, every
 // local file index.html loads is checked against that list, and a miss fails
 // the build rather than shipping an app that 404s on its own script.
@@ -25,9 +25,9 @@ const OUT = path.resolve(ROOT, ARGS.find((a) => !a.startsWith("--")) || (DESKTOP
 
 function assetList(root = ROOT) {
   const sw = fs.readFileSync(path.join(root, "sw.js"), "utf8");
-  const m = sw.match(/const ASSETS = \[([\s\S]*?)\];/);
-  if (!m) throw new Error("sw.js has no ASSETS list");
-  return [...m[1].matchAll(/"\.\/([^"]*)"/g)].map((x) => x[1]).filter(Boolean);
+  const lists = ["ASSETS", "LATER"].map((name) => sw.match(new RegExp("const " + name + " = \\[([\\s\\S]*?)\\];")));
+  if (lists.includes(null)) throw new Error("sw.js has no ASSETS or no LATER list");
+  return [...lists.map((m) => m[1]).join().matchAll(/"\.\/([^"]*)"/g)].map((x) => x[1]).filter(Boolean);
 }
 
 // Every same-origin file index.html pulls in by src= or href=.

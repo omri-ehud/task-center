@@ -102,7 +102,7 @@
   const NEEDED = /^(_rels\/\.rels|xl\/(.*\/)?[^/]+\.(xml|rels))$/i;
   const isNeeded = (name) => NEEDED.test(name) && !/\/(theme|drawings|charts|media|pivot\w*|externalLinks|printerSettings)\//i.test(name);
 
-  const api = { read: readBook, wanted: isNeeded, letters };
+  const api = { read: readBook, wanted: isNeeded, letters, xml: { tagsIn, attr, unescaped } };
   if (typeof window !== "undefined") { window.TaskCenter = window.TaskCenter || {}; window.TaskCenter.xlsx = api; }
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })();

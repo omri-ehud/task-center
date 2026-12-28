@@ -38,7 +38,16 @@ src/bank.js          what a question bank is: checking its files, repeats, what'
 src/bankstore.js     the banks on this device (IndexedDB) and in the person's repo
 src/practice.js      Exam prep, the pages at #prep: a bank, practising, a question's page, and its tie to an exam and prep tasks
 src/mock.js          its mock exams: made, taken, checked, printed
-src/bankpages.js     its list, statistics, answer sheet and settings, and adding a question or a bank
+src/bankpages.js     its list, statistics, answer sheet and settings, adding a question, and opening a bank from its files
+src/material.js      what a course's documents, their terms, explanations and proposed answers are: reading and checking them, and finding the terms in a text. Draws and saves nothing
+src/matpages.js      their pages: adding and reading a document, a term's window, what stands beside an answer, and writing a proposal
+src/askprops.js      asking Claude for proposed answers through the private repo: what it's told, and the checks on what comes back
+src/handover.js      what Claude is told when it makes a bank, and the checks on what comes back
+src/byclaude.js      the two ways to let Claude make a bank: through the private repo, or in an ordinary chat
+src/making.js        making a bank from exam files: the exams found, the topics to approve, the report, checking the unsure questions
+src/docx.js          opens a Word file: its lines, what's marked in them, and pictures. No library
+src/pdfread.js       opens a PDF with pdf.js: its lines, what's highlighted, and pictures of parts of its pages
+src/examread.js      finds the questions, options and answers in those lines, pairs up an exam's files, sorts by topic; knows nothing of the page
 src/hints.js         the hints: when each shows and where, their look, and the list in Settings
 src/guide.js         what a hint's Proceed starts: dims all but the next thing to press
 src/formats.js       reads and writes other apps' files (Todoist, TickTick, Google Tasks, Trello, .ics, CSV, lists, .zip); knows nothing of the page
@@ -60,6 +69,7 @@ src/builds.js        About's test builds and the Unreleased switch: lists them, 
 src/testrun.js, testrun.css  inside an open build: keeps it to the copy, and the bar with Go back
 src/scan.js          reads the setup QR code with the camera, on the device
 src/vendor/jsqr/     jsQR 1.4.0, the QR reader scan.js loads, with its licence
+src/vendor/pdfjs/    PDF.js 6.5.438 (the legacy build, for older browsers), which pdfread.js loads, with its licence
 src/vendor/fonts/    Inter, Inter Tight and Rubik (Hebrew), with their licences
 src/keel/github.js, syncguard.js, qr.js  the GitHub calls, the checks before a sync, the setup QR (from keel)
 src/styles.css       the tokens per theme ([data-theme]), then the styles
@@ -246,7 +256,8 @@ A question bank is questions in one file and answers in another (the format
 is at the top of bank.js). Reading a file refuses fields it doesn't know,
 and a question that tells its own answer, so the two never mix. Banks are too big for
 localStorage, so bankstore.js keeps them in IndexedDB, and in the repo as
-`banks/<id>/questions.json`, `answers.json` and `pictures/`. They sync right
+`banks/<id>/questions.json`, `answers.json`, `material.json`,
+`proposals.json` and `pictures/`. They sync right
 after the tasks do and merge question by question.
 
 What the person did (done, missed, notes, mocks) isn't in the bank. It's in
@@ -270,6 +281,80 @@ the store's `practice` and syncs with the tasks; practice.js lists its keys.
   closed, on every exam's page.
 - Sittings saved for a mock (`b:<bank>.saved`) stay out of practice and
   the list until that mock ends.
+
+### Course material and proposed answers
+
+Two more files beside a bank, each apart from the supplied answers so neither
+can be taken for one (the format is at the top of material.js):
+
+- `material.json`: documents as chapters, parts under them, and terms with a
+  definition, found in a glossary table or list. A newer version of a document
+  keeps the ids of the parts and terms that are still there, so links to them
+  still work.
+- `proposals.json`: `me` and `claude` hold proposed answers, `whys` explains
+  supplied ones. Each maker has a collection of its own, since the merge would
+  drop one of two new records with the same id.
+- An app from before these files leaves them alone (`PATH` in bankstore.js).
+- A proposal shows only where the supplied answer, or that there's none, shows
+  already (`answerHtml` in matpages.js), never counts in a score, and hides with
+  `prefs.prep.proposed` false. With nothing supplied, a question's own page
+  covers it until it's asked for.
+- A person can propose only after a wrong answer, or when nothing official was
+  supplied.
+- **Asking Claude** (askprops.js) puts the questions with no supplied answer
+  and the course material on a branch of their own, `proposals-<bank>-<time>`.
+  No supplied answer is ever in it, nor a question of a sitting saved for a
+  mock. What comes back is taken only for the questions that were asked and
+  only if material.js finds nothing wrong, and then the branches are deleted.
+- A document's words are drawn as text. An HTML file is parsed apart from the
+  page (DOMParser), so nothing in it runs or loads.
+
+### A bank from exam files
+
+New bank reads a folder of PDF and Word files on the device (making.js).
+Nothing is sent, and no AI is asked: examread.js goes by numbers, letters
+and marks.
+
+- Files that hold the same questions are one exam, unless they say different
+  dates. A key goes with the exam whose date it names. The person can change
+  both before anything is saved.
+- Answers are only copied: from a key, a marked copy or a student's copy, each
+  under its own `from`. One that fits no option is never moved to another. It
+  waits beside the question and goes in if it fits once the options are fixed.
+- A question that may have been read wrong has `doubt`. It's in the bank, but
+  practice, mocks, statistics and the list leave it out until it's checked, or
+  until `b:<bank>.unsure` is switched on in the list.
+- `doubt` is also for a question that was read right but is unclear in the exam
+  itself (`marks`, `clash`, `fit`), so any bank can have a list to check. What
+  the file marks is on its card, covered. A whole sitting's mock keeps these.
+- A sync never redraws a page with a form on it, or one where nothing changed
+  (`drawAgain` in practice.js), so buttons stay under the finger and
+  what's typed or being chosen there stays.
+- Nothing in a sitting saved for a mock is in the list before that mock ends.
+  The page only says how many wait.
+- Each exam is saved as soon as it's read. Until the last one is in, the files
+  themselves wait in `banks.aside`, which never syncs, so it can go on after a
+  stop. The picture of an unsure question's page is there too, and goes once
+  the question is checked.
+- Topics come from a syllabus, a list Claude gave in a chat, or the person.
+  No question is sorted before the list is approved.
+- **Claude instead of the device** is a choice in Settings, Exam prep
+  (`prefs.prep.by`: `device`, `repo` or `chat`). The app still reads the files
+  first and shows the exams, so only what the person keeps is handed over.
+  - `repo`: the originals, the app's own reading of them, a copy of bank.js and
+    INSTRUCTIONS.md go in one commit with no parent on a branch of their own,
+    `exams-<bank>`. sync.js reads one branch only, so nothing of it reaches the
+    tasks. A Claude session may push to a branch of another name, so the app
+    looks at them all for `banks/<bank>/questions.json`, and takes it in when
+    `report.json` says it's done. `b:<bank>.hand` keeps where it all is, on
+    every device, until the files are deleted.
+  - `chat`: one exam at a time. The files wait in `banks.aside`, and
+    `b:<bank>.chat` counts the exams still to come.
+  - What comes back is checked like a bank file and then some (`takeBack`): only
+    the exams that were given, only known fields, answers only in their own
+    file. A question whose words aren't in the file's own text is unsure.
+- pdf.js is 1.9 MB, so it's in sw.js's `LATER`: kept for offline the first time
+  it's used, not when the app is installed.
 
 ## Group boards
 
@@ -483,11 +568,31 @@ adds a line here.
   Waypage, which is danielnoam's, is there. Nothing untrusted should be
   published there, and Your privacy says so to the person. The
   setup steps ask for a token that reaches only the data repo.
+- **Claude's proposals can be wrong**, and nothing here can tell. They say who
+  made them and how sure it was, and stay out of scores. Asking for them sends
+  the questions and the course material to Claude, through the private repo.
+- **Course material is on the device unlocked too**, as text in IndexedDB,
+  like the question banks below, and unlocked in the private repo.
 - **Question banks are on the device unlocked**, and past exams may not be
   the person's to publish. As with tasks, any page on the same address could
   read them, and answers are only out of sight, not locked. The app never
   sends them anywhere but the person's private repo, and it checks that repo is
   private before connecting. Removing a bank leaves it in the repo's history.
+- **Making a bank opens other people's PDF and Word files.** They're read by
+  code in the page, so a file made to break it is a risk. pdf.js runs in a
+  worker with the PDF's scripts, forms and WebAssembly off, the page's policy
+  lets nothing in it reach another site, and names and words from a file are
+  always written as text. The exam files aren't kept once the bank is made.
+- **Letting Claude make a bank sends the exams out.** It's off until chosen. The
+  files go to the person's private repo and to Claude, and on a personal plan a
+  setting in Claude decides whether chats may be used for training. The
+  Claude GitHub App needs write access to that repo, which also holds the
+  tasks. A file can hold words meant to steer Claude, so it's told to copy them
+  and not to follow them, and the app checks what comes back. Not solving
+  questions is an instruction too: the app can't prove an answer was copied.
+  GitHub can keep deleted files for a while.
+- **Let Claude suggest one sends the questions to Claude**, by the person's own
+  copy and paste and never by itself. The options and the answers aren't in it.
 - **A setup link holds the token.** It sits after the #, which browsers
   don't send, and leaves the address bar as soon as the app opens. The app
   names the repo and waits for Connect.

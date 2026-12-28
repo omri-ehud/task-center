@@ -10,7 +10,7 @@
   const SIZE = 30, MINUTES = 90;
 
   function createMocks(kit) {
-    const { t, tn, esc, el, $, sure, LOC, banks, B, tasks, kept, did, bankAbout, setAbout, keepDoc, unwrite, trySave, openQs, topicName, bankLink, doButton, rowLink, heading, letter, way, sitLine, questionHtml, plainOption, givenHtml, markQ, drawPrep, goTo, settleTasks } = kit;
+    const { t, tn, esc, el, $, sure, LOC, banks, B, tasks, kept, did, bankAbout, setAbout, keepDoc, unwrite, trySave, openQs, topicName, bankLink, doButton, rowLink, heading, letter, way, sitLine, questionHtml, plainOption, mat, markQ, drawPrep, goTo, settleTasks } = kit;
     const of = (id) => Object.entries(kept()).filter(([k, m]) => k.startsWith("m:") && m.bank === id).map(([k, m]) => ({ ...m, id: k.slice(2) })).sort((a, b) => (a.at < b.at ? 1 : -1));
     const mockWhen = (iso) => new Date(iso).toLocaleDateString(LOC, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
     const changeMock = (k, c) => keepDoc("m:" + k, { ...kept()["m:" + k], ...c });
@@ -33,7 +33,7 @@ ${had.length ? `<section>${heading(t("Your mock exams"))}${had.map((m) => rowLin
     const hasKey = (q) => (q.has || []).some((f) => f !== "student");
     function pickQuestions(id) {
       const file = banks.get(id), from = $("mockFrom").value;
-      if (from) return { name: file.sittings[from].name, qs: B.listQuestions(file, (q) => q.s === from).map((q) => q.id) };
+      if (from) return { name: file.sittings[from].name, qs: B.listQuestions(file, (q) => q.s === from && (!B.isMisread(q) || bankAbout(id).unsure)).map((q) => q.id) };
       const open = openQs(id), only = $("mockKey").checked, recent = open.filter((q) => B.isRecent(file, q.s));
       // With only checked questions, a repeat is asked in the version that has an answer.
       const units = B.unitsOf(only ? open.filter(hasKey) : open), n = Math.min(100, Math.max(1, Math.round(Number($("mockN").value)) || SIZE));
@@ -115,14 +115,14 @@ ${over ? "" : `<div class="eq">${doButton("mend", t("End exam"), { v: k, cls: "a
       const by = {};
       for (const [list, key] of [[s.right, "right"], [s.wrong, "wrong"]]) for (const q of list) { const x = file.questions[q].topic || ""; (by[x] = by[x] || { right: 0, wrong: 0 })[key]++; }
       const topics = Object.entries(by).filter(([, x]) => x.wrong).sort((a, b) => b[1].wrong - a[1].wrong);
-      const card = (q) => {
+      const card = async (q) => {
         const ok = B.rightOf(answers[q.id]), pick = m.picks[q.id], how = s.right.includes(q.id) ? "yes" : s.wrong.includes(q.id) ? "no" : "", state = (did(id)(q.id) || {}).s;
-        return `<section class="qcard"><div class="qtop"><b>${t("Question {n}", { n: m.qs.indexOf(q.id) + 1 })}</b><small class="verdict ${how}">${how === "yes" ? t("Right") : how === "no" ? (pick == null ? t("Not answered") : t("Not this one")) : t("Nothing official to check against")}</small></div>${questionHtml(q, plainOption(q, (n) => [pick === n ? "sel" : "", ok && ok.includes(n) ? "yes" : ok && pick === n ? "no" : ""].join(" ")))}${givenHtml(q, answers[q.id])}${how ? "" : `<div class="eq markit" role="group" aria-label="${t("How did it go?")}">${doButton("mmark", t("Missed"), { v: "missed", more: ` data-qn="${esc(q.id)}" data-bank="${esc(id)}" aria-pressed="${state === "missed"}"` })}${doButton("mmark", t("Done"), { v: "done", more: ` data-qn="${esc(q.id)}" data-bank="${esc(id)}" aria-pressed="${state === "done"}"` })}</div>`}<p class="qfoot"><span>${sitLine(file, q)}</span>${bankLink(id, "/q/" + esc(q.id), t("About this question"), "lk")}</p></section>`;
+        return `<section class="qcard"><div class="qtop"><b>${t("Question {n}", { n: m.qs.indexOf(q.id) + 1 })}</b><small class="verdict ${how}">${how === "yes" ? t("Right") : how === "no" ? (pick == null ? t("Not answered") : t("Not this one")) : t("Nothing official to check against")}</small></div>${questionHtml(q, plainOption(q, (n) => [pick === n ? "sel" : "", ok && ok.includes(n) ? "yes" : ok && pick === n ? "no" : ""].join(" ")))}${await mat.answerHtml(id, q, answers[q.id], { pick })}${how ? "" : `<div class="eq markit" role="group" aria-label="${t("How did it go?")}">${doButton("mmark", t("Missed"), { v: "missed", more: ` data-qn="${esc(q.id)}" data-bank="${esc(id)}" aria-pressed="${state === "missed"}"` })}${doButton("mmark", t("Done"), { v: "done", more: ` data-qn="${esc(q.id)}" data-bank="${esc(id)}" aria-pressed="${state === "done"}"` })}</div>`}<p class="qfoot"><span>${sitLine(file, q)}</span>${bankLink(id, "/q/" + esc(q.id), t("About this question"), "lk")}</p></section>`;
       };
-      const cardGroup = (words, list) => (list.length ? `<section>${heading(words, String(list.length))}${qs.filter((q) => list.includes(q.id)).map(card).join("")}</section>` : "");
+      const cardGroup = async (words, list) => (list.length ? `<section>${heading(words, String(list.length))}${(await Promise.all(qs.filter((q) => list.includes(q.id)).map(card))).join("")}</section>` : "");
       return {
         stats: [[of ? Math.round((s.right.length / of) * 100) + "%" : "0", t("score")], [s.right.length, t("right")], [s.wrong.length, t("not right")]],
-        html: `<section class="pend"><p class="big">${t("{a} right out of {b}", { a: s.right.length, b: of })}</p>${s.open.length ? `<p>${tn(s.open.length, "{n} question has nothing official to check against, so it isn't in the score.", "{n} questions have nothing official to check against, so they aren't in the score.")}</p>` : ""}${topics.length ? `<p>${t("To work on: {list}", { list: topics.slice(0, 3).map(([x, c]) => `<bdi>${esc(topicName(file, x))}</bdi> (${c.wrong})`).join(", ") })}</p>` : ""}<div class="eq">${s.wrong.length ? bankLink(id, "/go/missed", t("Questions you missed"), "act go") : ""}${doButton("mprint", t("Print it"), { v: k })}${doButton("mdrop", t("Remove this mock"), { v: k, cls: "act warn" })}</div></section>${cardGroup(t("Not right"), s.wrong)}${cardGroup(t("Nothing official to check against"), s.open)}${cardGroup(t("Right"), s.right)}`,
+        html: `<section class="pend"><p class="big">${t("{a} right out of {b}", { a: s.right.length, b: of })}</p>${s.open.length ? `<p>${tn(s.open.length, "{n} question has nothing official to check against, so it isn't in the score.", "{n} questions have nothing official to check against, so they aren't in the score.")}</p>` : ""}${topics.length ? `<p>${t("To work on: {list}", { list: topics.slice(0, 3).map(([x, c]) => `<bdi>${esc(topicName(file, x))}</bdi> (${c.wrong})`).join(", ") })}</p>` : ""}<div class="eq">${s.wrong.length ? bankLink(id, "/go/missed", t("Questions you missed"), "act go") : ""}${doButton("mprint", t("Print it"), { v: k })}${doButton("mdrop", t("Remove this mock"), { v: k, cls: "act warn" })}</div></section>${await cardGroup(t("Not right"), s.wrong)}${await cardGroup(t("Nothing official to check against"), s.open)}${await cardGroup(t("Right"), s.right)}`,
       };
     }
 
@@ -145,7 +145,7 @@ ${over ? "" : `<div class="eq">${doButton("mend", t("End exam"), { v: k, cls: "a
         if (blank && !(await sure({ title: t("End the exam?"), text: tn(blank, "{n} question has no answer yet.", "{n} questions have no answer yet."), yes: t("End exam"), no: t("Keep going") }))) return;
         if (await trySave(() => changeMock(k, { ended: new Date().toISOString() }))) {
           // A sitting saved for a mock has been seen now, so practice has it from here on.
-          const { saved } = bankAbout(m.bank), left = Object.fromEntries(Object.entries(saved || {}).filter(([s, on]) => on && !B.listQuestions(banks.get(m.bank), (q) => q.s === s).every((q) => m.qs.includes(q.id))));
+          const { saved } = bankAbout(m.bank), left = Object.fromEntries(Object.entries(saved || {}).filter(([s, on]) => on && !B.listQuestions(banks.get(m.bank), (q) => q.s === s).every((q) => B.isMisread(q) || m.qs.includes(q.id))));
           if (saved) await trySave(() => setAbout(m.bank, { saved: left }));
           drawPrep(1);
           settleTasks();

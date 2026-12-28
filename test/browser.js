@@ -137,9 +137,10 @@ const SAMPLE = fs.readFileSync(path.join(__dirname, "fixtures", "sample-tasks.js
 function watchControls() {
   const name = (el) => {
     if (el.closest("#update")) return null;
-    for (const k of ["prep", "ea", "s", "sf", "k", "restore", "q", "wk", "wl", "setup", "w", "sure", "lesson", "bd", "sh", "way"]) if (el.dataset[k]) return k + "=" + el.dataset[k];
+    for (const k of ["prep", "ea", "s", "sf", "k", "restore", "q", "wk", "wl", "setup", "w", "sure", "term", "lesson", "bd", "sh", "way"]) if (el.dataset[k]) return k + "=" + el.dataset[k];
     for (const k of ["ask", "do", "cancel"]) if (el.dataset[k]) return k + "=" + el.dataset[k].split(":")[0];
-    for (const k of ["ed", "p", "id", "pe", "score", "tab", "sugyes", "sugno", "again", "rmprep", "undo", "before", "found", "feature", "subs", "sub", "day", "ic", "tpl", "tpled", "tplnew", "tplmode", "board", "tg", "tgnew", "tgadd", "hintgo", "th", "hintrm", "xt", "xr", "xs", "xto", "xh", "xc", "xw", "xcl", "xcto", "xclast", "xcon", "xcis", "xcname", "xcother", "askt", "askq", "set", "who", "base", "pick", "opt", "offer", "save", "prepon", "prepno", "xpart", "xconnect"]) if (el.dataset[k] !== undefined) return k;
+    for (const k of ["ed", "p", "id", "pe", "score", "tab", "sugyes", "sugno", "again", "rmprep", "undo", "before", "found", "feature", "subs", "sub", "day", "ic", "tpl", "tpled", "tplnew", "tplmode", "board", "tg", "tgnew", "tgadd", "hintgo", "th", "hintrm", "xt", "xr", "xs", "xto", "xh", "xc", "xw", "xcl", "xcto", "xclast", "xcon", "xcis", "xcname", "xcother", "askt", "askq", "set", "who", "base", "pick", "opt", "offer", "save", "prepon", "prepno", "xpart", "xconnect", "mrole", "mmove", "mname", "mout"]) if (el.dataset[k] !== undefined) return k;
+    if (el.name === "propPick") return "proposed option";
     if (el.id) return "#" + el.id;
     if (el.closest(".edf") && el.type === "submit") return "save task";
     if (el.closest("#boardBox") && el.type === "submit") return "save board";
@@ -2159,7 +2160,7 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
     assert.deepStrictEqual((await data()).items, kept);
   });
   const BANK = require("./fixtures/sample-bank.js")[lang === "he" ? "he" : "en"], jsonFile = (n, x) => ({ name: n, mimeType: "application/json", buffer: Buffer.from(typeof x === "string" ? x : JSON.stringify(x)) });
-  let bank = "";
+  let bank = "", made = "";
   const practised = async () => (await data()).practice || {};
   const title = (p = page) => text("#headline", p);
   it("turns Exam prep on from an exam's page, takes it back, and puts it before Today", async () => {
@@ -2298,6 +2299,108 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
     await page.click(".heat [data-prep=lgo]");
     await until("the questions behind a count", () => page.isVisible(".qrow"));
   });
+  it("adds course material, reads and searches it, brings in a newer version, and removes it with an undo", async () => {
+    const SUMMARY = fs.readFileSync(path.join(__dirname, "fixtures", "sample-summary.md"), "utf8"), asFile = (n, words) => ({ name: n, mimeType: "text/plain", buffer: Buffer.from(words) });
+    await at("#prep/" + bank);
+    await page.click("#prep .prow[href$='/addmat']");
+    await until("the form", () => page.isVisible("#matForm"));
+    await page.setInputFiles("#matFile", [asFile("broken.docx", "not a Word file")]);
+    await until("told why not", async () => !!(await text("#matMsg")).trim());
+    await page.click("#matForm summary");
+    await page.fill("#matText", SUMMARY);
+    await page.click("[data-prep=matread]");
+    await until("what's in it", () => page.isVisible("#matForm [type=submit]"));
+    await page.fill("#matName", "Weather summary");
+    await page.click("#matForm [type=submit]");
+    await until("its chapters", async () => (await page.locator("#mRows .prow").count()) === 5);
+    assert.strictEqual(await title(), "Weather summary");
+    await note(page);
+    await page.fill("#mFind", "thunder");
+    await until("the term that has it", async () => (await page.locator("#mRows .mterm").count()) === 0 && (await page.locator("#mRows .qrow").count()) === 1);
+    await page.fill("#mFind", "storm");
+    await until("a term", () => page.isVisible("#mRows .term"));
+    await page.click("#mRows .term");
+    await until("its window", () => page.isVisible("#termBox"));
+    await page.click("[data-term=open]");
+    await until("the chapter, at its place", () => page.isVisible(".mread .here"));
+    assert.strictEqual(await page.locator(".mback").count(), 0, "a way back to a question nobody came from");
+    await page.click("#prep .pback");
+    await page.click("a[href*='/addmat/']");
+    await until("the form again", () => page.isVisible("#matForm"));
+    await page.setInputFiles("#matFile", [asFile("newer.md", SUMMARY + "\n## 4. Climate zones\n\nA zone has its own weather all year.\n")]);
+    await until("read", () => page.isVisible("#matForm [type=submit]"));
+    await page.click("#matForm [type=submit]");
+    await until("one more chapter", async () => (await page.locator("#mRows .prow").count()) === 6);
+    await page.click("[data-prep=matdrop]");
+    await page.click("[data-sure=yes]");
+    await until("gone", async () => page.isVisible(".go3").then(async (on) => on && !(await page.locator("#prep .prow[href*='/read/']").count())));
+    await undo();
+    await until("back", async () => (await page.locator("#prep .prow[href*='/read/']").count()) === 1);
+  });
+  it("proposes an answer and explains one, with terms that open the summary, and hides proposals in Settings", async () => {
+    const q = "#prep/" + bank + "/q/s5-4";
+    await at(q);
+    await until("nothing supplied", () => page.isVisible(".given.none"));
+    await page.click("a[href$='/propose/s5-4']");
+    await until("the form", () => page.isVisible("#propForm"));
+    await page.click("#propForm [type=submit]");
+    await until("asked for an option", async () => !!(await text("#propErr")).trim());
+    await page.check("[name=propPick][value='2']");
+    await page.fill("#propText", "The cold front moves, not the air mass.");
+    await page.click("#propForm [type=submit]");
+    await until("the proposal", () => page.isVisible(".prop[data-by=me]"));
+    assert.strictEqual(await page.locator(".prop .term").count(), 2);
+    await note(page);
+    await page.click(".prop .term >> nth=0");
+    await until("its definition", () => page.isVisible("#termBox"));
+    await page.click("[data-term=close]");
+    await until("closed", () => page.isHidden("#termBox"));
+    await page.click(".prop .term >> nth=0");
+    await page.click("[data-term=open]");
+    await until("the summary", () => page.isVisible(".mread .here"));
+    if (await page.locator("#mPane").count()) {
+      await note(page);
+      await page.click("[data-prep=paneoff]");
+      await until("closed", async () => !(await page.locator("#mPane").count()));
+    } else await page.click(".mback .act");
+    await until("the question as it was", () => page.isVisible(".prop[data-by=me]"));
+    // Opened afresh, it's covered: a proposal is an answer too.
+    await at("#prep/" + bank);
+    await at(q);
+    await until("covered", () => page.isVisible(".cover"));
+    assert.strictEqual(await page.locator(".prop").count(), 0, "a proposal shows before it's asked for");
+    await at("#settings/prep");
+    await page.uncheck("#prepProposed");
+    await until("kept", async () => (await data()).meta.prefs.prep.proposed === false);
+    await at(q);
+    await until("only that there's none", () => page.isVisible(".given.none"));
+    assert.strictEqual(await page.locator(".prop, a[href*='/propose/']").count(), 0, "proposals show with the switch off");
+    await at("#settings/prep");
+    await page.check("#prepProposed");
+    await at("#prep/" + bank + "/q/s3-3");
+    await page.click("[data-prep=reveal]");
+    await page.click("a[href$='/propose/s3-3/why']");
+    await until("the form", () => page.isVisible("#propForm"));
+    await page.fill("#propText", "At a cold front it's lifted.");
+    await page.click("#propForm [type=submit]");
+    await until("the explanation", () => page.isVisible(".prop .term"));
+    assert.strictEqual(await page.locator(".given").count(), 1, "the supplied answer changed");
+    // Its file brings both back, and a bank opened with a proposal that points at nothing is refused.
+    await at("#prep/" + bank + "/set");
+    const kept = await download(() => page.click("[data-prep=outm]")), wrong = JSON.parse(kept.text);
+    assert.strictEqual(Object.keys(JSON.parse(kept.text).proposals.me).length, 1);
+    wrong.proposals.me["s5-4"].pick = [9];
+    await at("#prep/open");
+    await page.setInputFiles("#bFiles", [jsonFile("q.json", BANK.questions), jsonFile("m.json", wrong)]);
+    await until("told why not", async () => !!(await text("#bMsg")).trim());
+    for (const k of ["s3-3/why", "s5-4"]) {
+      await at("#prep/" + bank + "/propose/" + k);
+      await until("the form", () => page.isVisible("[data-prep=propdrop]"));
+      await page.click("[data-prep=propdrop]");
+      await until("back at the question", () => page.isVisible(".vers"));
+      assert.strictEqual(await page.locator(".prop").count(), 0);
+    }
+  });
   it("ties a bank to an exam, saves a sitting, and offers prep tasks that tick themselves", async () => {
     await at("#prep/" + bank + "/set");
     await until("its settings", () => page.isVisible("#bName"));
@@ -2418,6 +2521,10 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
       await page.fill("#aTopic", "Clouds");
     };
     await write("What is this?");
+    // Something syncs meanwhile, and what's typed stays.
+    await page.evaluate(() => { window.dispatchEvent(new StorageEvent("storage", { key: "task-center.data" })); });
+    await page.waitForTimeout(300);
+    assert.strictEqual(await page.inputValue("#aText"), "What is this?", "a sync cleared the form");
     await page.selectOption("#aPick", "4");
     await page.click("#addForm [type=submit]");
     await until("told the answer isn't there", async () => !!(await text("#aErr")).trim());
@@ -2461,6 +2568,197 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
     await until("one bank", async () => (await page.evaluate(() => location.hash)) === "#prep/banks" && (await page.locator("#prep .prow").count()) === 1);
     await at("#prep/" + bank + "/go");
     await until("practice", () => page.locator(".opts, .pend").first().isVisible());
+  });
+  it("makes a bank from exam files: finds the exams, waits for the topics to be approved, and reports", async () => {
+    const F = require("./fixtures/exam-files.js"), file = (name, bytes) => ({ name, mimeType: "application/octet-stream", buffer: Buffer.from(bytes) });
+    // A test can only give a folder's field a folder, so here it takes files like the other one.
+    const give = async (files) => { await page.evaluate(() => document.getElementById("mFolder").removeAttribute("webkitdirectory")); await page.setInputFiles("#mFolder", files); };
+    const FILES = [file("Weather 2024 first sitting.pdf", F.enPdf()), file("Weather 2024 first sitting key.docx", F.enKey()), file("Weather 2023 second sitting marked.pdf", F.enPdf(true)), file("Climate 2025 first sitting.docx", F.heDoc()), file("Climate 2025 first sitting marked.docx", F.heDoc(true)), file("old.doc", "x")];
+    await at("#prep/new");
+    await until("the form", () => page.isVisible("#nName"));
+    await page.click("#newForm [type=submit]");
+    await until("told it needs a name", async () => !!(await text("#nMsg")).trim());
+    await page.fill("#nName", "Weather");
+    await give([file("photo.png", "x")]);
+    await until("told there's no exam in it", async () => /PDF/.test(await text("#nMsg")));
+    await page.setInputFiles("#mFiles", [FILES[5]]);
+    await until("no questions", () => page.isVisible("#prep .empty"));
+    await page.click("[data-prep=mother]");
+    await until("the form again", () => page.isVisible("#nName"));
+    await page.fill("#nName", "Weather");
+    await give(FILES);
+    await until("three exams and the file left out", async () => (await page.locator(".mexam").count()) === 4);
+    const exams = page.locator(".mexam"), open = async (n) => { if (!(await exams.nth(n).evaluate((d) => d.open))) await exams.nth(n).locator("summary").click(); };
+    // A file goes to another exam and back, its kind changes, and an exam gets a name and is left out for a moment.
+    await open(0);
+    await note(page);
+    await exams.nth(0).locator("[data-mmove]").nth(1).selectOption("new");
+    await until("an exam of its own", async () => (await page.locator(".mexam").count()) === 5);
+    await page.locator(".mexam[open] [data-mmove]").selectOption("0");
+    await until("back in its exam", async () => (await page.locator(".mexam").count()) === 4 && (await exams.nth(0).locator("[data-mrole]").count()) === 2);
+    await exams.nth(0).locator("[data-mrole]").nth(1).selectOption("student");
+    await until("a student's", async () => (await exams.nth(0).locator("[data-mrole]").nth(1).inputValue()) === "student");
+    await exams.nth(0).locator("[data-mrole]").nth(1).selectOption("marked");
+    await page.locator("[data-mname='0']").fill("Climate 2025");
+    await page.locator("[data-mname='0']").blur();
+    await until("its name", async () => /Climate 2025/.test(await exams.nth(0).locator("summary b").textContent()));
+    await page.check("[data-mout='0']");
+    await until("left out", async () => (await page.locator("#stats .stat b").first().textContent()) === "2");
+    await page.uncheck("[data-mout='0']");
+    await until("in again", async () => (await page.locator("#stats .stat b").first().textContent()) === "3");
+    // The device is full at the second exam: what's in stays, and it goes on from there after a reload.
+    await page.evaluate(() => {
+      const put = IDBObjectStore.prototype.put;
+      IDBObjectStore.prototype.put = function (v, k) { if (v && v.q && Object.keys(v.q.sittings).length > 1) { window.refused = true; throw new DOMException("full", "QuotaExceededError"); } return put.call(this, v, k); };
+    });
+    await page.fill("#mName", "Weather exams");
+    await page.click("#makeForm [type=submit]");
+    await until("the second refused", () => page.evaluate(() => window.refused));
+    await until("the exams again", () => page.isVisible("#makeForm"));
+    problems.splice(0, problems.length, ...problems.filter((x) => !/QuotaExceeded|full/.test(x)));
+    await page.reload();
+    await until("the offer to go on", () => page.isVisible("[data-prep=mgoon]"));
+    await note(page);
+    const waiting = (rec) => page.evaluate(async (rec) => { const db = await new Promise((r) => { const a = indexedDB.open("task-center"); a.onsuccess = () => r(a.result); }), s = db.transaction("meta", "readwrite").objectStore("meta"), had = await new Promise((r) => { const a = rec ? s.put(rec, "aside:making") : s.get("aside:making"); a.onsuccess = () => r(a.result); }); db.close(); return rec ? null : had && { name: had.name, id: had.id, exams: [], done: had.done, files: [] }; }, rec);
+    const half = await waiting();
+    await page.click("[data-prep=mgoon]");
+    await until("the topics", async () => /topics$/.test(await page.evaluate(() => location.hash)) && (await page.isVisible("[data-prep=task]")));
+    made = await page.evaluate(() => location.hash.split("/")[1]);
+    // Nothing is sorted before the list is approved. Claude's list, the person's own and a syllabus all wait for that.
+    await page.click("[data-prep=task]");
+    await page.click("[data-prep=tuse]");
+    await until("told to paste it", async () => !!(await text("#tMsg")).trim());
+    await page.evaluate(() => { navigator.clipboard.writeText = async (s) => { window.copied = s; }; });
+    await page.click("[data-prep=tcopy]");
+    const asked = await page.evaluate(() => window.copied);
+    assert.ok(asked.includes("What measures wind speed?") && !asked.includes("Anemometer"), "Claude gets the questions without their options");
+    await page.fill("#tPaste", "1. Wind: speed, storm\n2. Clouds: thunder");
+    await note(page);
+    await page.click("[data-prep=tuse]");
+    await until("Claude's list", async () => (await page.locator("[data-prep=tedit]").count()) === 2);
+    await page.setInputFiles("#tFile", [file("syllabus.docx", F.syllabus())]);
+    await until("the syllabus's", async () => (await page.locator("[data-prep=tedit]").count()) === 3);
+    await page.click("[data-prep=tadd]");
+    await page.fill("#tName", "Storms");
+    await page.click("#topicForm [type=submit]");
+    await until("one more", async () => (await page.locator("[data-prep=tedit]").count()) === 4);
+    await page.locator("[data-prep=tedit]").nth(3).click();
+    await until("its form", () => page.isVisible("[data-prep=tdrop]"));
+    await note(page);
+    await page.click("[data-prep=tdrop]");
+    await until("three", async () => (await page.locator("[data-prep=tedit]").count()) === 3);
+    assert.strictEqual(await page.evaluate(async (id) => { const db = await new Promise((r) => { const a = indexedDB.open("task-center"); a.onsuccess = () => r(a.result); }), rec = await new Promise((r) => { const a = db.transaction("banks").objectStore("banks").get(id); a.onsuccess = () => r(a.result); }); db.close(); return Object.keys(rec.q.topics).length; }, made), 0, "a list nobody approved is in the bank");
+    await page.click("[data-prep=tok]");
+    await until("the report", async () => /made$/.test(await page.evaluate(() => location.hash)) && (await page.locator("#stats .stat").count()) === 3);
+    assert.deepStrictEqual(await page.locator("#stats .stat b").allTextContents(), ["14", "3", "4"]);
+    assert.ok((await page.locator("#prep").textContent()).includes("old.doc"));
+    assert.ok(!(await page.locator("#prep").textContent()).includes("Anemometer"), "the report shows an answer");
+    // One that was stopped can also be left as it is.
+    assert.ok(!(await waiting()), "a finished bank still waits to go on");
+    await waiting(half);
+    await at("#prep/new");
+    await page.reload();
+    await until("the offer", () => page.isVisible("[data-prep=mstop]"));
+    await page.click("[data-prep=mstop]");
+    await until("no offer", async () => (await page.isVisible("#nName")) && !(await page.locator("[data-prep=mstop]").count()));
+    assert.ok(!(await waiting()));
+  });
+  it("leaves unsure questions out until they're checked, and each goes from the page once it's done with", async () => {
+    const left = () => page.locator("[data-check]").count(), rows = () => page.locator(".qrow").count();
+    await at("#prep/" + made + "/list");
+    await until("the list", () => page.isVisible("#qUnsure"));
+    const sureOnes = await rows();
+    await note(page);
+    await page.check("#qUnsure");
+    await until("the unsure ones too", async () => (await rows()) > sureOnes);
+    await page.uncheck("#qUnsure");
+    await until("without them", async () => (await rows()) === sureOnes);
+    await at("#prep/" + made + "/check");
+    await until("four of them", async () => (await left()) === 4);
+    await note(page);
+    // The marked copy's own page would show its answer, so it's covered.
+    assert.ok(await page.locator(".msource details:not([open]) img").count());
+    await page.locator(".msource details summary").first().click();
+    await page.click("[data-prep=ckeep]");
+    await until("the picture kept", async () => (await left()) === 3);
+    const next = await page.locator("[data-check]").last().getAttribute("data-check");
+    await page.locator("[data-check]").last().locator("a[href*='/add/']").click();
+    await until("the fix", async () => !!(await page.inputValue("#aText")));
+    const had = await page.locator("[data-opt]").evaluateAll((l) => l.map((x) => x.value));
+    if (had[2] === "Dew D. Drizzle") { await page.locator("[data-opt]").nth(2).fill("Dew"); await page.locator("[data-opt]").nth(3).fill("Drizzle"); }
+    await page.click("#addForm [type=submit]");
+    await until("two left", async () => (await left()) === 2 && !(await page.locator(`[data-check="${next}"]`).count()));
+    await page.locator("[data-prep=cout]").first().click();
+    await until("one left", async () => (await left()) === 1);
+    await undo();
+    await until("two again", async () => (await left()) === 2);
+    for (const n of [1, 0]) {
+      await page.locator("[data-prep=cok]").first().click();
+      await until(n + " left", async () => (await left()) === n);
+    }
+    assert.strictEqual(await page.locator("#stats .stat b").last().textContent(), "0");
+    await at("#prep/" + made + "/list");
+    await until("all of them, and no switch", async () => (await rows()) > sureOnes && !(await page.locator("#qUnsure").count()));
+    await at("#prep/" + made + "/set");
+    await until("its settings", () => page.isVisible("[data-prep=bdrop]"));
+    assert.ok(await page.isVisible("#prep a[href$='/made']"));
+    // Nothing of the making stays once it's all checked but the report.
+    const kept = () => page.evaluate(async () => { const db = await new Promise((r) => { const a = indexedDB.open("task-center"); a.onsuccess = () => r(a.result); }), keys = await new Promise((r) => { const a = db.transaction("meta").objectStore("meta").getAllKeys(); a.onsuccess = () => r(a.result); }); db.close(); return keys.filter((k) => k.startsWith("aside:")); });
+    assert.deepStrictEqual(await kept(), ["aside:" + made + "/.made"]);
+    await page.click("[data-prep=bdrop]");
+    await sure(page, true);
+    await until("one bank", async () => (await page.evaluate(() => location.hash)) === "#prep/banks" && (await page.locator("#prep .prow").count()) === 1);
+    await at("#prep/" + bank + "/go");
+    await until("practice", () => page.locator(".opts, .pend").first().isVisible());
+  });
+  it("lists what's unclear in a bank that was there already, and a saved sitting's only after its mock", async () => {
+    const file = structuredClone(BANK.questions), answers = structuredClone(BANK.answers), left = () => page.locator("[data-check]").count(), about = async () => (await practised())["b:" + mine];
+    for (const [k, why] of [["s3-1", "marks"], ["s2-1", "clash"], ["s1-2", "fit"], ["s4-2", "marks"]]) file.questions[k].doubt = [why];
+    answers.answers["s3-1"].given[0].pick = [0, 1];
+    file.info.bank.name += " 2";
+    await at("#prep/open");
+    await until("the files", () => page.locator("#bFiles").count());
+    await page.setInputFiles("#bFiles", [jsonFile("q.json", file), jsonFile("a.json", answers)]);
+    await until("the bank", async () => (await page.isVisible(".go3")) && (await title()) === file.info.bank.name);
+    const mine = await page.evaluate(() => location.hash.split("/")[1]), here = () => page.evaluate(() => location.hash);
+    await at("#prep/" + mine + "/set");
+    await page.check("[data-save=s4]");
+    await until("saved for a mock", async () => (await about()).saved.s4);
+    await at("#prep/" + mine + "/check");
+    await until("all but the saved one", async () => (await left()) === 3);
+    await note(page);
+    const card = (k) => page.locator(`[data-check="${k}"]`);
+    assert.strictEqual(await card("s4-2").count(), 0, "a question of the saved sitting shows");
+    assert.ok(await card("s3-1").locator("details:not([open])").count(), "the marks aren't covered");
+    assert.ok(!(await card("s3-1").locator(".given").first().isVisible()));
+    await card("s3-1").locator("summary").click();
+    await until("the marks", () => card("s3-1").locator(".given").first().isVisible());
+    await card("s3-1").locator("[data-prep=cok]").click();
+    await until("two left", async () => (await left()) === 2 && !(await card("s3-1").count()));
+    // Fixing its words keeps its answer and how it was written.
+    await card("s2-1").locator("a[href*='/add/']").click();
+    await until("the form", async () => !!(await page.inputValue("#aText")));
+    assert.strictEqual(await page.locator("[data-opt]").count(), file.questions["s2-1"].o.length);
+    await page.fill("#aText", file.questions["s2-1"].t + " 2");
+    await page.click("#addForm [type=submit]");
+    await until("one left", async () => /check$/.test(await here()) && (await left()) === 1);
+    await at("#prep/" + mine + "/q/s2-1");
+    await until("its answer", () => page.locator("#prep details").count());
+    // The mock has all of the sitting's questions, and then its unclear one is asked about.
+    await at("#prep/" + mine + "/mock");
+    await until("its form", () => page.isVisible("#mockForm"));
+    await page.selectOption("#mockFrom", "s4");
+    await page.click("#mockForm [value=start]");
+    await until("every question", async () => (await page.locator(".qcard").count()) === Object.values(file.questions).filter((q) => q.s === "s4").length);
+    await page.click("[data-prep=mend]");
+    await sure(page, true);
+    await until("the sitting no longer saved", async () => !(await about()).saved.s4);
+    await at("#prep/" + mine + "/check");
+    await until("its unclear one", async () => (await card("s4-2").count()) === 1 && (await left()) === 2);
+    await at("#prep/" + mine + "/set");
+    await page.click("[data-prep=bdrop]");
+    await sure(page, true);
+    await until("the bank gone", async () => !(await about()) || !(await here()).includes(mine));
   });
   it("turns tasks off so only exam prep is left, keeps the tasks, and gives Settings' place back", async () => {
     const was = (await data()).items;
@@ -2593,6 +2891,203 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
     await until("the bank there", () => phone.isVisible(".go3"));
     await at("", phone);
     await phone.click(".tab[data-tab=today]");
+  });
+  // What a Claude session would push for the invented exams, in the shape INSTRUCTIONS.md asks for.
+  const EXAM = require("./fixtures/exam-files.js"), asFile = (name, bytes) => ({ name, mimeType: "application/octet-stream", buffer: Buffer.from(bytes) });
+  const claudeBank = (sits, more = {}) => ({
+    questions: { info: { bank: { name: "x", format: 1 } }, sittings: Object.fromEntries(sits.map((s) => [s, { name: "x" }])), topics: {}, questions: Object.fromEntries(sits.flatMap((s) => EXAM.EN.slice(0, 3).map(([t, o], i) => [s + "-" + (i + 1), { s, n: i + 1, t, o }]))), ...more },
+    answers: { answers: Object.fromEntries(sits.map((s) => [s + "-1", { given: [{ from: "official", pick: [EXAM.EN[0][2]] }] }])) },
+  });
+  const chooseExams = async (name) => {
+    await at("#prep/new");
+    await until("the form", () => page.isVisible("#nName"));
+    await page.fill("#nName", name);
+    await page.setInputFiles("#mFiles", [asFile("Weather 2024 first sitting.pdf", EXAM.enPdf()), asFile("Weather 2024 first sitting key.docx", EXAM.enKey()), asFile("notes 2022.txt", "A page of words.")]);
+    await until("the exams", () => page.isVisible("#makeForm"));
+  };
+  const hashNow = () => page.evaluate(() => location.hash), sentBranch = () => Object.keys(github.branches).find((b) => b.startsWith("exams-"));
+  it("gives exam files to Claude through the private repo, takes its bank in, and asks before deleting them", async () => {
+    await at("#settings/prep");
+    await page.click("#byRepo");
+    await chooseExams("Repo exams");
+    // It can still be made here.
+    await note(page);
+    await page.click("[data-prep=mhere]");
+    await until("the button for this device", async () => !(await page.locator("#mSyll").count()) && (await page.isVisible("#makeForm [type=submit]")));
+    await page.click("[data-prep=mother]");
+    await chooseExams("Repo exams");
+    // What the app found no questions in stays out until it's put on, and then Claude gets it.
+    const other = page.locator(".mexam").nth(1);
+    await other.locator("summary").click();
+    await other.locator("[data-mout]").uncheck();
+    await until("two exams", async () => (await page.locator("#stats .stat b").first().textContent()) === "2");
+    await page.setInputFiles("#mSyll", [asFile("syllabus.docx", EXAM.syllabus())]);
+    await until("its name", async () => /syllabus\.docx/.test(await text("#makeForm")));
+    await note(page);
+    await page.click("#makeForm [type=submit]");
+    await until("the wait", async () => /\/wait$/.test(await hashNow()));
+    const id = (await hashNow()).split("/")[1], branch = sentBranch(), sent = github.on(branch);
+    assert.deepStrictEqual(Object.keys(sent).sort(), ["INSTRUCTIONS.md", "bank.js", "check.js", "files/01.pdf", "files/02.docx", "files/03.txt", "read/01.txt", "read/02.txt", "read/03.txt", "syllabus.docx"]);
+    assert.ok(/What measures wind speed/.test(sent["read/01.txt"]) && Buffer.compare(Buffer.from(sent["files/01.pdf"]), Buffer.from(EXAM.enPdf())) === 0);
+    assert.ok(!Object.keys(github.files()).some((f) => /INSTRUCTIONS|files\//.test(f)), "the branch that syncs has none of it");
+    const link = new URL(await page.getAttribute("#cGo", "href"));
+    assert.deepStrictEqual([link.origin + link.pathname, link.searchParams.get("repo"), link.searchParams.get("branch")], ["https://claude.ai/code/new", "me/data", branch]);
+    await page.click("[data-prep=clook]");
+    await until("nothing yet", async () => !!(await text("#cMsg")).trim());
+    // A bank that tells an answer is refused, on whatever branch it is.
+    const dir = "banks/" + id + "/", push = (b, more = {}) => github.pushTo(branch, "claude/some-name", { [dir + "questions.json"]: JSON.stringify(b.questions), [dir + "answers.json"]: JSON.stringify(b.answers), ...more });
+    const bad = claudeBank(["s1"]);
+    bad.questions.questions["s1-1"].answer = 1;
+    push(bad, { [dir + "report.json"]: '{"done":true}' });
+    await page.click("[data-prep=clook]");
+    await until("told why", () => page.isVisible("[data-prep=cbad]"));
+    await page.evaluate(() => { navigator.clipboard.writeText = async (s) => { window.copied = s; }; });
+    await page.click("[data-prep=cbad]");
+    assert.match(await page.evaluate(() => window.copied), /s1-1 has answer/);
+    // Half of it is in, and the person takes that.
+    const half = claudeBank(["s1"]);
+    half.questions.questions["s1-2"].t = "Which cloud brings lightning?";
+    push(half, { "pages/s1-2.jpg": "x" });
+    await page.click("[data-prep=clook]");
+    await until("one of two", () => page.isVisible("[data-prep=ctake]"));
+    await note(page);
+    await page.click("[data-prep=cstop]");
+    await sure(page, false);
+    assert.ok(github.branches[branch]);
+    await page.click("[data-prep=ctake]");
+    await until("the report", async () => /\/made$/.test(await hashNow()) && (await page.isVisible("[data-prep=cdel]")));
+    const got = JSON.parse(await page.evaluate(async (id) => { const db = await new Promise((r) => { const a = indexedDB.open("task-center"); a.onsuccess = () => r(a.result); }), rec = await new Promise((r) => { const a = db.transaction("banks").objectStore("banks").get(id); a.onsuccess = () => r(a.result); }); return JSON.stringify(rec.q); }, id));
+    assert.deepStrictEqual(Object.values(got.questions).map((q) => [q.doubt, q.has]), [[undefined, ["official"]], [["words"], undefined], [undefined, undefined]]);
+    assert.strictEqual(got.info.bank.name, "Repo exams");
+    // Files, repo and maximum: three sizes, and nothing goes before it's said so.
+    await until("the sizes", async () => /38/.test(await text("#prep")) && /10 GB/.test(await text("#prep")));
+    await note(page);
+    await page.click("[data-prep=ckept]");
+    await until("the bank", async () => (await hashNow()) === "#prep/" + id);
+    assert.ok(github.branches[branch]);
+    await at("#prep/" + id + "/set");
+    await page.click("#prep a[href$='/files']");
+    await page.click("[data-prep=cdel]");
+    await until("both branches gone", () => !Object.keys(github.branches).length);
+    await until("the bank again", async () => (await hashNow()) === "#prep/" + id);
+    assert.ok(!(await page.locator("#prep a[href$='/files']").count()));
+    // Another one, finished while the app is on another page.
+    await chooseExams("Second");
+    await page.click("#makeForm [type=submit]");
+    await until("the wait again", async () => /\/wait$/.test(await hashNow()));
+    const next = (await hashNow()).split("/")[1], b = claudeBank(["s1"], { topics: { t1: { name: "Wind", n: 1 } } });
+    await at("#prep/banks");
+    await until("it's on the list", () => page.isVisible(`#prep a[href="#prep/${next}/wait"]`));
+    github.pushTo(sentBranch(), sentBranch(), { ["banks/" + next + "/questions.json"]: JSON.stringify(b.questions), ["banks/" + next + "/answers.json"]: JSON.stringify(b.answers), ["banks/" + next + "/report.json"]: JSON.stringify({ done: true, agreed: { topics: [3, 3], repeats: [0, 0] } }) });
+    await page.click(`#prep a[href="#prep/${next}/wait"]`);
+    await page.click("[data-prep=clook]");
+    await until("its report", async () => /\/made$/.test(await hashNow()) && (await page.isVisible("[data-prep=cdel]")));
+    await page.click("[data-prep=cdel]");
+    await until("nothing left", async () => !Object.keys(github.branches).length && (await hashNow()) === "#prep/" + next);
+    for (const k of [id, next]) {
+      await at("#prep/" + k + "/set");
+      await until("its settings", () => page.isVisible(`[data-prep=bdrop][data-v="${k}"]`));
+      await page.click("[data-prep=bdrop]");
+      await sure(page, true);
+      await until("the list", async () => (await hashNow()) === "#prep/banks");
+    }
+  });
+  it("asks Claude for proposed answers through the private repo, without the supplied ones, and takes them in", async () => {
+    const page1 = "#prep/" + bank + "/claude", askBranch = () => Object.keys(github.branches).find((b) => b.startsWith("proposals-")), props = async () => JSON.parse(await page.evaluate(async (k) => { const db = await new Promise((r) => { const a = indexedDB.open("task-center"); a.onsuccess = () => r(a.result); }); return JSON.stringify(await new Promise((r) => { const a = db.transaction("answers").objectStore("answers").get(k); a.onsuccess = () => r((a.result || { a: { claude: {} } }).a.claude); })); }, bank + "/proposals"));
+    await at("#prep/" + bank);
+    await page.click("#prep .prow[href$='/claude']");
+    await until("the page", () => page.isVisible("[data-prep=apfew]"));
+    await note(page);
+    await page.click("[data-prep=apfew]");
+    await until("the wait", () => page.isVisible("#propsGo"));
+    const branch = askBranch(), sent = github.on(branch), asked = Object.keys(JSON.parse(sent["questions.json"]).questions);
+    assert.strictEqual(asked.length, 5);
+    assert.ok(asked.every((k) => !(BANK.questions.questions[k].has || []).length), "a question with a supplied answer went out");
+    assert.ok(!/"(given|has|from)"/.test(sent["questions.json"]) && !sent["answers.json"], "a supplied answer went out");
+    assert.ok(Object.keys(sent).includes("check.js") && JSON.parse(sent["material.json"]).docs.d1);
+    assert.strictEqual(new URL(await page.getAttribute("#propsGo", "href")).searchParams.get("branch"), branch);
+    await page.click("[data-prep=aplook]");
+    await until("nothing yet", async () => !!(await text("#propsMsg")).trim());
+    const push = (claude, done) => github.pushTo(branch, "claude/some-name", { "proposals.json": JSON.stringify({ done, claude }) }), one = { text: "A cold front.", sure: "likely" };
+    push({ [asked[0]]: { ...one, pick: [9] } }, true);
+    await page.click("[data-prep=aplook]");
+    await until("told why not", async () => /proposes nothing/.test(await text("#propsMsg")));
+    assert.deepStrictEqual(await props(), {});
+    // Two of five are in, and the person takes those.
+    push({ [asked[0]]: { ...one, pick: [0] }, [asked[1]]: { ...one, pick: [0] }, "s3-3": { ...one, pick: [0] } }, false);
+    await page.click("[data-prep=aplook]");
+    await until("two of five", () => page.isVisible("[data-prep=aptake]"));
+    await note(page);
+    await page.click("[data-prep=aptake]");
+    await until("the branches gone", () => !Object.keys(github.branches).length);
+    assert.deepStrictEqual(Object.keys(await props()).sort(), asked.slice(0, 2).sort(), "something nobody asked for came in");
+    await at("#prep/" + bank + "/q/" + asked[0]);
+    await until("covered", () => page.isVisible("[data-prep=reveal]"));
+    await page.click("[data-prep=reveal]");
+    await until("the proposal", () => page.isVisible(".prop[data-by=claude]"));
+    await at(page1);
+    await page.click("[data-prep=apall]");
+    await until("the wait again", () => page.isVisible("[data-prep=apstop]"));
+    await page.click("[data-prep=apstop]");
+    await sure(page, true);
+    await until("stopped", async () => !askBranch() && (await page.isVisible("[data-prep=apdrop]")));
+    await page.click("[data-prep=apdrop]");
+    await until("none left", async () => !Object.keys(await props()).length);
+  });
+  it("prepares exams for an ordinary chat with Claude, and takes back one at a time", async () => {
+    await at("#settings/prep");
+    await page.click("#byChat");
+    await chooseExams("Chat exams");
+    const other = page.locator(".mexam").nth(1);
+    await other.locator("summary").click();
+    await other.locator("[data-mout]").uncheck();
+    await until("two exams", async () => (await page.locator("#stats .stat b").first().textContent()) === "2");
+    await page.click("#makeForm [type=submit]");
+    await until("the chat's page", async () => /\/chat$/.test(await hashNow()) && (await page.locator("[data-chat]").count()) === 2);
+    const id = (await hashNow()).split("/")[1], s1 = page.locator("[data-chat=s1]"), files = [];
+    if (touch) {
+      await page.click("[data-prep=cget][data-v=s1]");
+      files.push(await until("shared", () => page.evaluate(() => window.shared)) || (await page.evaluate(() => window.shared)));
+    } else {
+      page.on("download", async (d) => files.push({ name: d.suggestedFilename(), text: fs.readFileSync(await d.path(), "utf8") }));
+      await page.click("[data-prep=cget][data-v=s1]");
+      await until("two files", () => files.length === 2);
+    }
+    const start = files.find((f) => /\.txt$/.test(f.name)).text;
+    assert.ok(/Never solve a question/.test(start) && /What measures wind speed/.test(start) && /s1-questions\.json/.test(start));
+    const b = claudeBank(["s1"]), json = (name, v) => asFile(name, JSON.stringify(v));
+    await s1.locator("[data-cback]").setInputFiles([json("q.json", b.questions)]);
+    await until("the answers are missing", async () => !!(await text("#cMsg")).trim());
+    assert.strictEqual(await page.locator("[data-chat]").count(), 2);
+    await s1.locator("[data-cback]").setInputFiles([json("q.json", b.questions), json("a.json", b.answers)]);
+    await until("one exam left", async () => (await page.locator("[data-chat]").count()) === 1);
+    await at("#prep/" + id);
+    await page.click("#prep a[href$='/chat']");
+    await until("the other", () => page.isVisible("[data-chat=s2]"));
+    await page.locator("[data-chat=s2] details summary").click();
+    await note(page);
+    await page.click("[data-prep=cget][data-v=s2]");
+    const c = claudeBank(["s2"]);
+    await page.locator("[data-cback=s2]").setInputFiles([json("a.json", c.answers)]);
+    await until("only answers came", async () => !!(await text("#cMsg")).trim());
+    // A sync leaves what's open as it is.
+    await page.evaluate(() => { window.dispatchEvent(new StorageEvent("storage", { key: "task-center.data" })); });
+    await page.waitForTimeout(300);
+    await page.fill("[data-cpaste=s2]", "Here you are.\n```json\n" + JSON.stringify(c.questions) + "\n```\n```json\n" + JSON.stringify(c.answers) + "\n```");
+    await page.click("[data-prep=cuse]");
+    await until("the topics", async () => /\/topics$/.test(await hashNow()));
+    await at("#prep/" + id + "/list");
+    await until("three questions, each in two exams", async () => (await page.locator("#prep .qrow").count()) === 3);
+    await at("#prep/" + id + "/set");
+    await until("its settings", () => page.isVisible(`[data-prep=bdrop][data-v="${id}"]`));
+    await page.click("[data-prep=bdrop]");
+    await sure(page, true);
+    await until("the list", async () => (await hashNow()) === "#prep/banks");
+    await at("#settings/prep");
+    await note(page);
+    await page.click("#byDevice");
+    await at("");
+    await tab("today");
   });
   it("keeps a change made offline and sends it later", async () => {
     github.online = false;

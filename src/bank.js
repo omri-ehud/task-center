@@ -12,7 +12,7 @@
 //               pic: [names], g: its repeat group, w: "reworded" beside the others of the group, rel: [questions close to it],
 //               neg, clin: asks what isn't so, tells of a patient, gap: part of it is missing in the source,
 //               has: which kinds of answer the other file holds, note, was: { t, o } from before a fix,
-//               apart: the group a person took it out of }
+//               apart: the group a person took it out of, doubt: why it needs a look, until a person checked it }
 //
 // `from` is "official" (the course's key), "marked" (a copy with the answers highlighted) or "student" (a guess). Only the
 // first two count towards a score.
@@ -28,9 +28,15 @@
   const FIELDS = {
     sittings: ["name", "year", "n", "made"],
     topics: ["name", "n"],
-    questions: ["s", "n", "t", "o", "topic", "lead", "pic", "g", "w", "rel", "neg", "clin", "gap", "has", "note", "was", "apart"],
+    questions: ["s", "n", "t", "o", "topic", "lead", "pic", "g", "w", "rel", "neg", "clin", "gap", "has", "note", "was", "apart", "doubt"],
   };
-  const TELLS = /תשובה נכונה|התשובה הנכונה היא|correct answer:|the answer is/i;
+  const tells = (s) => /תשובה נכונה|התשובה הנכונה היא|correct answer:|the answer is/i.test(s || "");
+  // Why a question read from a file may be wrong, for its `doubt`: too few options, none, two marked, an answer nobody could
+  // place, something out of order, a picture that isn't here, words that differ from the file's own.
+  const MISREAD = ["few", "none", "two", "key", "odd", "picture", "words"];
+  // Read right, but the exam file itself is unclear: it marks several options, gives two answers, or its words don't fit.
+  const DOUBTS = [...MISREAD, "marks", "clash", "fit"];
+  const isMisread = (q) => (q.doubt || []).some((d) => MISREAD.includes(d));
   // What's wrong with a questions file, as a list of lines; empty when it's fine. A field it doesn't know is refused, so an
   // answer can't come in under another name.
   function checkQuestions(file) {
@@ -50,8 +56,9 @@
       if (!Array.isArray(q.o) || q.o.some((o) => typeof o !== "string")) bad.push(id + " has no list of options");
       if (!file.sittings[q.s]) bad.push(id + " is from no sitting");
       if (q.topic && !file.topics[q.topic]) bad.push(id + " has an unknown topic");
+      if (q.doubt && (!Array.isArray(q.doubt) || !q.doubt.length || q.doubt.some((d) => !DOUBTS.includes(d)))) bad.push(id + " has an unknown doubt");
       if (q.has && (!Array.isArray(q.has) || q.has.some((f) => !FROM.includes(f)))) bad.push(id + " has an unknown kind of answer");
-      if ([q.t, q.lead, q.note, ...(Array.isArray(q.o) ? q.o : [])].some((s) => TELLS.test(s || ""))) bad.push(id + " tells its answer");
+      if ([q.t, q.lead, q.note, ...(Array.isArray(q.o) ? q.o : [])].some(tells)) bad.push(id + " tells its answer");
     }
     return bad;
   }
@@ -68,6 +75,12 @@
       }
     }
     return bad;
+  }
+  // The answers that still hold once a question's options were fixed. A key names a letter, so it keeps its place; a marked
+  // option is the one with the same words. What fits no option is left out, never moved to another.
+  function refit(given, was, now) {
+    const refitted = (g, n) => (g.from !== "official" && was[n] != null && was.length !== now.length ? now.indexOf(was[n]) : n);
+    return given.map((g) => (g.pick ? { ...g, pick: g.pick.map((n) => refitted(g, n)) } : g)).filter((g) => !g.pick || g.pick.every((n) => n >= 0 && n < now.length));
   }
   // Which kinds of answer a question has, for its `has`.
   const sourcesOf = (answer) => FROM.filter((f) => ((answer || {}).given || []).some((g) => g.from === f));
@@ -190,7 +203,7 @@
     };
   }
 
-  const api = { FORMAT, checkQuestions, checkAnswers, kindsOf: sourcesOf, listQuestions, isRecent, unitsOf, inTurn, stateOf, isBack, marked, countUnits, weakTopics, queueOf, mockOf, rightOf, scoreOf, statsOf };
+  const api = { FORMAT, checkQuestions, checkAnswers, tells, isMisread, refit, kindsOf: sourcesOf, listQuestions, isRecent, unitsOf, inTurn, stateOf, isBack, marked, countUnits, weakTopics, queueOf, mockOf, rightOf, scoreOf, statsOf };
   if (typeof window !== "undefined") { window.TaskCenter = window.TaskCenter || {}; window.TaskCenter.bank = api; }
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })();

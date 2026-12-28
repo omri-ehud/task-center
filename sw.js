@@ -7,16 +7,19 @@
 //
 // CACHE goes up with every release (tools/release.js). A file added to or
 // removed from the app goes in or out of ASSETS (test/app.test.js checks).
-const CACHE = "task-center-v45";
+// LATER is what only some people need and is big: kept the first time it's used.
+const CACHE = "task-center-v46";
 const ASSETS = [
   "./", "./index.html", "./manifest.json", "./icon.svg",
-  "./src/styles.css", "./src/start.js", "./src/dom.js", "./src/merge.js", "./src/store.js", "./src/sync.js", "./src/bank.js", "./src/bankstore.js", "./src/mock.js", "./src/bankpages.js", "./src/practice.js", "./src/locks.js", "./src/together.js", "./src/groups.js", "./src/sharing.js", "./src/repeat.js", "./src/week.js", "./src/quickadd.js", "./src/addlink.js", "./src/calendar.js", "./src/askclaude.js", "./src/templates.js", "./src/tags.js", "./src/lessons.js", "./src/boards.js", "./src/moves.js", "./src/menu.js", "./src/skills.js", "./src/tasks.js", "./src/scan.js", "./src/formats.js", "./src/xlsx.js", "./src/sheets.js", "./src/timetable.js", "./src/schedule.js", "./src/transfer.js", "./src/settings.js", "./src/features.js", "./src/setmenu.js", "./src/history.js", "./src/activity.js", "./src/report.js", "./src/welcome.js", "./src/guide.js", "./src/hints.js", "./src/invites.js", "./src/news.js", "./src/builds.js", "./src/testrun.js", "./src/testrun.css", "./src/app.js",
+  "./src/styles.css", "./src/start.js", "./src/dom.js", "./src/merge.js", "./src/store.js", "./src/sync.js", "./src/bank.js", "./src/bankstore.js", "./src/mock.js", "./src/bankpages.js", "./src/matpages.js", "./src/askprops.js", "./src/material.js", "./src/handover.js", "./src/byclaude.js", "./src/making.js", "./src/docx.js", "./src/pdfread.js", "./src/examread.js", "./src/practice.js", "./src/locks.js", "./src/together.js", "./src/groups.js", "./src/sharing.js", "./src/repeat.js", "./src/week.js", "./src/quickadd.js", "./src/addlink.js", "./src/calendar.js", "./src/askclaude.js", "./src/templates.js", "./src/tags.js", "./src/lessons.js", "./src/boards.js", "./src/moves.js", "./src/menu.js", "./src/skills.js", "./src/tasks.js", "./src/scan.js", "./src/formats.js", "./src/xlsx.js", "./src/sheets.js", "./src/timetable.js", "./src/schedule.js", "./src/transfer.js", "./src/settings.js", "./src/features.js", "./src/setmenu.js", "./src/history.js", "./src/activity.js", "./src/report.js", "./src/welcome.js", "./src/guide.js", "./src/hints.js", "./src/invites.js", "./src/news.js", "./src/builds.js", "./src/testrun.js", "./src/testrun.css", "./src/app.js",
   "./src/vendor/fonts/inter-latin-wght-normal.woff2", "./src/vendor/fonts/inter-tight-latin-wght-normal.woff2", "./src/vendor/fonts/rubik-hebrew-wght-normal.woff2",
   "./src/vendor/jsqr/jsQR.js",
   "./assets/icon-180.png", "./assets/icon-192.png", "./assets/icon-512.png",
   "./src/lang/he.js", "./src/lang/news.json", "./CHANGELOG.md",
   "./src/keel/errlog.js", "./src/keel/platform.js", "./src/keel/i18n.js", "./src/keel/releases.js", "./src/keel/update.js", "./src/keel/changelog.js", "./src/keel/motion.js", "./src/keel/place.js", "./src/keel/github.js", "./src/keel/syncguard.js", "./src/keel/qr.js", "./src/keel/sw-preview.js",
 ];
+
+const LATER = ["./src/vendor/pdfjs/pdf.js", "./src/vendor/pdfjs/pdf.worker.js"];
 
 // "reload" goes past the browser's own cache, which GitHub Pages lets keep a
 // file for ten minutes: without it a new release could be stored with the
@@ -67,9 +70,10 @@ async function guarded(res) {
   return new Response(page, { headers: { "Content-Type": "text/html; charset=utf-8" } });
 }
 
+const isLater = (url) => LATER.some((f) => new URL(f, self.location).pathname === new URL(url).pathname);
 // The ?v=x.y.z on index.html's tags isn't part of the stored names.
 function fromRelease(e) {
   return caches.open(CACHE)
     .then((cache) => cache.match(e.request, { ignoreSearch: true })
-      .then((stored) => stored || fetch(e.request).catch(() => cache.match("./index.html"))));
+      .then((stored) => stored || fetch(e.request).then((res) => { if (res.ok && isLater(e.request.url)) e.waitUntil(cache.put(e.request, res.clone())); return res; }).catch(() => cache.match("./index.html"))));
 }
