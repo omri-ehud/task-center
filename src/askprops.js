@@ -55,15 +55,15 @@ console.log(Object.keys(claude).length + " proposals, " + left.length + " left" 
   }
 
   function createAskProposals(kit) {
-    const { t, tn, esc, $, sure, sync, banks, B, bankAbout, setAbout, trySave, tasks, upTo, isUnsure, heading, barLine, doButton, rowLink, drawPrep, goTo, pageHere, making } = kit;
+    const { t, tn, esc, $, sure, sync, banks, B, bankAbout, setAbout, trySave, tasks, upTo, isUnsure, isHeld, heading, barLine, doButton, rowLink, drawPrep, goTo, pageHere, making } = kit;
     const M = window.TaskCenter.material, { repo } = sync, askOf = (id) => bankAbout(id).ask;
     const found = new Map(), readJson = async (sha) => JSON.parse(window.Keel.github.b64decode(await repo.blob(sha)));
     let lookedAt = 0;
     const askSay = (words) => { if ($("propsMsg")) $("propsMsg").textContent = words; };
-    // Every question with nothing supplied. Not from a sitting saved for a mock.
+    // Every question with nothing supplied. Not from an exam saved for later.
     async function openOnes(id) {
-      const { claude } = await banks.proposals(id), { saved = {} } = bankAbout(id);
-      return B.listQuestions(banks.get(id), (q) => !(q.has || []).length && !saved[q.s] && !isUnsure(id, q)).filter((q) => !claude[q.id]);
+      const { claude } = await banks.proposals(id);
+      return B.listQuestions(banks.get(id), (q) => !(q.has || []).length && !isHeld(id, q) && !isUnsure(id, q)).filter((q) => !claude[q.id]);
     }
     async function send(id, few) {
       const qs = (await openOnes(id)).slice(0, few ? FEW : Infinity), pics = [...new Set(qs.flatMap((q) => q.pic || []))], code = async (n) => (await fetch("src/" + n)).text();

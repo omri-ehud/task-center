@@ -1,53 +1,83 @@
-// Mock exams, on window.TaskCenter.createMocks: making one, taking it, checking
-// it and printing it. practice.js gives it the pages under #prep/<bank>/mock
-// and the pieces they share.
+// Mock exams, on window.TaskCenter.createMocks: making one from a mix of
+// questions, and the pages for taking, checking and printing an exam.
+// practice.js gives it the pages under #prep/<bank>/mock and the pieces they
+// share. A real past exam isn't a mock, but it's taken on the same pages:
+// pastexams.js starts it.
 //
-// A mock is the store's practice/m:<id>: { bank, at, name, qs: [ids], picks:
-// { <question>: option }, minutes, ended, checked: { right, wrong, open } }.
+// Either is the store's practice/m:<id>: { bank, at, name, qs: [ids], picks:
+// { <question>: option }, minutes, ended, checked: { right, wrong, open } },
+// and `s`, the sitting, when it's a past exam.
 // Until it's ended nothing about the answers is even read, and then only "Check my
 // answers" reads them. A student's guess never counts (bank.js scoreOf).
 (function () {
-  const SIZE = 30, MINUTES = 90;
+  const SIZE = 30, MINUTES = 90, WEAKEST = 3;
 
   function createMocks(kit) {
-    const { t, tn, esc, el, $, sure, LOC, banks, B, tasks, kept, did, bankAbout, setAbout, keepDoc, unwrite, trySave, openQs, topicName, bankLink, doButton, rowLink, heading, letter, way, sitLine, questionHtml, plainOption, mat, markQ, drawPrep, goTo, settleTasks } = kit;
-    const of = (id) => Object.entries(kept()).filter(([k, m]) => k.startsWith("m:") && m.bank === id).map(([k, m]) => ({ ...m, id: k.slice(2) })).sort((a, b) => (a.at < b.at ? 1 : -1));
+    const { t, tn, esc, el, $, sure, LOC, banks, B, tasks, kept, did, bankAbout, setAbout, keepDoc, unwrite, trySave, openQs, topicName, bankLink, doButton, rowLink, heading, letter, way, fromLine, questionHtml, plainOption, mat, markQ, drawPrep, goTo, settleTasks } = kit;
+    // The past exam it is, or "" for a mock. Before past exams had pages of their own, one was a mock with the exam's name.
+    function examOfRun(m) {
+      const file = banks.get(m.bank);
+      return m.s || (file && (B.examsOf(file).find((x) => x.name === m.name && m.qs.every((q) => !file.questions[q] || file.questions[q].s === x.id)) || {}).id) || "";
+    }
+    const everyRun = (id) => Object.entries(kept()).filter(([k, m]) => k.startsWith("m:") && m.bank === id).map(([k, m]) => ({ ...m, id: k.slice(2) })).sort((a, b) => (a.at < b.at ? 1 : -1));
+    const of = (id) => everyRun(id).filter((m) => !examOfRun(m)), runsOf = (id, s) => everyRun(id).filter((m) => (s ? examOfRun(m) === s : examOfRun(m)));
+    const runHash = (id, k, s) => "#prep/" + id + (s ? "/exam/" + s + "/" : "/mock/") + k;
     const mockWhen = (iso) => new Date(iso).toLocaleDateString(LOC, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
     const changeMock = (k, c) => keepDoc("m:" + k, { ...kept()["m:" + k], ...c });
     const scoreText = (m) => (!m.ended ? t("Not finished") : !m.checked ? t("Not checked yet") : t("{a} of {b}", { a: m.checked.right, b: m.checked.right + m.checked.wrong }));
 
     // ---- Making one ----
     function mockStart(id) {
-      const file = banks.get(id), saved = bankAbout(id).saved || {}, open = openQs(id), units = B.unitsOf(open), withKey = units.filter((u) => u.all.some(hasKey)).length, had = of(id);
-      const sits = Object.entries(file.sittings).sort((a, b) => !!saved[b[0]] - !!saved[a[0]] || (b[1].n || 0) - (a[1].n || 0));
+      const file = banks.get(id), open = openQs(id), units = B.unitsOf(open), withKey = units.filter((u) => u.all.some(hasKey)).length, had = of(id), topics = mixTopics(id, units), tried = units.some((u) => B.stateOf(u, did(id)) !== "new");
+      const quick = (v, words) => doButton("mtopics", words, { v });
       return {
-        title: t("Mock exam"), sub: file.info.bank.name, up: ["#prep/" + id, file.info.bank.name],
-        html: `<form id="mockForm" class="stack pform" data-bank="${esc(id)}"><label><span>${t("Questions")}</span><select id="mockFrom"><option value="">${t("A mix, by how often each topic is asked")}</option>${sits.map(([k, s]) => `<option value="${esc(k)}">${esc(s.name)}${saved[k] ? ", " + t("saved for a mock") : ""}</option>`).join("")}</select></label>
-<label id="mockNBox"><span>${t("How many")}</span><input type="number" id="mockN" min="5" max="100" value="${Math.min(SIZE, units.length)}" inputmode="numeric"></label>
-<label class="pref" id="mockKeyBox"><input type="checkbox" id="mockKey"><span>${tn(withKey, "Only questions with an answer to check against ({n})", "Only questions with an answer to check against ({n})")}</span></label>
+        title: t("Mock exam"), sub: file.info.bank.name, up: ["#prep/" + id, file.info.bank.name], ready: showMix,
+        html: `<form id="mockForm" class="stack pform" data-bank="${esc(id)}"><p class="hint">${t("Your own mix of questions, by how often each topic is asked. Real exams are in {a}Past exams{b}.", { a: `<a href="#prep/${esc(id)}/exams">`, b: "</a>" })}</p>
+${topics.length > 1 ? `<fieldset id="mockTopics"><legend>${t("Topics to include")}</legend><div class="eq">${quick("all", t("Check all"))}${quick("none", t("Uncheck all"))}${quick("swap", t("Swap"))}${tried && topics.length > WEAKEST ? quick("weak", t("Weakest {n}", { n: WEAKEST })) : ""}</div><div class="mtopics">${topics.map((x) => `<label class="pref"><input type="checkbox" value="${esc(x.id)}" checked><span dir="auto">${esc(x.name)}<small></small></span></label>`).join("")}</div></fieldset>` : ""}
+<label><span>${t("How many")}</span><input type="number" id="mockN" min="5" max="100" value="${Math.min(SIZE, units.length)}" inputmode="numeric"></label>
+<label class="pref"><input type="checkbox" id="mockKey"><span>${tn(withKey, "Only questions with an answer to check against ({n})", "Only questions with an answer to check against ({n})")}</span></label>
+<p class="hint" id="mockHave" role="status"></p>
 <label><span>${t("Minutes, 0 for no clock")}</span><input type="number" id="mockMin" min="0" max="300" value="${MINUTES}" inputmode="numeric"></label>
 <p class="hint">${t("No answers show until you end the exam and press Check my answers.")}</p><div class="eq"><button type="submit" class="act go" value="start">${t("Start")}</button><button type="submit" class="act" value="print">${t("Print it")}</button></div><p class="msg" id="mockMsg" role="status"></p></form>
 ${had.length ? `<section>${heading(t("Your mock exams"))}${had.map((m) => rowLink("#prep/" + id + "/mock/" + m.id, m.name, `${esc(mockWhen(m.at))}, ${scoreText(m)}`)).join("")}</section>` : ""}`,
       };
     }
     const hasKey = (q) => (q.has || []).some((f) => f !== "student");
+    // The topics there's anything to ask from, in their order, and "" for the questions with none.
+    const mixTopics = (id, units) => [...B.inTurn(banks.get(id)), { id: "", name: topicName(banks.get(id), "") }].filter((x) => units.some((u) => (u.q.topic || "") === x.id));
+    const topicBoxes = () => [...$("mockForm").querySelectorAll("#mockTopics input")];
+    // What a mix can take. With only checked questions, a repeat is asked in the version that has an answer.
+    const mixUnits = (id) => B.unitsOf($("mockKey").checked ? openQs(id).filter(hasKey) : openQs(id));
+    const howMany = () => Math.min(100, Math.max(1, Math.round(Number($("mockN").value)) || SIZE));
+    // The counts beside the topics and under them, and only what the choice of questions needs.
+    function showMix() {
+      const form = $("mockForm"), units = mixUnits(form.dataset.bank), boxes = topicBoxes(), inTopic = (k) => units.filter((u) => (u.q.topic || "") === k).length;
+      for (const b of boxes) b.parentNode.querySelector("small").textContent = tn(inTopic(b.value), "{n} question", "{n} questions");
+      const n = boxes.length ? boxes.filter((b) => b.checked).reduce((sum, b) => sum + inTopic(b.value), 0) : units.length;
+      $("mockHave").textContent = n && n < howMany() ? tn(n, "Only {n} question fits, so the mock will have {n}.", "Only {n} questions fit, so the mock will have {n}.") : tn(n, "{n} question to pick from", "{n} questions to pick from");
+      $("mockMsg").textContent = "";
+    }
     function pickQuestions(id) {
-      const file = banks.get(id), from = $("mockFrom").value;
-      if (from) return { name: file.sittings[from].name, qs: B.listQuestions(file, (q) => q.s === from && (!B.isMisread(q) || bankAbout(id).unsure)).map((q) => q.id) };
-      const open = openQs(id), only = $("mockKey").checked, recent = open.filter((q) => B.isRecent(file, q.s));
-      // With only checked questions, a repeat is asked in the version that has an answer.
-      const units = B.unitsOf(only ? open.filter(hasKey) : open), n = Math.min(100, Math.max(1, Math.round(Number($("mockN").value)) || SIZE));
-      return { name: t("Mixed mock"), qs: B.mockOf(units, recent.length ? recent : open, n) };
+      const file = banks.get(id), boxes = topicBoxes(), on = boxes.filter((b) => b.checked).map((b) => b.value), fits = (q) => !boxes.length || on.includes(q.topic || "");
+      if (boxes.length && !on.length) return { none: t("Check at least one topic."), qs: [] };
+      const open = openQs(id).filter(fits), recent = open.filter((q) => B.isRecent(file, q.s)), some = on.length < boxes.length;
+      return {
+        name: !some ? t("Mixed mock") : on.length === 1 ? t("Mock: {topic}", { topic: topicName(file, on[0]) }) : t("Mock of {n} topics", { n: on.length }),
+        qs: B.mockOf(mixUnits(id).filter((u) => fits(u.q)), recent.length ? recent : open, howMany()),
+      };
     }
     async function beginMock(form, how) {
-      const id = form.dataset.bank, { name, qs } = pickQuestions(id), minutes = Math.min(300, Math.max(0, Math.round(Number($("mockMin").value)) || 0));
+      const id = form.dataset.bank, { name, qs, none } = pickQuestions(id);
       if (!qs.length) {
-        $("mockMsg").textContent = t("No questions fit. Untick the box, or turn sittings back on in the bank's settings.");
+        $("mockMsg").textContent = none || t("No questions fit. Untick the box, or turn sittings back on in the bank's settings.");
         return;
       }
-      const k = Date.now().toString(36);
-      if (!(await trySave(() => keepDoc("m:" + k, { bank: id, at: new Date().toISOString(), name, qs, picks: {}, minutes })))) return;
-      goTo("#prep/" + id + "/mock/" + k);
+      await startRun({ bank: id, name, qs }, $("mockMin").value, how);
+    }
+    async function startRun(what, clock, how) {
+      const k = Date.now().toString(36), id = what.bank, minutes = Math.min(300, Math.max(0, Math.round(Number(clock)) || 0));
+      if (!(await trySave(() => keepDoc("m:" + k, { ...what, at: new Date().toISOString(), picks: {}, minutes })))) return;
+      goTo(runHash(id, k, what.s));
       if (how === "print") printMock(id, k);
     }
     // On paper: the questions as they stand, with room for a mark, and no answers.
@@ -96,8 +126,8 @@ ${had.length ? `<section>${heading(t("Your mock exams"))}${had.map((m) => rowLin
       ticking = setInterval(showClock, 1000);
     }
     async function mockPage(id, k) {
-      const file = banks.get(id), m = kept()["m:" + k], up = ["#prep/" + id + "/mock", t("Mock exam")];
-      if (!m || m.bank !== id) return { title: t("Mock not found"), up, html: "" };
+      const file = banks.get(id), m = kept()["m:" + k], s = m && m.bank === id && examOfRun(m), up = s ? ["#prep/" + id + "/exam/" + s, m.name] : ["#prep/" + id + "/mock", t("Mock exam")];
+      if (!m || m.bank !== id) return { title: t("Exam not found"), up, html: "" };
       const qs = m.qs.filter((q) => file.questions[q]).map((q) => ({ ...file.questions[q], id: q })), n = Object.keys(m.picks).length;
       const head = { title: m.name, up, sub: file.info.bank.name };
       if (m.ended && m.checked) return { ...head, ...(await checkedPage(id, k, m, qs)) };
@@ -117,16 +147,21 @@ ${over ? "" : `<div class="eq">${doButton("mend", t("End exam"), { v: k, cls: "a
       const topics = Object.entries(by).filter(([, x]) => x.wrong).sort((a, b) => b[1].wrong - a[1].wrong);
       const card = async (q) => {
         const ok = B.rightOf(answers[q.id]), pick = m.picks[q.id], how = s.right.includes(q.id) ? "yes" : s.wrong.includes(q.id) ? "no" : "", state = (did(id)(q.id) || {}).s;
-        return `<section class="qcard"><div class="qtop"><b>${t("Question {n}", { n: m.qs.indexOf(q.id) + 1 })}</b><small class="verdict ${how}">${how === "yes" ? t("Right") : how === "no" ? (pick == null ? t("Not answered") : t("Not this one")) : t("Nothing official to check against")}</small></div>${questionHtml(q, plainOption(q, (n) => [pick === n ? "sel" : "", ok && ok.includes(n) ? "yes" : ok && pick === n ? "no" : ""].join(" ")))}${await mat.answerHtml(id, q, answers[q.id], { pick })}${how ? "" : `<div class="eq markit" role="group" aria-label="${t("How did it go?")}">${doButton("mmark", t("Missed"), { v: "missed", more: ` data-qn="${esc(q.id)}" data-bank="${esc(id)}" aria-pressed="${state === "missed"}"` })}${doButton("mmark", t("Done"), { v: "done", more: ` data-qn="${esc(q.id)}" data-bank="${esc(id)}" aria-pressed="${state === "done"}"` })}</div>`}<p class="qfoot"><span>${sitLine(file, q)}</span>${bankLink(id, "/q/" + esc(q.id), t("About this question"), "lk")}</p></section>`;
+        return `<section class="qcard"><div class="qtop"><b>${t("Question {n}", { n: m.qs.indexOf(q.id) + 1 })}</b><small class="verdict ${how}">${how === "yes" ? t("Right") : how === "no" ? (pick == null ? t("Not answered") : t("Not this one")) : t("Nothing official to check against")}</small></div>${questionHtml(q, plainOption(q, (n) => [pick === n ? "sel" : "", ok && ok.includes(n) ? "yes" : ok && pick === n ? "no" : ""].join(" ")))}${await mat.answerHtml(id, q, answers[q.id], { pick })}${how ? "" : `<div class="eq markit" role="group" aria-label="${t("How did it go?")}">${doButton("mmark", t("Missed"), { v: "missed", more: ` data-qn="${esc(q.id)}" data-bank="${esc(id)}" aria-pressed="${state === "missed"}"` })}${doButton("mmark", t("Done"), { v: "done", more: ` data-qn="${esc(q.id)}" data-bank="${esc(id)}" aria-pressed="${state === "done"}"` })}</div>`}<p class="qfoot"><span>${fromLine(id, q)}</span>${bankLink(id, "/q/" + esc(q.id), t("About this question"), "lk")}</p></section>`;
       };
       const cardGroup = async (words, list) => (list.length ? `<section>${heading(words, String(list.length))}${(await Promise.all(qs.filter((q) => list.includes(q.id)).map(card))).join("")}</section>` : "");
       return {
         stats: [[of ? Math.round((s.right.length / of) * 100) + "%" : "0", t("score")], [s.right.length, t("right")], [s.wrong.length, t("not right")]],
-        html: `<section class="pend"><p class="big">${t("{a} right out of {b}", { a: s.right.length, b: of })}</p>${s.open.length ? `<p>${tn(s.open.length, "{n} question has nothing official to check against, so it isn't in the score.", "{n} questions have nothing official to check against, so they aren't in the score.")}</p>` : ""}${topics.length ? `<p>${t("To work on: {list}", { list: topics.slice(0, 3).map(([x, c]) => `<bdi>${esc(topicName(file, x))}</bdi> (${c.wrong})`).join(", ") })}</p>` : ""}<div class="eq">${s.wrong.length ? bankLink(id, "/go/missed", t("Questions you missed"), "act go") : ""}${doButton("mprint", t("Print it"), { v: k })}${doButton("mdrop", t("Remove this mock"), { v: k, cls: "act warn" })}</div></section>${await cardGroup(t("Not right"), s.wrong)}${await cardGroup(t("Nothing official to check against"), s.open)}${await cardGroup(t("Right"), s.right)}`,
+        html: `<section class="pend"><p class="big">${t("{a} right out of {b}", { a: s.right.length, b: of })}</p>${s.open.length ? `<p>${tn(s.open.length, "{n} question has nothing official to check against, so it isn't in the score.", "{n} questions have nothing official to check against, so they aren't in the score.")}</p>` : ""}${topics.length ? `<p>${t("To work on: {list}", { list: topics.slice(0, 3).map(([x, c]) => `<bdi>${esc(topicName(file, x))}</bdi> (${c.wrong})`).join(", ") })}</p>` : ""}<div class="eq">${s.wrong.length ? bankLink(id, "/go/missed", t("Questions you missed"), "act go") : ""}${doButton("mprint", t("Print it"), { v: k })}${doButton("mdrop", examOfRun(m) ? t("Remove this attempt") : t("Remove this mock"), { v: k, cls: "act warn" })}</div></section>${await cardGroup(t("Not right"), s.wrong)}${await cardGroup(t("Nothing official to check against"), s.open)}${await cardGroup(t("Right"), s.right)}`,
       };
     }
 
     const does = {
+      mtopics: (v, b) => {
+        const weak = v === "weak" ? B.weakTopics(mixUnits(b.form.dataset.bank), did(b.form.dataset.bank)).slice(0, WEAKEST).map((x) => x.id) : [];
+        for (const x of topicBoxes()) x.checked = v === "all" || (v === "swap" ? !x.checked : weak.includes(x.value));
+        showMix();
+      },
       // Drawn in place, so the page stays where it is.
       mpick: async (v, b) => {
         const k = b.dataset.m, m = kept()["m:" + k], n = Number(v), picks = { ...m.picks };
@@ -144,7 +179,7 @@ ${over ? "" : `<div class="eq">${doButton("mend", t("End exam"), { v: k, cls: "a
         const m = kept()["m:" + k], blank = m.qs.length - Object.keys(m.picks).length;
         if (blank && !(await sure({ title: t("End the exam?"), text: tn(blank, "{n} question has no answer yet.", "{n} questions have no answer yet."), yes: t("End exam"), no: t("Keep going") }))) return;
         if (await trySave(() => changeMock(k, { ended: new Date().toISOString() }))) {
-          // A sitting saved for a mock has been seen now, so practice has it from here on.
+          // An exam saved for later has been seen now, so practice has it from here on.
           const { saved } = bankAbout(m.bank), left = Object.fromEntries(Object.entries(saved || {}).filter(([s, on]) => on && !B.listQuestions(banks.get(m.bank), (q) => q.s === s).every((q) => B.isMisread(q) || m.qs.includes(q.id))));
           if (saved) await trySave(() => setAbout(m.bank, { saved: left }));
           drawPrep(1);
@@ -155,18 +190,21 @@ ${over ? "" : `<div class="eq">${doButton("mend", t("End exam"), { v: k, cls: "a
         const m = kept()["m:" + k], s = B.scoreOf(m.qs.filter((q) => banks.get(m.bank).questions[q]), m.picks, await banks.answers(m.bank));
         for (const q of s.right) await markQ(m.bank, q, true);
         for (const q of s.wrong) await markQ(m.bank, q, false);
-        if (await trySave(() => changeMock(k, { checked: { right: s.right.length, wrong: s.wrong.length, open: s.open.length } }))) drawPrep(1);
+        if (!(await trySave(() => changeMock(k, { checked: { right: s.right.length, wrong: s.wrong.length, open: s.open.length } })))) return;
+        drawPrep(1);
+        if (examOfRun(m)) kit.past.checked(m.bank, examOfRun(m));
       },
       mmark: async (v, b) => { await markQ(b.dataset.bank, b.dataset.qn, v === "done"); drawPrep(); },
       mprint: (k) => printMock(kept()["m:" + k].bank, k),
       mdrop: async (k) => {
-        const m = kept()["m:" + k];
+        const m = kept()["m:" + k], s = examOfRun(m);
         if (!(await trySave(() => unwrite("m:" + k)))) return;
-        tasks.toast(t("Mock removed."), async () => { await keepDoc("m:" + k, m); drawPrep(); });
-        goTo("#prep/" + m.bank + "/mock");
+        tasks.toast(s ? t("Attempt removed.") : t("Mock removed."), async () => { await keepDoc("m:" + k, m); drawPrep(); });
+        goTo("#prep/" + m.bank + (s ? "/exam/" + s : "/mock"));
       },
     };
-    return { of, start: mockStart, page: mockPage, does, begin: beginMock };
+    const formChanged = (x) => !!x.closest("#mockForm") && (showMix(), true);
+    return { of, runsOf, startRun, runHash, scoreText, mockWhen, MINUTES, start: mockStart, page: mockPage, does, begin: beginMock, changed: formChanged };
   }
 
   window.TaskCenter = window.TaskCenter || {};

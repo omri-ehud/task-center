@@ -661,7 +661,7 @@
     // Exam prep's pages (practice.js) are at #prep. `prepAt` is the one that shows, also with Settings over it, and closing
     // Settings gives it back. `beforePrep` is the tab that Back returns to.
     const OVER = /^#(settings|hints|history|report)(\/|$)/;
-    let prepAt = null, beforePrep = "today", cameFrom = "", prep = { show() {}, count: () => 0, forExam: () => "", progress: () => null };
+    let prepAt = null, beforePrep = "today", cameFrom = "", prep = { show() {}, count: () => 0, forExam: () => "", progress: () => null, sameForm: () => "", pastLink: () => "" };
     let barAt = "",
       courseWords; // the open board says courses, not categories
     function boardCount(k) {
@@ -1171,11 +1171,11 @@
         return r(b) - r(a);
       });
       const peRow = (p) =>
-        `<div class="row${ticked[p.id] ? " done" : ""}"><input type="checkbox" data-pe="${esc(p.id)}" ${ticked[p.id] ? "checked" : ""} aria-label="${esc(i18n.t("Solved: {t}", { t: p.title }))}"><div><div class="t" dir="auto">${esc(p.title)}</div>${p.note ? `<div class="m" dir="auto">${esc(p.note)}</div>` : ""}</div><div class="peacts">${p.url ? `<a class="lk" target="_blank" rel="noopener" href="${esc(safeUrl(p.url))}">${i18n.t("Exam")}</a>` : ""}${p.answers ? `<a class="lk" target="_blank" rel="noopener" href="${esc(safeUrl(p.answers))}">${i18n.t("Answers")}</a>` : ""}${p.article ? `<a class="lk" target="_blank" rel="noopener" href="${esc(safeUrl(p.article))}">${i18n.t("Article")}</a>` : ""}<input class="score" data-score="${esc(p.id)}" inputmode="decimal" placeholder="${i18n.t("score")}" aria-label="${esc(i18n.t("Score for {t}", { t: p.title }))}" value="${scores[p.id] != null ? esc(scores[p.id]) : ""}"></div></div>`;
+        `<div class="row${ticked[p.id] ? " done" : ""}"><input type="checkbox" data-pe="${esc(p.id)}" ${ticked[p.id] ? "checked" : ""} aria-label="${esc(i18n.t("Solved: {t}", { t: p.title }))}"><div><div class="t" dir="auto">${esc(p.title)}</div>${p.note ? `<div class="m" dir="auto">${esc(p.note)}</div>` : ""}</div><div class="peacts">${asked ? prep.pastLink(x.id, p.id) : ""}${p.url ? `<a class="lk" target="_blank" rel="noopener" href="${esc(safeUrl(p.url))}">${i18n.t("Exam")}</a>` : ""}${p.answers ? `<a class="lk" target="_blank" rel="noopener" href="${esc(safeUrl(p.answers))}">${i18n.t("Answers")}</a>` : ""}${p.article ? `<a class="lk" target="_blank" rel="noopener" href="${esc(safeUrl(p.article))}">${i18n.t("Article")}</a>` : ""}<input class="score" data-score="${esc(p.id)}" inputmode="decimal" placeholder="${i18n.t("score")}" aria-label="${esc(i18n.t("Score for {t}", { t: p.title }))}" value="${scores[p.id] != null ? esc(scores[p.id]) : ""}"></div></div>`;
       const stS = st.slice().sort((a, b) => isDone(a) - isDone(b) || cmpS(a, b));
       const stOpen = stS.filter((i) => !isDone(i));
       const hasPast = pe.length > 0 || usesSkills(), average = sc.length ? Math.round(sc.reduce((a, b) => a + b, 0) / sc.length) : null;
-      $("exPast").innerHTML = hasPast ? `<div class="xsec"><div class="xsh"><h2>${i18n.t("Past exams")}</h2><small id="exAvg">${average === null ? i18n.t("tick when solved, score is optional") : i18n.t("average score {n}", { n: average })}</small></div>${pe.length ? yKeys.map((k) => `<div class="yr">${esc(k)}</div>${byY[k].map(peRow).join("")}`).join("") : `<p class="empty">${i18n.t("No past exams on Moodle for this course yet. A run adds them when they appear.")}</p>`}</div>` : "";
+      $("exPast").innerHTML = hasPast ? `${asked ? prep.sameForm(x.id) : ""}<div class="xsec"><div class="xsh"><h2>${i18n.t("Past exams")}</h2><small id="exAvg">${average === null ? i18n.t("tick when solved, score is optional") : i18n.t("average score {n}", { n: average })}</small></div>${pe.length ? yKeys.map((k) => `<div class="yr">${esc(k)}</div>${byY[k].map(peRow).join("")}`).join("") : `<p class="empty">${i18n.t("No past exams on Moodle for this course yet. A run adds them when they appear.")}</p>`}</div>` : "";
       $("exStudy").innerHTML = st.length || usesSkills() ? `<div class="xsec"><div class="xsh"><h2>${i18n.t("Material to go over")}</h2><small>${st.length ? i18n.t("{a} of {b} gone over", { a: sd, b: st.length }) : i18n.t("from your lecture list")}</small></div>${stOpen.length ? stOpen.map(row).join("") : `<p class="empty">${st.length ? i18n.t("All lectures and recitations gone over.") : i18n.t("No lectures tracked for this course.")}</p>`}</div>` : "";
       const links = [{ title: i18n.t("Course page"), url: x.url }, ...(Array.isArray(x.links) ? x.links : [])].filter((l) => l && l.url);
       $("exAbout").innerHTML = `<div class="xsec"><div class="xsh"><h2>${i18n.t("Sittings")}</h2></div>${
@@ -1194,6 +1194,16 @@ ${infRows.length || usesSkills() ? `<div class="xinfo">${infRows.length ? `<dl>$
       $("exPrepare").classList.toggle("alone", !$("exBank").innerHTML && !$("exStudy").innerHTML);
       showPart();
       drawBars($("exampage"));
+    }
+    // A past exam that was taken in Exam prep: ticked, and its score filled in if the box is empty. Gives back what undoes it, or
+    // null when nothing changed.
+    async function fillPast(id, score) {
+      const had = !!ticked[id], scored = score !== null && (scores[id] == null || scores[id] === "");
+      if (had && !scored) return null;
+      ticked[id] = 1;
+      if (scored) scores[id] = String(score);
+      await saveTick(id, true);
+      return { scored, back: () => { if (scored) delete scores[id]; if (!had) delete ticked[id]; return saveTick(id, had); } };
     }
     async function saveScore(id, val) {
       if (val === "") delete scores[id];
@@ -2821,6 +2831,6 @@ ${k === "weekly" ? edF("scope", i18n.t("Apply changes to"), edS("scope", "week",
     // Today, Week and the boards, for the history page: `view` marks the first two, which hold no tasks of their own.
     // A board's course names, and whether lectures and recitations have a place on it.
     const coursesOn = (k) => ({ names: tags.offered(k, "cats"), study: isCourses(k) && isOn("lectures") });
-    return { isOn, exams: examList, addPrep, pracOf, tickPrep, setPrep, coursesOn, study: STUDY, toast, setupNow, setChange, setUp, places: boards.places, learning: lessons.left, usesSkills, shareBoard, boardName: (k) => boards.get(k).name, tabs: () => [...boards.views(), ...boards.list()], boardRows: boards.rows, features, boxes: BOXES, onCount, about, putBack, forFiles, fromFiles, repeats: REPEATS, home: boards.home, addBoards: boards.withNew, onImportBoard: boards.onImport, facts, skills, show: showTab, onDraw: (f) => { afterDraw = f; }, locale: LOC };
+    return { isOn, exams: examList, pastExams: (examId) => pastOf(items.find((i) => i.id === examId) || {}), fillPast, addPrep, pracOf, tickPrep, setPrep, coursesOn, study: STUDY, toast, setupNow, setChange, setUp, places: boards.places, learning: lessons.left, usesSkills, shareBoard, boardName: (k) => boards.get(k).name, tabs: () => [...boards.views(), ...boards.list()], boardRows: boards.rows, features, boxes: BOXES, onCount, about, putBack, forFiles, fromFiles, repeats: REPEATS, home: boards.home, addBoards: boards.withNew, onImportBoard: boards.onImport, facts, skills, show: showTab, onDraw: (f) => { afterDraw = f; }, locale: LOC };
   }
 })();

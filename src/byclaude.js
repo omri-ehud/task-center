@@ -34,7 +34,7 @@
       if (syllabus) out.push({ path: syllabus, sha: await repo.keepBlob(p.syllabus.bytes) });
       out.push({ path: "INSTRUCTIONS.md", text: H.repoRules({ id, name: p.name, exams, lang: i18n.lang, syllabus }) }, { path: "bank.js", text: bankCode }, { path: "check.js", text: H.CHECK });
       await repo.startBranch(branch, out, "Exam files for a question bank");
-      const sits = Object.fromEntries(exams.map(({ s, name, year, n }) => [s, { name, ...(year ? { year } : {}), ...(n ? { n } : {}) }]));
+      const sits = Object.fromEntries(exams.map(({ s, name, year, n, mixed }) => [s, { name, ...(year ? { year } : {}), ...(n ? { n } : {}), ...(mixed ? { mixed } : {}) }]));
       await banks.aside.put(id + "/.made", { left: p.left, missing: {} });
       await setAbout(id, { ...(p.exam ? { exam: p.exam } : {}), hand: { branch, name: p.name, sits, reads: Object.fromEntries(exams.map((e) => [e.s, e.files.map((f) => f.read)])), files: all.length, size: all.reduce((n, f) => n + p.files[f.at].bytes.length, 0), at: new Date().toISOString() } });
       goTo("#prep/" + id + "/wait");
@@ -85,6 +85,7 @@
       const words = {}, pictures = {}, bytesOf = async (path) => window.Keel.github.base64ToBytes(await repo.blob(tree[path]));
       for (const [s, reads] of Object.entries(h.reads)) if (questions.sittings[s]) words[s] = (await Promise.all(reads.filter((r) => tree["read/" + r]).map((r) => readText(tree["read/" + r])))).join("\n");
       H.compareWords(questions.questions, words);
+      B.guessExams(questions, Object.keys(questions.questions));
       const shown = new Set(Array.isArray(report.covered) ? report.covered : Object.keys(questions.questions));
       for (const [k, q] of Object.entries(questions.questions)) {
         const lost = (q.pic || []).filter((p) => !tree[at + "pictures/" + p]);
@@ -162,10 +163,10 @@ ${bad.length ? `<div class="card"><p>${t("What Claude saved can't be used yet: {
             const bytes = file.view && file.view.pic && file.view.pic(at), type = at.split(".").pop().toLowerCase().replace("jpeg", "jpg");
             if (bytes && TYPES[type] && pics.length < 12) { names[at] = "picture-" + (pics.length + 1) + "." + type; pics.push({ as: names[at], bytes }); }
           }
-          return { as: f.as, role: f.role, text: H.markedText(file.got.lines, names), ...(/\.pdf$/.test(f.as) ? { bytes: file.bytes } : {}) };
+          return { as: f.as, role: f.role, ...(f.part ? { part: true } : {}), text: H.markedText(file.got.lines, names), ...(/\.pdf$/.test(f.as) ? { bytes: file.bytes } : {}) };
         });
         left.add(e.s);
-        return { s: e.s, name: e.name, year: e.year, n: e.n, files, pics };
+        return { s: e.s, name: e.name, year: e.year, n: e.n, mixed: e.mixed, files, pics };
       });
       await banks.put(id, { questions: { info: { bank: { name: p.name, format: B.FORMAT } }, sittings: {}, topics: {}, questions: {} } });
       await banks.aside.put(id + "/.made", { left: p.left, missing: {}, by: "claude" });
@@ -190,7 +191,7 @@ ${bad.length ? `<div class="card"><p>${t("What Claude saved can't be used yet: {
       const file = all.find((x) => x.questions && x.info), answers = all.find((x) => x.answers);
       if (!file) return chatSay(t("There's no questions file in it."));
       if (!answers) return chatSay(t("The answers file is missing. Open both files together. It's there even when no answers were supplied."));
-      const { questions: got, answers: given, bad } = H.takeBack({ questions: file, answers }, { sits: { [s]: { name: e.name, ...(e.year ? { year: e.year } : {}), ...(e.n ? { n: e.n } : {}) } }, name: "x" });
+      const { questions: got, answers: given, bad } = H.takeBack({ questions: file, answers }, { sits: { [s]: { name: e.name, ...(e.year ? { year: e.year } : {}), ...(e.n ? { n: e.n } : {}), ...(e.mixed ? { mixed: true } : {}) } }, name: "x" });
       if (bad.length) return chatSay(t("This can't be used: {why}", { why: bad.slice(0, 3).join(", ") }));
       H.compareWords(got.questions, { [s]: e.files.map((f) => f.text).join("\n") });
       const add = {}, addGiven = {}, own = (k) => (k.startsWith(s + "-") ? k : s + "-" + k);
@@ -205,7 +206,7 @@ ${bad.length ? `<div class="card"><p>${t("What Claude saved can't be used yet: {
           if (given[k]) addGiven[own(k)] = given[k];
         }
         const exams = rec.exams.filter((x) => x !== e);
-        await banks.edit(id, (f) => { Object.assign(f.sittings, got.sittings); Object.assign(f.questions, add); R.joinSame(f.questions); }, (a) => Object.assign(a, addGiven));
+        await banks.edit(id, (f) => { Object.assign(f.sittings, got.sittings); Object.assign(f.questions, add); R.joinSame(f.questions); B.guessExams(f, Object.keys(f.questions)); }, (a) => Object.assign(a, addGiven));
         await (exams.length ? banks.aside.put(id + "/.chat", { exams }) : banks.aside.drop(id + "/.chat"));
         await setAbout(id, { chat: exams.length });
       }, tn(Object.keys(got.questions).length, "{n} question added.", "{n} questions added."));

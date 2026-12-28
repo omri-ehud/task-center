@@ -2440,8 +2440,13 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
     await page.selectOption("#bExam", "exam-la");
     await until("the way to the exam's page", () => page.isVisible("#prep .prow[href='#exam/exam-la']"));
     const about = async () => (await practised())["b:" + bank];
-    await page.check("[data-save=s4]");
-    await until("saved for a mock", async () => (await about()).saved.s4);
+    await at("#prep/" + bank + "/exam/s4");
+    await until("the exam's page", () => page.isVisible("#takeForm"));
+    await page.click(".swl:has(#xSave)");
+    await until("saved for later", async () => (await about()).saved.s4);
+    await until("its questions gone from the page", async () => !(await page.locator("#prep .qrow").count()));
+    await at("#prep/" + bank + "/set");
+    await until("its settings", () => page.isVisible("#bName"));
     for (const id of ["#bRecent", "#bAgain"]) for (let n = 0; n < 2; n++) { await page.click(id); await page.waitForTimeout(60); }
     await page.fill("#bName", BANK.questions.info.bank.name + " 1");
     await page.locator("#bName").blur();
@@ -2486,15 +2491,65 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
     await at("#prep/" + bank);
     await until("back in the bank", () => page.isVisible(".go3"));
   });
-  it("takes a mock exam with no answers in it, checks it, prints it and removes it", async () => {
+  it("takes a mock and a real exam with no answers in them, checks, prints and removes one", async () => {
     await page.click(".go3 a[href$='/mock']");
     await until("its form", () => page.isVisible("#mockForm"));
-    await page.fill("#mockN", "5");
-    await page.check("#mockKey");
-    await page.selectOption("#mockFrom", "s4");
-    await page.fill("#mockMin", "30");
+    // Which topics go in: the quick buttons, none at all, and a mock of only the ones that are checked.
+    const boxes = page.locator("#mockTopics input"), checked = () => page.locator("#mockTopics input:checked").count(), quick = (v) => page.click(`[data-prep=mtopics][data-v=${v}]`);
+    const all = await boxes.count();
+    assert.strictEqual(await checked(), all);
+    await quick("none");
+    assert.strictEqual(await checked(), 0);
+    await page.click("#mockForm [value=start]");
+    await until("asked for a topic", async () => (await text("#mockMsg")).length > 5);
+    await quick("all");
+    assert.strictEqual(await checked(), all);
+    await quick("none");
+    await page.check("#mockTopics input[value=t1]");
+    await page.check("#mockTopics input[value=t3]");
+    await page.fill("#mockN", "100");
     await note(page);
     await page.click("#mockForm [value=start]");
+    await until("the mock of two topics", () => page.isVisible(".mbar"));
+    const mix = Object.entries(await practised()).find(([k, d]) => k.startsWith("m:") && d.qs)[1];
+    assert.deepStrictEqual([...new Set(mix.qs.map((q) => require("./fixtures/sample-bank.js").en.questions.questions[q].topic))].sort(), ["t1", "t3"]);
+    await page.click("[data-prep=mend]");
+    await sure(page, true);
+    await page.click("[data-prep=mcheck]");
+    await page.click("[data-prep=mdrop]");
+    await until("removed", async () => !Object.values(await practised()).some((d) => d.qs));
+    await until("the form again", () => page.isVisible("#mockForm"));
+    // With something practised, there are weak topics to pick.
+    await quick("weak");
+    assert.strictEqual(await checked(), 3);
+    await quick("swap");
+    assert.strictEqual(await checked(), all - 3);
+    await quick("all");
+    await page.fill("#mockN", "5");
+    await page.check("#mockKey");
+    await page.fill("#mockMin", "30");
+    await page.click("#mockForm [value=start]");
+    await until("the mock of five", async () => (await page.locator(".qcard").count()) === 5);
+    await page.click("[data-prep=mend]");
+    await sure(page, true);
+    await until("ended", () => page.isVisible("[data-prep=mcheck]"));
+    assert.ok(!Object.values((await data()).items).some((i) => i.prac && i.prac.ticked), "a mock ticked a past exam's task");
+    await at("#prep/" + bank + "/exams");
+    await until("every exam, none taken", async () => (await page.locator("#prep .prow").count()) === 5 && (await page.locator("#stats .stat b").allTextContents()).join() === "5,0");
+    await note(page);
+    // A real exam, on its own page: the same one on the course's page, and a question before a saved one starts.
+    await page.click("#prep .prow[href$='/exam/s4']");
+    await until("the exam's page", () => page.isVisible("#takeForm"));
+    await page.selectOption("#xPair", "pe-1");
+    await until("connected", async () => (await practised())["b:" + bank].past.s4 === "pe-1");
+    await until("its file", () => page.locator("#prep a[target=_blank]").first().isVisible());
+    await page.fill("#takeMin", "30");
+    await note(page);
+    await page.click("#takeForm [value=start]");
+    await sure(page, false);
+    assert.ok(await page.isVisible("#takeForm"));
+    await page.click("#takeForm [value=start]");
+    await sure(page, true);
     await until("the mock", async () => (await page.locator(".qcard").count()) === 6);
     assert.match(await text("#mockClock"), /^\d+:\d\d$/);
     const press = (n) => page.locator(".qcard").nth(n).locator(".opt").first().click();
@@ -2508,23 +2563,36 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
     await sure(page, true);
     await until("ended", () => page.isVisible("[data-prep=mcheck]"));
     assert.strictEqual(await page.locator(".given, .opt.yes, .opt.no").count(), 0, "an answer shows before it's checked");
-    await until("the sitting no longer saved", async () => !(await practised())["b:" + bank].saved.s4);
+    await until("the exam no longer saved", async () => !(await practised())["b:" + bank].saved.s4);
     await until("its prep task ticked", async () => { const d = await data(), [id] = Object.entries(d.items).find(([, i]) => i.prac); return !!d.ticks[id]; });
     await page.evaluate(() => { window.print = () => { window.printedMock = document.getElementById("printed").textContent; }; });
     await page.click("[data-prep=mprint]");
     await until("printed", () => page.evaluate(() => (window.printedMock || "").length > 100));
     await page.click("[data-prep=mcheck]");
     await until("the score", async () => (await page.locator(".stat").count()) === 3);
-    assert.strictEqual(Object.values(await practised()).find((d) => d.checked).checked.open, 0);
+    const real = async () => Object.values(await practised()).filter((d) => d.s === "s4" && d.qs);
+    assert.strictEqual((await real())[0].checked.open, 0);
+    await until("ticked on the course's page, with its score", async () => { const { "pe-1": tick } = (await data()).ticks; return tick && tick.score === String(Math.round(((await real())[0].checked.right / 6) * 100)); });
     await page.click("[data-prep=mdrop]");
-    await until("removed", async () => !Object.values(await practised()).some((d) => d.qs));
+    await until("removed", async () => !(await real()).length);
     await undo();
-    await until("back", async () => Object.values(await practised()).some((d) => d.qs));
-    // The newest sitting has no answers, so none of it is in the score and it's marked by hand.
+    await until("back", async () => (await real()).length === 1);
+    // The mocks list only mocks, and the exam's page its own attempts.
     await at("#prep/" + bank + "/mock");
-    await until("its form", () => page.isVisible("#mockForm"));
-    await page.selectOption("#mockFrom", "s5");
-    await page.click("#mockForm [value=print]");
+    await until("one mock", async () => (await page.locator("#prep .prow").count()) === 1);
+    await at("#prep/" + bank + "/exam/s4");
+    await until("one attempt", async () => (await page.locator("#prep a.prow").count()) === 1);
+    // The app suggests the pairs left, by their dates.
+    await at("#exam/exam-la");
+    await page.click("[data-xpart=exPast]");
+    await until("the way to the attempt", () => page.isVisible(".peacts .mk"));
+    await page.click("#sameForm [type=submit]");
+    await until("one more connected", async () => (await practised())["b:" + bank].past.s5 === "pe-3" && !(await page.locator("#sameForm").count()));
+    await page.click("[data-xpart=exPrepare]");
+    // The newest sitting has no answers, so none of it is in the score and it's marked by hand.
+    await at("#prep/" + bank + "/exam/s5");
+    await until("its form", () => page.isVisible("#takeForm"));
+    await page.click("#takeForm [value=print]");
     await until("the mock", async () => (await page.locator(".qcard").count()) === 7);
     await page.click("[data-prep=mend]");
     await sure(page, true);
@@ -2751,7 +2819,9 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
     await until("the bank", async () => (await page.isVisible(".go3")) && (await title()) === file.info.bank.name);
     const mine = await page.evaluate(() => location.hash.split("/")[1]), here = () => page.evaluate(() => location.hash);
     await at("#prep/" + mine + "/set");
-    await page.check("[data-save=s4]");
+    await at("#prep/" + mine + "/exam/s4");
+    await until("the exam's page", () => page.isVisible("#takeForm"));
+    await page.click(".swl:has(#xSave)");
     await until("saved for a mock", async () => (await about()).saved.s4);
     await at("#prep/" + mine + "/check");
     await until("all but the saved one", async () => (await left()) === 3);
@@ -2773,11 +2843,11 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
     await until("one left", async () => /check$/.test(await here()) && (await left()) === 1);
     await at("#prep/" + mine + "/q/s2-1");
     await until("its answer", () => page.locator("#prep details").count());
-    // The mock has all of the sitting's questions, and then its unclear one is asked about.
-    await at("#prep/" + mine + "/mock");
-    await until("its form", () => page.isVisible("#mockForm"));
-    await page.selectOption("#mockFrom", "s4");
-    await page.click("#mockForm [value=start]");
+    // The exam has all of its questions, and then its unclear one is asked about.
+    await at("#prep/" + mine + "/exam/s4");
+    await until("its form", () => page.isVisible("#takeForm"));
+    await page.click("#takeForm [value=start]");
+    await sure(page, true);
     await until("every question", async () => (await page.locator(".qcard").count()) === Object.values(file.questions).filter((q) => q.s === "s4").length);
     await page.click("[data-prep=mend]");
     await sure(page, true);
@@ -2788,6 +2858,50 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
     await page.click("[data-prep=bdrop]");
     await sure(page, true);
     await until("the bank gone", async () => !(await about()) || !(await here()).includes(mine));
+  });
+  it("keeps questions from no known exam apart, guesses only where another exam asked the same, and leaves the rest to the person", async () => {
+    const F = require("./fixtures/exam-files.js"), EN = F.EN.slice(0, 4), lines = (list) => list.flatMap(([t, o], i) => [`${i + 1}. ${t}`, ...o.map((x, n) => "ABCD"[n] + ". " + x)]), file = (name, all) => ({ name, mimeType: "application/octet-stream", buffer: Buffer.from(F.docx(all)) });
+    const own = (words) => [0, 1, 2].map((n) => [words + " " + n + "?", ["One", "Two", "Three", "Four"]]);
+    await at("#prep/new");
+    await until("the form", () => page.isVisible("#nName"));
+    await page.fill("#nName", "Loose ones");
+    await page.setInputFiles("#mFiles", [file("all.docx", ["Weather 2023, first sitting", ...lines(own("Rain")), "Weather 2024, first sitting", ...lines(EN)]), file("practice.docx", lines([EN[0], ...own("Fog")])), file("extra.docx", lines(own("Snow")))]);
+    await until("the exams, and two files to ask about", async () => (await page.locator("[data-mfrom]").count()) === 2 && (await page.locator(".mexam").count()) === 4);
+    await page.locator("label:has(> span:has-text('practice')) [data-mfrom]").selectOption("mixed");
+    await until("chosen", async () => (await page.locator("label:has(> span:has-text('practice')) [data-mfrom]").inputValue()) === "mixed");
+    const to = await page.locator("label:has(> span:has-text('extra')) [data-mfrom] option").evaluateAll((all) => all.find((o) => o.textContent.includes("2023")).value);
+    await page.locator("label:has(> span:has-text('extra')) [data-mfrom]").selectOption(to);
+    await until("two exams", async () => (await page.locator("#stats .stat b").first().textContent()) === "2");
+    await note(page);
+    await page.click("#makeForm [type=submit]");
+    await until("its topics", async () => /topics$/.test(await page.evaluate(() => location.hash)));
+    const mine = await page.evaluate(() => location.hash.split("/")[1]), bankFile = () => page.evaluate(async (id) => { const db = await new Promise((r) => { const a = indexedDB.open("task-center"); a.onsuccess = () => r(a.result); }), rec = await new Promise((r) => { const a = db.transaction("banks").objectStore("banks").get(id); a.onsuccess = () => r(a.result); }); db.close(); return rec.q; }, mine);
+    const loose = async () => Object.entries((await bankFile()).questions).filter(([, q]) => q.s === "s0"), [[k, first]] = (await loose()).filter(([, q]) => q.maybe);
+    assert.deepStrictEqual([(await loose()).length, first.t, first.maybe.why], [4, EN[0][0], "same"]);
+    await at("#prep/" + mine + "/exams");
+    await until("two exams and the note", async () => (await page.locator("#prep .prow").count()) === 2 && (await page.isVisible("#prep a[href$='/check']")));
+    await page.click("#prep a[href$='/check']");
+    await until("the guess", () => page.isVisible("[data-placed]"));
+    await note(page);
+    await page.click("[data-prep=cloose]");
+    await until("left unknown", async () => !(await loose()).some(([, q]) => q.maybe));
+    await undo();
+    await until("asked again", () => page.isVisible("[data-placed]"));
+    for (const n of [0, 1]) { const s = page.locator("[data-placed]"), v = await s.inputValue(); await s.selectOption(n ? first.maybe.s : (await s.locator("option").evaluateAll((all, was) => all.map((o) => o.value).find((x) => x !== was), v))); }
+    await page.click("[data-prep=cplace]");
+    await until("one copy", async () => (await loose()).length === 3 && !(await bankFile()).questions[k]);
+    // The person can also say it on the question's own form.
+    const [[other]] = await loose();
+    await at("#prep/" + mine + "/add/" + other);
+    await until("its form", () => page.isVisible("#aExam"));
+    await page.selectOption("#aExam", { index: 1 });
+    await page.click("#addForm [type=submit]");
+    await until("in that exam", async () => (await loose()).length === 2);
+    await at("#prep/" + mine + "/set");
+    await until("its settings", () => page.isVisible("[data-prep=bdrop]"));
+    await page.click("[data-prep=bdrop]");
+    await sure(page, true);
+    await until("the bank gone", async () => !(await practised())["b:" + mine]);
   });
   it("turns tasks off so only exam prep is left, keeps the tasks, and gives Settings' place back", async () => {
     const was = (await data()).items;

@@ -32,6 +32,17 @@ test("both kinds of instructions say to copy, never to solve, and to keep answer
   assert.ok(repo.includes("banks/weather-1/questions.json") && repo.includes("wait until they approve it") && repo.includes("syllabus.pdf") && repo.includes("Hebrew") && !repo.includes("04"));
   assert.ok(chat.includes("s1-answers.json") && chat.includes("words of 02.docx") && !chat.includes("s2"));
 });
+test("Claude is told what to do with questions from no known exam, and can't name an exam nobody asked for", () => {
+  const loose = { s: "s0", name: "Exam unknown", mixed: true, files: [] }, rules = (exams) => H.repoRules({ id: "w", name: "W", exams, lang: "en" });
+  assert.ok(/s0 isn't an exam/.test(rules([...EXAMS, loose])) && /The person decides/.test(rules([...EXAMS, loose])) && !/isn't an exam/.test(rules(EXAMS)));
+  const b = back(), asked = { ...sits, s0: { name: "Exam unknown", mixed: true } };
+  b.questions.sittings.s0 = { name: "?", mixed: true };
+  b.questions.questions["s0-1"] = { s: "s0", n: 1, t: "What is fog?", o: ["A", "B"], maybe: { s: "s1", why: "file" } };
+  assert.deepStrictEqual(H.takeBack(b, { sits: asked, name: "x" }).questions.questions["s0-1"].maybe, { s: "s1", why: "file" });
+  b.questions.sittings.s7 = { name: "Another" };
+  b.questions.questions["s0-1"].maybe.s = "s7";
+  assert.ok(!H.takeBack(b, { sits: asked, name: "x" }).questions);
+});
 test("the check Claude runs beside a copy of bank.js passes a good bank and names what's wrong in a bad one", () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "bank-")), put = (f, v) => fs.writeFileSync(path.join(dir, f), v), run = () => execFileSync(process.execPath, ["check.js"], { cwd: dir, encoding: "utf8" });
   fs.mkdirSync(path.join(dir, "banks/w"), { recursive: true });
