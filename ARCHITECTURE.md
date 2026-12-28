@@ -41,6 +41,7 @@ src/mock.js          its mock exams: made, taken, checked, printed
 src/bankpages.js     its list, statistics, answer sheet and settings, adding a question, and opening a bank from its files
 src/material.js      what a course's documents, their terms, explanations and proposed answers are: reading and checking them, and finding the terms in a text. Draws and saves nothing
 src/matpages.js      their pages: adding and reading a document, a term's window, what stands beside an answer, and writing a proposal
+src/askprops.js      asking Claude for proposed answers through the private repo: what it's told, and the checks on what comes back
 src/handover.js      what Claude is told when it makes a bank, and the checks on what comes back
 src/byclaude.js      the two ways to let Claude make a bank: through the private repo, or in an ordinary chat
 src/making.js        making a bank from exam files: the exams found, the topics to approve, the report, checking the unsure questions
@@ -300,6 +301,11 @@ can be taken for one (the format is at the top of material.js):
   covers it until it's asked for.
 - A person can propose only after a wrong answer, or when nothing official was
   supplied.
+- **Asking Claude** (askprops.js) puts the questions with no supplied answer
+  and the course material on a branch of their own, `proposals-<bank>-<time>`.
+  No supplied answer is ever in it, nor a question of a sitting saved for a
+  mock. What comes back is taken only for the questions that were asked and
+  only if material.js finds nothing wrong, and then the branches are deleted.
 - A document's words are drawn as text. An HTML file is parsed apart from the
   page (DOMParser), so nothing in it runs or loads.
 
@@ -559,6 +565,9 @@ adds a line here.
   Waypage, which is danielnoam's, is there. Nothing untrusted should be
   published there, and Your privacy says so to the person. The
   setup steps ask for a token that reaches only the data repo.
+- **Claude's proposals can be wrong**, and nothing here can tell. They say who
+  made them and how sure it was, and stay out of scores. Asking for them sends
+  the questions and the course material to Claude, through the private repo.
 - **Course material is on the device unlocked too**, as text in IndexedDB,
   like the question banks below, and unlocked in the private repo.
 - **Question banks are on the device unlocked**, and past exams may not be

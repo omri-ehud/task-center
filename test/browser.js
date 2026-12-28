@@ -2988,6 +2988,48 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
       await until("the list", async () => (await hashNow()) === "#prep/banks");
     }
   });
+  it("asks Claude for proposed answers through the private repo, without the supplied ones, and takes them in", async () => {
+    const page1 = "#prep/" + bank + "/claude", askBranch = () => Object.keys(github.branches).find((b) => b.startsWith("proposals-")), props = async () => JSON.parse(await page.evaluate(async (k) => { const db = await new Promise((r) => { const a = indexedDB.open("task-center"); a.onsuccess = () => r(a.result); }); return JSON.stringify(await new Promise((r) => { const a = db.transaction("answers").objectStore("answers").get(k); a.onsuccess = () => r((a.result || { a: { claude: {} } }).a.claude); })); }, bank + "/proposals"));
+    await at("#prep/" + bank);
+    await page.click("#prep .prow[href$='/claude']");
+    await until("the page", () => page.isVisible("[data-prep=apfew]"));
+    await note(page);
+    await page.click("[data-prep=apfew]");
+    await until("the wait", () => page.isVisible("#propsGo"));
+    const branch = askBranch(), sent = github.on(branch), asked = Object.keys(JSON.parse(sent["questions.json"]).questions);
+    assert.strictEqual(asked.length, 5);
+    assert.ok(asked.every((k) => !(BANK.questions.questions[k].has || []).length), "a question with a supplied answer went out");
+    assert.ok(!/"(given|has|from)"/.test(sent["questions.json"]) && !sent["answers.json"], "a supplied answer went out");
+    assert.ok(Object.keys(sent).includes("check.js") && JSON.parse(sent["material.json"]).docs.d1);
+    assert.strictEqual(new URL(await page.getAttribute("#propsGo", "href")).searchParams.get("branch"), branch);
+    await page.click("[data-prep=aplook]");
+    await until("nothing yet", async () => !!(await text("#propsMsg")).trim());
+    const push = (claude, done) => github.pushTo(branch, "claude/some-name", { "proposals.json": JSON.stringify({ done, claude }) }), one = { text: "A cold front.", sure: "likely" };
+    push({ [asked[0]]: { ...one, pick: [9] } }, true);
+    await page.click("[data-prep=aplook]");
+    await until("told why not", async () => /proposes nothing/.test(await text("#propsMsg")));
+    assert.deepStrictEqual(await props(), {});
+    // Two of five are in, and the person takes those.
+    push({ [asked[0]]: { ...one, pick: [0] }, [asked[1]]: { ...one, pick: [0] }, "s3-3": { ...one, pick: [0] } }, false);
+    await page.click("[data-prep=aplook]");
+    await until("two of five", () => page.isVisible("[data-prep=aptake]"));
+    await note(page);
+    await page.click("[data-prep=aptake]");
+    await until("the branches gone", () => !Object.keys(github.branches).length);
+    assert.deepStrictEqual(Object.keys(await props()).sort(), asked.slice(0, 2).sort(), "something nobody asked for came in");
+    await at("#prep/" + bank + "/q/" + asked[0]);
+    await until("covered", () => page.isVisible("[data-prep=reveal]"));
+    await page.click("[data-prep=reveal]");
+    await until("the proposal", () => page.isVisible(".prop[data-by=claude]"));
+    await at(page1);
+    await page.click("[data-prep=apall]");
+    await until("the wait again", () => page.isVisible("[data-prep=apstop]"));
+    await page.click("[data-prep=apstop]");
+    await sure(page, true);
+    await until("stopped", async () => !askBranch() && (await page.isVisible("[data-prep=apdrop]")));
+    await page.click("[data-prep=apdrop]");
+    await until("none left", async () => !Object.keys(await props()).length);
+  });
   it("prepares exams for an ordinary chat with Claude, and takes back one at a time", async () => {
     await at("#settings/prep");
     await page.click("#byChat");

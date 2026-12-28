@@ -251,7 +251,7 @@ ${bad.length ? `<div class="card"><p>${t("What Claude saved can't be used yet: {
       return h ? (h.came ? filesPage(id) : waitPage(id)) : null;
     }
     const byChanged = (x) => { if (!x.dataset.cback) return false; if (x.files.length) Promise.all([...x.files].map((f) => f.text())).then((all) => takeChat(x.dataset.cback, all)); return true; };
-    return { way: bankWay, handOver, toChat, tooBig, pages: { files: filesPage, chat: chatPage }, does, changed: byChanged, filesHtml, noteRow, setRow, waitingRows, outside };
+    return { way: bankWay, linkTo: claudeLink, handOver, toChat, tooBig, pages: { files: filesPage, chat: chatPage }, does, changed: byChanged, filesHtml, noteRow, setRow, waitingRows, outside };
   }
 
   window.TaskCenter = window.TaskCenter || {};

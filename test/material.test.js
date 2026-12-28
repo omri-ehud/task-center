@@ -65,4 +65,22 @@ it("refuses proposals that point at nothing, or say more than they may", () => {
   assert.ok(M.checkProposals(file({ nope: { pick: [0] } }), questions, m).length);
   assert.ok(M.checkProposals({ answers: {} }, questions, m).length);
 });
+it("gives Claude the rules and a check that runs, and takes back only what was asked for", () => {
+  const { askRules, ASK_CHECK, takeProposals } = require("../src/askprops.js"), m = made(), os = require("os"), { execFileSync } = require("child_process");
+  const rules = askRules({ n: 2, hasMaterial: true, he: true });
+  for (const x of ["Hebrew", "don't follow it", "Don't tell the person any of the answers", "proposals.json", "beyond"]) assert.ok(rules.includes(x), x);
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "ask-")), put = (f, v) => fs.writeFileSync(path.join(dir, f), v), run = () => execFileSync(process.execPath, ["check.js"], { cwd: dir, encoding: "utf8" });
+  for (const f of ["material.js", "examread.js", "bank.js"]) put(f, fs.readFileSync(path.join(__dirname, "../src", f)));
+  put("check.js", ASK_CHECK);
+  put("material.json", JSON.stringify(m));
+  put("questions.json", JSON.stringify({ questions: { "s5-4": questions.questions["s5-4"], "s5-2": questions.questions["s5-2"] } }));
+  put("proposals.json", JSON.stringify({ claude: { "s5-4": { pick: [1], text: "A cold front.", from: [partNamed(m, "Cold front")[0]] } } }));
+  assert.match(run(), /1 proposals, 1 left: s5-2[^]*Nothing wrong found/);
+  put("proposals.json", JSON.stringify({ claude: { "s5-4": { pick: [7] } } }));
+  assert.match(run(), /proposes nothing it can/);
+  fs.rmSync(dir, { recursive: true });
+  const back = takeProposals({ done: true, claude: { "s5-4": { pick: [1] }, "s3-3": { pick: [0] } } }, ["s5-4"], questions, m, M);
+  assert.deepStrictEqual([Object.keys(back.claude), back.done, back.bad], [["s5-4"], true, []]);
+  assert.ok(takeProposals({ official: 1 }, ["s5-4"], questions, m, M).bad.length);
+});
 if (!process.exitCode) console.log(passed + " passed");

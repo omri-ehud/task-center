@@ -473,5 +473,8 @@
  },
  "You can propose your own answer to a question you got wrong, or to one with no supplied answer. It never changes the supplied answer or your score. A switch in Settings, Exam prep hides proposed answers.": {
   "he": "אפשר להציע תשובה משלך לשאלה שטעית בה, או לשאלה בלי תשובה במקור. ההצעה לא משנה את התשובה הרשמית או את הציון. מתג בהגדרות, תחת הכנה למבחנים, מסתיר תשובות מוצעות."
+ },
+ "Claude can propose an answer to each question that has none, with an explanation that rests on your course summary. It works through your private repo, doesn't see the supplied answers, and you can try 5 questions first.": {
+  "he": "אפשר לבקש מ־Claude תשובה מוצעת עם הסבר לכל שאלה בלי תשובה במקור, לפי סיכום הקורס. זה עובר דרך המאגר הפרטי שלך ב־GitHub, ואפשר לנסות קודם על 5 שאלות."
  }
 }

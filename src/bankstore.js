@@ -262,7 +262,7 @@
 
     const openBanks = () => [...all].filter(([, r]) => !r.gone && r.q.info);
     return {
-      ready: opening, edit: editBank, put: putBank, remove, picture: pictureOf, aside, keepPicture: (id, name, bytes) => shelf.put("pictures", id + "/" + name, bytes), sync: syncNow,
+      ready: opening, edit: editBank, put: putBank, remove, picture: pictureOf, pictureBytes: (id, name) => shelf.get("pictures", id + "/" + name), aside, keepPicture: (id, name, bytes) => shelf.put("pictures", id + "/" + name, bytes), sync: syncNow,
       list: () => openBanks().map(([id, r]) => ({ id, name: r.q.info.bank.name, n: Object.keys(r.q.questions).length })).sort((a, b) => a.name.localeCompare(b.name)),
       get: (id) => { const r = all.get(id); return r && !r.gone && r.q.info ? r.q : null; },
       answers: async (id) => (await readSide(id, "answers")).a, material: (id) => sideOf(id, "material"), proposals: (id) => sideOf(id, "proposals"), change: changeSide,
