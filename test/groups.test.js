@@ -65,7 +65,8 @@ test("sharing the first board: the tasks arrive, and nothing readable is on GitH
   assert.deepStrictEqual(dana.groups.about(k).people.map((p) => [p.name, p.me]), [["Dana", true], ["Noa", false]]);
   assert.deepStrictEqual(Object.keys(hubs["Dana-L"].tasks("items")), ["p1"], "the shared tasks left the private repo");
   const there = JSON.stringify(t.gists);
-  for (const word of ["soap", "flat", "Dana\"", "Noa"]) assert.ok(!there.includes(word), word + " can be read on GitHub");
+  // Whole words: the sealed text is random letters, and "Noa" turned up inside it by chance.
+  for (const word of ["soap", "flat", "Dana", "Noa"]) assert.ok(!new RegExp(`(?<![\\w+/=-])${word}(?![\\w+/=-])`).test(there), word + " can be read on GitHub");
   await eli.groups.turnOn();
   await eli.groups.listen("dana-l");
   await round(dana, eli);

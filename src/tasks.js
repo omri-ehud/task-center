@@ -2606,10 +2606,11 @@ ${k === "weekly" ? edF("scope", i18n.t("Apply changes to"), edS("scope", "week",
     const seeBanks = () => {
       const had = hadBank;
       hadBank = hadBank || banks.list().length > 0;
-      if (!banksIn || had !== hadBank) {
-        banksIn = true;
-        route();
-      } else render();
+      const first = !banksIn || had !== hadBank;
+      banksIn = true;
+      // Only Exam prep's own page depends on it. route() shows parts of the list that render() hides again, and the rows would glide.
+      if (first && (prepAt || tab === "practice" || /^#prep(\/|$)/.test(location.hash))) route();
+      else render();
     };
     banks.ready.then(seeBanks);
     banks.onChange(seeBanks);
