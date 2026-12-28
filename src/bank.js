@@ -130,6 +130,19 @@
       return { id, left: n.new + n.missed, weak: (n.new + 2 * n.missed) / its.length };
     }).filter((x) => x.left).sort((a, b) => b.weak - a.weak || b.left - a.left);
   }
+  // The rows of a list in another order: `asked` most first, by `topic`, the `weak` topics first, or `old`: never practised, then
+  // longest ago. Rows alike in that stay as they were, by `turn`; the times one question was asked stay together under `asked`.
+  function sortUnits(rows, how, { file, did, asked, turn }) {
+    const byTopic = (ids) => { const at = new Map(ids.map((id, n) => [id, n])); return (u) => at.get(u.q.topic) ?? ids.length; };
+    const by = {
+      asked: (u) => -asked(u),
+      topic: byTopic(inTurn(file).map((x) => x.id)),
+      weak: byTopic(weakTopics(unitsOf(rows.map((u) => u.q)), did).map((x) => x.id)),
+      old: (u) => Date.parse((lastOf(u, did) || {}).at) || 0,
+    }[how] || (() => 0);
+    const unitAt = (u) => (how === "asked" ? turn.get(u.id) : 0);
+    return rows.map((u) => ({ u, k: by(u) })).sort((a, b) => a.k - b.k || unitAt(a.u) - unitAt(b.u) || turn.get(a.u.q.id) - turn.get(b.u.q.id)).map((x) => x.u);
+  }
   // What to practise, in order: the missed ones whose day came, then what wasn't tried, most repeated first.
   function queueOf(units, did, now) {
     const back = units.filter((u) => isBack(u, did, now)), fresh = units.filter((u) => stateOf(u, did) === "new");
@@ -203,7 +216,7 @@
     };
   }
 
-  const api = { FORMAT, checkQuestions, checkAnswers, tells, isMisread, refit, kindsOf: sourcesOf, listQuestions, isRecent, unitsOf, inTurn, stateOf, isBack, marked, countUnits, weakTopics, queueOf, mockOf, rightOf, scoreOf, statsOf };
+  const api = { FORMAT, checkQuestions, checkAnswers, tells, isMisread, refit, kindsOf: sourcesOf, listQuestions, isRecent, unitsOf, inTurn, stateOf, isBack, marked, countUnits, weakTopics, sortUnits, queueOf, mockOf, rightOf, scoreOf, statsOf };
   if (typeof window !== "undefined") { window.TaskCenter = window.TaskCenter || {}; window.TaskCenter.bank = api; }
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })();

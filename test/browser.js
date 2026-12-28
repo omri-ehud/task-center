@@ -2263,12 +2263,19 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
     await until("one topic of it", async () => (await page.locator(".qrow").count()) === 1);
     await page.selectOption("#qTopic", "");
     await page.selectOption("#qSit", "");
-    await page.check("#qMost");
+    await page.selectOption("#qState", "again");
     await until("repeats", async () => (await page.locator(".qrow").count()) === 8);
     await page.selectOption("#qState", "missed");
-    await page.uncheck("#qMost");
     await until("the missed", async () => (await page.locator(".qrow").count()) < 15);
     await page.selectOption("#qState", "");
+    const first = () => page.locator(".qrow small", { hasText: /\d/ }).first().textContent();
+    await page.selectOption("#qSort", "asked");
+    await until("the most asked first", async () => /4/.test(await first()));
+    for (const how of ["topic", "weak", "old", ""]) { await page.selectOption("#qSort", how); assert.strictEqual(await page.locator(".qrow").count(), 15, how + " lost a question"); }
+    await page.uncheck("#qOnce");
+    await until("every time each was asked", async () => /27/.test(await text("#qRows .hint")));
+    await page.check("#qOnce");
+    await until("each once", async () => (await page.locator(".qrow").count()) === 15);
     await page.fill("#qFind", "sailor");
     await until("one found", async () => (await page.locator(".qrow").count()) === 1);
     await page.fill("#qFind", "");

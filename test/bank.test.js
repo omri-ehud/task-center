@@ -58,6 +58,21 @@ test("the weakest topic has the biggest share missed or not tried", () => {
   assert.ok(!B.weakTopics(units, did).some((x) => x.id === "t2"));
   assert.deepStrictEqual(B.countUnits(units, none), { done: 0, missed: 0, new: 15 });
 });
+test("a list sorts by how often, by topic, weakest topic first and longest since practised, and stays by date where that ties", () => {
+  const list = B.listQuestions(questions), turn = new Map(list.map((q, n) => [q.id, n])), asked = (u) => u.times;
+  const did = (id) => (questions.questions[id].topic === "t2" ? { s: "missed", at: "2027-01-02T00:00:00Z" } : questions.questions[id].topic === "t1" ? { s: "done", at: "2027-01-01T00:00:00Z" } : null);
+  const sorted = (how, rows = units) => B.sortUnits(rows, how, { file: questions, did, asked, turn });
+  const falls = (l) => l.every((n, i) => !i || l[i - 1] >= n), same = units.map((u) => u.id);
+  assert.deepStrictEqual(sorted("").map((u) => u.id), same);
+  assert.ok(falls(sorted("asked").map((u) => u.times)));
+  assert.deepStrictEqual([...new Set(sorted("topic").map((u) => u.q.topic))], B.inTurn(questions).map((x) => x.id));
+  assert.strictEqual(sorted("weak")[0].q.topic, "t2");
+  assert.deepStrictEqual([...new Set(sorted("old").map((u) => (did(u.q.id) || {}).at || ""))], ["", "2027-01-01T00:00:00Z", "2027-01-02T00:00:00Z"]);
+  // A row for each time: one question's stay together under "asked", and without it the newest sitting comes first.
+  const each = units.flatMap((u) => u.all.map((q) => ({ ...u, q })));
+  assert.deepStrictEqual(sorted("", each).map((u) => u.q.id), list.map((q) => q.id));
+  assert.strictEqual(sorted("asked", each).filter((u, i, l) => !i || l[i - 1].id !== u.id).length, units.length);
+});
 test("a mock has as many as asked, each repeat once, with the topics in proportion", () => {
   for (const n of [5, 10, 15, 40]) {
     const m = B.mockOf(units, all, n, () => 0.4);
