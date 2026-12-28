@@ -4,9 +4,9 @@
 // XML; formats.js unpacks it, this reads the XML. Nothing in it is run, and
 // what a tracked change took out isn't read.
 //
-//   a line { text, marks: [{ from, to, as }], pics: [name], head, sub }
+//   a line { text, marks: [{ from, to, as }], pics: [name], head, depth, sub }
 //     as    "lit" (highlighted or shaded), "bold", "color" or "under"
-//     head  a heading; sub: numbered 1, 2, 3 inside a numbered list, so an option and not a question
+//     head  a heading, `depth` 1 the highest; sub: numbered 1, 2, 3 inside a numbered list, so an option and not a question
 (function () {
   const { xml: X } = typeof module !== "undefined" && module.exports ? require("./xlsx.js") : window.TaskCenter.xlsx;
   const HEB = "אבגדהוזחטיכלמנסעפצקרשת", PICS = /^word\/media\/[^/]+\.(png|jpe?g|webp)$/i;
@@ -69,7 +69,7 @@
           for (const m of l.marks) { m.from += put.length; m.to += put.length; }
         }
       }
-      for (const l of lines) l.head = para.head;
+      for (const l of lines) { l.head = para.head; if (l.head) l.depth = para.depth || 1; }
       const cell = rows.length && rows[rows.length - 1].cell;
       (cell || out).push(...lines.filter((l) => l.text.trim() || l.pics.length));
       para = outer.pop() || null;
@@ -103,8 +103,8 @@
       else if (tag === "w:tr" && !alone) { if (close) endRow(); else rows.push({ cells: [], cell: null }); }
       else if (tag === "w:tc" && !alone && rows.length) { const r = rows[rows.length - 1]; if (close) { r.cells.push(r.cell); r.cell = null; } else r.cell = []; }
       else if (close || !para) continue;
-      else if (tag === "w:pStyle") para.head = /^(heading|title|כותרת|[1-9]$)/i.test(X.attr(attrs, "w:val"));
-      else if (tag === "w:outlineLvl") para.head = para.head || Number(X.attr(attrs, "w:val")) < 9;
+      else if (tag === "w:pStyle") { const style = X.attr(attrs, "w:val"); para.head = /^(heading|title|כותרת|[1-9]$)/i.test(style); para.depth = Number((/(\d)$/.exec(style) || [0, 0])[1]); }
+      else if (tag === "w:outlineLvl") { const lvl = Number(X.attr(attrs, "w:val")); if (lvl < 9) { para.head = true; para.depth = lvl + 1; } }
       else if (tag === "w:ilvl") para.num = { id: "", ...para.num, lvl: Number(X.attr(attrs, "w:val")) };
       else if (tag === "w:numId") para.num = { lvl: 0, ...para.num, id: X.attr(attrs, "w:val") };
       else if (tag === "a:blip" || tag === "v:imagedata") { const at = rels[X.attr(attrs, "r:embed") || X.attr(attrs, "r:id")]; if (at && PICS.test(at)) para.lines[para.lines.length - 1].pics.push(at); }

@@ -464,5 +464,14 @@
  },
  "After Claude makes a bank through your repo, the app asks whether to delete the exam files. It shows their size, your repo's size and GitHub's maximum.": {
   "he": "כשמאגר השאלות מוכן, מופיעה שאלה אם למחוק את קובצי המבחנים מ־GitHub, עם הגודל שלהם, הגודל של המאגר שלך ב־GitHub והמקסימום."
+ },
+ "Exam prep can hold course material: a summary or any other document, from a Word file, a PDF, a web page or text. It has chapters and a search, and practising a topic offers its chapter first.": {
+  "he": "אפשר להוסיף להכנה למבחנים חומר לימוד: סיכום או כל מסמך אחר, מקובץ Word או PDF, מדף אינטרנט או מטקסט. יש בו פרקים וחיפוש, ובתרגול נושא מוצע קודם לקרוא את הפרק שלו."
+ },
+ "An answer can have an explanation. Terms from your course material are links in it: press one for its definition, and open its place in the summary, on a computer beside the question.": {
+  "he": "אפשר לצרף הסבר לתשובה. מונחים מחומר הלימוד הופכים בו לקישורים: לחיצה מציגה הגדרה, ומשם אפשר לפתוח את המקום בסיכום, ובמחשב הוא נפתח ליד השאלה."
+ },
+ "You can propose your own answer to a question you got wrong, or to one with no supplied answer. It never changes the supplied answer or your score. A switch in Settings, Exam prep hides proposed answers.": {
+  "he": "אפשר להציע תשובה משלך לשאלה שטעית בה, או לשאלה בלי תשובה במקור. ההצעה לא משנה את התשובה הרשמית או את הציון. מתג בהגדרות, תחת הכנה למבחנים, מסתיר תשובות מוצעות."
  }
 }

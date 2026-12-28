@@ -9,7 +9,7 @@
   const SHOW = 40;
 
   function createBankPages(kit) {
-    const { t, tn, esc, $, download, sure, root, banks, B, tasks, FROM, did, bankAbout, setAbout, trySave, openQs, sitOn, isSure, slug, upTo, making, topicName, toExam, doButton, rowLink, heading, way, sitLine, givenHtml, drawPrep, goTo } = kit;
+    const { t, tn, esc, $, download, sure, root, banks, B, tasks, FROM, did, bankAbout, setAbout, trySave, openQs, sitOn, isSure, slug, upTo, making, topicName, toExam, doButton, rowLink, heading, way, sitLine, givenHtml, mat, drawPrep, goTo } = kit;
     const options = (list, now) => list.map(([v, name]) => `<option value="${esc(v)}"${v === now ? " selected" : ""}>${esc(name)}</option>`).join("");
     const newestFirst = (file) => Object.entries(file.sittings).sort((a, b) => (b[1].n || 0) - (a[1].n || 0));
 
@@ -74,8 +74,9 @@ ${thin.length ? `<section>${heading(t("Topics with few questions"), t("study the
       if (!d.matches("[data-sheet]")) return;
       const id = d.dataset.bank, file = banks.get(id), box = d.querySelector("div");
       if (!d.open) return box.replaceChildren(); // closed, they're off the page again
-      const got = await banks.answers(id);
-      box.innerHTML = B.listQuestions(file, (q) => q.s === d.dataset.sheet).map((q) => `<div class="srow"><b>${q.n}</b><div><a href="#prep/${esc(id)}/q/${esc(q.id)}" dir="${way(q)}">${esc(q.t)}</a>${givenHtml(q, got[q.id])}</div></div>`).join("");
+      // One saved for a mock gives only what was supplied.
+      const got = await banks.answers(id), isSaved = (bankAbout(id).saved || {})[d.dataset.sheet];
+      box.innerHTML = (await Promise.all(B.listQuestions(file, (q) => q.s === d.dataset.sheet).map(async (q) => `<div class="srow"><b>${q.n}</b><div><a href="#prep/${esc(id)}/q/${esc(q.id)}" dir="${way(q)}">${esc(q.t)}</a>${isSaved ? givenHtml(q, got[q.id]) : await mat.answerHtml(id, q, got[q.id], { quiet: true })}</div></div>`))).join("");
     }, true);
 
     // ---- A bank's settings ----

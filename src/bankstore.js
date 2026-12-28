@@ -4,7 +4,8 @@
 // and an answer is read only when something asks for it. bank.js says what's
 // in the files.
 //
-// In the repo: banks/<id>/questions.json, banks/<id>/answers.json and
+// In the repo: banks/<id>/questions.json, answers.json, material.json (the
+// course's summaries) and proposals.json (material.js has both), and
 // banks/<id>/pictures/<name>. After every sync of the tasks, sync() here looks
 // whether the branch moved or something here changed, and only then asks GitHub.
 // Two devices' changes are merged question by question (merge.js), and a
@@ -14,6 +15,8 @@
 //   banks.list()                [{ id, name, n }]
 //   banks.get(id)               the questions file; don't change it, use edit
 //   banks.answers(id)           a promise of { <question>: answer }
+//   banks.material(id)          a promise of the course material, the same object until it changes; banks.proposals(id) too
+//   banks.change(id, what, f)   f changes one of those two
 //   banks.picture(id, name)     a promise of an address to show, or null
 //   banks.edit(id, f, g)        f changes the questions file, g its answers
 //   banks.put(id, { questions, answers, pictures })   a whole bank, from a file
@@ -24,7 +27,15 @@
 //   banks.onChange(f)
 (function () {
   const DB = "task-center", STORES = ["banks", "answers", "pictures", "meta"], EDIT_WAIT = 2000;
-  const PATH = /^banks\/([a-z0-9-]{1,40})\/(questions\.json|answers\.json|pictures\/([\w-]{1,60}\.(?:png|jpg|webp)))$/;
+  const PATH = /^banks\/([a-z0-9-]{1,40})\/(questions\.json|answers\.json|material\.json|proposals\.json|pictures\/([\w-]{1,60}\.(?:png|jpg|webp)))$/;
+  // What's beside the questions, all kept in the "answers" store: how each is there and in its file. An app from before the last
+  // two leaves their files alone.
+  const SIDES = {
+    answers: { key: (id) => id, out: (a) => ({ answers: a }), back: (f) => f.answers || {}, none: () => ({}) },
+    material: { key: (id) => id + "/material", out: (m) => m, back: (f) => f, none: () => ({ docs: {}, parts: {}, terms: {} }) },
+    proposals: { key: (id) => id + "/proposals", out: (p) => p, back: (f) => f, none: () => ({ me: {}, claude: {}, whys: {} }) },
+  };
+  const SIDE_NAMES = Object.keys(SIDES);
   const TYPES = { png: "image/png", jpg: "image/jpeg", webp: "image/webp" };
 
   // The four stores, each a map of records by key. A test build has a copy under a name of its own (builds.js).
@@ -55,11 +66,17 @@
   function createBanks({ sync, shelf = openShelf(), merge = window.TaskCenter.merge, bank = window.TaskCenter.bank, github = window.Keel.github }) {
     // Each bank: { q: questions, base: { q, a, shas: { <path in the bank>: sha } }, dirty, gone }. base is what the repo and
     // this device last agreed on; its answers are in the "answers" store beside the ones in use, { a, base }.
-    const all = new Map(), subs = [], urls = new Map();
+    const all = new Map(), subs = [], urls = new Map(), kept = new Map(); // kept: the material and proposals that were asked for
     let meta = { where: "", head: null, seen: [] }, running = null, again = false, timer = 0, stamp = 0;
     const tellSubs = () => { for (const f of subs) f(); };
     const keepRecord = (id, rec) => { all.set(id, rec); return shelf.put("banks", id, rec); };
-    const readAnswers = async (id) => (await shelf.get("answers", id)) || { a: {}, base: {} };
+    const readSide = async (id, what) => (await shelf.get("answers", SIDES[what].key(id))) || { a: SIDES[what].none(), base: SIDES[what].none() };
+    const putSide = (id, what, v) => { kept.delete(id + "/" + what); return shelf.put("answers", SIDES[what].key(id), v); };
+    async function sideOf(id, what) {
+      const k = id + "/" + what;
+      if (!kept.has(k)) kept.set(k, readSide(id, what).then((v) => v.a));
+      return kept.get(k);
+    }
 
     const opening = (async () => {
       try {
@@ -77,18 +94,27 @@
       const rec = all.get(id), q = structuredClone(rec.q);
       f(q);
       if (g) {
-        const held = await readAnswers(id), a = structuredClone(held.a);
+        const held = await readSide(id, "answers"), a = structuredClone(held.a);
         g(a);
-        await shelf.put("answers", id, { ...held, a });
+        await putSide(id, "answers", { ...held, a });
       }
       await keepRecord(id, { ...rec, q, dirty: ++stamp });
       tellSubs();
       sendSoon();
     }
-    async function putBank(id, { questions, answers = {}, pictures = {} }) {
-      const rec = all.get(id) || { base: { q: {}, shas: {} } }, held = await readAnswers(id);
+    async function changeSide(id, what, f) {
+      const held = await readSide(id, what), a = structuredClone(held.a);
+      f(a);
+      await putSide(id, what, { ...held, a });
+      await keepRecord(id, { ...all.get(id), dirty: ++stamp });
+      tellSubs();
+      sendSoon();
+    }
+    // What isn't given stays as it is.
+    async function putBank(id, { questions, answers = {}, pictures = {}, material, proposals }) {
+      const rec = all.get(id) || { base: { q: {}, shas: {} } }, sides = { answers, material, proposals };
       for (const [name, bytes] of Object.entries(pictures)) await shelf.put("pictures", id + "/" + name, bytes);
-      await shelf.put("answers", id, { ...held, a: answers });
+      for (const what of SIDE_NAMES) if (sides[what]) await putSide(id, what, { ...(await readSide(id, what)), a: sides[what] });
       await keepRecord(id, { ...rec, q: questions, gone: false, dirty: ++stamp });
       tellSubs();
       sendSoon();
@@ -102,20 +128,21 @@
       if (all.get(id).dirty && !all.get(id).gone) return; // brought back meanwhile
       for (const key of await shelf.keys("meta")) if (key.startsWith(ASIDE + id + "/")) await shelf.drop("meta", key);
       for (const key of await shelf.keys("pictures")) if (key.startsWith(id + "/")) await shelf.drop("pictures", key);
-      await shelf.drop("answers", id);
+      for (const what of SIDE_NAMES) { kept.delete(id + "/" + what); await shelf.drop("answers", SIDES[what].key(id)); }
       await shelf.drop("banks", id);
       all.delete(id);
     }
     // Gives back what undoes it.
     async function remove(id) {
-      const rec = all.get(id), held = await readAnswers(id), pics = {};
+      const rec = all.get(id), sides = {}, pics = {};
+      for (const what of SIDE_NAMES) sides[what] = (await readSide(id, what)).a;
       for (const key of await shelf.keys("pictures")) if (key.startsWith(id + "/")) pics[key.slice(id.length + 1)] = await shelf.get("pictures", key);
       await keepRecord(id, { ...rec, gone: true, dirty: ++stamp });
       tellSubs();
       sendSoon();
       return async () => {
         if (all.has(id)) await keepRecord(id, rec); // not gone from the repo yet, so nothing happened
-        else await putBank(id, { questions: rec.q, answers: held.a, pictures: pics });
+        else await putBank(id, { questions: rec.q, ...sides, pictures: pics });
         tellSubs();
       };
     }
@@ -132,17 +159,17 @@
     // ---- The repo ----
     const fileWords = (v) => JSON.stringify(v, null, 1) + "\n";
     async function round() {
-      const { repo, where, head: now } = sync;
-      if (!where || !now) return false;
+      const { repo, where, head: newest } = sync;
+      if (!where || !newest) return false;
       const at = where.owner + "/" + where.repo;
       if (meta.where !== at) {
         // Another repo, or the first time: what's here has never been there.
         for (const [id, rec] of all) await keepRecord(id, { ...rec, base: { q: {}, shas: {} }, dirty: ++stamp });
-        for (const id of all.keys()) await shelf.put("answers", id, { a: (await readAnswers(id)).a, base: {} });
+        for (const id of all.keys()) for (const what of SIDE_NAMES) await putSide(id, what, { a: (await readSide(id, what)).a, base: SIDES[what].none() });
         meta = { where: at, head: null, seen: [] };
       }
       // GitHub can answer with a commit from before our last write, as in sync.js.
-      const head = meta.seen.includes(now) ? meta.head : now, waits = [...all.values()].some((r) => r.dirty);
+      const head = meta.seen.includes(newest) ? meta.head : newest, waits = [...all.values()].some((r) => r.dirty);
       if (head === meta.head && !waits) return false;
       const there = {};
       for (const f of await repo.tree(head)) {
@@ -158,21 +185,26 @@
           done.push(() => dropHere(id));
           continue;
         }
-        const isGone = !shas["questions.json"], held = await readAnswers(id), was = rec.dirty;
+        const isGone = !shas["questions.json"], held = {}, was = rec.dirty;
+        for (const what of SIDE_NAMES) held[what] = await readSide(id, what);
         if (isGone) {
           if (rec.base.shas["questions.json"] && !was) { done.push(() => dropHere(id)); continue; }
           // Removed on another device, and changed here since: a change is never lost to a removal, so all of it goes back.
           rec = { ...rec, base: { q: {}, shas: {} } };
-          held.base = {};
+          for (const what of SIDE_NAMES) held[what].base = SIDES[what].none();
         }
         const sameFile = (p) => rec.base.shas[p] === shas[p];
         const readFile = async (p, had) => (!shas[p] ? {} : sameFile(p) ? had : JSON.parse(github.b64decode(await repo.blob(shas[p])) || "{}"));
         const theirs = await readFile("questions.json", rec.base.q);
         if (theirs.info && theirs.info.bank.format > bank.FORMAT) continue; // a newer app's: left alone until this one is updated
-        const theirA = await readFile("answers.json", { answers: held.base });
-        const q = merge.all(rec.base.q, rec.q, theirs), a = merge.all({ answers: held.base }, { answers: held.a }, theirA).answers;
-        const next = { ...shas };
-        for (const [p, v, t] of [["questions.json", q, theirs], ["answers.json", { answers: a }, theirA]]) {
+        const q = merge.all(rec.base.q, rec.q, theirs), next = { ...shas }, now = {}, outs = [["questions.json", q, theirs]];
+        for (const what of SIDE_NAMES) {
+          const { out, back, none } = SIDES[what], file = what + ".json", there = await readFile(file, out(held[what].base)), v = merge.all(out(held[what].base), out(held[what].a), there);
+          now[what] = { ...none(), ...back(v) };
+          // The last two have a file only once there's something in it.
+          if (what === "answers" || shas[file] || Object.values(now[what]).some((x) => Object.keys(x).length)) outs.push([file, v, there]);
+        }
+        for (const [p, v, t] of outs) {
           if (merge.same(v, t)) continue;
           files.push({ path: "banks/" + id + "/" + p, text: fileWords(v) });
           next[p] = await github.blobSha(fileWords(v));
@@ -191,8 +223,10 @@
           // What was changed here while this ran goes on top.
           const late = all.get(id) || rec, changed = late.dirty !== was;
           if (late.gone) { again = true; return; } // removed meanwhile: the next round tells the repo
-          const heldNow = await readAnswers(id);
-          await shelf.put("answers", id, { a: changed ? merge.all({ answers: held.a }, { answers: heldNow.a }, { answers: a }).answers : a, base: a });
+          for (const what of SIDE_NAMES) {
+            const { out, back } = SIDES[what], a = now[what];
+            await putSide(id, what, { a: changed ? back(merge.all(out(held[what].a), out((await readSide(id, what)).a), out(a))) : a, base: a });
+          }
           await keepRecord(id, { q: changed ? merge.all(rec.q, late.q, q) : q, base: { q, shas: next }, dirty: changed && late.dirty });
         });
       }
@@ -231,7 +265,7 @@
       ready: opening, edit: editBank, put: putBank, remove, picture: pictureOf, aside, keepPicture: (id, name, bytes) => shelf.put("pictures", id + "/" + name, bytes), sync: syncNow,
       list: () => openBanks().map(([id, r]) => ({ id, name: r.q.info.bank.name, n: Object.keys(r.q.questions).length })).sort((a, b) => a.name.localeCompare(b.name)),
       get: (id) => { const r = all.get(id); return r && !r.gone && r.q.info ? r.q : null; },
-      answers: async (id) => (await readAnswers(id)).a,
+      answers: async (id) => (await readSide(id, "answers")).a, material: (id) => sideOf(id, "material"), proposals: (id) => sideOf(id, "proposals"), change: changeSide,
       onChange: (f) => { subs.push(f); },
     };
   }

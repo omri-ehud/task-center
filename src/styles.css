@@ -2972,7 +2972,8 @@ input.sw:checked::after {
 #sureBox,
 #boardBox,
 #shareBox,
-#askBox {
+#askBox,
+#termBox {
   width: min(480px, 100% - 32px);
   max-height: 90dvh;
   overflow: auto;
@@ -3017,7 +3018,8 @@ input.sw:checked::after {
 }
 #boardBox .eq,
 #shareBox .eq,
-#askBox .eq {
+#askBox .eq,
+#termBox .eq {
   margin-top: 14px;
 }
 .bico {
@@ -3121,6 +3123,7 @@ input.sw:checked::after {
   }
   #boardBox,
   #shareBox,
+  #termBox,
   #askBox {
     width: 100%;
     max-width: none;
@@ -4935,7 +4938,8 @@ div.prow {
   text-align: start;
 }
 .opt i,
-.given i {
+.given i,
+.prop i {
   color: var(--mut);
   font-style: normal;
   font-weight: 700;
@@ -5040,6 +5044,184 @@ p.given.none {
   font: inherit;
   font-size: 16px;
   resize: vertical;
+}
+/* Course material: a document's own page, the terms in it, and what stands beside an answer */
+.term {
+  display: inline;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--brand);
+  font: inherit;
+  text-align: start;
+  text-decoration: underline dotted;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.prop {
+  margin-top: 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--bg);
+}
+.prop p {
+  margin: 6px 0 0;
+  line-height: 1.55;
+}
+.prop .by {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 12px;
+  align-items: center;
+  justify-content: space-between;
+}
+.prop .by small {
+  color: var(--mut);
+  font-size: 13px;
+  font-weight: 600;
+}
+.prop .by .lk {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+}
+label.opt {
+  align-items: center;
+  cursor: pointer;
+}
+label.opt input {
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  accent-color: var(--brand);
+}
+label.opt:has(input:checked) {
+  border-color: var(--brand);
+  box-shadow: inset 0 0 0 1px var(--brand);
+}
+.mread {
+  max-width: 760px;
+}
+.mread p,
+.mread li {
+  line-height: 1.6;
+}
+.mread p {
+  margin: 0 0 8px;
+}
+.mread ul,
+.mread ol {
+  margin: 0 0 10px;
+  padding-inline-start: 24px;
+}
+.mread h3 {
+  margin: 18px 0 6px;
+  font-size: 17px;
+}
+.mpart {
+  scroll-margin-top: 12px;
+}
+.mread .here,
+.mhit {
+  border-radius: 4px;
+  background: var(--lime);
+  color: var(--on-lime);
+}
+.mtable {
+  margin: 0 0 12px;
+  overflow-x: auto;
+}
+.mtable table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 15px;
+}
+.mtable th,
+.mtable td {
+  padding: 7px 9px;
+  border: 1px solid var(--line);
+  text-align: start;
+  vertical-align: top;
+}
+#matForm summary {
+  min-height: 44px;
+  padding: 10px 0;
+  font-size: 16px;
+}
+.mfind {
+  margin: 0 0 8px;
+}
+.mterm {
+  padding: 11px 0;
+  border-bottom: 1px solid var(--line);
+}
+.mterm .term {
+  font-weight: 600;
+}
+.mback {
+  display: flex;
+  position: sticky;
+  bottom: calc(76px + env(safe-area-inset-bottom, 0px));
+  gap: 10px;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 16px;
+  padding: 8px;
+  padding-inline-start: 16px;
+  border: 1px solid var(--field);
+  border-radius: 14px;
+  background: var(--card);
+  font-weight: 600;
+}
+.mback .act {
+  margin: 0;
+}
+.mside {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+  gap: 24px;
+  align-items: start;
+}
+.mpane {
+  position: sticky;
+  top: 12px;
+  max-height: calc(100dvh - 24px);
+  margin-top: 12px;
+  padding: 0 20px 16px;
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--card);
+}
+.mpane > .eq {
+  position: sticky;
+  top: 0;
+  justify-content: space-between;
+  padding: 10px 0;
+  background: var(--card);
+}
+#termBox::backdrop {
+  background: #001e1966;
+}
+#termBox h2 {
+  margin: 0;
+  outline: 0;
+}
+#termBox p {
+  margin: 8px 0 0;
+  line-height: 1.5;
+}
+#termBox .hint {
+  color: var(--mut);
+  font-size: 14px;
+}
+@media (min-width: 701px) {
+  #termBox {
+    position: fixed;
+    width: 360px;
+    margin: 0;
+  }
 }
 .vers {
   margin: 0;

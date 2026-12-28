@@ -98,6 +98,7 @@
     <dialog id="shareBox"></dialog>
     <dialog id="askBox"></dialog>
     <dialog id="sureBox"></dialog>
+    <dialog id="termBox"></dialog>
     <div id="settings" aria-labelledby="setName" hidden>
       <div id="setWin" tabindex="-1">
         <div id="setNav">
@@ -208,6 +209,12 @@
                   <label id="prepNBox" hidden><span data-t>How many questions</span><input type="number" id="prepN" min="2" max="50" inputmode="numeric" /></label>
                 </div>
                 <p class="hint" data-t>In a mock exam, answers wait until you end it and press Check my answers.</p>
+                <label class="swl"
+                  ><span
+                    ><b data-t>Show proposed answers</b
+                    ><small data-t>Yours and Claude's, once a question's answer is shown, or that it has none. They never count in a score.</small></span
+                  ><input type="checkbox" class="sw" id="prepProposed"
+                /></label>
               </div>
               <h2 id="prepByName" data-t>How a bank is made from files</h2>
               <div class="ways" id="prepBy" role="radiogroup" aria-labelledby="prepByName">
@@ -738,6 +745,7 @@
     <script src="src/bankstore.js?v=0.39.0"></script>
     <script src="src/mock.js?v=0.39.0"></script>
     <script src="src/bankpages.js?v=0.39.0"></script>
+    <script src="src/matpages.js?v=0.39.0"></script>
     <script src="src/byclaude.js?v=0.39.0"></script>
     <script src="src/making.js?v=0.39.0"></script>
     <script src="src/practice.js?v=0.39.0"></script>
@@ -764,6 +772,7 @@
     <script src="src/xlsx.js?v=0.39.0"></script>
     <script src="src/docx.js?v=0.39.0"></script>
     <script src="src/examread.js?v=0.39.0"></script>
+    <script src="src/material.js?v=0.39.0"></script>
     <script src="src/handover.js?v=0.39.0"></script>
     <script src="src/pdfread.js?v=0.39.0"></script>
     <script src="src/sheets.js?v=0.39.0"></script>

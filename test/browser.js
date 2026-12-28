@@ -137,9 +137,10 @@ const SAMPLE = fs.readFileSync(path.join(__dirname, "fixtures", "sample-tasks.js
 function watchControls() {
   const name = (el) => {
     if (el.closest("#update")) return null;
-    for (const k of ["prep", "ea", "s", "sf", "k", "restore", "q", "wk", "wl", "setup", "w", "sure", "lesson", "bd", "sh", "way"]) if (el.dataset[k]) return k + "=" + el.dataset[k];
+    for (const k of ["prep", "ea", "s", "sf", "k", "restore", "q", "wk", "wl", "setup", "w", "sure", "term", "lesson", "bd", "sh", "way"]) if (el.dataset[k]) return k + "=" + el.dataset[k];
     for (const k of ["ask", "do", "cancel"]) if (el.dataset[k]) return k + "=" + el.dataset[k].split(":")[0];
     for (const k of ["ed", "p", "id", "pe", "score", "tab", "sugyes", "sugno", "again", "rmprep", "undo", "before", "found", "feature", "subs", "sub", "day", "ic", "tpl", "tpled", "tplnew", "tplmode", "board", "tg", "tgnew", "tgadd", "hintgo", "th", "hintrm", "xt", "xr", "xs", "xto", "xh", "xc", "xw", "xcl", "xcto", "xclast", "xcon", "xcis", "xcname", "xcother", "askt", "askq", "set", "who", "base", "pick", "opt", "offer", "save", "prepon", "prepno", "xpart", "xconnect", "mrole", "mmove", "mname", "mout"]) if (el.dataset[k] !== undefined) return k;
+    if (el.name === "propPick") return "proposed option";
     if (el.id) return "#" + el.id;
     if (el.closest(".edf") && el.type === "submit") return "save task";
     if (el.closest("#boardBox") && el.type === "submit") return "save board";
@@ -2297,6 +2298,100 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
     assert.strictEqual(await page.locator(".given, .opt").count(), 0, "statistics show an answer");
     await page.click(".heat [data-prep=lgo]");
     await until("the questions behind a count", () => page.isVisible(".qrow"));
+  });
+  it("adds course material, reads and searches it, brings in a newer version, and removes it with an undo", async () => {
+    const SUMMARY = fs.readFileSync(path.join(__dirname, "fixtures", "sample-summary.md"), "utf8"), asFile = (n, words) => ({ name: n, mimeType: "text/plain", buffer: Buffer.from(words) });
+    await at("#prep/" + bank);
+    await page.click("#prep .prow[href$='/addmat']");
+    await until("the form", () => page.isVisible("#matForm"));
+    await page.setInputFiles("#matFile", [asFile("broken.docx", "not a Word file")]);
+    await until("told why not", async () => !!(await text("#matMsg")).trim());
+    await page.click("#matForm summary");
+    await page.fill("#matText", SUMMARY);
+    await page.click("[data-prep=matread]");
+    await until("what's in it", () => page.isVisible("#matForm [type=submit]"));
+    await page.fill("#matName", "Weather summary");
+    await page.click("#matForm [type=submit]");
+    await until("its chapters", async () => (await page.locator("#mRows .prow").count()) === 5);
+    assert.strictEqual(await title(), "Weather summary");
+    await note(page);
+    await page.fill("#mFind", "thunder");
+    await until("the term that has it", async () => (await page.locator("#mRows .mterm").count()) === 0 && (await page.locator("#mRows .prow").count()) === 1);
+    await page.fill("#mFind", "storm");
+    await until("a term", () => page.isVisible("#mRows .term"));
+    await page.click("#mRows .term");
+    await until("its window", () => page.isVisible("#termBox"));
+    await page.click("[data-term=open]");
+    await until("the chapter, at its place", () => page.isVisible(".mread .here"));
+    assert.strictEqual(await page.locator(".mback").count(), 0, "a way back to a question nobody came from");
+    await page.click("#prep .pback");
+    await page.click("a[href*='/addmat/']");
+    await until("the form again", () => page.isVisible("#matForm"));
+    await page.setInputFiles("#matFile", [asFile("newer.md", SUMMARY + "\n## 4. Climate zones\n\nA zone has its own weather all year.\n")]);
+    await until("read", () => page.isVisible("#matForm [type=submit]"));
+    await page.click("#matForm [type=submit]");
+    await until("one more chapter", async () => (await page.locator("#mRows .prow").count()) === 6);
+    await page.click("[data-prep=matdrop]");
+    await page.click("[data-sure=yes]");
+    await until("gone", async () => page.isVisible(".go3").then(async (on) => on && !(await page.locator("#prep .prow[href*='/read/']").count())));
+    await undo();
+    await until("back", async () => (await page.locator("#prep .prow[href*='/read/']").count()) === 1);
+  });
+  it("proposes an answer and explains one, with terms that open the summary, and hides proposals in Settings", async () => {
+    const q = "#prep/" + bank + "/q/s5-4";
+    await at(q);
+    await until("nothing supplied", () => page.isVisible(".given.none"));
+    await page.click("a[href$='/propose/s5-4']");
+    await until("the form", () => page.isVisible("#propForm"));
+    await page.click("#propForm [type=submit]");
+    await until("asked for an option", async () => !!(await text("#propErr")).trim());
+    await page.check("[name=propPick][value='2']");
+    await page.fill("#propText", "The cold front moves, not the air mass.");
+    await page.click("#propForm [type=submit]");
+    await until("the proposal", () => page.isVisible(".prop[data-by=me]"));
+    assert.strictEqual(await page.locator(".prop .term").count(), 2);
+    await note(page);
+    await page.click(".prop .term >> nth=0");
+    await until("its definition", () => page.isVisible("#termBox"));
+    await page.click("[data-term=close]");
+    await until("closed", () => page.isHidden("#termBox"));
+    await page.click(".prop .term >> nth=0");
+    await page.click("[data-term=open]");
+    await until("the summary", () => page.isVisible(".mread .here"));
+    if (await page.locator("#mPane").count()) {
+      await note(page);
+      await page.click("[data-prep=paneoff]");
+      await until("closed", async () => !(await page.locator("#mPane").count()));
+    } else await page.click(".mback .act");
+    await until("the question as it was", () => page.isVisible(".prop[data-by=me]"));
+    // Opened afresh, it's covered: a proposal is an answer too.
+    await at("#prep/" + bank);
+    await at(q);
+    await until("covered", () => page.isVisible(".cover"));
+    assert.strictEqual(await page.locator(".prop").count(), 0, "a proposal shows before it's asked for");
+    await at("#settings/prep");
+    await page.uncheck("#prepProposed");
+    await until("kept", async () => (await data()).meta.prefs.prep.proposed === false);
+    await at(q);
+    await until("only that there's none", () => page.isVisible(".given.none"));
+    assert.strictEqual(await page.locator(".prop, a[href*='/propose/']").count(), 0, "proposals show with the switch off");
+    await at("#settings/prep");
+    await page.check("#prepProposed");
+    await at("#prep/" + bank + "/q/s3-3");
+    await page.click("[data-prep=reveal]");
+    await page.click("a[href$='/propose/s3-3/why']");
+    await until("the form", () => page.isVisible("#propForm"));
+    await page.fill("#propText", "At a cold front it's lifted.");
+    await page.click("#propForm [type=submit]");
+    await until("the explanation", () => page.isVisible(".prop .term"));
+    assert.strictEqual(await page.locator(".given").count(), 1, "the supplied answer changed");
+    for (const k of ["s3-3/why", "s5-4"]) {
+      await at("#prep/" + bank + "/propose/" + k);
+      await until("the form", () => page.isVisible("[data-prep=propdrop]"));
+      await page.click("[data-prep=propdrop]");
+      await until("back at the question", () => page.isVisible(".vers"));
+      assert.strictEqual(await page.locator(".prop").count(), 0);
+    }
   });
   it("ties a bank to an exam, saves a sitting, and offers prep tasks that tick themselves", async () => {
     await at("#prep/" + bank + "/set");

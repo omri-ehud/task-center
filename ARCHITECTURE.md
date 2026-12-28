@@ -39,6 +39,8 @@ src/bankstore.js     the banks on this device (IndexedDB) and in the person's re
 src/practice.js      Exam prep, the pages at #prep: a bank, practising, a question's page, and its tie to an exam and prep tasks
 src/mock.js          its mock exams: made, taken, checked, printed
 src/bankpages.js     its list, statistics, answer sheet and settings, adding a question, and opening a bank from its files
+src/material.js      what a course's documents, their terms, explanations and proposed answers are: reading and checking them, and finding the terms in a text. Draws and saves nothing
+src/matpages.js      their pages: adding and reading a document, a term's window, what stands beside an answer, and writing a proposal
 src/handover.js      what Claude is told when it makes a bank, and the checks on what comes back
 src/byclaude.js      the two ways to let Claude make a bank: through the private repo, or in an ordinary chat
 src/making.js        making a bank from exam files: the exams found, the topics to approve, the report, checking the unsure questions
@@ -253,7 +255,8 @@ A question bank is questions in one file and answers in another (the format
 is at the top of bank.js). Reading a file refuses fields it doesn't know,
 and a question that tells its own answer, so the two never mix. Banks are too big for
 localStorage, so bankstore.js keeps them in IndexedDB, and in the repo as
-`banks/<id>/questions.json`, `answers.json` and `pictures/`. They sync right
+`banks/<id>/questions.json`, `answers.json`, `material.json`,
+`proposals.json` and `pictures/`. They sync right
 after the tasks do and merge question by question.
 
 What the person did (done, missed, notes, mocks) isn't in the bank. It's in
@@ -277,6 +280,28 @@ the store's `practice` and syncs with the tasks; practice.js lists its keys.
   closed, on every exam's page.
 - Sittings saved for a mock (`b:<bank>.saved`) stay out of practice and
   the list until that mock ends.
+
+### Course material and proposed answers
+
+Two more files beside a bank, each apart from the supplied answers so neither
+can be taken for one (the format is at the top of material.js):
+
+- `material.json`: documents as chapters, parts under them, and terms with a
+  definition, found in a glossary table or list. A newer version of a document
+  keeps the ids of the parts and terms that are still there, so links to them
+  still work.
+- `proposals.json`: `me` and `claude` hold proposed answers, `whys` explains
+  supplied ones. Each maker has a collection of its own, since the merge would
+  drop one of two new records with the same id.
+- An app from before these files leaves them alone (`PATH` in bankstore.js).
+- A proposal shows only where the supplied answer, or that there's none, shows
+  already (`answerHtml` in matpages.js), never counts in a score, and hides with
+  `prefs.prep.proposed` false. With nothing supplied, a question's own page
+  covers it until it's asked for.
+- A person can propose only after a wrong answer, or when nothing official was
+  supplied.
+- A document's words are drawn as text. An HTML file is parsed apart from the
+  page (DOMParser), so nothing in it runs or loads.
 
 ### A bank from exam files
 
@@ -534,6 +559,8 @@ adds a line here.
   Waypage, which is danielnoam's, is there. Nothing untrusted should be
   published there, and Your privacy says so to the person. The
   setup steps ask for a token that reaches only the data repo.
+- **Course material is on the device unlocked too**, as text in IndexedDB,
+  like the question banks below, and unlocked in the private repo.
 - **Question banks are on the device unlocked**, and past exams may not be
   the person's to publish. As with tasks, any page on the same address could
   read them, and answers are only out of sight, not locked. The app never

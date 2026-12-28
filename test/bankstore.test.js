@@ -48,6 +48,25 @@ test("a bank reaches the other device, answers and pictures too, in files apart"
   assert.deepStrictEqual([...b.shelf.m.pictures.get("weather/map.png")].slice(1), [80, 78, 71]);
   assert.ok(!h.files()["banks/weather/questions.json"].includes("given"));
 });
+test("material and proposals go in files of their own, and two devices' proposals on one question both stay", async () => {
+  const h = hub(), [a, b] = await both(h);
+  assert.deepStrictEqual(Object.keys(h.files()).filter((p) => /material|proposals/.test(p)), []);
+  await a.banks.change("weather", "material", (m) => { m.docs.d1 = { name: "Summary", n: 1 }; });
+  await a.banks.change("weather", "proposals", (p) => { p.me["s5-1"] = { pick: [1] }; });
+  await b.banks.change("weather", "proposals", (p) => { p.claude["s5-1"] = { pick: [2] }; });
+  await a.turn(); await b.turn(); await a.turn();
+  for (const d of [a, b]) {
+    assert.deepStrictEqual(await d.banks.material("weather"), { docs: { d1: { name: "Summary", n: 1 } }, parts: {}, terms: {} });
+    assert.deepStrictEqual(await d.banks.proposals("weather"), { me: { "s5-1": { pick: [1] } }, claude: { "s5-1": { pick: [2] } }, whys: {} });
+    assert.deepStrictEqual(await d.banks.answers("weather"), sample.answers.answers);
+  }
+  assert.ok(!/"me"|"claude"/.test(h.files()["banks/weather/answers.json"] + h.files()["banks/weather/questions.json"]));
+  const undo = await a.banks.remove("weather");
+  await a.turn(); await b.turn();
+  assert.deepStrictEqual([Object.keys(h.files()).filter((p) => p.startsWith("banks/")), b.shelf.m.answers.size], [[], 0]);
+  await undo();
+  assert.deepStrictEqual((await a.banks.proposals("weather")).claude["s5-1"], { pick: [2] });
+});
 test("nothing changed: no commit, and not even a look", async () => {
   const h = hub(), [a, b] = await both(h);
   await a.turn(); await b.turn();
