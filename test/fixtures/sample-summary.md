@@ -2,6 +2,14 @@
 
 Made up for the tests. The questions of sample-bank.js are about it.
 
+Press a chapter's name to go to it. The words to know are in the "Glossary".
+
+| Chapter | Slides |
+|---|---|
+| [Clouds](#x7.485) | 01 |
+| [Fronts, day by day](#fronts) | 02 |
+| 3 - [Wind](#3-pressure-and-wind) | 03 |
+
 ## 1. Clouds and rain
 
 A cloud is water that cooled into drops too small to fall.
@@ -16,9 +24,9 @@ A cloud is water that cooled into drops too small to fall.
 
 Fog is a **stratus** cloud that touches the ground.
 
-## 2. Fronts and storms
+## <a id="fronts"></a>2. Fronts and storms
 
-A front is the border between two air masses. Its name comes from the air that moves in.
+A front is the border between two air masses. Its name comes from the air that moves in. How the air moves is in chapter 3.
 
 ### Cold front
 

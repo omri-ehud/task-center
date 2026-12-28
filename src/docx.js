@@ -4,9 +4,10 @@
 // XML; formats.js unpacks it, this reads the XML. Nothing in it is run, and
 // what a tracked change took out isn't read.
 //
-//   a line { text, marks: [{ from, to, as }], pics: [name], head, depth, sub }
+//   a line { text, marks: [{ from, to, as }], pics: [name], head, depth, sub, links, names }
 //     as    "lit" (highlighted or shaded), "bold", "color" or "under"
 //     head  a heading, `depth` 1 the highest; sub: numbered 1, 2, 3 inside a numbered list, so an option and not a question
+//     links, names   only when there are any: [{ from, to, at }], a link to a place in the file, and the names its links use for this line
 (function () {
   const { xml: X } = typeof module !== "undefined" && module.exports ? require("./xlsx.js") : window.TaskCenter.xlsx;
   const HEB = "אבגדהוזחטיכלמנסעפצקרשת", PICS = /^word\/media\/[^/]+\.(png|jpe?g|webp)$/i;
@@ -49,7 +50,7 @@
     if (!xml) throw new Error("unknown");
     const rels = Object.fromEntries([...X.tagsIn(files["word/_rels/document.xml.rels"] || "", "Relationship")].map((m) => [X.attr(m[1], "Id"), X.attr(m[1], "Target").replace(/^\/?(word\/)?/, "word/")]));
     const numberOf = numbering(files["word/numbering.xml"] || ""), out = [], rows = [];
-    let para = null, run = null, skip = 0, inRun = false, inWords = false;
+    let para = null, run = null, link = null, names = [], skip = 0, inRun = false, inWords = false;
     const outer = [];
     const newLine = () => ({ text: "", marks: [], pics: [], head: false, sub: false });
     const putWords = (words) => {
@@ -66,10 +67,11 @@
           const put = n.text + " ";
           l.text = put + l.text;
           l.sub = n.sub;
-          for (const m of l.marks) { m.from += put.length; m.to += put.length; }
+          for (const m of [...l.marks, ...(l.links || [])]) { m.from += put.length; m.to += put.length; }
         }
       }
       for (const l of lines) { l.head = para.head; if (l.head) l.depth = para.depth || 1; }
+      if (para.names.length) lines[0].names = para.names;
       const cell = rows.length && rows[rows.length - 1].cell;
       (cell || out).push(...lines.filter((l) => l.text.trim() || l.pics.length));
       para = outer.pop() || null;
@@ -85,6 +87,8 @@
         const by = line.text.length;
         line.text += l.text;
         line.marks.push(...l.marks.map((m) => ({ ...m, from: m.from + by, to: m.to + by })));
+        if (l.links) line.links = [...(line.links || []), ...l.links.map((x) => ({ ...x, from: x.from + by, to: x.to + by }))];
+        if (l.names) line.names = [...(line.names || []), ...l.names];
         line.pics.push(...l.pics);
         line.sub = line.sub || l.sub;
       }
@@ -97,7 +101,12 @@
       if (skip) continue;
       if (tag === "w:p") {
         if (close) endPara();
-        else if (!alone) { if (para) outer.push(para); para = { lines: [newLine()], head: false, num: null }; }
+        else if (!alone) { if (para) outer.push(para); para = { lines: [newLine()], head: false, num: null, names }; names = []; }
+      } else if (tag === "w:bookmarkStart") (para ? para.names : names).push(X.unescaped(X.attr(attrs, "w:name")));
+      else if (tag === "w:hyperlink" && para) {
+        const l = para.lines[para.lines.length - 1], at = X.unescaped(X.attr(attrs, "w:anchor"));
+        if (close && link && link.l === l && l.text.length > link.from) l.links = [...(l.links || []), { from: link.from, to: l.text.length, at: link.at }];
+        link = !close && !alone && at && !X.attr(attrs, "r:id") ? { l, at, from: l.text.length } : null;
       } else if (tag === "w:r") { inRun = !close && !alone; run = inRun ? new Set() : null; }
       else if (tag === "w:t") inWords = !close && !alone;
       else if (tag === "w:tr" && !alone) { if (close) endRow(); else rows.push({ cells: [], cell: null }); }

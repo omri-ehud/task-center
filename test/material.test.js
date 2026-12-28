@@ -26,6 +26,23 @@ it("finds the chapter of a topic, and none when nothing fits", () => {
   assert.strictEqual(M.chapterFor(m, "Climate zones"), null);
   assert.strictEqual(M.chapterOf(m, partNamed(m, "Storms")[0]).t, "2. Fronts and storms");
 });
+it("lists every document's terms by the alphabet, whatever the case, each with its chapter", () => {
+  const m = made();
+  M.addTo(m, "Lab notes", M.fromMarkdown("## 1. Tools\n\nAn anemometer turns.\n\n## Glossary\n\n- anemometer: it measures the wind.\n- Barometer: the one in the lab.\n"));
+  const all = M.allTerms(m);
+  assert.deepStrictEqual(all.map((x) => x.w[0]), ["Air mass", "anemometer", "Barometer", "Barometer", "Cold front", "Cumulonimbus", "Warm front"]);
+  assert.deepStrictEqual(all.filter((x) => x.w[0] === "Barometer").map((x) => x.d), ["d1", "d2"]);
+  assert.strictEqual(all.find((x) => x.w[0] === "Cold front").chapter.t, "2. Fronts and storms");
+  assert.deepStrictEqual(M.allTerms(M.blank()), []);
+});
+it("finds the questions that name a term, in every document that has it, and in options only when asked", () => {
+  const m = made();
+  M.addTo(m, "Lab notes", M.fromMarkdown("## Glossary\n\n- Barometer: the one in the lab.\n- חזית: קו בין שני גושי אוויר.\n"));
+  const qs = [{ id: "a", t: "What does a barometer do?", o: ["Air mass"] }, { id: "b", lead: "Two cold fronts met.", t: "ומה קורה בחזית?", o: [] }];
+  const named = (opts) => [...M.termsAsked(qs, m, opts)].map(([id, ids]) => m.terms[id].d + " " + m.terms[id].w[0] + ": " + ids).sort();
+  assert.deepStrictEqual(named(), ["d1 Barometer: a", "d1 Cold front: b", "d2 Barometer: a", "d2 חזית: b"]);
+  assert.ok(named({ options: true }).includes("d1 Air mass: a"));
+});
 it("keeps the ids of what's still there in a newer version, and never gives an old one to something else", () => {
   const m = made(), had = structuredClone(m);
   made(text.replace("### Fog", "### Mist\n\nThin fog.\n\n### Fog").replace("### Storms", "### Big storms").replace("| Air mass |", "| Trade wind | It blows toward the equator. | 3 |\n| Air mass |"), m, "d1");
@@ -46,6 +63,55 @@ it("links a term the first time it's written, in Hebrew with its first letters j
   const he = M.blank();
   M.addTo(he, "סיכום", M.fromMarkdown("# חזיתות\n\nטקסט\n\n# מילון\n\n| מונח | הגדרה |\n|---|---|\n| חזית קרה | אוויר קר שנכנס |"));
   assert.deepStrictEqual(linked("ובחזית קרה יורד גשם", he), [["ובחזית קרה", "d1-t1"]]);
+});
+it("finds a document's terms once for whoever asks, as one or several, and knows a glossary from a table that compares", () => {
+  const m = made(), seen = new Set(), found = (s) => M.termsIn(s, m, seen).filter((x) => x.to).map((x) => x.s);
+  assert.deepStrictEqual(found("Two air masses meet at a cold front, and a Cold front is steep."), ["air masses", "cold front"]);
+  assert.deepStrictEqual(found("An air mass near a warm front."), ["warm front"]);
+  assert.strictEqual(M.termsIn("**A barometer** fell", m, new Set()).map((x) => x.s).join(""), "**A barometer** fell");
+  assert.ok(M.isGlossary(partNamed(m, "Glossary")[1].b[0], "Glossary"));
+  assert.ok(!M.isGlossary(partNamed(m, "Cold front")[1].b.find((b) => b[0] === "table"), "Cold front"));
+});
+it("gives the questions whose own words have a term, and none for a term that's only an option", () => {
+  const m = made(), B = require("../src/bank.js"), all = B.listQuestions(questions), got = M.termsAsked(all, m), texts = (s) => [...new Set([...(got.get(termNamed(m, s)[0]) || [])].map((id) => questions.questions[id].t))];
+  assert.deepStrictEqual(texts("Cold front"), ["What does a cold front push up as it moves?"]);
+  assert.deepStrictEqual(texts("Barometer"), []);
+  assert.deepStrictEqual([...M.termsAsked([{ id: "a", t: "What comes next?", o: [], lead: "A warm front is near." }, { id: "b", t: "What is fog?", o: [] }], m).get(termNamed(m, "Warm front")[0])], ["a"]);
+});
+const leads = (m, s, words, isCell) => M.placesIn(words, m, partNamed(m, s)[0], isCell).filter((x) => x.to).map((x) => [x.s, m.parts[x.to].t]);
+it("keeps a document's links to its own places: by a name in it, by a title, and by the link's words when the name isn't there", () => {
+  const m = made(), rows = partNamed(m, "")[1].b.find((b) => b[0] === "table")[1].slice(1).map((r) => r[0]);
+  assert.deepStrictEqual(M.checkMaterial(m), []);
+  assert.deepStrictEqual(rows.map((c) => leads(m, "", c)[0]), [["Clouds", "1. Clouds and rain"], ["Fronts, day by day", "2. Fronts and storms"], ["Wind", "3. Pressure and wind"]]);
+  const other = made("# One\n\n[out](https://example.com), ![pic](#two), [nowhere](#x1), [**bold**](#two), [the second](#fog-1)\n\n# Two {#two}\n\n## Fog\n\nLow.\n\n# Three\n\n## Fog\n\nHigh."), words = partNamed(other, "One")[1].b[0][1], [, second] = Object.keys(other.parts).filter((k) => other.parts[k].t === "Fog");
+  assert.strictEqual(words, `out, pic, nowhere, [[**bold**|${partNamed(other, "Two")[0]}]], [[the second|${second}]]`);
+  assert.strictEqual(M.plain(words), "out, pic, nowhere, bold, the second");
+  // A newer version keeps the ids, so its links are made again to the same places.
+  const had = structuredClone(m);
+  made(text, m, "d1");
+  assert.deepStrictEqual(m, had);
+});
+it("links where a document names a chapter, or has a part's title in quotes, and not a book's chapter", () => {
+  const m = made();
+  assert.deepStrictEqual(leads(m, "Fog", "See chapter 3, Chapter 9, chapter 2 of the book, chapter 3.2 and chapter 1."), [["chapter 3", "3. Pressure and wind"]]);
+  assert.deepStrictEqual(leads(m, "Fog", 'It\'s in "Cold front" and in "fog", not in "nothing".'), [["Cold front", "Cold front"]]);
+  assert.deepStrictEqual(leads(m, "Fog", "Chapter 2 – fronts", true), [["Chapter 2 – fronts", "2. Fronts and storms"]]);
+  assert.deepStrictEqual(leads(m, "Fog", "Chapter 2 – fronts"), [["Chapter 2", "2. Fronts and storms"]]);
+  assert.deepStrictEqual(leads(m, "Fog", "Chapter 2 – something else", true), [["Chapter 2", "2. Fronts and storms"]]);
+  const he = M.blank();
+  M.addTo(he, "סיכום", M.fromMarkdown("# מפה\n\nטקסט\n\n# פרק 1 – עננים וגשם\n\nטקסט\n\n# פרק 2 – חזיתות\n\nטקסט\n\n# מקורות שנקראו\n\nטקסט"));
+  assert.deepStrictEqual(leads(he, "מפה", 'פירוט בפרק 2, ב"מקורות שנקראו" ובפרק 1 בספר, לפי תשפ"ו.'), [["בפרק 2", "פרק 2 – חזיתות"], ["מקורות שנקראו", "מקורות שנקראו"]]);
+  assert.deepStrictEqual(leads(he, "מפה", "פרק 1 – ענני גשם", true), [["פרק 1 – ענני גשם", "פרק 1 – עננים וגשם"]]);
+  const two = made("# Chapter 1: Fog\n\nLow.\n\n# Chapter 1: Rain\n\nWet.\n\n# End\n\nBye.");
+  assert.deepStrictEqual(leads(two, "End", "See chapter 1."), []);
+});
+it("keeps the links inside a Word file, over a tab in its contents too", () => {
+  const p = (words, head = "") => `<w:p>${head ? `<w:pPr><w:pStyle w:val="${head}"/></w:pPr>` : ""}${words}</w:p>`, r = (s) => `<w:r><w:t>${s}</w:t></w:r>`, link = (at, s) => `<w:hyperlink w:anchor="${at}">${s}</w:hyperlink>`, name = (s) => `<w:bookmarkStart w:id="1" w:name="${s}"/><w:bookmarkEnd w:id="1"/>`;
+  const xml = "<w:document><w:body>" + p(r("Map"), "Heading1") + p(link("_Toc2", r("The rain one") + "<w:r><w:tab/></w:r>" + r("7"))) + p(r("See ") + link("_Toc1", r("the") + r(" clouds")) + r(".")) + p(name("_Toc1") + r("Clouds"), "Heading1") + p(r("Low.")) + name("_Toc2") + p(r("Rain"), "Heading1") + p(r("Wet.")) + "</w:body></w:document>";
+  const m = M.blank();
+  M.addTo(m, "Word", M.fromLines(require("../src/docx.js").read({ "word/document.xml": xml })));
+  const [map] = partNamed(m, "Map"), all = m.parts[map].b.flatMap(([k, x]) => (k === "table" ? x.flat() : [x]));
+  assert.deepStrictEqual(all.flatMap((s) => leads(m, "Map", s)), [["The rain one", "Rain"], ["the clouds", "Clouds"]]);
 });
 it("reads the headings of a Word file and of a PDF", () => {
   const word = M.fromLines([{ text: "Clouds", head: true, depth: 1 }, { text: "Fog", head: true, depth: 2 }, { text: "Low." }, { text: "Rain", head: true, depth: 1 }, { text: "Wet." }]);

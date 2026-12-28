@@ -5153,6 +5153,21 @@ p.given.none {
   text-underline-offset: 3px;
   cursor: pointer;
 }
+/* A term inside a document is a tint, so it never looks like the dotted line of a link to another part. */
+.tword {
+  display: inline;
+  padding: 0 2px;
+  border: 0;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--brand) 13%, transparent);
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+.mhit .tword {
+  background: none;
+}
 .prop {
   margin-top: 12px;
   padding: 12px 14px;
@@ -5239,6 +5254,19 @@ label.opt:has(input:checked) {
   text-align: start;
   vertical-align: top;
 }
+@media (pointer: coarse) {
+  .mtable tr:has(td > .term:only-child) td {
+    padding-block: 11px;
+  }
+  .mtable td > .term:only-child {
+    position: relative;
+  }
+  .mtable td > .term:only-child::after {
+    content: "";
+    position: absolute;
+    inset: -11px -9px;
+  }
+}
 #matForm summary {
   min-height: 44px;
   padding: 10px 0;
@@ -5296,7 +5324,8 @@ label.opt:has(input:checked) {
   padding: 10px 0;
   background: var(--card);
 }
-.term[aria-expanded] {
+.term[aria-expanded],
+.tword[aria-expanded] {
   border-radius: 4px;
   background: var(--lime);
   color: var(--on-lime);
@@ -5322,6 +5351,39 @@ label.opt:has(input:checked) {
   font-weight: 600;
   text-decoration: underline;
   cursor: pointer;
+}
+.mdef h4 {
+  margin: 10px 0 4px;
+  font-size: 15px;
+}
+.mdef .act {
+  margin: 10px 0 2px;
+}
+/* The questions about a term, a few at a time. */
+.mask {
+  max-height: 232px;
+  overflow-y: auto;
+}
+.mask button {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  min-height: 44px;
+  padding: 7px 0;
+  border: 0;
+  border-top: 1px solid color-mix(in srgb, currentColor 25%, transparent);
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 15px;
+  text-align: start;
+  cursor: pointer;
+}
+.mask small {
+  flex: none;
+  font-size: 13px;
 }
 .vers {
   margin: 0;
@@ -5608,6 +5670,23 @@ label.opt:has(input:checked) {
 .sheet summary small {
   margin-inline-start: 10px;
   color: var(--mut);
+}
+.tdet summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 12px;
+  align-items: center;
+  justify-content: space-between;
+}
+.tdet summary b {
+  font-weight: 600;
+}
+.tdet summary small {
+  margin: 0;
+  font-size: 14px;
+}
+.tdet[open] summary {
+  color: var(--brand);
 }
 .srow {
   display: grid;

@@ -41,7 +41,7 @@ src/mock.js          its mock exams, and the pages for taking, checking and prin
 src/pastexams.js     its past exams: the list, a page for each, and the same exam on the course's exam page
 src/bankpages.js     its list, statistics, answer sheet and settings, adding a question, and opening a bank from its files
 src/material.js      what a course's documents, their terms, explanations and proposed answers are: reading and checking them, and finding the terms in a text. Draws and saves nothing
-src/matpages.js      their pages: adding and reading a document, a term's definition, what stands beside an answer, and writing a proposal
+src/matpages.js      their pages: adding and reading a document, the list of every term, a term's definition, what stands beside an answer, and writing a proposal
 src/askprops.js      asking Claude for proposed answers through the private repo: what it's told, and the checks on what comes back
 src/handover.js      what Claude is told when it makes a bank, and the checks on what comes back
 src/byclaude.js      the two ways to let Claude make a bank: through the private repo, or in an ordinary chat
@@ -304,6 +304,18 @@ can be taken for one (the format is at the top of material.js):
   keeps the ids of the parts and terms that are still there, so links to them
   still work. `prefs.prep.terms` is what pressing a term does: `here`,
   `summary`, or both when it's left out.
+- A document's links to its own places are kept from Markdown, HTML and Word as
+  `[[words|part]]`. Where it names a chapter ("chapter 3") or has a part's title
+  in quotes, that's found when it's drawn (`placesIn` in material.js), so it
+  works for a PDF and for a document that was added before. The links drawn
+  inside a PDF aren't read.
+- A document's terms are tinted the first time each part says one, except where
+  a chapter link is or in a glossary, unless `prefs.prep.marks` is false.
+  Pressing one shows its definition there and the questions about it, which
+  `#prep/<bank>/go/about-<term>` practises. Those come from what practice may
+  show, so never from a sitting saved for a mock, and a question that has the
+  term only in an option is left out, since that would hint at its answer
+  (`termsAsked` in material.js). A term with none shows its definition alone.
 - `proposals.json`: `me` and `claude` hold proposed answers, `whys` explains
   supplied ones. Each maker has a collection of its own, since the merge would
   drop one of two new records with the same id.

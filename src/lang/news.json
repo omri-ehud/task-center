@@ -506,7 +506,7 @@
  },
  "A question's page no longer names an exam you saved for later.": {
   "he": "דף של שאלה כבר לא מזכיר מבחן ששמור להמשך."
-  },
+ },
  "Pressing a term in an explanation shows its definition right there, opens the summary at it, or both. Two switches in Settings, Exam prep choose.": {
   "he": "לחיצה על מונח בהסבר מציגה את ההגדרה במקום, פותחת את הסיכום בנקודה המתאימה, או שניהם. בוחרים בשני מתגים בהגדרות, תחת הכנה למבחנים."
  },
@@ -515,5 +515,16 @@
  },
  "Pressing Join on a shared board's invitation no longer fails if the app is checking for news at that moment.": {
   "he": "לחיצה על הצטרפות בהזמנה ללוח משותף כבר לא נכשלת אם האפליקציה בודקת עדכונים באותו רגע."
+ },
+ "Terms: a page under Course material lists every term with its definition, from A to Z. You can search it, and filter by topic, by document, and by the terms in the bank's questions or in the ones you missed.": {
+  "he": "מונחים: דף תחת חומר הלימוד שמציג את כל המונחים עם ההגדרות, לפי האלף־בית. אפשר לחפש, ולסנן לפי נושא, לפי מסמך, ולפי מונחים שמופיעים בשאלות שבמאגר או בשאלות שפספסת.",
+  "en": "Terms: every term of the course material with its definition, with a search and filters."
+ },
+ "Links between the chapters of a course summary work: press a chapter's name in its table, or a mention such as \"chapter 3\", to go there. Beside a question, only the summary moves.": {
+  "he": "הקישורים בין הפרקים בסיכום הקורס עובדים: לחיצה על שם של פרק בטבלה, או על אזכור כמו ״פרק 3״, קופצת אליו. כשהסיכום פתוח ליד שאלה, רק הסיכום זז."
+ },
+ "Terms are highlighted in the chapters of a course summary. Press one for its definition and the questions that ask about it, and practise those. A switch in Settings, Exam prep turns the highlighting off.": {
+  "he": "מונחים מודגשים בפרקים של סיכום הקורס. לחיצה על מונח מציגה את ההגדרה ואת השאלות שעוסקות בו, ואפשר לתרגל אותן. מתג בהגדרות, הכנה למבחנים, מכבה את ההדגשה.",
+  "en": "Terms in a summary: press a highlighted one for its definition and the questions that ask about it."
  }
 }
