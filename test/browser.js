@@ -4029,11 +4029,11 @@ async function moving(browser, base, { name, viewport, lang, touch, android }) {
           await still();
         }
       }
-      if (inWindow && tab === "today") assert.ok(await page.isVisible("#news"), "the news card went while Settings was over it");
+      if (inWindow && tab === "today") assert.ok(await page.isVisible("#newsOpen"), "the news card went while Settings was over it");
       await press(inWindow ? "#setX" : "#setNav .back");
       await page.waitForFunction(() => document.getElementById("settings").hidden);
       await still();
-      assert.ok(await page.isHidden("#news"), "the news card stayed after its news was read");
+      assert.ok(await page.isHidden("#newsOpen"), "the news stayed after it was read"); // the invitation to a new feature stays in the card
       assert.deepStrictEqual(await page.evaluate(() => window.listMoves), [], "the list moved on " + tab);
     }
     await press(".tab[data-tab=today]");
