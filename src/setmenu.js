@@ -15,6 +15,7 @@
     look: '<path d="M12 4a8 8 0 1 0 0 16c1.500 0 1.500-1.500 1-2.500s0-2 1.500-2H17a3 3 0 0 0 3-3C20 8 16.500 4 12 4zM8 12v.01M10 8.500v.01M14.500 8.500v.01"/>',
     boards: '<path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/>',
     features: '<rect x="3" y="7" width="18" height="10" rx="5"/><circle cx="16" cy="12" r="2.500"/>',
+    prep: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/>',
     hints: '<path d="M9 18h6M10 21h4M8 14a6 6 0 1 1 8 0l-1 2H9z"/>',
     sync: '<path d="M4 12a8 8 0 0 1 14-5l2 2M20 12a8 8 0 0 1-14 5l-2-2M20 4v5h-5M4 20v-5h5"/>',
     claude: '<path d="M12 4l1.800 5.200L19 11l-5.200 1.800L12 18l-1.800-5.200L5 11l5.200-1.800z"/>',
@@ -39,12 +40,14 @@
     const boards = () => tasks.tabs().filter((b) => b.key !== "today" && b.key !== "week").length;
     const hints = () => ((savedPrefs().hints || {}).off ? t("Off") : t("On"));
     const waits = () => tasks.skills.waiting();
+    const noTasks = () => !tasks.isOn("tasks");
     const GROUPS = [
       {
         look: { note: () => t("Theme and language"), state: () => ($("themeAuto").checked ? t("Auto") : $("themes").querySelector("[aria-pressed=true]").textContent) },
-        boards: { note: () => i18n.tn(boards(), "{n} board", "{n} boards"), state: () => String(boards()) },
+        boards: { note: () => i18n.tn(boards(), "{n} board", "{n} boards"), state: () => String(boards()), off: noTasks },
         features: { note: () => t("Switch off what you don't use"), state: () => t("{a} of {b}", tasks.onCount(tasks.features())) },
-        hints: { note: () => t("Tips where they help"), state: hints },
+        prep: { note: () => t("When answers appear"), off: () => !tasks.isOn("practice") },
+        hints: { note: () => t("Tips where they help"), state: hints, off: noTasks },
       },
       {
         sync: { note: () => $("syncNow").textContent, state: () => (SYNC[mode] || (() => t("Needs you")))() },

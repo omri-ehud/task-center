@@ -13,14 +13,17 @@
 
   // What this device brings to a repo that already has tasks: not its Welcome board, nor the choices made for a new,
   // empty app. A board made here that has tasks comes along. Gives { items, ticks, meta } to hold instead,
-  // or null for a device with no Welcome board, whose tasks and settings merge like any other.
-  function joining(here, there) {
-    if (!(((here.meta.prefs || {}).tabs || {})[WELCOME] || {}).made && !Object.values(here.items).some(isLesson)) return null;
+  // or null for a device with no Welcome board, whose tasks and settings merge like any other. When this device started says
+  // nothing of when the list did, so what it `knows` (invites.js) stays behind too.
+  function joining(from, there) {
+    const { knows, ...set } = from.meta.prefs || {}, { prefs, ...meta } = from.meta;
+    const here = knows ? { ...from, meta: Object.keys(set).length ? { ...meta, prefs: set } : meta } : from;
+    if (!(((here.meta.prefs || {}).tabs || {})[WELCOME] || {}).made && !Object.values(here.items).some(isLesson)) return knows && !there.meta.prefs ? here : null;
     const own = Object.entries(here.items).filter(([, i]) => !isLesson(i)), gone = new Set(Object.keys(here.items).filter((id) => isLesson(here.items[id])));
     const items = Object.fromEntries(own), ticks = Object.fromEntries(Object.entries(here.ticks).filter(([id]) => !gone.has(id)));
     const mine = ((here.meta.prefs || {}).tabs) || {}, theirs = there.meta.prefs, used = new Set(own.map(([, i]) => i.tab)), tabs = { ...(theirs || {}).tabs };
     for (const k of Object.keys(mine)) if (mine[k] && mine[k].made && used.has(k) && !tabs[k]) tabs[k] = mine[k];
-    const { prefs, ...meta } = here.meta, { tabs: t, features: f, ...rest } = prefs || {}, next = { ...(theirs || rest), ...(Object.keys(tabs).length ? { tabs } : {}) };
+    const { tabs: t, features: f, ...rest } = set, next = { ...(theirs || rest), ...(Object.keys(tabs).length ? { tabs } : {}) };
     return { ...here, items, ticks, meta: { ...meta, ...(Object.keys(next).length ? { prefs: next } : {}) } };
   }
 

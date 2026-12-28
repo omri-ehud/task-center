@@ -9,6 +9,7 @@
 // it on another device" isn't an answer: without connecting, it shows again.
 (function () {
   const KEY = "task-center.start";
+  const PREP = "practice"; // the one answer to the first question that isn't a board
   const LOOKS = ["light", "dark", "ocean", "lavender", "midnight"];
 
   function startWelcome({ i18n, motion, store, sync, settings, theme, tasks, sure }) {
@@ -19,6 +20,7 @@
     const IC = {
       ...createTemplates.ICONS, ...createBoards.ICONS,
       exam: '<path d="M3 9l9-4 9 4-9 4zM7 11v5c3 2 7 2 10 0v-5"/>',
+      prep: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/>',
       other: '<path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"/>',
       idleon: '<rect x="3" y="8" width="18" height="10" rx="5"/><path d="M8 11v4M6 13h4M15 12h.01M17 14h.01"/>',
       again: '<path d="M4 12a8 8 0 0113.500-5.800L20 8.500M20 4v4.500h-4.500M20 12a8 8 0 01-13.500 5.800L4 15.500M4 20v-4.500h4.500"/>',
@@ -42,6 +44,7 @@
     const ABOUT = {
       university: t("Your studies, with exams and lectures"), bwork: t("Projects and deadlines"), bhome: t("Errands, bills, appointments"),
       bhobbies: t("Things you do for fun"), [WELCOME]: t("Tasks that show how the app works"),
+      [PREP]: t("Past exam questions and mock exams"),
     };
     const HELP = [
       ["repeat", "again", t("Repeating tasks"), t("Every day, week or month")],
@@ -56,7 +59,7 @@
     const themeNow = () => (theme.auto() ? "auto" : theme.now());
     const QS = {
       boards: { many: true, title: () => t("What will you use it for?"), sub: () => (redo ? t("Your boards are marked. Pick more, or unmark one to remove it.") : t("Pick any. Each one gets its own board.")),
-        options: () => had.boards.filter((b) => redo || ![WELCOME, "other", "idleon"].includes(b.key)).map((b) => [b.key, b.icon, b.name, redo && b.on && b.key !== WELCOME ? tn(b.n, "{n} task", "{n} tasks") : ABOUT[b.key] || ""]) },
+        options: () => had.boards.filter((b) => redo || ![WELCOME, "other", "idleon"].includes(b.key)).map((b) => [b.key, b.icon, b.name, redo && b.on && b.key !== WELCOME ? tn(b.n, "{n} task", "{n} tasks") : ABOUT[b.key] || ""]).concat([[PREP, "prep", t("Practising for exams"), ABOUT[PREP]]]) },
       help: { many: true, title: () => t("What would help you?"), sub: () => t("Pick any. The rest stays out of the way."), options: () => HELP },
       look: { title: () => t("How should it look?"), sub: () => t("There are more themes in Settings."),
         options: () => ["auto", ...LOOKS, ...(had.look !== "auto" && !LOOKS.includes(had.look) ? [had.look] : [])].map((k) => [k, "", k === "auto" ? t("Like my device") : settings.themeName(k), ""]) },
@@ -64,7 +67,9 @@
         options: () => [["here", "one", t("Only on this device"), t("Nothing to set up")], ["all", "two", t("On my other devices too"), t("Free, with a GitHub account")]] },
     };
     // With sync on, the last question has its answer.
-    const order = () => ["boards", "help", "look", ...(sync.state.mode === "device" ? ["where"] : [])];
+    // Someone who only practises for exams has no tasks to set up.
+    const onlyPrep = () => a.boards.length === 1 && a.boards[0] === PREP;
+    const order = () => ["boards", ...(onlyPrep() ? [] : ["help"]), "look", ...(sync.state.mode === "device" ? ["where"] : [])];
     const isPicked = (q, k) => (QS[q].many ? a[q].includes(k) : a[q] === k);
     const namesPicked = (q) => QS[q].options().filter(([k]) => isPicked(q, k)).map((o) => o[2]);
 
@@ -73,16 +78,16 @@
       if (q === "look") return `<button type="button" class="th" ${press}>${settings.themePicture(k === "auto" ? theme.picked(matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light") : k)}${esc(name)}</button>`;
       return `<button type="button" class="wopt" ${press}><span class="bico">${svg(ic)}</span><span><b dir="auto">${esc(name)}</b><small>${esc(about)}</small></span><i class="${QS[q].many ? "" : "one"}" aria-hidden="true"></i></button>`;
     }
-    const want = () => ({ boards: [...a.boards, ...(redo ? [] : [WELCOME])], features: Object.fromEntries(HELP.map(([k]) => [k, a.help.includes(k)])), devices: a.where === "all" });
-    const isSame = () => { const c = tasks.setChange(want()); return !c.on.length && !c.gone.length && !c.hidden.length && !c.flips.length && a.look === had.look && a.where === had.where; };
+    const want = () => ({ boards: [...a.boards.filter((k) => k !== PREP), ...(redo || onlyPrep() ? [] : [WELCOME])], practice: a.boards.includes(PREP), features: Object.fromEntries(HELP.map(([k]) => [k, a.help.includes(k)])), devices: a.where === "all" });
+    const isSame = () => { const c = tasks.setChange(want()); return !c.on.length && !c.gone.length && !c.hidden.length && !c.flips.length && !c.prep && a.look === had.look && a.where === had.where; };
     function summary() {
       const sumLine = (q, ic, name, text) => `<li><span class="bico">${svg(ic)}</span><div><b>${name}</b><small dir="auto">${esc(text)}</small></div><button type="button" class="act" data-w="to" data-v="${q}" aria-label="${esc(t("Change {what}", { what: name }))}">${t("Change")}</button></li>`;
-      const boards = [...(redo ? [] : [t("Welcome")]), ...namesPicked("boards")], help = [...namesPicked("help"), ...(a.boards.includes("university") ? [t("Exams and lectures")] : [])];
+      const boards = [...(redo || onlyPrep() ? [] : [t("Welcome")]), ...namesPicked("boards")], help = [...namesPicked("help"), ...(a.boards.includes("university") ? [t("Exams and lectures")] : [])];
       const { gone, hidden } = tasks.setChange(want()), n = gone.reduce((sum, b) => sum + b.n, 0);
       const warns = [n ? tn(n, "Removing {b} deletes {n} task.", "Removing {b} deletes {n} tasks.", { b: gone.filter((b) => b.n).map((b) => b.name).join(", ") }) : "",
         ...hidden.filter((b) => b.n).map((b) => tn(b.n, "{b} is hidden with its {n} task. Pick it again to see it.", "{b} is hidden with its {n} tasks. Pick it again to see them.", { b: b.name }))].filter(Boolean);
       return `<h1 tabindex="-1">${redo ? t("Your choices") : t("Your Task Center is ready")}</h1><p class="wsub">${!redo ? t("Here's what you got from your answers.") : isSame() ? t("Nothing changed.") : t("Nothing changes until you save.")}</p>
-<ul class="wsum">${sumLine("boards", "boards", t("Boards"), boards.join(", ") || t("None"))}${sumLine("help", "tune", t("Features"), help.join(", ") || t("Only the basics"))}${sumLine("look", "star", t("Look"), namesPicked("look").join(""))}${order().includes("where") ? sumLine("where", a.where === "all" ? "two" : "one", t("Devices"), namesPicked("where").join("")) : ""}</ul>
+<ul class="wsum">${sumLine("boards", onlyPrep() ? "prep" : "boards", onlyPrep() ? t("What it's for") : t("Boards"), boards.join(", ") || t("None"))}${onlyPrep() ? "" : sumLine("help", "tune", t("Features"), help.join(", ") || t("Only the basics"))}${sumLine("look", "star", t("Look"), namesPicked("look").join(""))}${order().includes("where") ? sumLine("where", a.where === "all" ? "two" : "one", t("Devices"), namesPicked("where").join("")) : ""}</ul>
 ${warns.map((w) => `<p class="wwarn" dir="auto">${esc(w)}</p>`).join("")}<p class="wnote">${t("You can change all of this anytime in Settings.")}</p><p class="eerr" id="wErr" role="alert"></p>`;
     }
     const navButton = (does, words, cls = "") => `<button type="button" class="act ${cls}" data-w="${does}">${words}</button>`;
@@ -111,7 +116,7 @@ ${warns.map((w) => `<p class="wwarn" dir="auto">${esc(w)}</p>`).join("")}<p clas
       redo = again;
       const now = tasks.setupNow();
       had = { ...now, look: themeNow(), where: sync.state.mode === "device" ? "here" : "all" };
-      a = { boards: redo ? now.boards.filter((b) => b.on).map((b) => b.key) : [], help: redo ? HELP.map(([k]) => k).filter((k) => now.features[k]) : ["repeat", "subtasks", "templates"], look: had.look, where: had.where };
+      a = { boards: redo ? [...now.boards.filter((b) => b.on).map((b) => b.key), ...(now.practice ? [PREP] : [])] : [], help: redo ? HELP.map(([k]) => k).filter((k) => now.features[k]) : ["repeat", "subtasks", "templates"], look: had.look, where: had.where };
       at = 0;
       open.hidden = true;
       ask.hidden = false;
@@ -149,7 +154,7 @@ ${warns.map((w) => `<p class="wwarn" dir="auto">${esc(w)}</p>`).join("")}<p clas
             if (back !== "auto") theme.pick(back);
             settings.drawThemes();
           });
-        } else tasks.show(WELCOME);
+        } else tasks.show(onlyPrep() ? PREP : WELCOME);
         await cover(false);
       } catch (e) {
         window.Keel.errlog.note("setup", String(e));

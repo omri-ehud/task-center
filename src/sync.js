@@ -24,6 +24,9 @@
 //   sync.expect(paths)  the person asked for these to go ("items/a1"), so sync
 //                       doesn't stop to ask about them
 //   sync.link(address)  a link that connects another device
+//   sync.head           the commit the tasks were last read from
+//   sync.repo           the repo's other files, for the question banks: tree(head),
+//                       blob(sha), keepBlob(bytes), commit(files, message, head)
 //   sync.api(method, path, { body, etag })  GitHub outside the repo, for group
 //                       boards: { data, etag }, null for a 404, or { same: true }
 //                       when what `etag` names hasn't changed
@@ -47,7 +50,7 @@
     const x = a[c] || {}, y = b[c] || {};
     return n + [...new Set([...Object.keys(x), ...Object.keys(y)])].filter((id) => !same(x[id], y[id])).length;
   }, 0);
-  const ids = (all) => Object.keys(all).filter((c) => c !== "ticks").flatMap((c) => Object.keys(all[c]).map((id) => c + "/" + id));
+  const ids = (all) => Object.keys(all).filter((c) => c !== "ticks" && c !== "practice").flatMap((c) => Object.keys(all[c]).map((id) => c + "/" + id));
 
   // The connection in a setup link (or a whole link pasted in), or null.
   function readLink(text) {
@@ -68,6 +71,10 @@
     // { head, seen, shas, docs }: the commit both sides last agreed on, the
     // ones before it, each file's sha and what they held.
     let base = read(BASE) || fresh();
+    // A collection this version is the first to know: the version before noted its file's sha and dropped what it held, so
+    // the file is read again. Taking it for empty would write over what another device put there.
+    let unread = false;
+    for (const c of Object.keys(tidy({}))) if (base.shas[DIR + c + ".json"] && !base.docs[c]) { delete base.shas[DIR + c + ".json"]; unread = true; }
     let state = { mode: cfg ? "syncing" : "device", at: null };
     let running = null, again = false, timer = 0, heldUntil = 0;
     let expected = new Set(), lost = []; // what the person asked to remove, and what the last stop was about
@@ -98,7 +105,7 @@
     // What the repo holds at `head`; files that didn't change since the last
     // sync aren't fetched again.
     async function remote(head) {
-      const { tree } = await gh.json("GET", "git/trees/" + head + "?recursive=1");
+      const tree = await repo.tree(head);
       const at = Object.fromEntries(tree.filter((f) => f.type === "blob").map((f) => [f.path, f.sha]));
       const text = async (sha) => github.b64decode(await gh.blob(sha));
       if (at[MARK] && at[MARK] !== base.shas[MARK]) guard.guardFormat(JSON.parse(await text(at[MARK])).format, FORMAT, "Task Center");
@@ -124,7 +131,7 @@
         // GitHub can answer with a commit from just before our last write.
         // Taking it for news would undo that write here.
         if (base.seen.includes(head)) head = base.head;
-        const there = head === base.head ? { docs: tidy(base.docs), shas: base.shas } : await remote(head);
+        const there = head === base.head && !unread ? { docs: tidy(base.docs), shas: base.shas } : await remote(head);
         // A repo with tasks in it already: what a new, empty app starts with stays behind (lessons.js), and the settings
         // agreed on are the repo's.
         const fresh = !base.head && joining && Object.keys(there.docs.items).length ? joining(store.all(), there.docs) : null;
@@ -156,6 +163,7 @@
         // What was changed here while the sync ran goes on top.
         store.replace(merge.all(mine, store.all(), merged));
         keepBase(next);
+        unread = false;
         // Only what was removed while it ran is still to go.
         const here = new Set(ids(store.all()));
         expected = new Set(ids(merged).filter((p) => expected.has(p) && !here.has(p)));
@@ -258,7 +266,7 @@
         return files.get(sha);
       };
       const one = async (sha) => {
-        const { tree } = await gh.json("GET", "git/trees/" + sha + "?recursive=1");
+        const tree = await repo.tree(sha);
         const at = (c) => (tree.find((f) => f.path === DIR + c + ".json") || {}).sha;
         const [items, ticks] = await Promise.all([file(at("items")), file(at("ticks"))]);
         const docs = tidy({ items, ticks });
@@ -279,6 +287,13 @@
       return { data: r.status === 204 ? null : await r.json(), etag: r.headers.get("etag") };
     }
 
+    const repo = {
+      tree: async (head) => (await gh.json("GET", "git/trees/" + head + "?recursive=1")).tree,
+      blob: (sha) => gh.blob(sha),
+      keepBlob: (bytes) => gh.createBlob(bytes),
+      commit: (files, message, head) => gh.commitFiles(files, message, { parent: head }),
+    };
+
     store.onEdit(soon);
     if (typeof document !== "undefined") {
       document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" || state.mode === "syncing") run(); });
@@ -288,6 +303,8 @@
 
     return {
       get state() { return state; },
+      get head() { return cfg && base.head; },
+      repo,
       get where() { return cfg && { owner: cfg.owner, repo: cfg.repo }; },
       onState(f) { subs.push(f); f(state); },
       now: run, connect, disconnect, settleMissing, versions, tasksAt, api, expect,

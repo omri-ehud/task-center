@@ -932,6 +932,7 @@ a.excard {
   display: none;
 }
 #undoBtn {
+  flex: none; /* a long message wraps, not the button */
   min-height: 40px;
   padding: 0 14px;
   border-radius: 8px;
@@ -1121,9 +1122,9 @@ a.excard {
 }
 .xmet {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-  gap: 10px;
-  margin-top: 16px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 14px;
 }
 .xm {
   background: color-mix(in srgb, var(--on-head) 10%, transparent);
@@ -1235,6 +1236,7 @@ a.excard {
   border: 1px solid var(--line);
   border-radius: 999px;
   padding: 2px 10px;
+  background: none;
   color: var(--ink);
   text-decoration: none;
   white-space: nowrap;
@@ -1927,9 +1929,15 @@ a.act {
 .msg.bad {
   color: var(--late);
 }
+/* Beside the way back, so it takes no line of its own */
 #exPen {
-  float: none;
-  margin: 14px 0 0;
+  position: absolute;
+  top: 0;
+  inset-inline-end: 20px;
+  margin: 0;
+}
+.exhead .wrap {
+  position: relative;
 }
 #exampage > .wrap {
   padding-bottom: 60px;
@@ -2278,6 +2286,7 @@ header,
 }
 .news {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
   margin-top: 16px;
@@ -2292,7 +2301,42 @@ body:not([data-tab="today"]) .news {
   display: none;
 }
 .news > div {
+  flex: 1 0 0;
+}
+/* A new feature to try, for someone who started before it came. */
+#newsTries {
+  flex: 1 0 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+#newsOpen[hidden],
+#newsTries[hidden] {
+  display: none;
+}
+#newsTries li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 6px;
+  padding-block: 12px 2px;
+  padding-inline-end: 10px;
+  border-top: 1px solid var(--line);
+}
+#newsTries li > div {
   flex: 1;
+}
+#newsTries b {
+  font-size: 15px;
+}
+#newsTries p {
+  min-height: 0;
+}
+#newsTries .ic {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  color: var(--ok);
 }
 .news h2 {
   font-size: 17px;
@@ -3706,6 +3750,7 @@ html.held {
   font-size: 14px;
   cursor: pointer;
 }
+#featSets[hidden],
 #featSets button[hidden] {
   display: none;
 }
@@ -4667,4 +4712,609 @@ select.opened {
 .xlist h4 {
   margin: 20px 0 0;
   font-size: 16px;
+}
+
+/* Exam prep (practice.js, mock.js, bankpages.js) */
+#prep {
+  padding-top: 18px;
+  padding-bottom: 60px;
+}
+#prep .act {
+  min-height: 44px;
+}
+#prep h2 {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 10px;
+  align-items: baseline;
+  margin: 28px 0 4px;
+  font-size: 18px;
+}
+#prep h2 small {
+  color: var(--mut);
+  font:
+    500 14px Inter,
+    Rubik,
+    sans-serif;
+}
+#prep > * + .eq,
+#prep section > .eq,
+#prep form > .eq,
+#prep .after > .eq,
+#prep .pend > .eq {
+  margin-top: 12px;
+}
+.pback {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  min-height: 44px;
+  margin-top: -8px;
+  color: var(--mut);
+  font-weight: 600;
+  text-decoration: none;
+}
+.go3 {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.go3 .act {
+  justify-content: center;
+  min-height: 56px;
+  text-align: center;
+}
+.prow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  gap: 4px 10px;
+  align-items: center;
+  min-height: 48px;
+  padding: 11px 0;
+  border-bottom: 1px solid var(--line);
+  color: inherit;
+  text-decoration: none;
+}
+.prow.tall,
+div.prow {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+.prow b {
+  font-weight: 600;
+}
+.prow small,
+#prep .hint {
+  color: var(--mut);
+  font-size: 14px;
+}
+.prow .ic {
+  color: var(--mut);
+}
+.prow .xbar,
+.prow .hint {
+  grid-column: 1 / -1;
+}
+#prep .xbar,
+.xbank .xbar {
+  margin: 0;
+  background: var(--line);
+}
+#prep .xbar i,
+.xbank .xbar i {
+  border-radius: 3px;
+  background: var(--g);
+}
+.pintro {
+  max-width: 60ch;
+}
+.pform {
+  max-width: 620px;
+}
+.pform fieldset {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.pform legend {
+  margin-bottom: 4px;
+  color: var(--mut);
+  font-size: 13px;
+}
+.pform .pref {
+  display: grid;
+}
+.pform .pref input,
+.pfilt .pref input {
+  width: 24px;
+  min-height: 24px;
+  padding: 0;
+}
+#prep .pref small {
+  display: block;
+  color: var(--mut);
+}
+.pfilt {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 8px 12px;
+  align-items: end;
+}
+.pfilt label:not(.pref) {
+  display: grid;
+  gap: 4px;
+  padding: 0;
+  color: var(--mut);
+  font-size: 13px;
+}
+.pfilt .find,
+.pfilt .pref {
+  grid-column: 1 / -1;
+}
+.pfilt select {
+  width: 100%;
+  min-height: 44px;
+  padding: 6px 10px;
+  border: 1px solid var(--field);
+  border-radius: 8px;
+  background: var(--bg);
+  color: var(--ink);
+  font: inherit;
+  font-size: 16px;
+}
+
+/* A question: its card, options, and the answer that was supplied */
+.qcard {
+  max-width: 760px;
+  margin: 12px 0;
+  padding: 18px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--card);
+}
+.qtop {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  align-items: center;
+  justify-content: space-between;
+}
+.qtop small {
+  color: var(--mut);
+  font-size: 14px;
+}
+.qcard .kind,
+.qtags .kind {
+  margin: 0;
+  padding: 3px 8px;
+  font-size: 13px;
+}
+.ask {
+  text-align: start;
+}
+.ask .lead {
+  margin: 12px 0 0;
+}
+.ask .qt {
+  margin: 12px 0;
+  font-size: 19px;
+  font-weight: 600;
+  line-height: 1.4;
+  white-space: pre-line;
+}
+.qpic {
+  display: block;
+  max-width: 100%;
+  max-height: 60vh;
+  margin: 0 0 12px;
+  border-radius: 8px;
+  background: #ffffff;
+}
+.opts {
+  display: grid;
+  gap: 8px;
+}
+.opt {
+  display: grid;
+  grid-template-columns: 1.4em minmax(0, 1fr);
+  gap: 8px;
+  align-items: baseline;
+  width: 100%;
+  min-height: 48px;
+  padding: 11px 13px;
+  border: 1px solid var(--field);
+  border-radius: 10px;
+  background: var(--bg);
+  color: var(--ink);
+  font: inherit;
+  text-align: start;
+}
+.opt i,
+.given i {
+  color: var(--mut);
+  font-style: normal;
+  font-weight: 700;
+}
+.opt.sel {
+  border-color: var(--brand);
+  box-shadow: inset 0 0 0 1px var(--brand);
+}
+.opt.yes {
+  border-color: var(--ok);
+  box-shadow: inset 0 0 0 2px var(--ok);
+}
+.opt.no {
+  border-color: var(--late);
+  box-shadow: inset 0 0 0 2px var(--late);
+}
+.given {
+  margin-top: 12px;
+  padding: 10px 14px;
+  border-inline-start: 3px solid var(--brand);
+  background: var(--bg);
+}
+.given small {
+  color: var(--mut);
+  font-size: 13px;
+  font-weight: 600;
+}
+.given p {
+  margin: 4px 0 0;
+}
+p.given.none {
+  border-color: var(--field);
+  color: var(--mut);
+}
+.cover {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 12px;
+  padding: 6px 14px;
+  border: 1px dashed var(--field);
+  border-radius: 10px;
+  color: var(--mut);
+}
+.qcard > .eq {
+  margin-top: 14px;
+}
+.verdict {
+  margin: 12px 0 0;
+  font-weight: 700;
+}
+.qtop .verdict {
+  margin: 0;
+}
+.verdict.yes {
+  color: var(--ok);
+}
+#prep .verdict.no {
+  color: var(--late);
+}
+#prep .markit {
+  margin-top: 14px;
+}
+.markit .act {
+  flex: 1 1 90px;
+}
+.markit [aria-pressed="true"] {
+  border-color: var(--brand);
+  background: var(--lime);
+  color: var(--on-lime);
+}
+.qfoot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  align-items: center;
+  margin: 14px 0 0;
+  color: var(--mut);
+  font-size: 14px;
+}
+.qfoot .lk,
+.hint .lk {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+}
+.pnote {
+  display: grid;
+  gap: 4px;
+  margin-top: 14px;
+  color: var(--mut);
+  font-size: 13px;
+}
+.pnote textarea {
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid var(--field);
+  border-radius: 8px;
+  background: var(--bg);
+  color: var(--ink);
+  font: inherit;
+  font-size: 16px;
+  resize: vertical;
+}
+.vers {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.vers a {
+  display: grid;
+  gap: 2px;
+  min-height: 44px;
+  padding: 9px 0;
+  border-bottom: 1px solid var(--line);
+  color: inherit;
+  text-decoration: none;
+}
+.vers small {
+  color: var(--mut);
+}
+.vers .here span {
+  font-weight: 700;
+}
+#prep .big {
+  margin: 8px 0;
+  font:
+    700 26px/1.2 "Inter Tight",
+    Rubik,
+    sans-serif;
+}
+.qrow {
+  display: grid;
+  gap: 5px;
+  padding: 13px 0;
+  border-bottom: 1px solid var(--line);
+  color: inherit;
+  text-decoration: none;
+}
+.qrow b {
+  font-weight: 600;
+  text-align: start;
+}
+.qrow small {
+  color: var(--mut);
+  font-size: 14px;
+}
+.qtags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  align-items: center;
+}
+
+/* Taking a mock: what's answered and the time stay in sight */
+.mbar {
+  position: sticky;
+  z-index: 2;
+  top: 0;
+  display: flex;
+  gap: 10px 16px;
+  align-items: center;
+  max-width: 760px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--line);
+  background: var(--bg);
+}
+.mbar span {
+  flex: 1;
+}
+#mockClock {
+  font-variant-numeric: tabular-nums;
+}
+#mockClock.late {
+  color: var(--late);
+}
+
+/* Statistics: a topic a row, a sitting a column, darker for more */
+.heatbox {
+  overflow-x: auto;
+}
+.heat {
+  border-collapse: separate;
+  border-spacing: 2px;
+  font-size: 14px;
+}
+.heat th {
+  padding: 6px;
+  color: var(--mut);
+  font-size: 13px;
+  font-weight: 600;
+  text-align: start;
+  vertical-align: bottom;
+}
+.heat thead span {
+  display: block;
+  min-width: 64px;
+}
+.heat tbody th {
+  position: sticky;
+  z-index: 1;
+  inset-inline-start: 0;
+  min-width: 130px;
+  background: var(--bg);
+}
+.heat .lk {
+  padding: 6px 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  text-align: start;
+  text-decoration: underline;
+  white-space: normal;
+}
+.heat td {
+  min-width: 44px;
+  height: 40px;
+  border-radius: 4px;
+  background: var(--card);
+  text-align: center;
+}
+.heat [data-heat="1"] {
+  background: color-mix(in srgb, var(--g) 12%, var(--bg));
+}
+.heat [data-heat="2"] {
+  background: color-mix(in srgb, var(--g) 24%, var(--bg));
+}
+.heat [data-heat="3"] {
+  background: color-mix(in srgb, var(--g) 36%, var(--bg));
+}
+.heat [data-heat="4"] {
+  background: var(--g);
+  color: var(--on-g);
+}
+
+.sheet {
+  margin: 0;
+  border-bottom: 1px solid var(--line);
+}
+.sheet summary {
+  padding: 12px 0;
+  font: inherit;
+}
+.sheet summary small {
+  margin-inline-start: 10px;
+  color: var(--mut);
+}
+.srow {
+  display: grid;
+  grid-template-columns: 2em minmax(0, 1fr);
+  gap: 8px;
+  padding: 10px 0;
+  border-top: 1px solid var(--line);
+}
+.srow a {
+  display: block;
+  color: inherit;
+}
+@media (min-width: 900px) {
+  .pcols {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0 44px;
+    align-items: start;
+  }
+}
+@media print {
+  #printed .pq {
+    margin: 0 0 18px;
+    break-inside: avoid;
+  }
+  #printed .pq p {
+    margin: 4px 0;
+  }
+  #printed img {
+    max-width: 100%;
+    max-height: 90mm;
+  }
+}
+/* Both columns start with a heading, on one line */
+.pcols > * {
+  display: flow-root;
+}
+.pcols > section {
+  margin-top: 0;
+}
+
+/* An exam's page: its three parts, and what there is to do for it */
+#exParts {
+  display: flex;
+  max-width: 460px;
+  margin-top: 18px;
+}
+#exParts button {
+  flex: 1 1 auto;
+  padding: 0 8px;
+  white-space: nowrap;
+}
+.xbank {
+  position: relative;
+  display: grid;
+  gap: 10px;
+  margin-top: 18px;
+}
+.xbank h2 {
+  display: block;
+  margin: 0;
+  color: var(--mut);
+  font:
+    600 14px Inter,
+    sans-serif;
+}
+.xbank p {
+  margin: 0;
+  color: var(--mut);
+  font-size: 14px;
+}
+.xbank .big {
+  color: var(--ink);
+  font:
+    700 20px "Inter Tight",
+    sans-serif;
+}
+.xbank .eq {
+  margin: 0;
+}
+.xoffer {
+  background: none;
+  border: 1px dashed var(--field);
+}
+.xoffer h2 {
+  padding-inline-end: 36px;
+  color: var(--ink);
+  font-size: 16px;
+}
+.xoffer .rmx {
+  position: absolute;
+  top: 4px;
+  inset-inline-end: 4px;
+  min-width: 44px;
+  min-height: 44px;
+}
+#exSuggest {
+  margin-top: 10px;
+}
+#exOffer {
+  margin-top: 6px;
+}
+#exOffer .act {
+  margin-top: 10px;
+}
+#exOffer .hint,
+#exOffer small {
+  display: block;
+  color: var(--mut);
+}
+@media (max-width: 600px) {
+  /* A prep task's × ends its line, and the question it asks goes under it */
+  #exPrep .row {
+    grid-template-columns: 40px minmax(0, 1fr) auto auto;
+  }
+  #exPrep .due:not(:has(.confirm)) {
+    grid-column: 3;
+    grid-row: 1;
+  }
+  #exPrep .row > .pen {
+    grid-column: 4;
+  }
+}
+@media (min-width: 900px) {
+  #exPrepare:not(.alone, [hidden]) {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: auto 1fr;
+    gap: 0 44px;
+  }
+  #exPrepare:not(.alone) > .xsec {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+    margin-top: 18px;
+  }
+  #exPrepare:not(.alone) > #exStudy {
+    grid-column: 1;
+  }
 }

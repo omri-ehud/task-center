@@ -25,6 +25,7 @@ const fs = require("fs");
 const http = require("http");
 const os = require("os");
 const path = require("path");
+const { isDeepStrictEqual } = require("util");
 const { chromium, webkit, _android } = require("playwright");
 const jsQR = require("jsqr");
 const { PNG } = require("pngjs");
@@ -136,9 +137,9 @@ const SAMPLE = fs.readFileSync(path.join(__dirname, "fixtures", "sample-tasks.js
 function watchControls() {
   const name = (el) => {
     if (el.closest("#update")) return null;
-    for (const k of ["ea", "s", "sf", "k", "restore", "q", "wk", "wl", "setup", "w", "sure", "lesson", "bd", "sh", "way"]) if (el.dataset[k]) return k + "=" + el.dataset[k];
+    for (const k of ["prep", "ea", "s", "sf", "k", "restore", "q", "wk", "wl", "setup", "w", "sure", "lesson", "bd", "sh", "way"]) if (el.dataset[k]) return k + "=" + el.dataset[k];
     for (const k of ["ask", "do", "cancel"]) if (el.dataset[k]) return k + "=" + el.dataset[k].split(":")[0];
-    for (const k of ["ed", "p", "id", "pe", "score", "tab", "sugyes", "sugno", "again", "rmprep", "undo", "before", "found", "feature", "subs", "sub", "day", "ic", "tpl", "tpled", "tplnew", "tplmode", "board", "tg", "tgnew", "tgadd", "hintgo", "th", "hintrm", "xt", "xr", "xs", "xto", "xh", "xc", "xw", "xcl", "xcto", "xclast", "xcon", "xcis", "xcname", "xcother", "askt", "askq", "set", "who", "base", "pick"]) if (el.dataset[k] !== undefined) return k;
+    for (const k of ["ed", "p", "id", "pe", "score", "tab", "sugyes", "sugno", "again", "rmprep", "undo", "before", "found", "feature", "subs", "sub", "day", "ic", "tpl", "tpled", "tplnew", "tplmode", "board", "tg", "tgnew", "tgadd", "hintgo", "th", "hintrm", "xt", "xr", "xs", "xto", "xh", "xc", "xw", "xcl", "xcto", "xclast", "xcon", "xcis", "xcname", "xcother", "askt", "askq", "set", "who", "base", "pick", "opt", "offer", "save", "prepon", "prepno", "xpart", "xconnect"]) if (el.dataset[k] !== undefined) return k;
     if (el.id) return "#" + el.id;
     if (el.closest(".edf") && el.type === "submit") return "save task";
     if (el.closest("#boardBox") && el.type === "submit") return "save board";
@@ -316,7 +317,16 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
     await until("an empty list that says so", async () => !!(await text("#testMsg")).trim() && (await page.locator("#testList li").count()) === 0);
     await note(page);
     await at("");
-    assert.ok(await page.isHidden("#news"), "the card stayed after its news was read");
+    // The news is read, but the list is from before Exam prep, so the invitation to it stays until it's closed.
+    const invited = async () => (await page.isVisible("#newsTries [data-try=practice]")) && page.isHidden("#newsOpen");
+    await until("only the invitation", invited);
+    if (process.env.PICTURES) await page.screenshot({ path: path.join(process.env.PICTURES, name + "-invite-alone.png") });
+    await page.reload();
+    await until("the invitation again", invited);
+    await page.click("#newsClose");
+    await until("the card gone", () => page.isHidden("#news"));
+    assert.deepStrictEqual((await data()).meta.prefs.knows, { practice: true });
+    await page.evaluate(() => localStorage.removeItem("kept")); // that was a change; the step that ticks a task wants to be the first
     await page.reload();
     await until("rows", async () => (await page.locator("#list .row").count()) > 3);
     assert.ok(await page.isHidden("#news"), "the card came back");
@@ -327,6 +337,32 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
     await page.click("#newsClose");
     await until("the card gone", () => page.isHidden("#news"));
     assert.notStrictEqual(await seen(), "0.13.0");
+  });
+  it("invites someone from before Exam prep to try it, in one press that Undo takes back", async () => {
+    const p = await device(viewport, `window.TaskSample = ${JSON.stringify({ items: { a: { tab: "other", type: "task", source: "page", title: "Read a book", due: "2026-12-29" } }, ticks: {}, meta: { prefs: { features: { calendar: false } } }, awaiting: {}, skipped: {}, past: {}, exams: {} })}`, browser, false);
+    await p.goto(base);
+    const prefs = async () => (await data(p)).meta.prefs, offer = () => p.isVisible("#news [data-try=practice]");
+    await until("the invitation", offer);
+    assert.ok(await p.isVisible("#newsOpen"), "it's in the card with the update's news");
+    assert.strictEqual(await p.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0);
+    await note(p);
+    if (process.env.PICTURES) await p.screenshot({ path: path.join(process.env.PICTURES, name + "-invite.png") });
+    await p.click("[data-try=practice]");
+    await until("Exam prep", () => p.isVisible("#prep"));
+    await until("its place in the bar", () => p.isVisible(".tab[data-tab=practice]"));
+    assert.deepStrictEqual(await prefs(), { features: { calendar: false, practice: true }, knows: { practice: true } });
+    if (process.env.PICTURES) await p.screenshot({ path: path.join(process.env.PICTURES, name + "-invite-tried.png") });
+    await p.click("#undoBtn");
+    await until("it off again", async () => !(await p.locator(".tab[data-tab=practice]").count()));
+    assert.deepStrictEqual(await prefs(), { features: { calendar: false }, knows: {} });
+    await p.click(".tab[data-tab=today]");
+    await until("the invitation back", offer);
+    // Switched on somewhere else, it's no news any more, and the update's stays.
+    await at("#settings/features", p);
+    await p.click("[data-feature=practice]");
+    await at("", p);
+    await until("no invitation", async () => (await p.isVisible("#news")) && !(await offer()));
+    await p.context().close();
   });
   if (android) it("keeps the field being typed in above the on-screen keyboard", async () => {
     const seen = (sel) => page.evaluate((q) => {
@@ -465,9 +501,23 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
     assert.ok(!now.meta.prefs.tabs.bhome && now.meta.prefs.features.courses && now.meta.prefs.features.subtasks);
     await fresh.click("#undoBtn");
     await until("all of it back", async () => Object.values((await data(fresh)).items).some((i) => i.title === "First one"));
-    await until("the settings back", async () => JSON.stringify((await data(fresh)).meta.prefs) === JSON.stringify(was.meta.prefs));
+    await until("the settings back", async () => isDeepStrictEqual((await data(fresh)).meta.prefs, was.meta.prefs));
     await same(fresh, was);
     assert.strictEqual(await fresh.evaluate(() => document.documentElement.dataset.theme), "ocean");
+  });
+  it("sets the app up for someone who only practises for exams, with no tasks at all", async () => {
+    const only = await device(viewport, "");
+    await only.goto(base);
+    await only.click("#wStart");
+    await answers(only, [["practice"], [], []]);
+    await until("the summary", () => only.isVisible("[data-w=save]"));
+    await only.click("[data-w=save]");
+    await gone(only);
+    await until("exam prep", () => only.isVisible(".pintro"));
+    const got = await data(only);
+    assert.deepStrictEqual([got.meta.prefs.features.tasks, got.meta.prefs.features.practice, Object.keys(got.items || {}).length], [false, true, 0]);
+    assert.ok(await only.isHidden("#tabs"));
+    await only.context().close();
   });
   it("hides Courses with its tasks instead of deleting them, and leaves someone's own list as it was", async () => {
     const other = await device(viewport, SAMPLE);
@@ -1313,13 +1363,21 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
     assert.deepStrictEqual([x.sittings[1].date, x.sittings[1].room], ["2027-04-01T09:00", "Hall 1"]);
     assert.deepStrictEqual(x.removedEvents, ["def"]);
     assert.strictEqual(await text("#exTitle"), "Linear Algebra 1");
+    assert.match(await text("#exSub"), /09:00/);
+    await page.click("[data-xpart=exAbout]");
+    await until("both sittings", async () => (await page.locator("#exAbout .sit").count()) === 2 && (await page.isHidden("#exPrepare")));
+    await page.click("[data-xpart=exPrepare]");
+    await until("the first part", () => page.isVisible("#prepForm"));
   });
   it("ticks and scores past exams", async () => {
+    await page.click("[data-xpart=exPast]");
     await page.click("input[data-pe=pe-1]");
     await page.locator("input[data-score=pe-1]").fill("90");
     await page.locator("input[data-score=pe-1]").blur();
     await until("the score", async () => String(((await data()).ticks["pe-1"] || {}).score) === "90");
-    assert.match(await text("#exMet"), /86/); // of 90, 88 and 81
+    assert.match(await text("#exAvg"), /86/); // of 90, 88 and 81
+    assert.ok(await page.isVisible("#exPast"), "a score took the page back to its first part");
+    await page.click("[data-xpart=exPrepare]");
   });
   it("adds, keeps and removes a prep task", async () => {
     await page.fill("#prepTitle", "Solve one more");
@@ -1909,7 +1967,7 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
     if (process.env.PICTURES) await plain.screenshot({ path: path.join(process.env.PICTURES, name + "-plain.png") });
     await at("#exam/x1", plain);
     await until("the exam", async () => (await text("#exTitle", plain)) === "Biology");
-    assert.strictEqual(await plain.locator("#exRest .xsec").count(), 0);
+    assert.ok((await plain.isHidden("[data-xpart=exPast]")) && !(await plain.locator("#exStudy .xsec").count()), "what only the skills fill in shows without them");
     if (process.env.PICTURES) await plain.screenshot({ path: path.join(process.env.PICTURES, name + "-plain-exam.png") });
     await at("#settings/features", plain);
     assert.ok(!(await plain.isChecked("[data-feature=tracker]")) && !(await plain.locator("#setMenu [data-to=claude]:not([hidden])").count()));
@@ -1933,7 +1991,7 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
     assert.strictEqual(await open("look"), wide);
     // Every part opens from the menu, alone.
     const parts = await page.locator("#setMenu a").evaluateAll((all) => all.map((a) => a.dataset.to));
-    assert.deepStrictEqual([parts.length, ...parts.slice(-2)], [9, "about", "help"]);
+    assert.deepStrictEqual([parts.length, ...parts.slice(-2)], [10, "about", "help"]);
     for (const id of parts) {
       await page.click(`#setMenu [data-to=${id}]`);
       await until(id, () => open(id));
@@ -2069,18 +2127,18 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
     await until("a choice of their own", async () => (await picked()) === "own");
     const own = await on();
     await page.click("[data-set=simple]");
-    await until("the simple set", async () => (await picked()) === "simple" && (await on()) === "repeat,subbar,subtasks,tpltiles");
+    await until("the simple set", async () => (await picked()) === "simple" && (await on()) === "repeat,subbar,subtasks,tasks,tpltiles");
     await until("what needs Courses gone", () => page.isHidden("[data-feature=exams]"));
     await note(page);
     await page.click("[data-set=all]");
-    await until("everything", async () => (await picked()) === "all" && !(await page.locator("#featurePrefs [type=checkbox]:not(:checked)").count()));
+    await until("everything", async () => (await picked()) === "all" && !(await page.locator("#featurePrefs [type=checkbox]:not(:checked):not([data-feature=practice])").count()));
     // How something looks is no set's business: picking one leaves it, and it changes no set.
     await page.click("[data-feature=tpltype]");
     await until("templates while typing", async () => (await page.isChecked("[data-feature=tpltype]")) && !(await page.isChecked("[data-feature=tpltiles]")) && (await picked()) === "all");
     await page.click("[data-set=simple]");
-    await until("still while typing", async () => (await picked()) === "simple" && (await on()) === "repeat,subbar,subtasks,tpltype");
+    await until("still while typing", async () => (await picked()) === "simple" && (await on()) === "repeat,subbar,subtasks,tasks,tpltype");
     await page.click("[data-feature=tpltiles]");
-    await until("tiles again", async () => (await on()) === "repeat,subbar,subtasks,tpltiles");
+    await until("tiles again", async () => (await on()) === "repeat,subbar,subtasks,tasks,tpltiles");
     await page.click("[data-set=all]");
     await until("everything again", async () => (await picked()) === "all");
     await page.click("[data-set=simple]");
@@ -2099,6 +2157,334 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
     await page.click("[data-set=studies]");
     await until("how it came again", async () => (await picked()) === "studies");
     assert.deepStrictEqual((await data()).items, kept);
+  });
+  const BANK = require("./fixtures/sample-bank.js")[lang === "he" ? "he" : "en"], jsonFile = (n, x) => ({ name: n, mimeType: "application/json", buffer: Buffer.from(typeof x === "string" ? x : JSON.stringify(x)) });
+  let bank = "";
+  const practised = async () => (await data()).practice || {};
+  const title = (p = page) => text("#headline", p);
+  it("turns Exam prep on from an exam's page, takes it back, and puts it before Today", async () => {
+    const keys = () => page.locator("#tabs .tab").evaluateAll((l) => l.map((b) => b.dataset.tab));
+    await at("#exam/exam-la");
+    await page.locator("[data-prepon]").scrollIntoViewIfNeeded();
+    const top = await page.evaluate(() => window.scrollY);
+    await page.click("[data-prepon]");
+    await until("the way to a first bank", () => page.isVisible("#exBank a[href='#prep/new/exam-la']"));
+    assert.ok(Math.abs((await page.evaluate(() => window.scrollY)) - top) < 60, "the exam's page jumped");
+    assert.deepStrictEqual((await keys()).slice(0, 2), ["practice", "today"]);
+    await undo();
+    await until("the offer again", () => page.isVisible("[data-prepon]"));
+    assert.ok(!(await keys()).includes("practice"));
+    await page.click("[data-prepno]");
+    await until("the offer gone", async () => !(await page.locator("[data-prepon]").count()));
+    await at("#exam/exam-ph");
+    assert.strictEqual(await page.locator("[data-prepon]").count(), 0, "the offer is back on another exam");
+    await undo();
+    await until("the offer once more", () => page.isVisible("[data-prepon]"));
+    await at("");
+  });
+  it("opens a question bank from its files, refuses others, and practises with answers after each question", async () => {
+    await at("#settings/features");
+    await page.check("[data-feature=practice]");
+    await at("");
+    await tab("practice");
+    await until("the page with no bank", () => page.isVisible(".pintro"));
+    assert.ok(await page.isHidden("#list"), "the tasks show under exam prep");
+    await page.click(".pintro a[href='#prep/open']");
+    await until("the files", () => page.locator("#bFiles").count());
+    const msg = () => until("told why not", async () => !!(await text("#bMsg")).trim());
+    await page.setInputFiles("#bFiles", [jsonFile("x.json", "hello")]);
+    await msg();
+    await page.setInputFiles("#bFiles", [jsonFile("a.json", BANK.answers)]);
+    await msg();
+    const tells = structuredClone(BANK.questions);
+    tells.questions["s1-1"].answer = 1;
+    await page.setInputFiles("#bFiles", [jsonFile("q.json", tells)]);
+    await msg();
+    assert.strictEqual(await page.evaluate(() => location.hash), "#prep/open", "a bank that tells its answers was opened");
+    const map = { name: "map.png", mimeType: "image/png", buffer: fs.readFileSync(path.join(ROOT, "assets", "icon-180.png")) };
+    await page.setInputFiles("#bFiles", [jsonFile("q.json", BANK.questions), jsonFile("a.json", BANK.answers), map]);
+    await until("the bank's page", () => page.isVisible(".go3"));
+    bank = await page.evaluate(() => location.hash.split("/")[1]);
+    assert.strictEqual(await title(), BANK.questions.info.bank.name);
+    await note(page);
+    await page.click(".go3 a[href$='/go']");
+    await until("a question", () => page.isVisible(".opts"));
+    assert.strictEqual(await page.locator(".given").count(), 0, "an answer shows before one is given");
+    await page.click("[data-prep=pick][data-v='0']");
+    await until("what was supplied", () => page.isVisible(".after"));
+    await page.click("[data-prep=mark][data-v=done]");
+    await until("done kept", async () => Object.values(await practised()).some((d) => d.s === "done"));
+    await page.click("[data-prep=mark][data-v=missed]");
+    await until("missed kept", async () => Object.values(await practised()).some((d) => d.s === "missed"));
+    await page.click("[data-prep=next]");
+    await until("the next question", async () => !(await page.locator(".after").count()));
+  });
+  it("shows answers after a number of questions, after the round, or never", async () => {
+    const show = async (v) => { await at("#settings/prep"); await page.selectOption("#prepShow", v); await until("kept", async () => (await data()).meta.prefs.prep.show === v); };
+    await show("some");
+    await page.fill("#prepN", "2");
+    await page.locator("#prepN").blur();
+    await until("two", async () => (await data()).meta.prefs.prep.n === 2);
+    await note(page);
+    await at("#prep/" + bank + "/go/t4");
+    await until("a question", () => page.isVisible(".opts"));
+    await page.click("[data-prep=pick][data-v='0']");
+    await until("one waiting", () => page.isVisible("[data-prep=answers]"));
+    assert.strictEqual(await page.locator(".given, .opt.yes").count(), 0, "an answer shows too early");
+    await page.click("[data-prep=answers]");
+    await until("the answer", () => page.isVisible("[data-prep=goon]"));
+    await page.click("[data-prep=goon]");
+    for (let n = 0; n < 2; n++) {
+      await until("a question", () => page.isVisible(".opts button"));
+      await page.click("[data-prep=next]");
+      await page.waitForTimeout(100);
+    }
+    await until("the end of the round", () => page.isVisible("[data-prep=again]"));
+    await page.click("[data-prep=again]");
+    await until("the first one again", () => page.isVisible(".opts button"));
+    await show("never");
+    await at("#prep/" + bank + "/go/t1");
+    await until("a question", () => page.isVisible(".opts button"));
+    await page.click("[data-prep=pick][data-v='0']");
+    await until("marking it by hand", () => page.isVisible(".after"));
+    assert.strictEqual(await page.locator(".given, .opt.yes, .opt.no, .verdict").count(), 0, "an answer shows with Never");
+    await at("#prep/" + bank + "/q/s4-1");
+    await until("the question's page", () => page.isVisible(".vers"));
+    assert.strictEqual(await page.locator("[data-prep=reveal], .given").count(), 0);
+    await show("each");
+  });
+  it("finds questions, covers an answer until it's asked for, and links to an earlier version instead of copying", async () => {
+    await at("#prep/" + bank + "/list");
+    await until("rows", async () => (await page.locator(".qrow").count()) === 15);
+    await page.selectOption("#qSit", "s4");
+    await until("one sitting", async () => (await page.locator(".qrow").count()) === 6);
+    await page.selectOption("#qTopic", "t1");
+    await until("one topic of it", async () => (await page.locator(".qrow").count()) === 1);
+    await page.selectOption("#qTopic", "");
+    await page.selectOption("#qSit", "");
+    await page.check("#qMost");
+    await until("repeats", async () => (await page.locator(".qrow").count()) === 8);
+    await page.selectOption("#qState", "missed");
+    await page.uncheck("#qMost");
+    await until("the missed", async () => (await page.locator(".qrow").count()) < 15);
+    await page.selectOption("#qState", "");
+    await page.fill("#qFind", "sailor");
+    await until("one found", async () => (await page.locator(".qrow").count()) === 1);
+    await page.fill("#qFind", "");
+    await at("#prep/" + bank + "/q/s4-1");
+    await until("covered", () => page.isVisible(".cover"));
+    assert.strictEqual(await page.locator(".given").count(), 0);
+    await page.click("[data-prep=reveal]");
+    await until("the answer with its source", () => page.isVisible(".given small"));
+    await page.fill("#pNote", "Look at this again");
+    await page.locator("#pNote").blur();
+    await until("the note", async () => ((await practised())["q:" + bank + ":s4-1"] || {}).note === "Look at this again");
+    await at("#prep/" + bank + "/q/s5-1");
+    await until("no answer here", () => page.isVisible(".given.none"));
+    assert.strictEqual(await page.locator(".given").count(), 1, "an answer was copied from another sitting");
+    assert.ok(await page.locator(".qcard .hint a").count(), "no way to the version with an answer");
+    await page.click("[data-prep=split]");
+    await until("on its own", async () => (await page.locator(".vers li").count()) === 1);
+    await undo();
+    await until("together again", async () => (await page.locator(".vers li").count()) === 3);
+    await at("#prep/" + bank + "/answers");
+    await until("the sheet", () => page.isVisible(".sheet"));
+    assert.strictEqual(await page.locator(".given").count(), 0, "answers are on the page before a sitting is opened");
+    await page.click(".sheet[data-sheet=s4] summary");
+    await until("its answers", async () => (await page.locator(".sheet[data-sheet=s4] .given").count()) === 6);
+    await at("#prep/" + bank + "/stats");
+    await until("the statistics", () => page.isVisible(".heat"));
+    assert.strictEqual(await page.locator(".given, .opt").count(), 0, "statistics show an answer");
+    await page.click(".heat [data-prep=lgo]");
+    await until("the questions behind a count", () => page.isVisible(".qrow"));
+  });
+  it("ties a bank to an exam, saves a sitting, and offers prep tasks that tick themselves", async () => {
+    await at("#prep/" + bank + "/set");
+    await until("its settings", () => page.isVisible("#bName"));
+    await page.fill("#bDate", "2027-02-10");
+    await page.locator("#bDate").blur();
+    await until("a date", async () => (await practised())["b:" + bank].date === "2027-02-10");
+    await note(page);
+    await page.selectOption("#bExam", "exam-la");
+    await until("the way to the exam's page", () => page.isVisible("#prep .prow[href='#exam/exam-la']"));
+    const about = async () => (await practised())["b:" + bank];
+    await page.check("[data-save=s4]");
+    await until("saved for a mock", async () => (await about()).saved.s4);
+    for (const id of ["#bRecent", "#bAgain"]) for (let n = 0; n < 2; n++) { await page.click(id); await page.waitForTimeout(60); }
+    await page.fill("#bName", BANK.questions.info.bank.name + " 1");
+    await page.locator("#bName").blur();
+    await note(page);
+    const files = [await download(() => page.click("[data-prep=outq]")), await download(() => page.click("[data-prep=outa]"))];
+    assert.ok(!/"given"|"pick"/.test(files[0].text) && /"given"/.test(files[1].text), "the questions file has answers in it");
+    await at("#exam/exam-la");
+    await until("the bank on the exam's page", () => page.isVisible("#exBank .xbar"));
+    assert.ok(await page.isHidden("#prep"));
+    assert.strictEqual(await page.locator("#exampage .given, #exampage .opt").count(), 0, "an answer is on the exam's page");
+    // Nothing is ticked, and nothing is added without a tick.
+    await page.click("#exSuggest");
+    await until("offers", () => page.isVisible("#offerForm"));
+    const offers = page.locator("[data-offer]"), n = await offers.count(), many = async () => Object.keys((await data()).items).length, before = await many();
+    await page.click("#offerForm [type=submit]");
+    await until("why not", () => text("#offerErr"));
+    assert.strictEqual(await many(), before);
+    await offers.nth(n - 1).check();
+    await note(page);
+    await page.click("#offerForm [type=submit]");
+    await until("the prep task", async () => Object.values((await data()).items).filter((i) => i.prac).length === 1);
+    await until("the offers closed", () => page.isHidden("#exOffer"));
+    await page.click("#exSuggest");
+    await until("one less to offer", async () => (await offers.count()) === n - 1);
+    await page.click("#exSuggest");
+    await until("closed again", () => page.isHidden("#exOffer"));
+    // Its card says how much was done, and the bank leads back.
+    await at("");
+    await tab("university");
+    await until("the card", async () => (await page.locator(".excard[href='#exam/exam-la'] .prog").textContent()).split("·").length === 3);
+    // Taken off the exam, it can be connected from the exam's page.
+    await at("#prep/" + bank + "/set");
+    await page.selectOption("#bExam", "");
+    await until("no exam", async () => !(await about()).exam);
+    await at("#exam/exam-la");
+    await page.click("[data-xconnect]");
+    await until("connected", async () => (await about()).exam === "exam-la");
+    await until("its questions", () => page.isVisible("#exBank .xbar"));
+    await at("#prep/" + bank);
+    await page.click("#prep .prow[href='#exam/exam-la']");
+    await until("back on the exam's page", () => page.isVisible("#exampage"));
+    await at("#prep/" + bank);
+    await until("back in the bank", () => page.isVisible(".go3"));
+  });
+  it("takes a mock exam with no answers in it, checks it, prints it and removes it", async () => {
+    await page.click(".go3 a[href$='/mock']");
+    await until("its form", () => page.isVisible("#mockForm"));
+    await page.fill("#mockN", "5");
+    await page.check("#mockKey");
+    await page.selectOption("#mockFrom", "s4");
+    await page.fill("#mockMin", "30");
+    await note(page);
+    await page.click("#mockForm [value=start]");
+    await until("the mock", async () => (await page.locator(".qcard").count()) === 6);
+    assert.match(await text("#mockClock"), /^\d+:\d\d$/);
+    const press = (n) => page.locator(".qcard").nth(n).locator(".opt").first().click();
+    for (const n of [0, 1, 2]) await press(n);
+    await press(2);
+    await until("two answered", async () => (await text("#mockN2")) === "2");
+    assert.strictEqual(await page.locator(".given, .opt.yes, .opt.no").count(), 0, "an answer shows during a mock");
+    await page.click("[data-prep=mend]");
+    await sure(page, false);
+    await page.click("[data-prep=mend]");
+    await sure(page, true);
+    await until("ended", () => page.isVisible("[data-prep=mcheck]"));
+    assert.strictEqual(await page.locator(".given, .opt.yes, .opt.no").count(), 0, "an answer shows before it's checked");
+    await until("the sitting no longer saved", async () => !(await practised())["b:" + bank].saved.s4);
+    await until("its prep task ticked", async () => { const d = await data(), [id] = Object.entries(d.items).find(([, i]) => i.prac); return !!d.ticks[id]; });
+    await page.evaluate(() => { window.print = () => { window.printedMock = document.getElementById("printed").textContent; }; });
+    await page.click("[data-prep=mprint]");
+    await until("printed", () => page.evaluate(() => (window.printedMock || "").length > 100));
+    await page.click("[data-prep=mcheck]");
+    await until("the score", async () => (await page.locator(".stat").count()) === 3);
+    assert.strictEqual(Object.values(await practised()).find((d) => d.checked).checked.open, 0);
+    await page.click("[data-prep=mdrop]");
+    await until("removed", async () => !Object.values(await practised()).some((d) => d.qs));
+    await undo();
+    await until("back", async () => Object.values(await practised()).some((d) => d.qs));
+    // The newest sitting has no answers, so none of it is in the score and it's marked by hand.
+    await at("#prep/" + bank + "/mock");
+    await until("its form", () => page.isVisible("#mockForm"));
+    await page.selectOption("#mockFrom", "s5");
+    await page.click("#mockForm [value=print]");
+    await until("the mock", async () => (await page.locator(".qcard").count()) === 7);
+    await page.click("[data-prep=mend]");
+    await sure(page, true);
+    await page.click("[data-prep=mcheck]");
+    await until("marking by hand", () => page.isVisible("[data-prep=mmark]"));
+    await page.click("[data-prep=mmark][data-v=missed]");
+    await until("marked", () => page.isVisible("[data-prep=mmark][aria-pressed=true]"));
+  });
+  it("makes a bank by hand: adds, fixes and removes a question, and removes the bank", async () => {
+    // Started on an exam's page, so it's connected to that exam.
+    await at("#exam/exam-ph");
+    await page.click("#exBank a[href='#prep/new/exam-ph']");
+    await until("the form", () => page.isVisible("#nName"));
+    await page.fill("#nName", "By hand");
+    await page.click("#newForm [type=submit]");
+    await until("a question to add", () => page.isVisible("#aText"));
+    const mine = await page.evaluate(() => location.hash.split("/")[1]);
+    assert.strictEqual((await practised())["b:" + mine].exam, "exam-ph");
+    const write = async (words) => {
+      await page.fill("#aText", words);
+      for (const n of [0, 1]) await page.locator("[data-opt]").nth(n).fill("Choice " + n);
+      await page.fill("#aSit", "2024, first");
+      await page.fill("#aTopic", "Clouds");
+    };
+    await write("What is this?");
+    await page.selectOption("#aPick", "4");
+    await page.click("#addForm [type=submit]");
+    await until("told the answer isn't there", async () => !!(await text("#aErr")).trim());
+    await page.selectOption("#aPick", "1");
+    await page.selectOption("#aFrom", "student");
+    await page.click("#addForm [type=submit]");
+    await until("room for the next", async () => (await page.inputValue("#aText")) === "" && (await page.locator("#aSame option").count()) === 2);
+    await write("What was this?");
+    await page.selectOption("#aSame", { index: 1 });
+    await note(page);
+    await page.click("#addForm [type=submit]");
+    await until("both", async () => (await page.inputValue("#aText")) === "" && (await page.locator("#aSame option").count()) === 2);
+    await at("#prep/" + mine + "/list");
+    await until("one question, asked twice", async () => (await page.locator(".qrow").count()) === 1);
+    await page.click(".qrow");
+    await until("its page", async () => (await page.locator(".vers li").count()) === 2);
+    await page.click("a[href*='/add/']");
+    await until("the fix", async () => !!(await page.inputValue("#aText")));
+    await page.fill("#aText", "What is it?");
+    await page.click("#addForm [type=submit]");
+    await until("the original kept", () => page.locator("[data-prep=unfix]").count());
+    await page.click(".vers ~ details summary, #prep details summary");
+    await note(page);
+    await page.click("[data-prep=unfix]");
+    await until("the original back", async () => !(await page.locator("[data-prep=unfix]").count()));
+    await page.click("a[href*='/add/']");
+    await until("its form", () => page.isVisible("[data-prep=qdrop]"));
+    await page.click("[data-prep=qdrop]");
+    await until("the list", () => page.isVisible("#qRows"));
+    await undo();
+    await at("#prep/" + mine + "/set");
+    await until("its settings", () => page.isVisible("[data-prep=bdrop]"));
+    // One exam can have two banks.
+    await page.selectOption("#bExam", "exam-la");
+    await at("#exam/exam-la");
+    await until("both banks", async () => (await page.locator("#exBank .xbank").count()) === 2);
+    await at("#prep/" + mine + "/set");
+    await until("its settings again", () => page.isVisible("[data-prep=bdrop]"));
+    await page.click("[data-prep=bdrop]");
+    await sure(page, true);
+    await until("one bank", async () => (await page.evaluate(() => location.hash)) === "#prep/banks" && (await page.locator("#prep .prow").count()) === 1);
+    await at("#prep/" + bank + "/go");
+    await until("practice", () => page.locator(".opts, .pend").first().isVisible());
+  });
+  it("turns tasks off so only exam prep is left, keeps the tasks, and gives Settings' place back", async () => {
+    const was = (await data()).items;
+    await at("#prep/" + bank + "/stats");
+    await until("the statistics", () => page.isVisible(".heat"));
+    await at("#settings/features");
+    await page.uncheck("[data-feature=tasks]");
+    await until("kept", async () => (await data()).meta.prefs.features.tasks === false);
+    assert.ok(await page.isDisabled("[data-feature=practice]"));
+    await at("");
+    await until("where it was", async () => (await page.evaluate(() => location.hash)) === "#prep/" + bank + "/stats");
+    assert.ok((await page.isHidden("#tabs")) && (await page.isHidden("#list")) && (await page.isHidden("#tools")));
+    await page.reload();
+    await until("still there", () => page.isVisible(".heat"));
+    await at("");
+    await until("the bank, not the tasks", () => page.isVisible(".go3"));
+    await at("#settings/features");
+    await page.check("[data-feature=tasks]");
+    await at("");
+    await until("the bar", () => page.isVisible("#tabs"));
+    assert.deepStrictEqual((await data()).items, was);
+    await tab("today");
+    await until("the tasks", () => page.isVisible("#list"));
+    assert.ok(await page.isHidden("#prep"));
   });
   it("says why it can't connect: no token, a refused one, no network, a wrong or public repo", async () => {
     await at("#settings/sync");
@@ -2197,6 +2583,16 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
     await until("the tick on GitHub", () => github.tasks("ticks").o1);
     await page.click("#ghNow");
     await until("the tick here", async () => (await data()).ticks.o1);
+  });
+  it("brings a question bank to the other device, with its answers and picture in files apart", async () => {
+    const dir = "banks/" + bank + "/", read = (f) => github.files()[dir + f];
+    await until("the bank on GitHub", () => read("questions.json"));
+    assert.ok(!/"given"/.test(read("questions.json")) && /"given"/.test(read("answers.json")) && read("pictures/map.png") !== undefined);
+    await phone.click("#ghNow").catch(() => {});
+    await at("#prep/" + bank, phone);
+    await until("the bank there", () => phone.isVisible(".go3"));
+    await at("", phone);
+    await phone.click(".tab[data-tab=today]");
   });
   it("keeps a change made offline and sends it later", async () => {
     github.online = false;
@@ -3177,10 +3573,12 @@ async function installed(browser, android) {
     adb("emu", "automation", "play", path.join(process.env.ANDROID_HOME, "emulator/resources/macros/Reset_position"));
     await app.click("#wConnect");
     await app.click("#scanGo");
-    // The site asks, then Android asks for Chrome.
-    await press(/^(Allow|Allow while visiting the site|While using the app)$/i);
-    await press(/^(While using the app|Allow|Allow while visiting the site)$/i, 6).catch(() => {});
-    await until("the camera's picture", () => app.evaluate(() => document.getElementById("scanVideo").videoWidth > 0));
+    // The site asks, then Android asks for Chrome, on a slow phone long after: each is answered whenever it comes.
+    await until("the camera's picture", async () => {
+      if (await soon(app.evaluate(() => document.getElementById("scanVideo").videoWidth > 0))) return true;
+      await press(/^(Allow|Allow while visiting the site|While using the app)$/i, 0).catch(() => {});
+      return false;
+    }, 70);
     adb("emu", "automation", "play", path.join(process.env.ANDROID_HOME, "emulator/resources/macros/Walk_to_image_room"));
     await until("the code read", () => app.evaluate((t) => document.getElementById("ghToken").value === t, TOKEN), 60);
     assert.ok(await app.evaluate(() => !document.getElementById("scanVideo").srcObject), "the camera is still on");
@@ -3593,6 +3991,53 @@ async function moving(browser, base, { name, viewport, lang, touch, android }) {
     await page.goto(base);
     await page.waitForSelector("#list .row");
     assert.strictEqual(await page.evaluate(() => document.getAnimations().length), 0);
+
+    step = "the list stays still behind Settings, whatever is pressed there";
+    await page.evaluate(() => {
+      const animate = Element.prototype.animate;
+      window.listMoves = [];
+      Element.prototype.animate = function (...how) {
+        if (this.closest("#list, .ghost")) window.listMoves.push(location.hash + " moved " + this.textContent.trim().slice(0, 40));
+        return animate.apply(this, how);
+      };
+    });
+    for (const tab of ["today", "university"]) {
+      await press(`.tab[data-tab=${tab}]`);
+      await still();
+      // Another board may move as it opens. Only what Settings does counts.
+      await page.evaluate(() => { window.listMoves = []; });
+      const where = () => page.evaluate(() => [scrollY, document.getElementById("list").getBoundingClientRect().top]);
+      await press("#setOpen");
+      await page.waitForSelector("#setMenu a");
+      await still();
+      const inWindow = await page.evaluate(() => document.getElementById("settings").classList.contains("over")), at = await where();
+      const go = async (sel, part) => {
+        await press(sel);
+        await page.waitForSelector(`[data-part="${part}"]:not([hidden])`);
+        await still();
+        if (inWindow) assert.deepStrictEqual(await where(), at, part + " moved the page behind");
+      };
+      for (const part of await page.$$eval("#setMenu a:not([hidden])", (all) => all.map((a) => a.dataset.to))) {
+        await go(`#setMenu [data-to=${part}]`, part);
+        for (const to of await page.$$eval(`[data-part=${part}] a.setrow[href^="#"]`, (all) => all.map((a) => a.getAttribute("href")))) {
+          await go(`[data-part=${part}] a.setrow[href="${to}"]`, to.split("/").pop().replace("#", ""));
+          await go(".setp:not([hidden]) .back", part);
+        }
+        if (!inWindow) {
+          await press(".setp:not([hidden]) .back");
+          await page.waitForSelector("#setNav:not([hidden])");
+          await still();
+        }
+      }
+      if (inWindow && tab === "today") assert.ok(await page.isVisible("#newsOpen"), "the news card went while Settings was over it");
+      await press(inWindow ? "#setX" : "#setNav .back");
+      await page.waitForFunction(() => document.getElementById("settings").hidden);
+      await still();
+      assert.ok(await page.isHidden("#newsOpen"), "the news stayed after it was read"); // the invitation to a new feature stays in the card
+      assert.deepStrictEqual(await page.evaluate(() => window.listMoves), [], "the list moved on " + tab);
+    }
+    await press(".tab[data-tab=today]");
+    await still();
 
     step = "a tick is saved before its move ends, and leaves nothing behind";
     const before = await ticks();

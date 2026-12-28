@@ -37,7 +37,7 @@
       const own = was === "own" ? features : featuresOwn;
       // How things look stays as it is, and so do templates that are on, however they show.
       const templates = list.find((f) => f.key === "tpltiles").set;
-      const kept = Object.fromEntries(Object.entries(features).filter(([k]) => k === "tagtype" || k === "boardpage" || (id !== "own" && templates && k.startsWith("tplt"))));
+      const kept = Object.fromEntries(Object.entries(features).filter(([k]) => ["tagtype", "boardpage", "tasks", "practice"].includes(k) || (id !== "own" && templates && k.startsWith("tplt"))));
       const wants = id === "own" ? own : id === "studies" ? {} : { ...features, ...Object.fromEntries(list.filter((f) => !f.look).map((f) => [f.key, SETS[id].wants(f)])) };
       const next = { ...wants, ...kept };
       savePrefs({ features: next, ...(own ? { featuresOwn: own } : {}) });
@@ -128,6 +128,8 @@
     let drawn = false;
     function drawFeatures() {
       const all = tasks.features(), list = all.filter((f) => f.listed), at = setNow(list), q = find.value.trim().toLocaleLowerCase();
+      // For exam prep alone there's nothing to pick a set of.
+      for (const id of ["featSets", "featAbout", "featFind"]) $(id).hidden = !tasks.isOn("tasks");
       const by = Object.fromEntries(all.map((f) => [f.key, f]));
       for (const b of sets.children) {
         const id = b.dataset.set, wants = SETS[id].wants;
@@ -148,10 +150,10 @@
         for (const on of inputs) {
           const k = on.dataset.feature;
           on.checked = k ? by[k].on : !picked;
-          on.disabled = locked;
+          on.disabled = locked || its[0].stuck;
         }
         const about = !x ? its[0].note : x.one ? x.options.find(([k]) => k === (picked ? picked.key : ""))[2] : x.note;
-        note.textContent = locked ? t("Needs “{name}” to be on.", { name: by[r.part].name }) : about;
+        note.textContent = locked ? t("Needs “{name}” to be on.", { name: by[its[0].needs].name }) : its[0].stuck ? t("On for as long as tasks are off.") : about;
         // One that needs another comes and goes with it, in sight of the switch that did it.
         if (drawn && !q && r.part && show !== r.shown) {
           if (show) row.hidden = false;

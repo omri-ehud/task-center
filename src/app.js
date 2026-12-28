@@ -2,7 +2,7 @@
 // the head; keel's files (src/keel/) load before this,
 // then the app's own: merge.js, store.js, sync.js, tasks.js, settings.js, welcome.js.
 (function () {
-  const APP_VERSION = "0.38.0";
+  const APP_VERSION = "0.39.0";
   const K = window.Keel, TC = window.TaskCenter;
   const { $ } = TC.dom;
 
@@ -141,7 +141,9 @@
     const sure = TC.dom.createSure(motion);
     TC.startMenus({ motion, place: K.place });
     const groups = TC.createGroups({ store, sync });
-    const tasks = TC.startTasks({ i18n, motion, moves: TC.createMoves({ motion }), groups, lessons: TC.createLessons({ i18n, store, sync, esc: TC.dom.esc }), expect: sync.expect });
+    const banks = TC.createBanks({ sync });
+    const tasks = TC.startTasks({ i18n, motion, banks, moves: TC.createMoves({ motion }), groups, lessons: TC.createLessons({ i18n, store, sync, esc: TC.dom.esc }), expect: sync.expect });
+    TC.startPractice({ i18n, motion, store, banks, tasks, sure });
     TC.startSharing({ i18n, motion, groups, sync, tasks, sure });
     const settings = TC.startSettings({ i18n, motion, store, sync, theme, tasks, version: APP_VERSION });
     TC.startTransfer({ i18n, store, sync, tasks, sure });
@@ -152,7 +154,7 @@
     TC.startSetMenu({ i18n, motion, store, sync, tasks, version: APP_VERSION });
     TC.startWelcome({ i18n, motion, store, sync, settings, theme, tasks, sure });
     const builds = K.platform.bundled ? null : TC.startBuilds({ i18n, releases });
-    TC.startNews({ i18n, motion, store, builds, locale: tasks.locale, version: APP_VERSION });
+    TC.startNews({ i18n, motion, store, sync, tasks, banks, builds, locale: tasks.locale, version: APP_VERSION });
     TC.startHints({ i18n, motion, store, sync, tasks });
     sync.now();
   });

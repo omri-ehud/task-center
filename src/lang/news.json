@@ -413,5 +413,38 @@
  "Importing from any app can put the tasks on a new board, not only from a spreadsheet.": {
   "en": "Importing from any app: the tasks can go to a new board.",
   "he": "בייבוא מכל אפליקציה, אפשר להכניס את המשימות ללוח חדש."
+ },
+ "Exam prep: practise past exam questions from a question bank you open from a file or write yourself. Switch it on in Settings, Features, or on an exam's page.": {
+  "he": "הכנה למבחנים: תרגול שאלות ממבחנים קודמים, מתוך מאגר שפותחים מקובץ או כותבים לבד. מפעילים בהגדרות, תחת תכונות, או בעמוד של מבחן."
+ },
+ "Exam prep brings back the questions you missed, takes a question that repeats once, and shows an answer only after you answer. Settings can change when.": {
+  "en": "Practising: missed questions come back, a repeated one is asked once, and answers wait until you've answered.",
+  "he": "בתרגול: שאלות שפספסתם חוזרות, שאלה שחזרה בכמה מבחנים נשאלת פעם אחת, והתשובה מופיעה רק אחרי שעניתם. אפשר לשנות מתי בהגדרות."
+ },
+ "Mock exams: a mix or a whole sitting saved for one, timed if you like, on the screen or printed. They're scored only when you ask, and only against official keys and highlighted copies.": {
+  "en": "Mock exams, on the screen or printed. They're scored only when you ask.",
+  "he": "מבחני דמה, על המסך או בהדפסה. הציון מחושב רק כשמבקשים."
+ },
+ "A question bank can be tied to an exam, and offers prep tasks that tick themselves once you've practised.": {
+  "he": "אפשר לקשר מאגר שאלות למבחן, ולקבל משימות הכנה שמסתמנות לבד אחרי שתרגלתם."
+ },
+ "Tasks and boards can be switched off in Settings, Features, to use the app only for exam prep. Your tasks are kept.": {
+  "he": "אפשר לכבות את המשימות והלוחות בהגדרות, תחת תכונות, ולהשתמש באפליקציה רק להכנה למבחנים. המשימות נשמרות."
+ },
+ "An exam's page has three parts: Prepare, Past exams, and About the exam. Its question bank and prep tasks come first.": {
+  "he": "לדף של מבחן יש שלושה חלקים: הכנה, מבחני עבר ועל המבחן. מאגר השאלות ומשימות ההכנה מופיעים ראשונים."
+ },
+ "An exam's page connects a question bank to the exam, and suggests prep tasks from it.": {
+  "en": "An exam's page connects a question bank to it, and suggests prep tasks from the bank.",
+  "he": "דף המבחן מחבר אליו מאגר שאלות, ומציע משימות הכנה מתוך המאגר."
+ },
+ "An exam's card shows how many questions you've done, and its question bank links back to the exam's page.": {
+  "he": "בכרטיס של מבחן רואים כמה שאלות בוצעו, וממאגר השאלות שלו יש קישור חזרה לדף המבחן."
+ },
+ "A new feature worth trying gets an invitation in the What's new card, for people who started before it came. Try it switches it on and takes you there. Exam prep is the first.": {
+  "he": "תכונה חדשה ששווה לנסות מקבלת הזמנה בכרטיס \"מה חדש\", למי שהתחיל לפני שהיא הגיעה. לחיצה על \"לנסות\" מפעילה אותה ולוקחת אליה. הראשונה היא הכנה למבחנים."
+ },
+ "Pressing About or anything else in the Settings window no longer makes the list behind it jump and slide back.": {
+  "he": "לחיצה בחלון ההגדרות, למשל על ״על האפליקציה״, כבר לא מקפיצה את הרשימה שמאחוריו."
  }
 }

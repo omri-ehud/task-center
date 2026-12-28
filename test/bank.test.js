@@ -1,0 +1,85 @@
+// What a question bank gives, worked out from the made-up one: `node test/bank.test.js`.
+const assert = require("assert");
+const B = require("../src/bank.js");
+const { questions, answers } = require("./fixtures/sample-bank.js").en;
+
+let passed = 0;
+function test(name, fn) {
+  try { fn(); passed++; console.log("  ok - " + name); }
+  catch (e) { process.exitCode = 1; console.log("  FAIL - " + name + "\n    " + e.message); }
+}
+const NOW = Date.parse("2027-01-04T10:00:00Z"), DAY = 864e5;
+const all = B.listQuestions(questions), units = B.unitsOf(all);
+const none = () => null, from = (o) => (id) => o[id];
+
+test("a good bank passes both checks", () => {
+  assert.deepStrictEqual([B.checkQuestions(questions), B.checkAnswers(answers, questions)], [[], []]);
+});
+test("an answer can't come in with the questions, whatever it's called", () => {
+  for (const change of [(q) => { q.answer = 1; }, (q) => { q.pick = [1]; }, (q) => { q.given = []; }, (q) => { q.t += " תשובה נכונה: ב"; }, (q) => { q.note = "Correct answer: B"; }]) {
+    const f = structuredClone(questions);
+    change(f.questions["s1-1"]);
+    assert.strictEqual(B.checkQuestions(f).length, 1);
+  }
+  assert.deepStrictEqual(B.checkQuestions({ answers: {} }), ["not a questions file"]);
+});
+test("an answer to an option or a question that isn't there is refused", () => {
+  assert.strictEqual(B.checkAnswers({ answers: { zz: { given: [{ from: "official", pick: [0] }] } } }, questions).length, 1);
+  assert.strictEqual(B.checkAnswers({ answers: { "s1-1": { given: [{ from: "official", pick: [9] }] } } }, questions).length, 1);
+  assert.strictEqual(B.checkAnswers({ answers: { "s1-1": { given: [{ from: "me", pick: [0] }] } } }, questions).length, 1);
+});
+test("repeats are one thing to learn, counted once per sitting", () => {
+  assert.strictEqual(units.length, 15);
+  assert.strictEqual(units.find((u) => u.q.t === "What measures air pressure?").times, 4);
+  assert.strictEqual(units.find((u) => u.q.t.startsWith("Which gas")).q.s, "s5");
+});
+test("newest sitting first, and one with no year last", () => {
+  const f = structuredClone(questions);
+  delete f.sittings.s5.n;
+  assert.deepStrictEqual([...new Set(B.listQuestions(f).map((q) => q.s))], ["s4", "s3", "s2", "s1", "s5"]);
+});
+test("a missed question comes back after two days, again after four, and then it's done", () => {
+  let d = B.marked(null, false, NOW);
+  assert.deepStrictEqual([d.s, Date.parse(d.due) - NOW], ["missed", 2 * DAY]);
+  d = B.marked({ ...d, note: "look again" }, true, NOW + 2 * DAY);
+  assert.deepStrictEqual([d.s, Date.parse(d.due) - NOW, d.note], ["missed", 6 * DAY, "look again"]);
+  d = B.marked(d, true, NOW + 6 * DAY);
+  assert.deepStrictEqual([d.s, d.due], ["done", undefined]);
+  assert.strictEqual(B.marked(null, true, NOW).s, "done");
+});
+test("practice starts with the missed ones whose day came, then the most repeated, and leaves out what's done or not due", () => {
+  const did = from({ "s5-1": { s: "missed", at: "2027-01-01T00:00:00Z", due: "2027-01-03T00:00:00Z" }, "s4-1": { s: "missed", at: "2027-01-03T00:00:00Z", due: "2027-01-05T00:00:00Z" }, "s5-3": { s: "done", at: "2027-01-01T00:00:00Z" } });
+  const q = B.queueOf(units, did, NOW);
+  assert.deepStrictEqual([q[0].q.id, q[1].times, q.length], ["s5-1", 4, 13]);
+});
+test("the weakest topic has the biggest share missed or not tried", () => {
+  const did = (id) => (questions.questions[id].topic === "t1" ? { s: "missed", at: "2027-01-01T00:00:00Z" } : questions.questions[id].topic === "t2" ? { s: "done", at: "2027-01-01T00:00:00Z" } : null);
+  assert.deepStrictEqual(B.weakTopics(units, did).map((x) => x.id).slice(0, 1), ["t1"]);
+  assert.ok(!B.weakTopics(units, did).some((x) => x.id === "t2"));
+  assert.deepStrictEqual(B.countUnits(units, none), { done: 0, missed: 0, new: 15 });
+});
+test("a mock has as many as asked, each repeat once, with the topics in proportion", () => {
+  for (const n of [5, 10, 15, 40]) {
+    const m = B.mockOf(units, all, n, () => 0.4);
+    assert.strictEqual(m.length, Math.min(n, 15));
+    assert.strictEqual(new Set(m.map((id) => questions.questions[id].g || id)).size, m.length);
+  }
+  const m = B.mockOf(units, all.filter((q) => q.topic === "t1"), 3, () => 0.4);
+  assert.deepStrictEqual(m.map((id) => questions.questions[id].topic), ["t1", "t1", "t1"]);
+});
+test("a student's guess never counts in a score, and two marked options both do", () => {
+  const a = { a: { given: [{ from: "student", pick: [0] }] }, b: { given: [{ from: "student", pick: [0] }, { from: "marked", pick: [1, 2] }] }, c: { given: [{ from: "marked", pick: [0] }, { from: "official", pick: [3] }] } };
+  assert.deepStrictEqual(B.scoreOf(["a", "b", "c", "d"], { a: 0, b: 2, c: 0 }, a), { right: ["b"], wrong: ["c"], open: ["a", "d"] });
+  assert.deepStrictEqual(B.kindsOf(a.b), ["marked", "student"]);
+});
+test("statistics need no answers, and a sitting with no year stays out of what came again", () => {
+  const f = structuredClone(questions);
+  delete f.sittings.s5.n;
+  const st = B.statsOf(f, B.listQuestions(f));
+  assert.deepStrictEqual(st.seen.map((s) => [s.id, s.again.length]), [["s1", 0], ["s2", 2], ["s3", 2], ["s4", 4]]);
+  assert.strictEqual(st.repeats[0].times, 4);
+  assert.deepStrictEqual([st.kinds.neg.length, st.kinds.clin.length, st.kinds.pic.length], [4, 1, 1]);
+  assert.ok(!JSON.stringify(st).includes("given"));
+});
+
+console.log(passed + " passed");

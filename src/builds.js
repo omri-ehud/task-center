@@ -17,7 +17,7 @@
 
   function startBuilds({ i18n, releases }) {
     const { t } = i18n;
-    const { $, say } = window.TaskCenter.dom;
+    const { dom: { $, say }, copyShelf, dropShelf } = window.TaskCenter;
     // Inside a build: { kind, title, back() }, from testrun.js. Its localStorage is the copy.
     const inside = window.TaskCenterTest || null;
     const API = "https://api.github.com/repos/" + releases.repo() + "/";
@@ -27,6 +27,7 @@
       try {
         for (const k of Object.keys(localStorage)) if (k.startsWith(COPY) || k === INFO) localStorage.removeItem(k);
       } catch (e) { /* private window: nothing was kept */ }
+      dropShelf();
     }
 
     const answers = new Map();
@@ -65,6 +66,7 @@
         for (const k of Object.keys(localStorage)) {
           if (/^task-?center/.test(k) && !LEFT_OUT.includes(k)) localStorage.setItem(COPY + k, localStorage.getItem(k));
         }
+        await copyShelf();
         localStorage.setItem(INFO, JSON.stringify({ ...build, repo: releases.repo() }));
       } catch (e) { throw Object.assign(e, { kind: "room" }); }
       if (!(await releases.open(build))) throw Object.assign(new Error("no cache"), { kind: "worker" });

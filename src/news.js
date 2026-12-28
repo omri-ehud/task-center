@@ -9,12 +9,16 @@
 //
 // `task-center.news` in localStorage is the last version whose news this
 // device's person has seen, so updates that come close together make one card.
+//
+// The card also invites people who started before a feature came to try it
+// (invites.js). A new feature worth one is an entry in INVITES. The
+// invitation stays after the news is read, until it's closed or tried.
 (function () {
   const KEY = "task-center.news", PAGE = "#settings/news", STEP = 5;
 
-  function startNews({ i18n, motion, store, builds, locale, version }) {
+  function startNews({ i18n, motion, store, sync, tasks, banks, builds, locale, version }) {
     const { t, tn } = i18n;
-    const { $ } = window.TaskCenter.dom;
+    const { $, wide } = window.TaskCenter.dom;
     const { load, parse, between, newer } = window.Keel.changelog;
     const HEADS = { Added: () => t("New"), Changed: () => t("Better"), Fixed: () => t("Fixed"), Removed: () => t("Taken out") };
 
@@ -51,10 +55,9 @@
     }
 
     // ---- The card ----
-    const card = $("news");
-    if (!seen || newer(version, seen)) {
-      $("newsName").textContent = t("Updated to {v}", { v: version });
-      card.hidden = false;
+    const card = $("news"), tries = $("newsTries");
+    let updated = !seen || newer(version, seen);
+    if (updated) {
       news().then((all) => {
         const lines = (all || []).filter((e) => e.version !== "Unreleased").filter((e, n) => (seen ? newer(e.version, seen) : n === 0)).flatMap((e) => e.sections.flatMap((s) => s.items));
         const first = lines.find((l) => l.title);
@@ -62,11 +65,78 @@
         else $("newsLine").textContent = lines.length > 1 ? tn(lines.length - 1, "{first}, and {n} more change", "{first}, and {n} more changes", { first: first.title }) : first.title;
       });
     }
-    function done() {
-      markSeen();
-      if (!card.hidden) motion.dialogOut(card).then(() => { card.hidden = true; });
+
+    // ---- What's new to someone who started before it ----
+    const INVITES = [
+      {
+        id: "practice", name: t("Exam prep"), about: t("Practise questions from past exams, and take mock exams."),
+        icon: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/>',
+        used: () => tasks.isOn("practice") || Object.keys(store.all().practice || {}).length > 0,
+        turnsOn: "practice", opens: "#prep", said: t("Exam prep is on. You can switch it off in Settings, Features."),
+      },
+    ];
+    const invites = window.TaskCenter.createInvites({ store, sync, features: INVITES });
+    // Until the first sync is over, another device may have used it already.
+    let settled = false, offered = [];
+    async function tryIt(f) {
+      const { features = {} } = (store.all().meta || {}).prefs || {}, { [f.turnsOn]: had, ...others } = features;
+      try { await invites.know([f.id], { features: { ...features, [f.turnsOn]: true } }); } catch (e) {
+        window.Keel.errlog.note("invite", String(e));
+        return tasks.toast(t("That didn't save. Try again."));
+      }
+      location.hash = f.opens;
+      tasks.toast(f.said, () => invites.unknow(f.id, { features: had === undefined ? others : { ...others, [f.turnsOn]: had } }));
     }
-    $("newsClose").addEventListener("click", done);
+    function tryRow(f) {
+      const li = document.createElement("li");
+      li.innerHTML = `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${f.icon}</svg><div><b></b><p></p></div><button type="button" class="act go">${t("Try it")}</button>`;
+      li.querySelector("b").textContent = f.name;
+      li.querySelector("p").textContent = f.about;
+      const go = li.querySelector("button");
+      go.dataset.try = f.id;
+      go.setAttribute("aria-label", t("Try {what}", { what: f.name }));
+      go.addEventListener("click", () => tryIt(f));
+      return li;
+    }
+
+    let leaving = false;
+    async function drawCard() {
+      const now = settled ? invites.unknown() : [], show = updated || now.length > 0;
+      if (!show) {
+        if (card.hidden || leaving) return;
+        leaving = true;
+        await motion.dialogOut(card);
+        if (leaving) card.hidden = true;
+        leaving = false;
+        return;
+      }
+      leaving = false;
+      if (now.map((f) => f.id).join() !== offered.map((f) => f.id).join() || !now.length) tries.replaceChildren(...now.map(tryRow));
+      offered = now;
+      tries.hidden = !now.length;
+      $("newsName").textContent = updated ? t("Updated to {v}", { v: version }) : t("New since you started");
+      $("newsLine").hidden = $("newsOpen").hidden = !updated;
+      $("newsOpen").classList.toggle("go", !now.length); // one main button in the card
+      card.hidden = false;
+    }
+    const readIt = () => {
+      markSeen();
+      updated = false;
+      drawCard();
+    };
+    $("newsClose").addEventListener("click", async () => {
+      if (offered.length) await invites.know(offered.map((f) => f.id));
+      readIt();
+    });
+    sync.onState((s) => {
+      if (settled || s.mode === "syncing") return;
+      settled = true;
+      drawCard();
+    });
+    store.doc("meta/prefs").onSnapshot(drawCard);
+    store.collection("practice").onSnapshot(drawCard);
+    store.collection("items").onSnapshot(drawCard);
+    banks.onChange(drawCard);
 
     // ---- The page ----
     let shown = STEP;
@@ -100,10 +170,18 @@
         return box;
       }));
     }
+    // In the window the list stays in view behind it, so the card goes, and the list closes up, once Settings is closed.
+    let leaves = false;
     function opened() {
-      if (location.hash !== PAGE) return;
-      done();
-      drawPage();
+      if (location.hash === PAGE) {
+        markSeen();
+        leaves = wide.matches;
+        if (!leaves) readIt();
+        drawPage();
+      } else if (leaves && $("settings").matches("[hidden], .leaving")) {
+        leaves = false;
+        readIt();
+      }
     }
     $("newsMore").addEventListener("click", async () => {
       const at = shown;

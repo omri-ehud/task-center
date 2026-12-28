@@ -8,7 +8,7 @@
 //   store.replace(next)                       what a sync or a restore puts in
 //   store.onEdit(f)                           f({ c, was, now }) after a change made here
 (function () {
-  const COLLECTIONS = ["items", "ticks", "meta", "awaiting", "skipped", "past", "exams"];
+  const COLLECTIONS = ["items", "ticks", "meta", "awaiting", "skipped", "past", "exams", "practice"];
 
   // What's in `from` and safe to keep: known collections of plain objects.
   function tidy(from) {
