@@ -2418,6 +2418,10 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
       await page.fill("#aTopic", "Clouds");
     };
     await write("What is this?");
+    // Something syncs meanwhile, and what's typed stays.
+    await page.evaluate(() => { window.dispatchEvent(new StorageEvent("storage", { key: "task-center.data" })); });
+    await page.waitForTimeout(300);
+    assert.strictEqual(await page.inputValue("#aText"), "What is this?", "a sync cleared the form");
     await page.selectOption("#aPick", "4");
     await page.click("#addForm [type=submit]");
     await until("told the answer isn't there", async () => !!(await text("#aErr")).trim());

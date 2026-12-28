@@ -5,3 +5,4 @@
 
 ### Fixed
 - A bank's settings no longer show an empty box under What to practise.
+- What you type in a form in Exam prep is no longer cleared when something syncs.

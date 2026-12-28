@@ -456,6 +456,9 @@
  "Any question bank can list questions that are unclear in the exam itself, such as two marked answers. Ones in a sitting saved for a mock wait until that mock is over.": {
   "he": "כל מאגר יכול להציג רשימה של שאלות לא ברורות במבחן עצמו, למשל כשמסומנות שתי תשובות. שאלות ממועד ששמור למבחן דמה מחכות עד סוף מבחן הדמה."
  },
+ "What you type in a form in Exam prep is no longer cleared when something syncs.": {
+  "he": "מה שמקלידים בטופס בהכנה למבחנים כבר לא נמחק כשמשהו מסתנכרן."
+ },
  "A bank's settings no longer show an empty box under What to practise.": {
   "he": "בהגדרות של מאגר כבר לא מופיעה תיבה ריקה תחת ״מה לתרגל״."
  }

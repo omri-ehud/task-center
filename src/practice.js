@@ -422,10 +422,13 @@ ${q.was ? `<section><details><summary>${t("As it was before the fix")}</summary>
     const setShow = (change) => { const all = (store.all().meta || {}).prefs || {}; return trySave(() => store.doc("meta/prefs").set({ ...all, prep: { ...showPrefs(), ...change } })); };
     showSel.addEventListener("change", () => { if (SHOWS.includes(showSel.value)) setShow({ show: showSel.value }); });
     nIn.addEventListener("change", () => setShow({ n: Math.min(50, Math.max(2, Math.round(Number(nIn.value)) || 10)) }));
-    store.doc("meta/prefs").onSnapshot(() => { drawPrefs(); drawPrep(); });
+    store.doc("meta/prefs").onSnapshot(() => { drawPrefs(); drawAgain(); });
+    // Drawn again because something synced, not because of a press. A page with a form waits for the person: what's
+    // typed there would be lost, and a file being chosen would come back to a box that's gone.
+    const drawAgain = () => { const [, id, page] = at.split("/"); if (!["new", "open"].includes(id) && !(["add", "topics", "chat"].includes(page) && banks.get(id))) drawPrep(); };
     // An answer pressed here draws its own page; what another device did shows on the pages that only count.
-    store.collection("practice").onSnapshot(() => { if (!/\/(go|mock|q|set|add)\b/.test(at)) drawPrep(); });
-    banks.onChange(() => { if (!making.isStill()) drawPrep(); });
+    store.collection("practice").onSnapshot(() => { if (!/\/(go|mock|q|set|add)\b/.test(at)) drawAgain(); });
+    banks.onChange(() => { if (!making.isStill()) drawAgain(); });
 
     tasks.setPrep({ show: (hash) => { at = hash === "#prep" ? "" : hash; drawPrep(); }, count: missedNow, forExam, progress });
     settleTasks();
