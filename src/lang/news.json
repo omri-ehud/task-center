@@ -519,5 +519,9 @@
  "Making a question bank: an answer key now joins its exam when its name says less than the exam does, and when the app can't read it itself, so Claude gets both as one exam.": {
   "en": "Answer keys: a key joins its exam by itself when you make a question bank, even one only Claude can read.",
   "he": "יצירת מאגר שאלות: דף תשובות מצטרף עכשיו למבחן שלו גם כששמו אומר פחות משם המבחן, וגם כשהאפליקציה לא יכולה לקרוא אותו בעצמה, כך ש-Claude מקבל את שניהם כמבחן אחד."
+ },
+ "A bank Claude made: a question with both Hebrew and English in it is no longer called unsure only because the PDF keeps its words in another order.": {
+  "en": "Fewer unsure questions: mixed Hebrew and English no longer looks wrong in a bank Claude made.",
+  "he": "מאגר ש-Claude הכין: שאלה שיש בה גם עברית וגם אנגלית כבר לא מסומנת כלא בטוחה רק בגלל שהמילים שמורות ב-PDF בסדר אחר."
  }
 }
