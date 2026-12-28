@@ -5607,6 +5607,12 @@ label.opt:has(input:checked) {
   margin-inline-start: 10px;
   color: var(--mut);
 }
+.qcounts {
+  margin-bottom: 14px;
+}
+.qcounts .under {
+  padding-inline-start: 18px;
+}
 .srow {
   display: grid;
   grid-template-columns: 2em minmax(0, 1fr);

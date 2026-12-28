@@ -506,5 +506,8 @@
  },
  "A question's page no longer names an exam you saved for later.": {
   "he": "דף של שאלה כבר לא מזכיר מבחן ששמור להמשך."
+ },
+ "All questions in a bank opens with its numbers: how many questions there are, how many are different, how many of those have an answer, and whether it's official or made by Claude.": {
+  "he": "בראש הדף ״כל השאלות״ של מאגר יש עכשיו מספרים: כמה שאלות יש, כמה מהן שונות, לכמה מהשונות יש תשובה, והאם היא רשמית או של Claude."
  }
 }

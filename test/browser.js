@@ -2262,6 +2262,20 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
   it("finds questions, covers an answer until it's asked for, and links to an earlier version instead of copying", async () => {
     await at("#prep/" + bank + "/list");
     await until("rows", async () => (await page.locator(".qrow").count()) === 15);
+    // The counts over the list open and close, and stay as they were left. An exam saved for later is in them.
+    const counts = () => page.locator("#qCounts .prow strong").allTextContents();
+    assert.strictEqual(await page.isVisible("#qCounts .prow"), false, "the counts start open");
+    await page.click("#qCounts summary");
+    await until("the counts", () => page.isVisible("#qCounts .prow"));
+    const [total, unlike, answered, ...whose] = (await counts()).map(Number);
+    assert.deepStrictEqual([total, unlike, whose.reduce((a, b) => a + b, 0)], [27, 15, answered]);
+    await until("kept open", () => page.evaluate(() => localStorage.getItem("task-center-bank-counts") === "1"));
+    await at("#prep/" + bank + "/stats");
+    await until("the statistics", () => page.isVisible(".heat"));
+    await at("#prep/" + bank + "/list");
+    await until("still open", () => page.isVisible("#qCounts .prow"));
+    await page.click("#qCounts summary");
+    await until("kept closed", () => page.evaluate(() => !localStorage.getItem("task-center-bank-counts")));
     await page.selectOption("#qSit", "s4");
     await until("one sitting", async () => (await page.locator(".qrow").count()) === 6);
     await page.selectOption("#qTopic", "t1");

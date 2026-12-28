@@ -34,7 +34,7 @@ src/moves.js         how the list moves when it changes: rows glide, arrive and 
 src/menu.js          the app's own menu for every <select>, which stays as it is underneath
 src/skills.js        what the Claude skills found: their part of Settings, the line on Today, and answering them
 src/tasks.js         the lists, exam pages, and the add and edit form
-src/bank.js          what a question bank is: checking its files, repeats, sorting a list, what's missed, choosing a mock, the score. Draws and saves nothing
+src/bank.js          what a question bank is: checking its files, repeats, sorting a list, what's missed, choosing a mock, the score, whose answers there are. Draws and saves nothing
 src/bankstore.js     the banks on this device (IndexedDB) and in the person's repo
 src/practice.js      Exam prep, the pages at #prep: a bank, practising, a question's page, and its tie to an exam and prep tasks
 src/mock.js          its mock exams, and the pages for taking, checking and printing one

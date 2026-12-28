@@ -6,10 +6,10 @@
 // Statistics and the list work from the questions file alone. The answer sheet
 // reads a sitting's answers only when it's opened there.
 (function () {
-  const SHOW = 40;
+  const SHOW = 40, COUNTKEY = "task-center-bank-counts"; // whether the counts over the list are open, on this device
 
   function createBankPages(kit) {
-    const { t, tn, esc, $, download, sure, root, banks, B, tasks, FROM, did, bankAbout, setAbout, trySave, openQs, sitOn, isHeld, isSure, slug, upTo, making, topicName, toExam, doButton, rowLink, heading, way, sitLine, givenHtml, mat, drawPrep, goTo } = kit, M = window.TaskCenter.material;
+    const { i18n, t, tn, esc, $, download, sure, root, banks, B, tasks, FROM, did, bankAbout, setAbout, trySave, openQs, sitOn, isHeld, isSure, slug, upTo, making, topicName, toExam, doButton, rowLink, heading, way, sitLine, givenHtml, mat, drawPrep, goTo } = kit, M = window.TaskCenter.material;
     const options = (list, now) => list.map(([v, name]) => `<option value="${esc(v)}"${v === now ? " selected" : ""}>${esc(name)}</option>`).join("");
     const newestFirst = (file) => Object.entries(file.sittings).sort((a, b) => (b[1].n || 0) - (a[1].n || 0));
 
@@ -30,12 +30,25 @@
       const questionRow = (u) => { const n = asked(u), s = STATE[B.stateOf(u, did(id))]; return `<a class="qrow" href="#prep/${esc(id)}/q/${esc(u.q.id)}"><b dir="${way(u.q)}">${esc(u.q.t)}</b><span class="qtags"><span class="kind" dir="auto">${esc(topicName(file, u.q.topic))}</span>${n > 1 ? `<small>${tn(n, "Asked in {n} sitting", "Asked in {n} sittings")}</small>` : ""}${s ? `<small>${s}</small>` : ""}</span><small>${sitLine(file, u.q)}</small></a>`; };
       return `<p class="hint" role="status">${tn(out.length, "{n} question", "{n} questions")}${look.sort.join() === "recent" ? "" : " · " + look.sort.map((x) => SORTS()[x]).join(", ")}</p>${out.slice(0, look.max).map(questionRow).join("") || `<p class="empty">${t("No question fits.")}</p>`}${out.length > look.max ? `<div class="eq">${doButton("lmore", t("Show more"))}</div>` : ""}`;
     }
-    function listPage(id) {
+    // How many questions the whole bank has, and whose answers. Only counts, so they include an exam saved for later.
+    async function countsHtml(id) {
+      const n = B.answerCounts(B.listQuestions(banks.get(id)), await banks.proposals(id)), num = (x) => i18n.number(x);
+      const numberRow = (words, note, x, cls = "") => `<div class="prow${cls}"><b>${words}${note ? `<small>${note}</small>` : ""}</b><strong>${num(x)}</strong></div>`;
+      const whose = [[t("Official"), t("The course's key or a highlighted copy"), n.by.official, true], [t("Made by Claude"), t("Proposals, not official"), n.by.claude, true], [t("Suggested by students"), t("Came with the exam, not official"), n.by.student], [t("Your proposals"), "", n.by.me]];
+      let isOpen = false;
+      try { isOpen = localStorage.getItem(COUNTKEY) === "1"; } catch { /* storage is off: closed */ }
+      return `<details class="sheet qcounts" id="qCounts"${isOpen ? " open" : ""}><summary><b>${t("The bank in numbers")}</b><small>${tn(n.all, "{n} question", "{n} questions")}</small></summary><div>${numberRow(t("All questions"), t("The whole bank, with exams saved for later"), n.all)}${numberRow(t("Different questions"), t("One that came back counts once"), n.units)}${numberRow(t("Different questions with an answer"), "", n.answered)}${whose.filter(([, , x, always]) => x || always).map(([words, note, x]) => numberRow(words, note, x, " under")).join("")}</div></details>`;
+    }
+    root.addEventListener("toggle", (e) => {
+      if (e.target.id !== "qCounts") return;
+      try { localStorage.setItem(COUNTKEY, e.target.open ? "1" : ""); } catch { /* storage is off: it's closed next time */ }
+    }, true);
+    async function listPage(id) {
       if (look.bank !== id) look = { ...blank, bank: id };
       const file = banks.get(id);
       return {
         title: t("All questions"), sub: file.info.bank.name, up: upTo(id),
-        html: `<form class="pfilt" id="lookForm"><label class="find"><span>${t("Search the questions")}</span><input type="search" id="qFind" dir="auto" autocomplete="off" value="${esc(look.find)}"></label>
+        html: `${await countsHtml(id)}<form class="pfilt" id="lookForm"><label class="find"><span>${t("Search the questions")}</span><input type="search" id="qFind" dir="auto" autocomplete="off" value="${esc(look.find)}"></label>
 <label><span>${t("Topic")}</span><select id="qTopic">${options([["", t("All topics")], ...B.inTurn(file).map((x) => [x.id, x.name])], look.topic)}</select></label>
 <label><span>${t("Sitting")}</span><select id="qSit">${options([["", t("All sittings")], ...newestFirst(file).filter(([k]) => !(bankAbout(id).saved || {})[k]).map(([k, s]) => [k, s.name])], look.sit)}</select></label>
 <div class="qshow"><label><span>${t("Show")}</span><select id="qState">${options([["", t("All of them")], ["new", t("Not tried")], ["missed", t("Missed")], ["done", t("Done")], ["again", t("Asked more than once")]], look.state)}</select></label><div class="qsort"><select id="qSort" data-picks="${look.sort.join(" ")}" aria-label="${t("Sort by")}" title="${t("Sort by")}">${options(Object.entries(SORTS()), look.sort[0])}</select><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M7 12h10M10 17h4" /></svg></div></div>
