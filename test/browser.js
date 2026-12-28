@@ -2521,6 +2521,10 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
       await page.fill("#aTopic", "Clouds");
     };
     await write("What is this?");
+    // Something syncs meanwhile, and what's typed stays.
+    await page.evaluate(() => { window.dispatchEvent(new StorageEvent("storage", { key: "task-center.data" })); });
+    await page.waitForTimeout(300);
+    assert.strictEqual(await page.inputValue("#aText"), "What is this?", "a sync cleared the form");
     await page.selectOption("#aPick", "4");
     await page.click("#addForm [type=submit]");
     await until("told the answer isn't there", async () => !!(await text("#aErr")).trim());
@@ -3066,6 +3070,9 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
     const c = claudeBank(["s2"]);
     await page.locator("[data-cback=s2]").setInputFiles([json("a.json", c.answers)]);
     await until("only answers came", async () => !!(await text("#cMsg")).trim());
+    // A sync leaves what's open as it is.
+    await page.evaluate(() => { window.dispatchEvent(new StorageEvent("storage", { key: "task-center.data" })); });
+    await page.waitForTimeout(300);
     await page.fill("[data-cpaste=s2]", "Here you are.\n```json\n" + JSON.stringify(c.questions) + "\n```\n```json\n" + JSON.stringify(c.answers) + "\n```");
     await page.click("[data-prep=cuse]");
     await until("the topics", async () => /\/topics$/.test(await hashNow()));
