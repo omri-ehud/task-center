@@ -98,7 +98,6 @@
     <dialog id="shareBox"></dialog>
     <dialog id="askBox"></dialog>
     <dialog id="sureBox"></dialog>
-    <dialog id="termBox"></dialog>
     <div id="settings" aria-labelledby="setName" hidden>
       <div id="setWin" tabindex="-1">
         <div id="setNav">
@@ -214,6 +213,19 @@
                     ><b data-t>Show proposed answers</b
                     ><small data-t>Yours and Claude's, once a question's answer is shown, or that it has none. They never count in a score.</small></span
                   ><input type="checkbox" class="sw" id="prepProposed"
+                /></label>
+                <h3 data-t>When you press a term in an explanation</h3>
+                <label class="swl"
+                  ><span
+                    ><b data-t>Show its definition in place</b
+                    ><small data-t>It unfolds under the line you're reading.</small></span
+                  ><input type="checkbox" class="sw" id="termHere"
+                /></label>
+                <label class="swl"
+                  ><span
+                    ><b data-t>Open the summary at it</b
+                    ><small data-t>Beside the question on a wide screen. On a phone, with both on, a link under the definition opens it.</small></span
+                  ><input type="checkbox" class="sw" id="termSummary"
                 /></label>
               </div>
               <h2 id="prepByName" data-t>How a bank is made from files</h2>

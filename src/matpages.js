@@ -9,7 +9,7 @@
 // does. `prefs.prep.proposed` false hides proposals.
 (function () {
   function createMaterialPages(kit) {
-    const { t, tn, esc, el, $, motion, sure, root, banks, B, FROM, did, tasks, trySave, upTo, letter, way, questionHtml, plainOption, givenHtml, doButton, rowLink, heading, drawPrep, goTo, showPrefs, pageHere } = kit;
+    const { t, tn, esc, el, $, sure, root, banks, B, FROM, did, tasks, trySave, upTo, letter, way, questionHtml, plainOption, givenHtml, doButton, rowLink, heading, drawPrep, goTo, showPrefs, pageHere } = kit;
     const TC = window.TaskCenter, M = TC.material, { decode } = TC.formats;
     const SURE = { sure: t("Sure"), likely: t("Likely"), unsure: t("Not sure") };
     const wide = matchMedia("(min-width: 1000px)");
@@ -129,7 +129,6 @@
     }
 
     // ---- A term ----
-    const termBox = $("termBox"), termWin = TC.dom.createDialog(termBox, motion);
     let paneAt = null, scrolled = 0; // { id, part }: what's open beside the question, on a wide screen
     // Settings can be open over the page, so the address isn't always this one's.
     const bankHere = () => pageHere().split("/")[1];
@@ -144,23 +143,46 @@
       aim = { at: part, x: term };
       goTo(placeLink(id, part));
     }
-    async function openTerm(k, from) {
-      const id = bankHere(), m = await banks.material(id), x = m.terms[k];
-      if (!x) return m.parts[k] ? openPlace(id, k) : undefined;
-      const chapter = M.chapterOf(m, x.p), box = el("div", "eq"), h = el("h2", "", x.w[0]), def = el("p", "", x.def), others = el("p", "hint", x.w.slice(1).join(", ")), place = el("p", "hint", [chapter && chapter.t, chapter && chapter.id !== x.p ? m.parts[x.p].t : ""].filter(Boolean).join(", "));
-      for (const [does, words, cls] of [["open", t("Open in the summary"), "act go"], ["close", t("Close"), "act"]]) {
-        const b = el("button", cls, words);
-        b.type = "button";
-        b.dataset.term = does;
-        b.addEventListener("click", async () => { await termWin.shut(); if (does === "open") openPlace(id, x.p, x); });
-        box.append(b);
+    // A definition open in place: { i, k, line }, the term's place among the page's terms, the term, and the words it's in.
+    let unfolded = null;
+    const termsHere = () => [...root.querySelectorAll(".prop .term")];
+    // Put back after each drawing, unless the page has other words now.
+    async function unfold() {
+      const at = unfolded, id = bankHere(), m = at && (await banks.material(id));
+      if (at !== unfolded) return;
+      const old = root.querySelector(".mdef");
+      if (old) old.remove();
+      for (const b of termsHere()) b.removeAttribute("aria-expanded");
+      const from = at && termsHere()[at.i], x = at && m.terms[at.k];
+      if (!x || !from || from.dataset.v !== at.k || from.closest("p").textContent !== at.line) { unfolded = null; return; }
+      const box = el("div", "mdef"), def = el("p", ""), chapter = M.chapterOf(m, x.p);
+      def.dir = "auto";
+      def.append(el("b", "", x.w.join(", ") + ":"), " ", x.def);
+      box.append(def);
+      if (!$("mPane")) {
+        const more = el("button", "lk", t("Open in the summary"));
+        more.type = "button";
+        more.title = chapter ? chapter.t : "";
+        more.addEventListener("click", () => openPlace(id, x.p, x));
+        box.append(more);
       }
-      for (const e of [h, def, others, place]) e.dir = "auto";
-      termBox.replaceChildren(h, ...(x.w.length > 1 ? [others] : []), def, place, box);
-      termWin.open();
-      if (TC.dom.isPhone()) termBox.removeAttribute("style");
-      else window.Keel.place.menu(termBox, from.getBoundingClientRect(), { gap: 8 });
-      box.firstChild.focus({ preventScroll: true });
+      from.setAttribute("aria-expanded", "true");
+      from.closest("p").after(box);
+    }
+    // `prefs.prep.terms`: "here" unfolds the definition under its line, "summary" opens the place in the summary, and
+    // "both", when it's left out, does the two. On a narrow screen the summary would hide the question, so there "both"
+    // unfolds it and leaves the summary one press away.
+    async function openTerm(k, b) {
+      const id = bankHere(), m = await banks.material(id), x = m.terms[k], { terms = "both" } = showPrefs(), i = termsHere().indexOf(b);
+      if (!x) return m.parts[k] ? openPlace(id, k) : undefined;
+      if (terms === "summary" || i < 0) return openPlace(id, x.p, x);
+      const again = unfolded && unfolded.i === i && unfolded.k === k;
+      unfolded = again ? null : { i, k, line: b.closest("p").textContent };
+      if (!again && terms === "both" && wide.matches && isQuestion()) await openPlace(id, x.p, x);
+      await unfold();
+      const now = termsHere()[i], box = root.querySelector(".mdef");
+      if (now) now.focus({ preventScroll: true });
+      if (box) box.scrollIntoView({ block: "nearest" });
     }
     // What's open beside the question goes when another page is opened, and stays from one question to the next.
     async function besideQuestion(html) {
@@ -172,7 +194,7 @@
       return `<div class="mside"><div>${html}</div><aside id="mPane" class="mpane" aria-label="${t("Course material")}"><div class="eq"><b dir="auto">${esc(m.docs[m.parts[paneAt.part].d].name)}</b>${doButton("paneoff", t("Close"))}</div><article class="mread" dir="${wayOf(parts)}">${chapterHtml(parts, paneAt.part)}</article></aside></div>`;
     }
 
-    const keepPlace = () => { if ($("mPane")) $("mPane").scrollTop = scrolled; };
+    const keepPlace = () => { if ($("mPane")) $("mPane").scrollTop = scrolled; if (unfolded) unfold(); };
 
     // ---- Beside an answer ----
     // A line can break after a button, so what ends the words after a term is held to it (U+2060).

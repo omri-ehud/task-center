@@ -506,5 +506,8 @@
  },
  "A question's page no longer names an exam you saved for later.": {
   "he": "דף של שאלה כבר לא מזכיר מבחן ששמור להמשך."
+ },
+ "Pressing a term in an explanation shows its definition right there, opens the summary at it, or both. Two switches in Settings, Exam prep choose.": {
+  "he": "לחיצה על מונח בהסבר מציגה את ההגדרה במקום, פותחת את הסיכום בנקודה המתאימה, או שניהם. בוחרים בשני מתגים בהגדרות, תחת הכנה למבחנים."
  }
 }

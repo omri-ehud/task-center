@@ -2349,8 +2349,6 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
     await page.fill("#mFind", "storm");
     await until("a term", () => page.isVisible("#mRows .term"));
     await page.click("#mRows .term");
-    await until("its window", () => page.isVisible("#termBox"));
-    await page.click("[data-term=open]");
     await until("the chapter, at its place", () => page.isVisible(".mread .here"));
     assert.strictEqual(await page.locator(".mback").count(), 0, "a way back to a question nobody came from");
     await page.click("#prep .pback");
@@ -2381,11 +2379,32 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
     assert.strictEqual(await page.locator(".prop .term").count(), 2);
     await note(page);
     await page.click(".prop .term >> nth=0");
-    await until("its definition", () => page.isVisible("#termBox"));
-    await page.click("[data-term=close]");
-    await until("closed", () => page.isHidden("#termBox"));
+    // In place and, where there's room beside the question, in the summary too.
+    await until("its definition", () => page.isVisible(".mdef"));
+    const room = await page.evaluate(() => innerWidth >= 1000);
+    assert.strictEqual(await page.locator("#mPane .mhit, #mPane .here").count() > 0, room);
+    assert.strictEqual(await page.locator(".mdef button").count(), room ? 0 : 1);
+    await note(page);
     await page.click(".prop .term >> nth=0");
-    await page.click("[data-term=open]");
+    await until("folded", async () => !(await page.locator(".mdef").count()));
+    if (room) await page.click("[data-prep=paneoff]");
+    // One switch at a time, and turning off the last one turns the other on.
+    const terms = async () => (await data()).meta.prefs.prep.terms;
+    await at("#settings/prep");
+    await page.uncheck("#termSummary");
+    await until("only in place", async () => (await terms()) === "here" && (await page.isChecked("#termHere")));
+    await page.uncheck("#termHere");
+    await until("the other one", async () => (await terms()) === "summary" && (await page.isChecked("#termSummary")));
+    await page.check("#termHere");
+    await until("both", async () => (await terms()) === "both");
+    await page.uncheck("#termSummary");
+    await until("only in place again", async () => (await terms()) === "here");
+    await at(q);
+    if (await page.isVisible("[data-prep=reveal]")) await page.click("[data-prep=reveal]");
+    await until("the proposal again", () => page.isVisible(".prop .term"));
+    await page.click(".prop .term >> nth=0");
+    await until("only the definition", async () => (await page.isVisible(".mdef")) && !(await page.locator("#mPane").count()));
+    await page.click(".mdef button");
     await until("the summary", () => page.isVisible(".mread .here"));
     if (await page.locator("#mPane").count()) {
       await note(page);

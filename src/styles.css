@@ -2977,8 +2977,7 @@ input.sw:checked::after {
 #sureBox,
 #boardBox,
 #shareBox,
-#askBox,
-#termBox {
+#askBox {
   width: min(480px, 100% - 32px);
   max-height: 90dvh;
   overflow: auto;
@@ -3023,8 +3022,7 @@ input.sw:checked::after {
 }
 #boardBox .eq,
 #shareBox .eq,
-#askBox .eq,
-#termBox .eq {
+#askBox .eq {
   margin-top: 14px;
 }
 .bico {
@@ -3128,7 +3126,6 @@ input.sw:checked::after {
   }
   #boardBox,
   #shareBox,
-  #termBox,
   #askBox {
     width: 100%;
     max-width: none;
@@ -5299,27 +5296,32 @@ label.opt:has(input:checked) {
   padding: 10px 0;
   background: var(--card);
 }
-#termBox::backdrop {
-  background: #001e1966;
+.term[aria-expanded] {
+  border-radius: 4px;
+  background: var(--lime);
+  color: var(--on-lime);
 }
-#termBox h2 {
+.mdef {
+  margin: 8px 0;
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: var(--lime);
+  color: var(--on-lime);
+}
+.mdef p {
   margin: 0;
-  outline: 0;
 }
-#termBox p {
-  margin: 8px 0 0;
-  line-height: 1.5;
-}
-#termBox .hint {
-  color: var(--mut);
-  font-size: 14px;
-}
-@media (min-width: 701px) {
-  #termBox {
-    position: fixed;
-    width: 360px;
-    margin: 0;
-  }
+.mdef .lk {
+  margin: 0;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  cursor: pointer;
 }
 .vers {
   margin: 0;
