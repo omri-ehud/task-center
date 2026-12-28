@@ -488,5 +488,9 @@
  },
  "Links between the chapters of a course summary work: press a chapter's name in its table, or a mention such as \"chapter 3\", to go there. Beside a question, only the summary moves.": {
   "he": "הקישורים בין הפרקים בסיכום הקורס עובדים: לחיצה על שם של פרק בטבלה, או על אזכור כמו ״פרק 3״, קופצת אליו. כשהסיכום פתוח ליד שאלה, רק הסיכום זז."
+ },
+ "Terms are highlighted in the chapters of a course summary. Press one for its definition and the questions that ask about it, and practise those. A switch in Settings, Exam prep turns the highlighting off.": {
+  "he": "מונחים מודגשים בפרקים של סיכום הקורס. לחיצה על מונח מציגה את ההגדרה ואת השאלות שעוסקות בו, ואפשר לתרגל אותן. מתג בהגדרות, הכנה למבחנים, מכבה את ההדגשה.",
+  "en": "Terms in a summary: press a highlighted one for its definition and the questions that ask about it."
  }
 }

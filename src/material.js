@@ -22,6 +22,8 @@
 //   placesIn(words, material, part, isCell)   words of a document as [{ s, to: a part of it }]: its own links, and where it names
 //                                  a chapter ("see chapter 3") or has the title of a part in quotes. `part` is where they are
 //   termsIn(words, material, seen)  plain words as [{ s, to: a term }], without the terms in `seen`, a Set that gains the ones it finds
+//   askedIn(units, material)       a Map from each term to the questions (bank.js, unitsOf) whose own words have it. One that has it only
+//                                  in an option is left out: getting there from the term would hint at the answer
 //   isGlossary(block, title)       whether a block under that title only lists terms with their definitions
 //   plain(words)                   without what marks bold and links
 //   chapterFor(material, name)     the chapter a topic of the bank is about
@@ -299,6 +301,15 @@
     out.push({ s: words.slice(at) });
     return out.filter((x) => x.s);
   }
+  function askedIn(units, material) {
+    const out = new Map();
+    for (const u of units) {
+      const has = new Set();
+      for (const q of u.all) termsIn((q.lead || "") + "\n" + q.t, material, has);
+      for (const id of has) out.set(id, [...(out.get(id) || []), u]);
+    }
+    return out;
+  }
   function linksIn(text, material) {
     const seen = new Set(), out = [], isPlace = (id) => !!(material.terms[id] || material.parts[id]);
     const plainPart = (s, bold) => out.push(...termsIn(s, material, seen).map((x) => ({ ...x, bold })));
@@ -351,7 +362,7 @@
     return bad;
   }
 
-  const api = { SURE, fromHtml, fromMarkdown, fromLines, addTo: addDoc, dropFrom, blank, partsOf: docParts, chapterOf, chapterFor, linksIn, placesIn, termsIn, isGlossary, plain: bareText, checkMaterial, checkProposals };
+  const api = { SURE, fromHtml, fromMarkdown, fromLines, addTo: addDoc, dropFrom, blank, partsOf: docParts, chapterOf, chapterFor, linksIn, placesIn, termsIn, askedIn, isGlossary, plain: bareText, checkMaterial, checkProposals };
   if (typeof window !== "undefined") { window.TaskCenter = window.TaskCenter || {}; window.TaskCenter.material = api; }
   if (isNode) module.exports = api;
 })();

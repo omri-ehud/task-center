@@ -9,7 +9,7 @@
 // does. `prefs.prep.proposed` false hides proposals, and `prefs.prep.marks` false leaves a document's terms unmarked.
 (function () {
   function createMaterialPages(kit) {
-    const { t, tn, esc, el, $, sure, root, banks, B, FROM, did, tasks, trySave, upTo, letter, way, questionHtml, plainOption, givenHtml, doButton, rowLink, heading, drawPrep, goTo, showPrefs, pageHere } = kit;
+    const { t, tn, esc, el, $, sure, root, banks, B, FROM, did, tasks, trySave, upTo, letter, way, questionHtml, plainOption, givenHtml, doButton, rowLink, heading, drawPrep, goTo, showPrefs, pageHere, openQs, practiseAbout } = kit;
     const TC = window.TaskCenter, M = TC.material, { decode } = TC.formats;
     const SURE = { sure: t("Sure"), likely: t("Likely"), unsure: t("Not sure") };
     const wide = matchMedia("(min-width: 1000px)");
@@ -165,9 +165,17 @@
       for (const x of copy.querySelectorAll(".mdef")) x.remove();
       return copy.textContent;
     }
+    // The questions about a term, of those there are to practise, and where in the summary they were asked for.
+    let askedAt = null; // { id, k: the term, part }
+    const askedAbout = async (id, k) => M.askedIn(B.unitsOf(openQs(id)), await banks.material(id)).get(k) || [];
+    // What practising them is called, and the way back to the place in the summary it began at.
+    async function aboutTerm(id, k) {
+      const m = await banks.material(id), x = m.terms[k], part = askedAt && askedAt.id === id && askedAt.k === k && m.parts[askedAt.part] ? askedAt.part : x && x.p;
+      return x ? { title: x.w[0], up: [placeLink(id, part), M.chapterOf(m, part).t || t("Beginning")] } : { title: t("Practise") };
+    }
     // Put back after each drawing, unless the page has other words now.
     async function unfold() {
-      const at = unfolded, id = bankHere(), m = at && (await banks.material(id));
+      const at = unfolded, id = bankHere(), m = at && (await banks.material(id)), units = at ? await askedAbout(id, at.k) : [];
       if (at !== unfolded) return;
       const old = root.querySelector(".mdef");
       if (old) old.remove();
@@ -185,6 +193,12 @@
         more.title = chapter ? chapter.t : "";
         more.addEventListener("click", () => openPlace(id, x.p, x));
         box.append(more);
+      }
+      // Beside a question there's only the definition: practising others would leave that one.
+      if (inside && !from.closest(".mpane") && units.length) {
+        askedAt = { id, k: at.k, part: inside.id.slice(2) };
+        const state = { done: t("Done"), missed: t("Missed"), new: t("Not tried") };
+        box.insertAdjacentHTML("beforeend", `<h4>${tn(units.length, "{n} question asks about it", "{n} questions ask about it")}</h4><div class="mask">${units.map((u) => doButton("about", `<span dir="auto">${esc(u.q.t)}</span><small>${state[B.stateOf(u, did(id))]}</small>`, { v: at.k, cls: "", more: ` data-qn="${esc(u.q.id)}"` })).join("")}</div>${doButton("about", tn(units.length, "Practise it", "Practise these {n}"), { v: at.k, cls: "act go" })}`);
       }
       from.setAttribute("aria-expanded", "true");
       if (line.nodeName === "LI") line.insertBefore(box, line.querySelector(":scope > ul, :scope > ol, :scope > .mtable")); else line.after(box);
@@ -281,6 +295,7 @@
     const does = {
       term: (v, b) => openTerm(v, b),
       word: (v, b) => openWord(v, b),
+      about: (v, b) => practiseAbout(bankHere(), v, b.dataset.qn),
       paneoff: () => { paneAt = null; drawPrep(); },
       matread: () => takeDoc(async () => textParts($("matText").value, /<(p|h[1-6]|table|ul|ol)\b/i.test($("matText").value)), t("Course summary")),
       matdrop: async (d) => {
@@ -308,7 +323,7 @@
     const matSent = (form) => { const f = { matForm: saveDoc, propForm: saveProp }[form.id]; if (f) f(form); return !!f; };
     // A page of its own was left: the way back and the marked term are for the next one that's opened from a question.
     const matLeft = (at) => { if (!/\/read\//.test(at)) { back = null; aim = {}; find = ""; } if (!/\/addmat/.test(at)) got = null; };
-    return { pages: { read: readingPage, addmat: addMatPage, propose: proposePage }, rows: materialRows, readFirst, answerHtml, hasProposal, beside: besideQuestion, settle: keepPlace, does, changed: matChanged, typed: matTyped, sent: matSent, left: matLeft };
+    return { pages: { read: readingPage, addmat: addMatPage, propose: proposePage }, rows: materialRows, readFirst, askedAbout, aboutTerm, answerHtml, hasProposal, beside: besideQuestion, settle: keepPlace, does, changed: matChanged, typed: matTyped, sent: matSent, left: matLeft };
   }
 
   window.TaskCenter = window.TaskCenter || {};

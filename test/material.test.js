@@ -55,6 +55,13 @@ it("finds a document's terms once for whoever asks, as one or several, and knows
   assert.ok(M.isGlossary(partNamed(m, "Glossary")[1].b[0], "Glossary"));
   assert.ok(!M.isGlossary(partNamed(m, "Cold front")[1].b.find((b) => b[0] === "table"), "Cold front"));
 });
+it("gives the questions whose own words have a term, repeats as one, and none for a term that's only an option", () => {
+  const m = made(), B = require("../src/bank.js"), got = M.askedIn(B.unitsOf(B.listQuestions(questions)), m), texts = (s) => (got.get(termNamed(m, s)[0]) || []).map((u) => u.q.t);
+  assert.deepStrictEqual(texts("Cold front"), ["What does a cold front push up as it moves?"]);
+  assert.deepStrictEqual(texts("Barometer"), []);
+  const q = (id, t, more) => ({ id, q: { id, t }, all: [{ id, t, ...more }] }), lead = q("a", "What comes next?", { lead: "A warm front is near." });
+  assert.deepStrictEqual(M.askedIn([lead, q("b", "What is fog?")], m).get(termNamed(m, "Warm front")[0]), [lead]);
+});
 const leads = (m, s, words, isCell) => M.placesIn(words, m, partNamed(m, s)[0], isCell).filter((x) => x.to).map((x) => [x.s, m.parts[x.to].t]);
 it("keeps a document's links to its own places: by a name in it, by a title, and by the link's words when the name isn't there", () => {
   const m = made(), rows = partNamed(m, "")[1].b.find((b) => b[0] === "table")[1].slice(1).map((r) => r[0]);

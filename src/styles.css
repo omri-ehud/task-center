@@ -5254,6 +5254,39 @@ label.opt:has(input:checked) {
   text-decoration: underline;
   cursor: pointer;
 }
+.mdef h4 {
+  margin: 10px 0 4px;
+  font-size: 15px;
+}
+.mdef .act {
+  margin: 10px 0 2px;
+}
+/* The questions about a term, a few at a time. */
+.mask {
+  max-height: 232px;
+  overflow-y: auto;
+}
+.mask button {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  min-height: 44px;
+  padding: 7px 0;
+  border: 0;
+  border-top: 1px solid color-mix(in srgb, currentColor 25%, transparent);
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 15px;
+  text-align: start;
+  cursor: pointer;
+}
+.mask small {
+  flex: none;
+  font-size: 13px;
+}
 .vers {
   margin: 0;
   padding: 0;

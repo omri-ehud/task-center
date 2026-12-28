@@ -2335,7 +2335,8 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
     // A term in a chapter opens its definition there, in a line and in a table, and goes to where it's taught from elsewhere.
     await page.click(".mread p .tword");
     await until("its definition under the line", () => page.isVisible(".mread p + .mdef"));
-    assert.strictEqual(await page.locator(".mdef button").count(), 0, "a way to the place it's in already");
+    // Barometer is only an option in the questions, which would hint at the answer, so there's the definition alone.
+    assert.strictEqual(await page.locator(".mdef button").count(), 0, "a way to the place it's in already, or questions that only have it as an option");
     await note(page);
     await page.click(".mread p .tword");
     await until("folded again", async () => !(await page.locator(".mdef").count()));
@@ -2347,6 +2348,24 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
     await page.click(".mdef button");
     await until("where it's taught", () => page.isVisible(".mread .here"));
     const chapter = page.url().split("#")[1];
+    // The questions about a term: from one of them or all, and back to the place in the summary.
+    const word = page.locator(".mread p .tword", { hasText: "cold front" });
+    await word.click();
+    await until("a question about it", async () => (await page.locator(".mask button").count()) === 1);
+    await note(page);
+    for (const press of [".mask button", ".mdef .act"]) {
+      await page.click(press);
+      await until("the question itself", async () => page.url().includes("/go/about-") && (await text(".qt")).includes("cold front"));
+      assert.strictEqual(await page.locator(".given, .verdict").count(), 0, "its answer showed");
+      await page.click("[data-prep=next]");
+      await until("the end", () => page.isVisible(".pend"));
+      await page.click(".pend a.act");
+      await until("the summary, with the definition still open", async () => (await page.isVisible(".mread")) && (await page.isVisible(".mdef")));
+    }
+    // A sitting saved for a mock keeps its questions out of here too.
+    const about = async (saved) => { await at("#prep/" + bank + "/set"); for (const s of ["s3", "s5"]) { await page.locator(`[data-save="${s}"]`).setChecked(saved); await until("saved or not", async () => !!(((await practised())["b:" + bank] || {}).saved || {})[s] === saved); } await at("#" + chapter); await until("the chapter", () => page.isVisible(".mdef")); return page.locator(".mask button").count(); };
+    assert.strictEqual(await about(true), 0);
+    assert.strictEqual(await about(false), 1);
     await at("#settings/prep");
     await page.uncheck("#termMarks");
     await until("kept", async () => (await data()).meta.prefs.prep.marks === false);

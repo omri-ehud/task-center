@@ -297,6 +297,13 @@ can be taken for one (the format is at the top of material.js):
   in quotes, that's found when it's drawn (`placesIn` in material.js), so it
   works for a PDF and for a document that was added before. The links drawn
   inside a PDF aren't read.
+- A document's terms are tinted the first time each part says one, except where
+  a chapter link is or in a glossary, unless `prefs.prep.marks` is false.
+  Pressing one shows its definition there and the questions about it, which
+  `#prep/<bank>/go/about-<term>` practises. Those come from what practice may
+  show, so never from a sitting saved for a mock, and a question that has the
+  term only in an option is left out, since that would hint at its answer
+  (`askedIn` in material.js). A term with none shows its definition alone.
 - `proposals.json`: `me` and `claude` hold proposed answers, `whys` explains
   supplied ones. Each maker has a collection of its own, since the merge would
   drop one of two new records with the same id.
