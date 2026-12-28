@@ -191,11 +191,24 @@ for (const id of fs.readdirSync("banks")) {
     if (bad.length) return no(bad);
     return { questions: { info: { bank: { name, format: B.FORMAT } }, sittings: Object.fromEntries(Object.keys(sittings).filter((s) => sits[s]).map((s) => [s, sits[s]])), topics, questions: qs }, answers: given, bad };
   }
+  // Whether these words stand together in the text, in any order. A PDF can keep a line with both Hebrew and English in it out of order.
+  function together(mine, all) {
+    const need = Object.create(null);
+    for (const w of mine) need[w] = (need[w] || 0) + 1;
+    let off = mine.length;
+    for (let i = 0; i < all.length && off; i++) {
+      if (need[all[i]] != null && need[all[i]]-- > 0) off--;
+      const gone = all[i - mine.length];
+      if (need[gone] != null && ++need[gone] > 0) off++;
+    }
+    return mine.length > 0 && !off;
+  }
+  const isMixed = (s) => /[א-ת]/.test(s) && /[a-z]/i.test(s), wordsIn = (s) => bareWords(s).split(" ").filter(Boolean);
   // `words`: { <exam>: the text of its files }. An exam where most questions aren't in its text has a scan or a jumbled PDF, and
   // then the text proves nothing.
   function compareWords(questions, words) {
     for (const [s, text] of Object.entries(words)) {
-      const own = bareWords(text.replace(/\[\[[\w-]*\||\]\]/g, " ")).replace(/ /g, ""), qs = Object.values(questions).filter((q) => q.s === s), fits = (q) => own.includes(bareWords(q.t).replace(/ /g, "")), off = qs.filter((q) => !fits(q));
+      const all = wordsIn(text.replace(/\[\[[\w-]*\||\]\]/g, " ")), own = all.join(""), qs = Object.values(questions).filter((q) => q.s === s), fits = (q) => own.includes(bareWords(q.t).replace(/ /g, "")) || (isMixed(q.t) && together(wordsIn(q.t), all)), off = qs.filter((q) => !fits(q));
       if (off.length * 2 > qs.length) continue;
       for (const q of off) q.doubt = [...new Set([...(q.doubt || []), "words"])];
     }

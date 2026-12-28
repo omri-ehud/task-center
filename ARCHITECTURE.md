@@ -325,6 +325,9 @@ can be taken for one (the format is at the top of material.js):
   show, so never from a sitting saved for a mock, and a question that has the
   term only in an option is left out, since that would hint at its answer
   (`termsAsked` in material.js). A term with none shows its definition alone.
+- The page of all terms sorts by the newest exam that names a term and by
+  chapter (`sortTerms` in material.js). It too reads only what practice may
+  show, so a term's place never tells what's in an exam saved for a mock.
 - `proposals.json`: `me` and `claude` hold proposed answers, `whys` explains
   supplied ones. Each maker has a collection of its own, since the merge would
   drop one of two new records with the same id.
@@ -547,8 +550,10 @@ the window to close before it goes.
 A `<select>` keeps its value, label and events. menu.js only stops the
 browser's own list from opening and shows its menu instead, so code that
 reads or changes a select needs nothing new. A select with `data-picks`
-(the question list's sort) takes several in order: read the attribute, not
-the value, which is only the first of them. The boards window is a
+(the sort of the question list and of the terms) takes several in order: read
+the attribute, not the value, which is only the first of them. One is always
+on, unless its first option is hidden, which stands for none (the terms, from
+A to Z). The boards window is a
 `<dialog>`, above everything else, so a menu for a select in it goes inside.
 
 ## A new release on the web

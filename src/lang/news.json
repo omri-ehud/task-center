@@ -552,5 +552,17 @@
  "Exam prep counts the questions you tried, such as \"1 of 6 tried, 1 missed\", with a bar that shows right and missed apart. A missed question no longer looks like an answer that wasn't saved.": {
   "he": "הכנה למבחנים סופרת את השאלות שנוסו, למשל ״1 מתוך 6 נוסו, אחת פוספסה״, עם פס שמפריד בין נכונות לבין כאלה שפוספסו. שאלה שפוספסה כבר לא נראית כמו תשובה שלא נשמרה.",
   "en": "Clearer counts in Exam prep: how many questions you tried and how many you missed."
+ },
+ "In Exam prep, the Terms page has a sort button beside Show: Recent puts the terms from the newest exams first, Topic follows the chapters, and you can use both.": {
+  "he": "בהכנה למבחנים, בעמוד המונחים יש כפתור מיון ליד ״הצגה״: ״החדשות קודם״ מתחיל במונחים מהמבחנים האחרונים, ״נושא״ הולך לפי הפרקים, ואפשר לשלב את שניהם.",
+  "en": "Sort the terms by the newest exams, by topic, or by both."
+ },
+ "Making a question bank: an answer key now joins its exam when its name says less than the exam does, and when the app can't read it itself, so Claude gets both as one exam.": {
+  "en": "Answer keys: a key joins its exam by itself when you make a question bank, even one only Claude can read.",
+  "he": "יצירת מאגר שאלות: דף תשובות מצטרף עכשיו למבחן שלו גם כששמו אומר פחות משם המבחן, וגם כשהאפליקציה לא יכולה לקרוא אותו בעצמה, כך ש-Claude מקבל את שניהם כמבחן אחד."
+ },
+ "A bank Claude made: a question with both Hebrew and English in it is no longer called unsure only because the PDF keeps its words in another order.": {
+  "en": "Fewer unsure questions: mixed Hebrew and English no longer looks wrong in a bank Claude made.",
+  "he": "מאגר ש-Claude הכין: שאלה שיש בה גם עברית וגם אנגלית כבר לא מסומנת כלא בטוחה רק בגלל שהמילים שמורות ב-PDF בסדר אחר."
  }
 }

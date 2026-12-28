@@ -4960,6 +4960,11 @@ div.prow {
     grid-column: span 2;
   }
 }
+@media (max-width: 640px) {
+  .pfilt .lone {
+    grid-column: 1 / -1;
+  }
+}
 .qshow label {
   flex: 1;
   min-width: 0;

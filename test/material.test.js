@@ -43,6 +43,18 @@ it("finds the questions that name a term, in every document that has it, and in 
   assert.deepStrictEqual(named(), ["d1 Barometer: a", "d1 Cold front: b", "d2 Barometer: a", "d2 חזית: b"]);
   assert.ok(named({ options: true }).includes("d1 Air mass: a"));
 });
+it("sorts terms by chapter and by the newest exam that names them, in the order asked for, never asked last", () => {
+  const m = made();
+  M.addTo(m, "Lab notes", M.fromMarkdown("## 1. Tools\n\nAn anemometer turns.\n\n## Glossary\n\n- Anemometer: it measures the wind.\n"));
+  const qs = [{ id: "a", s: "s2", t: "What is a warm front?", o: [] }, { id: "b", s: "s2", t: "Which one?", o: ["Barometer"] }, { id: "c", s: "s1", t: "A cold front or a warm front?", o: [] }];
+  const sorted = (how, list = qs) => M.sortTerms(M.allTerms(m), how, m, list).map((x) => x.w[0]).join();
+  assert.strictEqual(sorted([]), "Air mass,Anemometer,Barometer,Cold front,Cumulonimbus,Warm front");
+  assert.strictEqual(sorted(["topic"]), "Cumulonimbus,Air mass,Cold front,Warm front,Barometer,Anemometer");
+  assert.strictEqual(sorted(["recent"]), "Barometer,Warm front,Cold front,Air mass,Anemometer,Cumulonimbus");
+  assert.strictEqual(sorted(["recent", "topic"]), "Warm front,Barometer,Cold front,Cumulonimbus,Air mass,Anemometer");
+  assert.strictEqual(sorted(["topic", "recent"]), "Cumulonimbus,Warm front,Cold front,Air mass,Barometer,Anemometer");
+  assert.strictEqual(sorted(["recent"], []), sorted([]), "with no questions it stays by the alphabet");
+});
 it("keeps the ids of what's still there in a newer version, and never gives an old one to something else", () => {
   const m = made(), had = structuredClone(m);
   made(text.replace("### Fog", "### Mist\n\nThin fog.\n\n### Fog").replace("### Storms", "### Big storms").replace("| Air mass |", "| Trade wind | It blows toward the equator. | 3 |\n| Air mass |"), m, "d1");

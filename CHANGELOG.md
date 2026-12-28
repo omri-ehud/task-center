@@ -4,6 +4,15 @@ Every release of Task Center, newest first, in words a person using it would
 use. Written only by `node tools/release.js x.y.z`, from the notes in
 `changes/`.
 
+## [0.43.0] - 2026-12-28
+
+### Added
+- In Exam prep, the Terms page has a sort button beside Show: Recent puts the terms from the newest exams first, Topic follows the chapters, and you can use both.
+
+### Fixed
+- Making a question bank: an answer key now joins its exam when its name says less than the exam does, and when the app can't read it itself, so Claude gets both as one exam.
+- A bank Claude made: a question with both Hebrew and English in it is no longer called unsure only because the PDF keeps its words in another order.
+
 ## [0.42.0] - 2026-12-28
 
 ### Added

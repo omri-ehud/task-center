@@ -3,7 +3,8 @@
 // menu in place of the browser's. keel's place.js puts it by the select, clear
 // of the phone's bars, and it grows out of it. A select with data-picks takes
 // several, in the order they were pressed: each shows its place, pressing it
-// again takes it out, and the menu stays open. One is always left.
+// again takes it out, and the menu stays open. One is always left, unless the
+// first option is hidden: that one isn't in the menu, and is what none means.
 (function () {
   function startMenus({ motion, place }) {
     let menu = null, from = null, top = 0, since = 0, across = 0; // top: where the select was when its menu opened; since: when the screen last changed
@@ -31,15 +32,15 @@
       const sel = from, value = sel.options[n].value, was = picksOf(sel);
       const now = was.includes(value) ? was.filter((x) => x !== value) : [...was, value];
       sel.dataset.picks = (now.length ? now : [sel.options[0].value]).join(" ");
-      sel.value = picksOf(sel)[0];
+      sel.value = picksOf(sel)[0] || "";
       number();
       sel.dispatchEvent(new Event("change", { bubbles: true }));
     }
     // Each one's place in the order, beside its name.
     function number() {
       const picks = picksOf(from);
-      [...menu.children].forEach((b, n) => {
-        const at = picks.indexOf(from.options[n].value);
+      [...menu.children].forEach((b) => {
+        const at = picks.indexOf(b.value);
         b.setAttribute("aria-selected", at >= 0);
         b.lastChild.textContent = at < 0 ? "" : at + 1;
       });
@@ -52,8 +53,10 @@
       menu.setAttribute("role", "listbox");
       menu.setAttribute("aria-label", sel.getAttribute("aria-label") || (sel.labels[0] ? sel.labels[0].firstElementChild || sel.labels[0] : sel).textContent.trim());
       [...sel.options].forEach((o, n) => {
+        if (o.hidden) return;
         const b = document.createElement("button");
         b.type = "button";
+        b.value = o.value;
         b.setAttribute("role", "option");
         b.setAttribute("aria-selected", n === sel.selectedIndex);
         b.disabled = o.disabled;
@@ -76,7 +79,7 @@
       (sel.closest("dialog") || document.body).append(menu);
       place.menu(menu, at);
       sel.classList.add("opened");
-      const now = menu.children[sel.selectedIndex];
+      const now = [...menu.children].find((b) => b.value === sel.value) || menu.firstElementChild;
       if (now) {
         menu.scrollTop = now.offsetTop - menu.clientHeight / 2;
         now.focus({ preventScroll: true });
