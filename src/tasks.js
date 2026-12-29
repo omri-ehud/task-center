@@ -2745,7 +2745,7 @@ ${k === "weekly" ? edF("scope", i18n.t("Apply changes to"), edS("scope", "week",
       return out;
     }
     // What hints.js decides by.
-    const examList = () => items.filter(isExam).map((i) => ({ id: i.id, title: exName(i), prep: prepOf(i).length, next: nextSit(i) && sDay(nextSit(i)) }));
+    const examList = () => items.filter(isExam).map((i) => ({ id: i.id, title: exName(i), prep: prepOf(i).length, next: nextSit(i) && sDay(nextSit(i)), last: sits(i).map(sDay).sort((a, b) => b - a)[0] }));
     function facts() {
       const exams = examList();
       const ahead = [1, 2, 3, 4, 5, 6].map((n) => parse(inDays(n))).map((day) => ({ day, n: onDay(iso(day)).n }));

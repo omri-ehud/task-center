@@ -586,5 +586,24 @@
  "Exam prep: Show in All questions has \"Claude disagrees\", the questions where Claude's proposal isn't the supplied answer. It's there only when there are some, and it leaves out exams saved for later.": {
   "he": "הכנה למבחנים: בכל השאלות אפשר להציג רק שאלות שבהן ההצעה של Claude שונה מהתשובה שהגיעה עם המבחן.",
   "en": "Exam prep: All questions can show only the ones where Claude's proposal isn't the supplied answer."
+ },
+ "Exam prep: flashcards for the terms of your course material. Today's cards wait on the Flashcards page, and each comes back just before you'd forget it, by the method Anki uses.": {
+  "he": "הכנה למבחנים: כרטיסיות למונחים של חומר הקורס. כרטיסיות היום מחכות בדף הכרטיסיות, וכל אחת חוזרת רגע לפני שהיא נשכחת, בשיטה של Anki.",
+  "en": "Exam prep: flashcards for your course terms, each coming back just before you'd forget it, by the method Anki uses."
+ },
+ "Flashcards by one chapter, the terms that are hardest for you, the ones in questions you missed, or any list you make on the Terms page.": {
+  "he": "אפשר ללמוד כרטיסיות של פרק אחד, את המונחים שהכי קשים לך, את אלה שבשאלות שפספסת, או כל רשימה שבוחרים בדף המונחים."
+ },
+ "Pressing a term in a summary, an explanation, a question or the Terms page asks whether you remember it, then shows the definition and four buttons to rate yourself. Settings has a switch for two buttons, and one to show the definition straight away.": {
+  "he": "לחיצה על מונח בסיכום, בהסבר, בשאלה או בדף המונחים שואלת אם זוכרים אותו, ואז מציגה את ההגדרה וארבעה כפתורי דירוג. בהגדרות אפשר לעבור לשניים.",
+  "en": "Pressing a term asks whether you remember it, then shows the definition and four buttons to rate yourself. Both can be changed in Settings."
+ },
+ "Flashcards are timed to the bank's exam: nothing new in the last 3 days, and every card you started comes once more before it. The page says whether you'll get through all the terms in time.": {
+  "he": "הכרטיסיות מתוזמנות למבחן של המאגר: בשלושת הימים האחרונים אין חדשות, וכל כרטיסייה שהתחלת חוזרת פעם נוספת לפניו.",
+  "en": "Flashcards are timed to the bank's exam: nothing new in the last 3 days, and every card you started comes once more before it."
+ },
+ "The Terms page sorts by due soonest, hardest for you, newly added and longest since reviewed, and shows only the terms that are due, known, being learned, not started or out of your cards.": {
+  "he": "בדף המונחים אפשר למיין לפי הקרובים לחזרה, הכי קשים לי, נוספו לאחרונה והכי הרבה זמן בלי חזרה, ולהציג רק חלק מהם.",
+  "en": "The Terms page sorts and filters by your flashcards: due soonest, hardest for you, newly added, known, not started and more."
  }
 }

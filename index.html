@@ -278,6 +278,19 @@
                     ><small data-t>Each one the first time a part says it. Press it for its definition.</small></span
                   ><input type="checkbox" class="sw" id="termMarks"
                 /></label>
+                <h3 data-t>Flashcards</h3>
+                <label class="swl"
+                  ><span
+                    ><b data-t>Ask me before a definition shows</b
+                    ><small data-t>Pressing a term first asks whether you remember it, in a summary, a question or the Terms page. Off, the definition is there straight away.</small></span
+                  ><input type="checkbox" class="sw" id="cardAsk"
+                /></label>
+                <label class="swl"
+                  ><span
+                    ><b data-t>Four buttons to rate yourself</b
+                    ><small data-t>Again, Hard, Good and Easy. Off, there are two: Not yet and I knew it.</small></span
+                  ><input type="checkbox" class="sw" id="cardFour"
+                /></label>
               </div>
               <h2 id="prepByName" data-t>How a bank is made from files</h2>
               <div class="ways" id="prepBy" role="radiogroup" aria-labelledby="prepByName">
@@ -677,6 +690,7 @@
                 <a class="setrow" href="https://github.com/danielnoam/waypage" target="_blank" rel="noopener"><b><bdi>Waypage</bdi><small data-t>The model for Settings and this page</small><small data-t>Used with permission</small></b><small dir="ltr">danielnoam</small><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 16L17 7M9 7h8v8" /></svg></a>
                 <a class="setrow" href="https://github.com/cozmo/jsQR" target="_blank" rel="noopener"><b><bdi>jsQR</bdi><small data-t>Reads the QR code that adds a device</small></b><small dir="ltr">cozmo · Apache 2.0</small><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 16L17 7M9 7h8v8" /></svg></a>
                 <a class="setrow" href="https://github.com/mozilla/pdf.js" target="_blank" rel="noopener"><b><bdi>PDF.js</bdi><small data-t>Reads PDF files when you make a question bank</small></b><small dir="ltr">mozilla · Apache 2.0</small><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 16L17 7M9 7h8v8" /></svg></a>
+                <a class="setrow" href="https://github.com/open-spaced-repetition/ts-fsrs" target="_blank" rel="noopener"><b><bdi>FSRS</bdi><small data-t>The method that decides when a flashcard comes back, the one Anki uses</small></b><small dir="ltr">open-spaced-repetition · MIT</small><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 16L17 7M9 7h8v8" /></svg></a>
               </div>
               <h3 class="seth" data-t>Fonts</h3>
               <div class="card setrows">
@@ -812,6 +826,8 @@
     <script src="src/explain.js?v=0.44.0"></script>
     <script src="src/practset.js?v=0.44.0"></script>
     <script src="src/matpages.js?v=0.44.0"></script>
+    <script src="src/cards.js?v=0.44.0"></script>
+    <script src="src/cardpages.js?v=0.44.0"></script>
     <script src="src/byclaude.js?v=0.44.0"></script>
     <script src="src/askprops.js?v=0.44.0"></script>
     <script src="src/making.js?v=0.44.0"></script>

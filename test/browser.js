@@ -2378,6 +2378,10 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
   });
   it("adds course material, reads and searches it, brings in a newer version, and removes it with an undo", async () => {
     const SUMMARY = fs.readFileSync(path.join(__dirname, "fixtures", "sample-summary.md"), "utf8"), asFile = (n, words) => ({ name: n, mimeType: "text/plain", buffer: Buffer.from(words) });
+    // Definitions straight away here; asking for them first is in the flashcards' step.
+    await at("#settings/prep");
+    await page.uncheck("#cardAsk");
+    await until("not asked first", async () => (await data()).meta.prefs.prep.ask === false);
     await at("#prep/" + bank);
     // In English it's only tight at a phone's width.
     if (name === "computer") await page.setViewportSize(PHONE);
@@ -2418,7 +2422,7 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
     await page.click(".mread p .tword");
     await until("its definition under the line", () => page.isVisible(".mread p + .mdef"));
     // Barometer is only an option in the questions, which would hint at the answer, so there's the definition alone.
-    assert.strictEqual(await page.locator(".mdef > button, .mdef .lk:not([data-prep]), .mask").count(), 0, "a way to the place it's in already, or questions that only have it as an option");
+    assert.strictEqual(await page.locator(".mdef > button, .mdef > .mdo .lk:not([data-prep]), .mask").count(), 0, "a way to the place it's in already, or questions that only have it as an option");
     await note(page);
     await page.click(".mread p .tword");
     await until("folded again", async () => !(await page.locator(".mdef").count()));
@@ -2427,7 +2431,7 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
     assert.strictEqual(await page.locator(".mread .term .tword, .mread .tword .term, .mread .tword .tword").count(), 0, "one inside another");
     await page.click(".mread .mtable .tword >> nth=0");
     await until("its definition under the table", () => page.isVisible(".mread .mtable + .mdef"));
-    await page.click(".mdef button");
+    await page.click(".mdef > .mdo button >> nth=0");
     await until("where it's taught", () => page.isVisible(".mread .here"));
     const chapter = page.url().split("#")[1];
     // The questions about a term: from one of them or all, and back to the place in the summary.
@@ -2470,7 +2474,7 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
     const names = () => page.locator("#tRows .tdet summary b").allTextContents();
     await until("every term, by the alphabet", async () => (await names()).join() === "Air mass,Barometer,Cold front,Cumulonimbus, storm cloud,Warm front");
     // Sorted by both, either or neither: with nothing pressed it's the alphabet again.
-    const order = names, press = (n) => page.locator(".menu [role=option]").nth(n).click(), places = () => page.locator(".menu [role=option]").evaluateAll((a) => a.map((b) => b.lastChild.textContent || "-").join(""));
+    const order = names, press = (n) => page.locator(".menu [role=option]").nth(n).click(), places = () => page.locator(".menu [role=option]").evaluateAll((a) => a.slice(0, 2).map((b) => b.lastChild.textContent || "-").join(""));
     const abc = (await order()).join();
     await page.click("#tSort");
     await until("neither pressed", async () => (await places()) === "--");
@@ -2644,6 +2648,146 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
     await page.selectOption("#prepShow", show);
     await until("as it was", async () => { const p = (await data()).meta.prefs.prep; return p.explain === false && p.show === show; });
   });
+  it("goes through flashcards by day, chapter, list and mix, rates them, takes one back, and stops after the exam", async () => {
+    const home = "#prep/" + bank + "/cards", prep = async () => (await data()).meta.prefs.prep, cards = async () => Object.fromEntries(Object.entries(await practised()).filter(([k]) => k.startsWith("c:" + bank + ":")).map(([k, c]) => [k.split(":")[2], c]));
+    const showing = () => text(".fc h2"), stats = () => page.locator("#stats b").allTextContents(), many = async () => (await stats()).join();
+    const rate = async (g) => {
+      assert.strictEqual(await page.locator(".fc p").count(), 0, "the definition is there before it's asked for");
+      await page.click("[data-prep=cardopen]");
+      await until("its definition", () => page.isVisible(".fc p"));
+      await page.click(`[data-prep=cardgo][data-g="${g}"]`);
+      await until("the next card, or the end", async () => (await page.isVisible(".pend")) || (await page.isVisible("[data-prep=cardopen]")));
+    };
+    await at("#prep/" + bank);
+    await page.click("#prep .prow[href$='/cards']");
+    await until("today's cards", () => page.isVisible(".fday a.act"));
+    assert.strictEqual(await many(), "0,0,5");
+    await page.fill("#cardN", "2");
+    await page.press("#cardN", "Tab");
+    await until("two a day", async () => (await practised())["b:" + bank].cards.perDay === 2);
+    await until("said again", async () => /2/.test(await text(".fday b")));
+    await note(page);
+    await page.click(".fday a.act");
+    await until("the first card", () => page.isVisible(".fc"));
+    const first = await showing();
+    await page.click("[data-prep=cardopen]");
+    await until("four buttons", async () => (await page.locator("[data-prep=cardgo]").count()) === 4);
+    await note(page);
+    await page.click('[data-prep=cardgo][data-g="4"]');
+    await until("the second", async () => (await showing()) !== first);
+    assert.strictEqual((await cards())[first].g, 4);
+    await page.click("[data-prep=cardundo]");
+    await until("the first again, as if it wasn't rated", async () => (await showing()) === first && !(await cards())[first]);
+    await page.keyboard.press("4");
+    await until("rated from the keyboard", async () => !!(await cards())[first] && (await showing()) !== first);
+    const second = await showing();
+    // One that's missed comes again before the end.
+    await rate(1);
+    assert.strictEqual(await showing(), second);
+    await rate(3);
+    await until("the end", () => page.isVisible(".pend"));
+    assert.deepStrictEqual([(await cards())[second].x, (await cards())[second].n], [1, 2]);
+    await page.click("[data-prep=cardmore]");
+    await until("more new ones", async () => /3/.test(await text(".fbar small")));
+    await page.click("[data-prep=tplace]");
+    await until("its place in the summary", () => page.isVisible(".mread .here"));
+    await page.click("#prep .pback");
+    await until("the same run", async () => /3/.test(await text(".fbar small")));
+    const third = await showing();
+    await page.click("[data-prep=cardskip]");
+    await until("taken out", async () => ((await cards())[third] || {}).out === true && (await showing()) !== third);
+    await page.click("#prep .pback");
+    await until("the counts", async () => (await many()) === "1,1,2");
+    // One chapter, the hardest, and what's left for today.
+    await page.click("[data-prep=cardchapters]");
+    await until("the chapters", () => page.evaluate(() => !!document.activeElement.closest("#cardChapters")));
+    await page.click("#cardChapters .prow >> nth=0");
+    await until("a chapter's cards", () => page.isVisible(".fc"));
+    await page.click("#prep .pback");
+    await page.click("#prep .prow[href$='/hard']");
+    await until("the one that was missed", async () => (await showing()) === second);
+    await at(home + "/more");
+    await until("asked for by its address", () => page.isVisible(".fc"));
+    // The Terms page: one put back, and a run of what's listed there.
+    await at("#prep/" + bank + "/terms");
+    await until("the terms", () => page.isVisible("#tShow"));
+    const names = () => page.locator("#tRows .tdet summary b").allTextContents(), only = async (show, n) => { await page.selectOption("#tShow", show); await until("the " + show + " list", async () => (await names()).length === n); };
+    await only("out", 1);
+    await page.click("#tRows .tdet summary");
+    await page.click("#tRows [data-prep=cardin]");
+    await until("in the cards", async () => (await cards())[third].in === true && !(await cards())[third].out);
+    for (const [show, n] of [["known", 1], ["learning", 1], ["new", 3], ["due", 0], ["", 5]]) await only(show, n);
+    await page.click("#tSort");
+    await page.locator(".menu [role=option]").nth(2).click();
+    await until("the soonest first, then the ones with no card yet", async () => (await names())[0].startsWith(second) && (await names())[1].startsWith(first));
+    await page.keyboard.press("Escape");
+    await page.click("[data-prep=cardmix]");
+    await until("a run of all of them", async () => (await showing()) === second && /5/.test(await text(".fbar small")));
+    // Where a term is read it's asked for first, and counts on the same card.
+    await at("#settings/prep");
+    await page.check("#cardAsk");
+    await page.uncheck("#cardFour");
+    await until("asked first, with two buttons", async () => { const p = await prep(); return p.ask && p.two; });
+    await at("#prep/" + bank + "/terms");
+    await until("the terms", () => page.isVisible("#tShow"));
+    const row = "#tRows .tdet:has-text('Barometer') ";
+    await page.click(row + "summary");
+    await until("asked", () => page.isVisible(row + "[data-prep=cardshow]"));
+    assert.strictEqual(await page.locator(row + ".mdo").isVisible(), false, "something beside it that gives it away");
+    await note(page);
+    await page.click(row + "[data-prep=cardshow]");
+    await until("two buttons", async () => (await page.locator(row + "[data-prep=cardrate]").count()) === 2);
+    const before = (await cards()).Barometer;
+    await page.click(row + "[data-prep=cardrate][data-g='3']");
+    await until("rated there", async () => ((await cards()).Barometer || {}).n === ((before || {}).n || 0) + 1 && (await page.isVisible(row + ".fback")));
+    await undo();
+    await until("as it was", async () => JSON.stringify((await cards()).Barometer) === JSON.stringify(before));
+    await until("asked for the rating again", () => page.isVisible(row + "[data-prep=cardrate]"));
+    await page.click(row + "[data-prep=cardout]");
+    await until("out of the cards", async () => (await cards()).Barometer.out === true && (await page.isVisible(row + "[data-prep=cardin]")) && !(await page.isVisible(row + "[data-prep=cardout]")));
+    await undo();
+    await until("back in", async () => !((await cards()).Barometer || {}).out);
+    await at("#settings/prep");
+    await page.check("#cardFour");
+    await until("four again", async () => (await prep()).two === false);
+    // From the questions: it turns the terms there on, and a press there asks too.
+    await at(home);
+    await page.click("[data-prep=cardask]");
+    await until("a question, with its terms on", async () => (await page.isVisible(".qt")) && (await prep()).explain === true);
+    for (let n = 0; n < 15 && !(await page.locator(".ask .tword").count()); n++) {
+      const was = await text(".qtop small");
+      await page.click("[data-prep=next]");
+      await until("the next question", async () => (await text(".qtop small")) !== was);
+    }
+    await page.click(".ask .tword >> nth=0");
+    await until("asked there too", () => page.isVisible("#termTip [data-prep=cardshow]"));
+    await page.click("#termTip [data-prep=cardshow]");
+    await until("its buttons", async () => (await page.locator("#termTip [data-prep=cardrate]").count()) === 4);
+    await note(page);
+    const had = Object.values(await cards()).reduce((n, c) => n + (c.n || 0), 0);
+    await page.click("#termTip [data-prep=cardrate][data-g='2']");
+    await until("rated, with the question still there", async () => Object.values(await cards()).reduce((n, c) => n + (c.n || 0), 0) === had + 1 && (await page.isVisible("#termTip .fback")) && (await page.isVisible(".qt")));
+    await page.keyboard.press("Escape");
+    await at("#settings/prep");
+    await page.uncheck("#termAsk");
+    await page.uncheck("#cardAsk");
+    await until("as it was", async () => { const p = await prep(); return p.explain === false && p.ask === false; });
+    // After the exam: go on, or stop until they're turned on.
+    const examOn = async (day) => { await at("#prep/" + bank + "/set"); await until("its settings", () => page.isVisible("#bDate")); await page.fill("#bDate", day); await page.press("#bDate", "Tab"); await until("the day kept", async () => ((await practised())["b:" + bank].date || "") === day); await at(home); };
+    const plan = async () => (await practised())["b:" + bank].cards;
+    await examOn("2026-12-20");
+    await until("asked what to do", () => page.isVisible("[data-prep=cardkeep]"));
+    await note(page);
+    await page.click("[data-prep=cardpause]");
+    await until("paused", async () => (await plan()).paused === true && (await page.locator(".fday a.act").count()) === 0);
+    await page.click("[data-prep=cardpause]");
+    await until("on again, without asking", async () => !(await plan()).paused && !(await page.locator("[data-prep=cardkeep]").count()));
+    await examOn("2026-12-21");
+    await until("asked about the other exam", () => page.isVisible("[data-prep=cardkeep]"));
+    await page.click("[data-prep=cardkeep]");
+    await until("going on", async () => (await plan()).keep === "2026-12-21" && !(await page.locator("[data-prep=cardkeep]").count()));
+    await examOn("");
+  });
   it("proposes an answer and explains one, with terms that open the summary, and hides proposals in Settings", async () => {
     const q = "#prep/" + bank + "/q/s5-4";
     await at(q);
@@ -2690,7 +2834,7 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
     await until("the proposal again", () => page.isVisible(".prop .term"));
     await page.click(".prop .term >> nth=0");
     await until("only the definition", async () => (await page.isVisible(".mdef")) && !(await page.locator("#mPane").count()));
-    await page.click(".mdef button");
+    await page.click(".mdef > .mdo button >> nth=0");
     await until("the summary", () => page.isVisible(".mread .here"));
     if (await page.locator("#mPane").count()) {
       await note(page);
