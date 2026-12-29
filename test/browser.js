@@ -257,13 +257,14 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
   const itemNamed = async (title) => Object.entries((await data()).items).find(([, i]) => i.title === title);
   // One choice of the three dots beside something in Exam prep.
   const dots = async (box, does, p = page) => { await p.click(box + " .tdots select"); await until("its menu", () => p.isVisible(`.menu [value^="${does}|"]`)); await note(p); await p.click(`.menu [value^="${does}|"]`); };
-  // A picture once nothing moves, without the message at the bottom.
-  const shot = async (what, fullPage = false) => {
+  // A picture once nothing moves, without the message at the bottom. Never of the whole page: in Chromium 153 that
+  // leaves the page without touch, and the steps after it get a computer's app.
+  const shot = async (what) => {
     if (!process.env.PICTURES) return;
     const hide = (off) => page.evaluate((off) => document.getElementById("toast").style.setProperty("visibility", off ? "hidden" : ""), off);
     await hide(true);
     await page.waitForTimeout(700);
-    await page.screenshot({ path: path.join(process.env.PICTURES, name + "-" + what + ".png"), fullPage });
+    await page.screenshot({ path: path.join(process.env.PICTURES, name + "-" + what + ".png") });
     await hide(false);
   };
   const save = () => page.click(".edf [type=submit]");
@@ -3835,7 +3836,7 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
     await page.click(`#prep .prow[href='${reports}']`);
     await until("the list", async () => (await page.locator("#prep .chg").count()) === 3);
     await note(page);
-    await shot("reports-list", true);
+    await shot("reports-list");
     // One in an exam that's saved for later isn't shown, or sent.
     const saveFor = async (on) => { await at("#prep/" + bank + "/exam/s5"); await page.locator("[data-save=s5]").setChecked(on); await until("saved or not", async () => !!((await data()).practice["b:" + bank].saved || {}).s5 === on); await at(reports); };
     await saveFor(true);
@@ -3878,7 +3879,7 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
     assert.ok(!(await page.locator("[data-mistake='p_s5-3'] .rfix").isVisible()), "an answer shows before it's asked for");
     await page.click("[data-mistake='p_s5-3'] summary");
     await note(page);
-    await shot("reports-checked", true);
+    await shot("reports-checked");
     // The term's correction, undone and used again. It's in the glossary too.
     const defNow = async () => (await side("material")).terms[term.slice(2)].def, first = await defNow();
     await page.click(`[data-mistake='${term}'] [data-prep=mistakeuse]`);
