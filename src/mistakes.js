@@ -90,7 +90,7 @@ console.log(Object.keys(claude).length + " checked, " + left.length + " left" + 
   function useFix(key, fix, { material, proposals }, M, at, inDocument = true) {
     const k = refOf(key), rests = { ...(fix.from ? { from: fix.from } : {}), ...(fix.beyond ? { beyond: true } : {}) };
     if (typeOf(key) === "t") return M.setDef(material, k, fix.def, inDocument);
-    const list = proposals[PART[typeOf(key)]], { from, beyond, ...was } = list[k];
+    const list = proposals[PART[typeOf(key)]], { from, beyond, src, ...was } = list[k];
     if (typeOf(key) === "y") delete rests.beyond; // an explanation has no such field
     list[k] = { ...was, ...rests, ...(fix.text != null ? { text: fix.text } : {}), ...(fix.pick ? { pick: fix.pick } : {}), at };
   }
@@ -272,8 +272,11 @@ console.log(Object.keys(claude).length + " checked, " + left.length + " left" + 
     // Only what the correction touched goes back, so what else was changed since stays.
     function undoFix(key, old, { material, proposals }, inDocument) {
       const k = refOf(key);
-      if (typeOf(key) === "t") M.setDef(material, k, old.material.terms[k].def, inDocument);
-      else proposals[PART[typeOf(key)]][k] = old.proposals[PART[typeOf(key)]][k];
+      if (typeOf(key) === "t") {
+        const { def, src } = old.material.terms[k];
+        M.setDef(material, k, def, inDocument);
+        if (src) material.terms[k].src = src;
+      } else proposals[PART[typeOf(key)]][k] = old.proposals[PART[typeOf(key)]][k];
     }
     return { pages: { reports: reportsPage }, row: mistakeRow, line: saidLine, choice: reportChoice, does };
   }

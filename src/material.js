@@ -3,16 +3,18 @@
 //
 // Two files beside a bank's questions and answers, each apart, so neither can be mistaken for what an exam supplied:
 //
-//   material   { docs: { <doc>: { name, n } }, parts: { <doc>-<n>: {...} }, terms: { <doc>-t<n>: { d: doc, w: [its names], def, p: part, off } } }
+//   material   { docs: { <doc>: { name, n } }, parts: { <doc>-<n>: {...} }, terms: { <doc>-t<n>: { d: doc, w: [its names], def, p: part, off, src } } }
 //     a part   { d: doc, n: its place, h: 1 for a chapter or 2 under one, t: title, b: [blocks] }
 //     a block  ["p", words], ["ul" or "ol", [items]] or ["table", [rows of cells], the first being its head]. An item is words,
 //              or [words, blocks] when there's more under it. In words, **these** are bold and
 //              [[these|a part]] lead to a part of the same document.
 //     off      left out, "mark" for a term that isn't marked where it's read, or "gone" for one the person removed. Both stay
 //              here, so a newer version of the document doesn't bring them back and what links to one still opens or can be undone
-//   proposals  { me: { <question>: {...} }, claude: { <question>: {...} }, whys: { <question>: { text, by, from } } }
+//     src      where the course teaches it, { is: "in", "part" (some of it), "later" (not taught yet) or "none", at: "Lecture 4, 35:31" }.
+//              What comes before the first comma in `at` is what shows. Gone when a newer version words the definition differently
+//   proposals  { me: { <question>: {...} }, claude: { <question>: {...} }, whys: { <question>: { text, by, from, src } } }
 //     a proposal  { pick: [option, from 0], text, sure: "sure", "likely" or "unsure", from: [parts it rests on], beyond: true when
-//              the material doesn't cover it, at }
+//              the material doesn't cover it, src, at }
 //     whys     what explains a supplied answer
 //
 // In an explanation, [[these words|a term or a part]] are a link, and a term's own name is one the first time it's written.
@@ -41,7 +43,7 @@
 (function () {
   const isNode = typeof module !== "undefined" && module.exports;
   const { bareWords } = isNode ? require("./examread.js") : window.TaskCenter.examRead;
-  const SURE = ["sure", "likely", "unsure"], WHO = ["me", "claude"], KINDS = ["p", "ul", "ol", "table"], OFF = ["mark", "gone"];
+  const SURE = ["sure", "likely", "unsure"], WHO = ["me", "claude"], KINDS = ["p", "ul", "ol", "table"], OFF = ["mark", "gone"], TAUGHT = ["in", "part", "later", "none"];
   const isMap = (v) => !!v && typeof v === "object" && !Array.isArray(v);
   const neat = (s) => s.replace(/[\u200e\u200f\ufeff]/g, "").replace(/\s+/g, " ").trim();
   const LINK = /\[\[([^\]|]+)\|([^\]|]+)\]\]/g;
@@ -216,13 +218,13 @@
     while (material.docs["d" + n]) n++;
     const d = old ? into : "d" + n, boldIn = (blocks) => [...JSON.stringify(blocks).matchAll(/\*\*(.+?)\*\*/g)].map((m) => m[1]);
     const before = docParts(material, d), where = inPlace(before), named = inPlace(list);
-    const partId = idsFrom(before.map((p, i) => [p.id, where[i]]), d + "-", (s) => s), offs = new Map(Object.entries(material.terms).map(([id, x]) => [id, x.off])), termId = idsFrom(Object.entries(material.terms).filter(([, x]) => x.d === d), d + "-t", (x) => x.w[0]), place = named.map(partId);
+    const partId = idsFrom(before.map((p, i) => [p.id, where[i]]), d + "-", (s) => s), had = new Map(Object.entries(material.terms).map(([id, x]) => [id, x])), termId = idsFrom(Object.entries(material.terms).filter(([, x]) => x.d === d), d + "-t", (x) => x.w[0]), place = named.map(partId);
     const linked = withPlaces(list, place), parts = list.map((p, i) => ({ ...p, b: linked[i], words: { all: wordsIn(linked[i]).join("\n"), bold: boldIn(linked[i]) } })), chapters = [];
     for (const p of parts) if (p.h === 1 || !chapters.length) chapters.push([p]); else chapters[chapters.length - 1].push(p);
     dropFrom(material, d);
     material.docs[d] = { name, n: old ? old.n : 1 + Math.max(0, ...ids.map((k) => material.docs[k].n)) };
     parts.forEach((p, i) => { material.parts[place[i]] = { d, n: i + 1, h: p.h, t: p.t, b: p.b }; });
-    glossaryOf(parts).forEach((x) => { const w = [...new Set(x.w)], id = termId({ w }), off = offs.get(id); material.terms[id] = { d, w, def: x.def, p: place[parts.indexOf(taughtIn(x, parts, chapters))], ...(off ? { off } : {}) }; });
+    glossaryOf(parts).forEach((x) => { const w = [...new Set(x.w)], id = termId({ w }), { off, src, def } = had.get(id) || {}; material.terms[id] = { d, w, def: x.def, p: place[parts.indexOf(taughtIn(x, parts, chapters))], ...(off ? { off } : {}), ...(src && def === x.def ? { src } : {}) }; });
     return d;
   }
   function dropFrom(material, d) {
@@ -397,12 +399,15 @@
     const x = material.terms[term], old = x.def;
     const swapped = (v) => (typeof v === "string" ? v.split(old).join(def) : Array.isArray(v) ? v.map(swapped) : v);
     x.def = def;
+    if (def !== old) delete x.src; // where the old words are taught
     if (inDocument && old) for (const p of docParts(material, x.d)) if (JSON.stringify(p.b).includes(JSON.stringify(old).slice(1, -1))) material.parts[p.id].b = swapped(p.b);
   }
 
   // ---- Checking a file ----
   const isId = (s) => /^d\d{1,3}(?:-t?\d{1,5})?$/.test(s), areWords = (s) => typeof s === "string";
   const isBlock = (b, deep = 0) => Array.isArray(b) && b.length === 2 && KINDS.includes(b[0]) && deep < 6 && (b[0] === "p" ? areWords(b[1]) : Array.isArray(b[1]) && b[1].every((x) => (b[0] === "table" ? Array.isArray(x) && x.every(areWords) : areWords(x) || (Array.isArray(x) && x.length === 2 && areWords(x[0]) && Array.isArray(x[1]) && x[1].every((y) => isBlock(y, deep + 1))))));
+  // A place in the course is a few words, and it has to say which lecture unless there's none.
+  const isSource = (s) => isMap(s) && Object.keys(s).every((k) => k === "is" || k === "at") && TAUGHT.includes(s.is) && (s.at == null ? s.is === "later" || s.is === "none" : areWords(s.at) && !!s.at.trim() && s.at.length <= 200);
   function checkMaterial(file) {
     if (!isMap(file) || !["docs", "parts", "terms"].every((k) => isMap(file[k]))) return ["not a course material file"];
     const bad = [];
@@ -410,16 +415,17 @@
     if (bad.length) return bad;
     for (const [id, x] of Object.entries(file.docs)) if (!areWords(x.name) || !x.name.trim()) bad.push(id + " has no name");
     for (const [id, x] of Object.entries(file.parts)) if (!file.docs[x.d] || !areWords(x.t) || !Array.isArray(x.b) || !x.b.every((b) => isBlock(b))) bad.push(id + " isn't a part of a document");
-    for (const [id, x] of Object.entries(file.terms)) if (!file.docs[x.d] || !file.parts[x.p] || !Array.isArray(x.w) || !x.w.length || !x.w.every(areWords) || !areWords(x.def) || (x.off != null && !OFF.includes(x.off))) bad.push(id + " isn't a term");
+    for (const [id, x] of Object.entries(file.terms)) if (!file.docs[x.d] || !file.parts[x.p] || !Array.isArray(x.w) || !x.w.length || !x.w.every(areWords) || !areWords(x.def) || (x.off != null && !OFF.includes(x.off)) || (x.src != null && !isSource(x.src))) bad.push(id + " isn't a term");
     return bad;
   }
-  const PROP = ["pick", "text", "sure", "from", "beyond", "at"], WHY = ["text", "by", "from", "at"];
+  const PROP = ["pick", "text", "sure", "from", "beyond", "src", "at"], WHY = ["text", "by", "from", "src", "at"];
   function checkProposals(file, questions, material = blank()) {
     if (!isMap(file) || ![...WHO, "whys"].every((k) => isMap(file[k]))) return ["not a proposals file"];
     const bad = [];
     const onlyKnown = (id, x, fields) => {
       for (const k of Object.keys(x)) if (!fields.includes(k)) bad.push(id + " has " + k);
       if (x.text != null && !areWords(x.text)) bad.push(id + " has no words");
+      if (x.src != null && !isSource(x.src)) bad.push(id + " has a source that can't be used");
       if (x.from && (!Array.isArray(x.from) || x.from.some((p) => !material.parts[p]))) bad.push(id + " rests on a part that isn't there");
       for (const m of String(x.text || "").matchAll(/\[\[[^\]|]*\|([^\]]*)\]\]/g)) if (!material.terms[m[1]] && !material.parts[m[1]]) bad.push(id + " links to nothing");
     };

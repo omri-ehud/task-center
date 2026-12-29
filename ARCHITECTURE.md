@@ -337,6 +337,13 @@ can be taken for one (the format is at the top of material.js):
   The record stays, so a newer version of the document doesn't bring it back and
   a link written to it (`[[words|term]]`) is still valid, shown as plain words.
   An app from before `off` marks both as before.
+- A term, a proposal and an explanation can say where the course teaches it
+  (`src`, a lecture and the place in it). It shows as a tag under the words
+  (`srcTag` in practice.js), only once they show. A newer version of a document
+  keeps a term's `src` as long as its definition is the same, and a correction
+  (mistakes.js) drops it with the words it was about. An app from before
+  `src` refuses proposals that have it, so a bank gets it only once the release
+  that knows it is out.
 - The page of all terms sorts by the newest exam that names a term and by
   chapter (`sortTerms` in material.js). It too reads only what practice may
   show, so a term's place never tells what's in an exam saved for a mock.

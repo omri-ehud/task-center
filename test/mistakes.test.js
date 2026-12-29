@@ -37,6 +37,10 @@ it("puts a correction in: the term and its glossary, an explanation, a proposal"
   assert.ok(JSON.stringify(p.material.parts).includes("Warm air pushes in."));
   R.useFix("y_q1", { say: "s", text: "Since.", beyond: true }, p, M, "now");
   assert.deepStrictEqual(p.proposals.whys.q1, { text: "Since.", by: "claude", at: "now" });
+  // Where the old words are taught goes with them.
+  p.proposals.claude.q2.src = p.material.terms[k].src = { is: "in", at: "Lecture 4, 35:31" };
+  R.useFix("t_" + k, { say: "s", def: "Cold air wins." }, p, M, "now");
+  assert.ok(!p.material.terms[k].src);
   R.useFix("p_q2", { say: "s", pick: [1], text: "Second.", beyond: true }, p, M, "now");
   assert.deepStrictEqual(p.proposals.claude.q2, { pick: [1], text: "Second.", sure: "likely", beyond: true, at: "now" });
   assert.deepStrictEqual(M.checkProposals(p.proposals, p.questions, p.material), []);

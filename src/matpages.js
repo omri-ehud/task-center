@@ -10,7 +10,7 @@
 // does. `prefs.prep.proposed` false hides proposals, `whys` false the explanations, and `prefs.prep.marks` false leaves a document's terms unmarked.
 (function () {
   function createMaterialPages(kit) {
-    const { t, tn, esc, el, $, sure, root, banks, B, FROM, did, tasks, trySave, upTo, letter, way, questionHtml, plainOption, givenHtml, doButton, rowLink, heading, drawPrep, goTo, showPrefs, pageHere, bankHere, openQs, options, sortButton, practiseAbout, cards, topicSelect, topicPicks, hasTopic } = kit;
+    const { t, tn, esc, el, $, sure, root, banks, B, FROM, did, tasks, trySave, upTo, letter, way, questionHtml, plainOption, givenHtml, doButton, srcTag, rowLink, heading, drawPrep, goTo, showPrefs, pageHere, bankHere, openQs, options, sortButton, practiseAbout, cards, topicSelect, topicPicks, hasTopic } = kit;
     const TC = window.TaskCenter, M = TC.material, C = TC.cards, { decode } = TC.formats;
     const SURE = { sure: t("Sure"), likely: t("Likely"), unsure: t("Not sure") };
     const wide = matchMedia("(min-width: 1000px)");
@@ -335,7 +335,7 @@ ${docs.length > 1 ? `<label><span>${t("Document")}</span><select data-seek="doc"
     // A line can break after a button, so what ends the words after a term is held to it (U+2060).
     const linked = (text, m) => M.linksIn(text, m).map((x, i, all) => { const s = x.to ? `<button type="button" class="term" data-prep="term" data-v="${esc(x.to)}"${x.own ? " data-own" : ""}>${esc(x.s)}</button>` : (i && all[i - 1].to && /^[.,:;?!)]/.test(x.s) ? "\u2060" : "") + esc(x.s); return x.bold ? `<b>${s}</b>` : s; }).join("");
     const wordsHtml = (text, m) => (text || "").split(/\n+/).filter(Boolean).map((s) => `<p dir="auto">${linked(s, m)}</p>`).join("");
-    const restsOn = (id, x, m) => (x.beyond ? `<p class="hint">${t("This isn't in your course material.")}</p>` : (x.from || []).some((p) => m.parts[p]) ? `<p class="hint">${t("From:")} ${x.from.filter((p) => m.parts[p]).map((p) => `<button type="button" class="term" data-prep="term" data-v="${esc(p)}"><bdi>${esc(m.parts[p].t || t("Beginning"))}</bdi></button>`).join(", ")}</p>` : "");
+    const restsOn = (id, x, m) => ((x.beyond && !x.src ? `<p class="hint">${t("This isn't in your course material.")}</p>` : (x.from || []).some((p) => m.parts[p]) ? `<p class="hint">${t("From:")} ${x.from.filter((p) => m.parts[p]).map((p) => `<button type="button" class="term" data-prep="term" data-v="${esc(p)}"><bdi>${esc(m.parts[p].t || t("Beginning"))}</bdi></button>`).join(", ")}</p>` : "")) + srcTag(x);
     // Whoever got it wrong can propose, and so can anyone when nothing was supplied.
     const canPropose = (id, q, answer, pick) => { const ok = B.rightOf(answer); return !ok || (pick != null ? !ok.includes(pick) : (did(id)(q.id) || {}).s === "missed"); };
     // The supplied answer, or that there's none, and then what explains it and what was proposed instead. `quiet`: with nothing to press.

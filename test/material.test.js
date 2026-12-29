@@ -168,6 +168,20 @@ it("reads the headings of a Word file and of a PDF", () => {
   const pdf = M.fromLines([{ text: "Clouds", size: 20 }, { text: "Low.", size: 11 }, { text: "Grey.", size: 11 }, { text: "Rain", size: 20 }, { text: "Wet.", size: 11 }]);
   assert.deepStrictEqual(pdf.map((p) => [p.h, p.t]), [[1, "Clouds"], [1, "Rain"]]);
 });
+it("keeps where the course teaches a term until its definition changes, and refuses a source it can't show", () => {
+  const m = made(), [id, x] = Object.entries(m.terms)[0], words = "## Glossary\n\n| Term | Definition |\n|---|---|\n| Fog | A low cloud |\n", g = M.blank();
+  M.addTo(g, "G", M.fromMarkdown(words));
+  const [fog] = Object.keys(g.terms), src = { is: "in", at: "Lecture 4, 35:31" };
+  g.terms[fog].src = src;
+  M.addTo(g, "G", M.fromMarkdown(words), "d1");
+  assert.deepStrictEqual(g.terms[fog].src, src);
+  M.addTo(g, "G", M.fromMarkdown(words.replace("low", "cold")), "d1");
+  assert.strictEqual(g.terms[fog].src, undefined);
+  const says = (s) => { x.src = s; const why = { me: {}, claude: {}, whys: { "s5-4": { text: "Cold air.", by: "claude", src: s } } }; return [M.checkMaterial(m).length, M.checkProposals(why, questions, m).length]; };
+  for (const s of [src, { is: "part", at: "Slides 9" }, { is: "later" }, { is: "none" }]) assert.deepStrictEqual(says(s), [0, 0], JSON.stringify(s));
+  for (const s of [{ is: "in" }, { is: "part", at: " " }, { is: "maybe", at: "Lecture 4" }, { is: "none", by: "me" }, { is: "in", at: "x".repeat(201) }, "Lecture 4"]) assert.deepStrictEqual(says(s), [1, 1], JSON.stringify(s));
+  assert.ok(m.terms[id]);
+});
 it("refuses proposals that point at nothing, or say more than they may", () => {
   const m = made(), file = (claude) => ({ me: {}, claude, whys: {} }), check = (x) => M.checkProposals(file({ "s5-4": x }), questions, m).length;
   assert.strictEqual(check({ pick: [1], text: "A cold front.", sure: "sure", from: [partNamed(m, "Cold front")[0]] }), 0);

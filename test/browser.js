@@ -2949,12 +2949,32 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
       assert.strictEqual(await page.locator(".prop").count(), 0);
     }
     // Show lists where Claude's proposal isn't the supplied answer, and doesn't tell of one in an exam saved for later.
-    const says = (pick) => ({ pick: [pick], text: "The question can be read this way.", sure: "likely" }), differing = { me: {}, whys: {}, claude: { "s3-3": says(2), "s2-2": says(2), "s5-4": says(0) } }, choices = () => page.locator("#qState option").evaluateAll((a) => a.map((o) => o.value));
+    const says = (pick) => ({ pick: [pick], text: "The question can be read this way.", sure: "likely" }), differing = { me: {}, whys: {}, claude: { "s3-3": { ...says(2), src: { is: "in", at: "Lecture 3, 12:30" } }, "s2-2": says(2), "s5-4": says(0) } }, sourced = JSON.parse(kept.text), choices = () => page.locator("#qState option").evaluateAll((a) => a.map((o) => o.value));
+    for (const x of Object.values(sourced.material.terms)) if (/Barometer|Cold front/.test(x.w.join())) x.src = /Barometer/.test(x.w.join()) ? { is: "none" } : { is: "part", at: "Lecture 4, 35:31" };
     await at("#prep/open");
-    await page.setInputFiles("#bFiles", [jsonFile("q.json", { ...BANK.questions, info: { ...BANK.questions.info, bank: { ...BANK.questions.info.bank, name: "Another weather bank" } } }), jsonFile("a.json", BANK.answers), jsonFile("m.json", { ...JSON.parse(kept.text), proposals: differing })]);
+    await page.setInputFiles("#bFiles", [jsonFile("q.json", { ...BANK.questions, info: { ...BANK.questions.info, bank: { ...BANK.questions.info.bank, name: "Another weather bank" } } }), jsonFile("a.json", BANK.answers), jsonFile("m.json", { ...sourced, proposals: differing })]);
     await until("the second bank", async () => /^#prep\/(?!open)/.test(await page.evaluate(() => location.hash)));
     const next = (await page.evaluate(() => location.hash)).split("/")[1];
     assert.notStrictEqual(next, bank);
+    // Where the course teaches a term or an explanation shows with its words, and never before them.
+    await at("#prep/" + next + "/q/s3-3");
+    await until("the question", () => page.isVisible("[data-prep=reveal]"));
+    assert.strictEqual(await page.locator(".srctag").count(), 0, "a source shows before the answer");
+    await page.click("[data-prep=reveal]");
+    await until("the explanation's lecture", async () => (await text(".prop .srctag")).trim() === "Lecture 3");
+    await note(page);
+    await at("#prep/" + next + "/terms");
+    for (const [term, none] of [["Barometer", true], ["Cold front", false]]) {
+      const its = `#tRows .tdet:has-text('${term}') `;
+      await page.click(its + "summary");
+      await until("the definition of " + term, async () => (await page.isVisible(its + ".srctag")) || (await page.isVisible(its + "[data-prep=cardshow]")));
+      if (await page.isVisible(its + "[data-prep=cardshow]")) { assert.strictEqual(await page.locator(its + ".srctag").count(), 0); await page.click(its + "[data-prep=cardshow]"); }
+      await until("where it's taught", async () => (await page.locator(its + ".srctag.no").count()) === (none ? 1 : 0) && (await page.isVisible(its + ".srctag")));
+      const [tag, three] = await Promise.all([page.locator(its + ".srctag").boundingBox(), page.locator(its + ".tdots").boundingBox()]);
+      assert.ok(tag.x + tag.width <= three.x || tag.x >= three.x + three.width || tag.y >= three.y + three.height - 8, "the tag is under the dots");
+      if (process.env.PICTURES) { await page.waitForTimeout(700); await page.screenshot({ path: path.join(process.env.PICTURES, `${name}-source-${none ? "none" : "lecture"}.png`), style: "#toast { visibility: hidden }" }); }
+    }
+    await note(page);
     await at("#prep/" + next + "/list");
     await page.selectOption("#qState", "differs");
     await until("the one that differs", async () => (await page.locator(".qrow").count()) === 1);
