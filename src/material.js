@@ -14,7 +14,8 @@
 //              What comes before the first comma in `at` is what shows. Gone when a newer version words the definition differently
 //   proposals  { me: { <question>: {...} }, claude: { <question>: {...} }, whys: { <question>: { text, by, from, src } } }
 //     a proposal  { pick: [option, from 0], text, sure: "sure", "likely" or "unsure", from: [parts it rests on], beyond: true when
-//              the material doesn't cover it, src, at }
+//              the material doesn't cover it, doubt: what makes an unsure question unclear, src, at }. `doubt` shows before the
+//              answer does, so it never says which option is right. Such a proposal needs no `pick` when no option is right
 //     whys     what explains a supplied answer
 //
 // In an explanation, [[these words|a term or a part]] are a link, and a term's own name is one the first time it's written.
@@ -39,6 +40,7 @@
 //   sortTerms(terms, how, material, questions)   those terms, sorted by each of `how` in turn: `topic` or `recent`
 //   termsAsked(questions, material, { options })   the questions that name each term, by the term's id
 //   chapterFor(material, name)     the chapter a topic of the bank is about
+//   refitProposals(proposals, question, was, now)   after its options were fixed
 //   checkMaterial(file), checkProposals(file, questions, material)   what's wrong, as a list of lines
 (function () {
   const isNode = typeof module !== "undefined" && module.exports;
@@ -418,7 +420,7 @@
     for (const [id, x] of Object.entries(file.terms)) if (!file.docs[x.d] || !file.parts[x.p] || !Array.isArray(x.w) || !x.w.length || !x.w.every(areWords) || !areWords(x.def) || (x.off != null && !OFF.includes(x.off)) || (x.src != null && !isSource(x.src))) bad.push(id + " isn't a term");
     return bad;
   }
-  const PROP = ["pick", "text", "sure", "from", "beyond", "src", "at"], WHY = ["text", "by", "from", "src", "at"];
+  const PROP = ["pick", "text", "sure", "from", "beyond", "doubt", "src", "at"], WHY = ["text", "by", "from", "src", "at"];
   function checkProposals(file, questions, material = blank()) {
     if (!isMap(file) || ![...WHO, "whys"].every((k) => isMap(file[k]))) return ["not a proposals file"];
     const bad = [];
@@ -433,7 +435,9 @@
       const q = questions.questions[id];
       if (!q || !isMap(x)) { bad.push(id + " isn't in the bank"); continue; }
       onlyKnown(id, x, PROP);
-      if (q.o.length ? !Array.isArray(x.pick) || !x.pick.length || x.pick.some((n) => !Number.isInteger(n) || n < 0 || n >= q.o.length) : !areWords(x.text)) bad.push(id + " proposes nothing it can");
+      if (x.doubt != null && !(areWords(x.doubt) && x.doubt.trim())) bad.push(id + " doesn't say why it's unsure");
+      const inWords = !q.o.length || (x.pick == null && x.doubt != null);
+      if (inWords ? !areWords(x.text) : !Array.isArray(x.pick) || !x.pick.length || x.pick.some((n) => !Number.isInteger(n) || n < 0 || n >= q.o.length)) bad.push(id + " proposes nothing it can");
       if (x.sure && !SURE.includes(x.sure)) bad.push(id + " has an unknown sureness");
     }
     for (const [id, x] of Object.entries(file.whys)) {
@@ -443,7 +447,19 @@
     return bad;
   }
 
-  const api = { SURE, fromHtml, fromMarkdown, fromLines, addTo: addDoc, dropFrom, blank, partsOf: docParts, chapterOf, chapterFor, allTerms, setOff, setDef, lostTerms, maybeTerms, linksIn, placesIn, termsIn, termsAsked, sortTerms, isGlossary, plain: bareText, checkMaterial, checkProposals };
+  // A question's options were fixed from `was` to `now`. A proposal goes with the words of its option, and one that lost them is
+  // gone. What made the question unsure is put right by then.
+  function refitProposals(proposals, id, was, now) {
+    for (const who of WHO) {
+      const x = proposals[who][id];
+      if (!x) continue;
+      delete x.doubt;
+      if (x.pick && was.length !== now.length) x.pick = x.pick.map((n) => now.indexOf(was[n]));
+      if (x.pick ? x.pick.includes(-1) : now.join("\n") !== was.join("\n")) delete proposals[who][id];
+    }
+  }
+
+  const api = { SURE, refitProposals, fromHtml, fromMarkdown, fromLines, addTo: addDoc, dropFrom, blank, partsOf: docParts, chapterOf, chapterFor, allTerms, setOff, setDef, lostTerms, maybeTerms, linksIn, placesIn, termsIn, termsAsked, sortTerms, isGlossary, plain: bareText, checkMaterial, checkProposals };
   if (typeof window !== "undefined") { window.TaskCenter = window.TaskCenter || {}; window.TaskCenter.material = api; }
   if (isNode) module.exports = api;
 })();

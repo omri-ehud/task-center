@@ -351,7 +351,7 @@ ${docs.length > 1 ? `<label><span>${t("Document")}</span><select data-seek="doc"
         for (const who of ["claude", "me"]) {
           const x = p[who][q.id];
           if (!x) continue;
-          out.push(`<div class="prop" data-by="${who}"><div class="by"><small>${who === "claude" ? t("Claude's proposal, not official") : t("Your proposal")}</small>${who === "claude" ? `<small>${SURE[x.sure] || ""}</small>${quiet ? "" : besides("p_" + q.id, x)}` : quiet ? "" : `<a class="lk" href="${esc(to)}">${t("Edit")}</a>`}</div>${(x.pick || []).map((n) => `<p dir="${way(q)}"><i>${esc(letter(q, n))}</i> <b><bdi>${esc(q.o[n] || "")}</bdi></b></p>`).join("")}${wordsHtml(x.text, m)}${restsOn(id, x, m)}</div>`);
+          out.push(`<div class="prop" data-by="${who}"><div class="by"><small>${who === "claude" ? t("Claude's proposal, not official") : t("Your proposal")}</small>${who === "claude" ? `<small>${SURE[x.sure] || ""}</small>${quiet ? "" : besides("p_" + q.id, x)}` : quiet ? "" : `<a class="lk" href="${esc(to)}">${t("Edit")}</a>`}</div>${(x.pick || []).map((n) => `<p dir="${way(q)}"><i>${esc(letter(q, n))}</i> <b><bdi>${esc(q.o[n] || "")}</bdi></b></p>`).join("")}${wordsHtml(x.text, m)}${x.doubt ? `<p dir="auto"><small>${t("Why it's unsure:")}</small> ${esc(x.doubt)}</p>` : ""}${restsOn(id, x, m)}</div>`);
         }
       }
       if (quiet) return out.join("");

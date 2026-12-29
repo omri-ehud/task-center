@@ -65,6 +65,17 @@ test("a bank that came back keeps the person's names, and says it has an answer 
   assert.deepStrictEqual([questions.info.bank.name, questions.sittings, questions.questions["s1-1"].has, questions.questions["s1-2"].has], ["Weather", sits, undefined, ["marked"]]);
   assert.deepStrictEqual(Object.keys(answers), ["s1-2"]);
 });
+test("Claude's own answer comes in for an unsure question alone, apart from what was supplied, and a bad one doesn't cost the bank", () => {
+  const b = back(), one = { pick: [0], text: "Why.", sure: "likely", doubt: "Two readings." };
+  b.questions.questions["s1-2"].doubt = ["two"];
+  b.answers.claude = { "s1-1": one, "s1-2": one, "s9-9": one };
+  const r = H.takeBack(b, { sits, name: "x" });
+  assert.deepStrictEqual([r.bad, r.claude, r.answers["s1-2"].given.length], [[], { "s1-2": one }, 1]);
+  for (const x of [null, 3, { ...one, pick: [7] }, { ...one, doubt: undefined }, { ...one, extra: 1 }]) { b.answers.claude = { "s1-2": x }; const got = H.takeBack(b, { sits, name: "x" }); assert.ok(got.questions && !Object.keys(got.claude).length, JSON.stringify(x)); }
+  assert.deepStrictEqual(H.takeBack(back(), { sits, name: "x" }).claude, {});
+  const rules = H.repoRules({ id: "w", name: "W", exams: EXAMS, lang: "en" });
+  assert.ok(rules.includes("never name an option in it") && !/undefined|\$\{/.test(rules));
+});
 test("an answer beside a question, another exam, an odd id or picture name, and an empty bank are all refused", () => {
   const no = (change) => { const b = back(); change(b.questions, b.answers); const r = H.takeBack(b, { sits, name: "x" }); assert.ok(r.bad.length && !r.questions, change.toString()); };
   no((q) => { q.questions["s1-1"].answer = 1; });

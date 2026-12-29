@@ -76,11 +76,12 @@
       })();
       return looking;
     }
+    const dated = (claude) => { const at = new Date().toISOString(); return Object.fromEntries(Object.entries(claude).map(([k, x]) => [k, { ...x, at }])); };
     async function takeIn(h) {
       const got = found.get(h.id), { tree, at, report } = got, json = async (path) => (tree[path] ? JSON.parse(await readText(tree[path])) : null);
       let back;
       try { back = H.takeBack({ questions: await json(at + "questions.json"), answers: await json(at + "answers.json") }, h); } catch (e) { if (e.kind) throw e; back = { bad: ["a file isn't whole"] }; }
-      const { questions, answers, bad } = back;
+      const { questions, answers, claude, bad } = back;
       if (bad.length) { got.bad = bad; return drawPrep(); }
       const words = {}, pictures = {}, bytesOf = async (path) => window.Keel.github.base64ToBytes(await repo.blob(tree[path]));
       for (const [s, reads] of Object.entries(h.reads)) if (questions.sittings[s]) words[s] = (await Promise.all(reads.filter((r) => tree["read/" + r]).map((r) => readText(tree["read/" + r])))).join("\n");
@@ -97,7 +98,7 @@
       const missing = Object.fromEntries(Object.entries(report.missing || {}).filter(([s, ns]) => h.sits[s] && Array.isArray(ns) && ns.every(Number.isInteger)));
       const ok = await trySave(async () => {
         await banks.aside.put(h.id + "/.made", { ...made, missing, by: "claude", agreed: { ...(isPair(topics) ? { topics } : {}), ...(isPair(repeats) ? { repeats } : {}) } });
-        await banks.put(h.id, { questions, answers, pictures });
+        await banks.put(h.id, { questions, answers, pictures, ...(Object.keys(claude).length ? { proposals: { me: {}, claude: dated(claude), whys: {} } } : {}) });
         const { id, ...hand } = h;
         await setAbout(id, { hand: { ...hand, came: true, from: copyIn(got) } });
       });
@@ -191,7 +192,7 @@ ${bad.length ? `<div class="card"><p>${t("What Claude saved can't be used yet: {
       const file = all.find((x) => x.questions && x.info), answers = all.find((x) => x.answers);
       if (!file) return chatSay(t("There's no questions file in it."));
       if (!answers) return chatSay(t("The answers file is missing. Open both files together. It's there even when no answers were supplied."));
-      const { questions: got, answers: given, bad } = H.takeBack({ questions: file, answers }, { sits: { [s]: { name: e.name, ...(e.year ? { year: e.year } : {}), ...(e.n ? { n: e.n } : {}), ...(e.mixed ? { mixed: true } : {}) } }, name: "x" });
+      const { questions: got, answers: given, claude, bad } = H.takeBack({ questions: file, answers }, { sits: { [s]: { name: e.name, ...(e.year ? { year: e.year } : {}), ...(e.n ? { n: e.n } : {}), ...(e.mixed ? { mixed: true } : {}) } }, name: "x" });
       if (bad.length) return chatSay(t("This can't be used: {why}", { why: bad.slice(0, 3).join(", ") }));
       H.compareWords(got.questions, { [s]: e.files.map((f) => f.text).join("\n") });
       const add = {}, addGiven = {}, own = (k) => (k.startsWith(s + "-") ? k : s + "-" + k);
@@ -207,6 +208,7 @@ ${bad.length ? `<div class="card"><p>${t("What Claude saved can't be used yet: {
         }
         const exams = rec.exams.filter((x) => x !== e);
         await banks.edit(id, (f) => { Object.assign(f.sittings, got.sittings); Object.assign(f.questions, add); R.joinSame(f.questions); B.guessExams(f, Object.keys(f.questions)); }, (a) => Object.assign(a, addGiven));
+        if (Object.keys(claude).length) await banks.change(id, "proposals", (p) => { for (const [k, x] of Object.entries(dated(claude))) p.claude[own(k)] = x; });
         await (exams.length ? banks.aside.put(id + "/.chat", { exams }) : banks.aside.drop(id + "/.chat"));
         await setAbout(id, { chat: exams.length });
       }, tn(Object.keys(got.questions).length, "{n} question added.", "{n} questions added."));
