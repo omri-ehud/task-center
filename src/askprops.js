@@ -54,10 +54,26 @@ console.log(Object.keys(claude).length + " proposals, " + left.length + " left" 
     return { claude, done: file.done === true, bad: M.checkProposals({ me: {}, claude, whys: {} }, questions, material) };
   }
 
+  // What Claude made of a branch of ours: `file` read by `take`, which gives { claude: what it made, by id, done, bad }, and with
+  // it the branch it's on. Claude may have pushed to a branch of its own, which started from ours, so that one holds the very
+  // same `ours` file. Null when there's nothing yet. For mistakes.js too.
+  async function backOnBranch(repo, branch, file, ours, take) {
+    const heads = await Promise.all((await repo.branches()).map(async (b) => ({ ...b, tree: Object.fromEntries((await repo.tree(b.sha)).map((f) => [f.path, f.sha])) }))), start = heads.find((b) => b.name === branch);
+    let best = null;
+    for (const { name, tree } of heads) {
+      if (!start || !tree[file] || tree[ours] !== start.tree[ours]) continue;
+      let v = null;
+      try { v = JSON.parse(window.Keel.github.b64decode(await repo.blob(tree[file]))); } catch (e) { if (e.kind) throw e; } // half a file, which the next push puts right
+      const got = { ...take(v), branch: name };
+      if (!best || Object.keys(got.claude).length > Object.keys(best.claude).length || got.done) best = got;
+    }
+    return best;
+  }
+
   function createAskProposals(kit) {
     const { t, tn, esc, $, sure, sync, banks, B, bankAbout, setAbout, trySave, tasks, upTo, isUnsure, isHeld, heading, barLine, doButton, rowLink, drawPrep, goTo, pageHere, making } = kit;
     const M = window.TaskCenter.material, { repo } = sync, askOf = (id) => bankAbout(id).ask;
-    const found = new Map(), readJson = async (sha) => JSON.parse(window.Keel.github.b64decode(await repo.blob(sha)));
+    const found = new Map();
     let lookedAt = 0;
     const askSay = (words) => { if ($("propsMsg")) $("propsMsg").textContent = words; };
     // Every question with nothing supplied. Not from an exam saved for later.
@@ -83,17 +99,7 @@ console.log(Object.keys(claude).length + " proposals, " + left.length + " left" 
       const ask = askOf(id);
       if (!ask || !sync.where) return;
       lookedAt = Date.now();
-      // Claude may have pushed to a branch of its own, which started from ours, so it holds the very same questions file.
-      const heads = await Promise.all((await repo.branches()).map(async (b) => ({ ...b, tree: Object.fromEntries((await repo.tree(b.sha)).map((f) => [f.path, f.sha])) }))), ours = heads.find((b) => b.name === ask.branch);
-      let best = null;
-      for (const b of heads) {
-        const { tree } = b;
-        if (!ours || !tree[BACK] || tree["questions.json"] !== ours.tree["questions.json"]) continue;
-        let file = null;
-        try { file = await readJson(tree[BACK]); } catch (e) { if (e.kind) throw e; } // half a file, which the next push puts right
-        const got = { ...takeProposals(file, ask.qs, banks.get(id), await banks.material(id), M), branch: b.name };
-        if (!best || Object.keys(got.claude).length > Object.keys(best.claude).length || got.done) best = got;
-      }
+      const material = await banks.material(id), best = await backOnBranch(repo, ask.branch, BACK, "questions.json", (file) => takeProposals(file, ask.qs, banks.get(id), material, M));
       found.set(id, { got: best });
       if (best && best.done && !best.bad.length) await takeProps(id);
     }
@@ -159,5 +165,5 @@ console.log(Object.keys(claude).length + " proposals, " + left.length + " left" 
   }
 
   if (isNode) module.exports = { askRules, ASK_CHECK, takeProposals };
-  else { window.TaskCenter = window.TaskCenter || {}; window.TaskCenter.createAskProposals = createAskProposals; }
+  else { window.TaskCenter = window.TaskCenter || {}; Object.assign(window.TaskCenter, { createAskProposals, backOnBranch }); }
 })();

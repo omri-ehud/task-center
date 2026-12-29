@@ -13,15 +13,16 @@
 //                       q/<question>, stats, answers, set, add[/<question>], topics, made, check,
 //                       matpages.js's read/<document or part>, addmat[/<document>], propose/<question>[/why],
 //                       cardpages.js's cards[/<what>],
-//                       askprops.js's claude, and togetherpages.js's together, share, file, joined, mine, same, report/<question>
+//                       askprops.js's claude, mistakes.js's reports, and togetherpages.js's together, share, file, joined, mine, same, report/<question>
 //
 // What the person did is in the store's `practice`, so it syncs with the tasks:
 //   q:<bank>:<question>   bank.js `marked`, and { note }
-//   b:<bank>              { exam: an exam's id, date, saved: { <sitting>: true }, recent, noAgain, unsure, past (pastexams.js), ask (askprops.js), cards (cardpages.js),
+//   b:<bank>              { exam: an exam's id, date, saved: { <sitting>: true }, recent, noAgain, unsure, past (pastexams.js), ask (askprops.js), check (mistakes.js), cards (cardpages.js),
 //                         leave (togetherpages.js) }
 //                         saved: exams kept for later, out of practice until they're taken
 //   m:<id>                a mock exam, or a past exam that was taken (mock.js)
 //   c:<bank>:<term>       a flashcard, by the term's name (cards.js)
+//   r:<bank>:<key>        a mistake that was reported in a term, an explanation or Claude's proposal (mistakes.js)
 // When an answer shows is meta/prefs.prep: { show: "each", "some", "end" or "never", n, and what practset.js switches:
 // explain (off at first), topic, timer (off at first), size: "s", "m" or "l", whys, proposed }.
 //
@@ -33,7 +34,7 @@
   function startPractice({ i18n, motion, moves, place, store, sync, banks: raw, groups, shared, faces, shareBank, tasks, sure }) {
     const { t, tn } = i18n;
     const { $, esc, el, download } = window.TaskCenter.dom;
-    const { bank: B, createMocks, createPastExams, createBankPages, createMaterialPages, createAskProposals, createMaking, createTogetherPages, createExplain, createPracticeSettings, createCardPages } = window.TaskCenter;
+    const { bank: B, createMocks, createPastExams, createBankPages, createMaterialPages, createAskProposals, createMaking, createTogetherPages, createExplain, createPracticeSettings, createCardPages, createMistakes } = window.TaskCenter;
     const root = $("prep"), LOC = tasks.locale;
     const FROM = { official: t("Official key"), marked: t("Highlighted copy"), student: t("Student suggestion, not official") };
 
@@ -91,7 +92,7 @@
       return n < 0 ? "" : n === 0 ? t("Exam today") : tn(n, "Exam in {n} day", "Exam in {n} days");
     }
 
-    const explain = createExplain({ root, motion, place, esc, el, start: (k, m) => cards.test(run.id, m, k), cover: (k) => cards.cover(k), acts: (k, m) => mat.termActs(run.id, m, k), act: (b) => DOES[b.dataset.prep](b.dataset.v, b) });
+    const explain = createExplain({ root, motion, place, esc, el, start: (k, m) => cards.test(run.id, m, k), cover: (k) => cards.cover(k), acts: (k, m) => mat.termActs(run.id, m, k), act: (b) => DOES[b.dataset.prep](b.dataset.v, b), choose: (sel) => chooseDots(sel) });
 
     // ---- Pieces the pages share ----
     const bankLink = (id, rest, words, cls = "act") => `<a class="${cls}" href="#prep/${esc(id)}${rest}">${words}</a>`;
@@ -100,6 +101,9 @@
     const go = '<svg class="ic arr" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>';
     const rowLink = (href, name, small) => `<a class="prow" href="${esc(href)}"><b dir="auto">${esc(name)}</b><small>${small}</small>${go}</a>`;
     const barLine = (a, b) => `<div class="xbar"><i data-w="${b ? Math.round((a / b) * 100) : 0}"></i></div>`;
+    // Where the course teaches a term or an explanation (`src` in material.js): only the lecture, with the exact place in its title.
+    const TAUGHT = { in: (w) => w, part: (w) => t("{w}, partly", { w }), later: () => t("Not taught yet"), none: () => t("Not in the course") };
+    const srcTag = ({ src }) => (src ? `<div><span class="srctag${src.at && /^(in|part)$/.test(src.is) ? "" : " no"}"${src.at ? ` title="${esc(src.at)}"` : ""}><span>${TAUGHT[src.is](`<bdi>${esc((src.at || "").split(",")[0])}</bdi>`)}</span></span></div>` : "");
     // How far someone is, from bank.js countUnits: "4 of 6 tried, 1 missed", and a bar with what's right, then what's missed.
     const triedOf = (n) => n.done + n.missed, sumOf = (n) => triedOf(n) + n.new;
     const triedLine = (n) => [t("{a} of {b} tried", { a: triedOf(n), b: sumOf(n) }), n.missed ? tn(n.missed, "{n} missed", "{n} missed") : ""].filter(Boolean).join(", ");
@@ -108,6 +112,15 @@
     // The three lines that sort a list by several things in turn, over a select (menu.js). `none`: what the order is called with
     // nothing pressed; without it one is always on.
     const sortButton = (attrs, sorts, picks, none) => `<div class="qsort"><select ${attrs} data-picks="${picks.join(" ")}" aria-label="${t("Sort by")}" title="${t("Sort by")}">${none ? `<option value="" hidden>${none}</option>` : ""}${options(Object.entries(sorts), picks[0])}</select><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M7 12h10M10 17h4" /></svg></div>`;
+    // Three dots over a select (menu.js), with what can be done to the thing it's beside: [what it does, to what, its words, true to leave it out for now].
+    const dots = (list) => `<span class="tdots"><select data-dots aria-label="${t("More")}" title="${t("More")}"><option value="" hidden selected></option>${list.map(([does, v, words, isOut]) => `<option value="${esc(does + "|" + v)}"${isOut ? " hidden" : ""}>${words}</option>`).join("")}</select><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h.01M12 12h.01M19 12h.01" /></svg></span>`;
+    function chooseDots(sel) {
+      if (sel.dataset.dots == null) return false;
+      const [does, v] = sel.value.split("|");
+      sel.value = "";
+      if (does) DOES[does](v, sel);
+      return true;
+    }
     // The topics of a list, as checkboxes (menu.js, data-checks). `list`: [id, name] of each, "-" for what has none. `on`: the
     // checked ones, or null for all, so a topic that's added later shows too.
     const topicsOf = (file, qs) => [...B.inTurn(file).map((x) => [x.id, x.name]), ...(qs.some((q) => !q.topic) ? [["-", t("No topic")]] : [])];
@@ -207,7 +220,7 @@
           ? `${faces.bankInvites()}${together.row(id)}<p class="empty">${t("No questions yet.")}</p>${making.claude.noteRow(id)}<div class="eq">${bankLink(id, "/add", t("Add a question"), "act go")}${bankLink(id, "/set", t("Bank settings"))}${itsExam ? `<a class="act" href="${esc(toExam(itsExam))}">${t("Exam page")}</a>` : ""}</div>`
           : `${faces.bankInvites()}${together.row(id)}<div class="go3">${bankLink(id, "/go", t("Practise"), "act go")}${bankLink(id, "/exams", t("Past exams"))}${bankLink(id, "/mock", t("Mock exam"))}${bankLink(id, "/list", t("All questions"))}</div>
 <div class="pcols"><div><section>${heading(t("Practise next"))}${(await cards.row(id)) + next || `<p class="empty">${units.length ? t("You got every question right. One you miss comes back here after a few days.") : t("Every exam is saved for later or switched off.")}</p>`}</section>
-<section>${heading(t("More"))}${itsExam ? rowLink(toExam(itsExam), itsExam.title, t("Exam page")) : ""}${rowLink("#prep/" + id + "/stats", t("Statistics"), t("Repeats and topics by year"))}${rowLink("#prep/" + id + "/answers", t("Answer sheet"), t("Every supplied answer"))}${await ask.row(id)}${mocked.length ? rowLink("#prep/" + id + "/mock", t("Your mock exams"), String(mocked.length)) : ""}${together.shareRow(id)}${together.mineRow(id)}${rowLink("#prep/" + id + "/set", t("Bank settings"), t("Exam, topics and files"))}${banks.list().length === 1 ? rowLink("#prep/banks", t("Your banks"), t("Add another")) : ""}</section>${await mat.rows(id)}</div>
+<section>${heading(t("More"))}${itsExam ? rowLink(toExam(itsExam), itsExam.title, t("Exam page")) : ""}${rowLink("#prep/" + id + "/stats", t("Statistics"), t("Repeats and topics by year"))}${rowLink("#prep/" + id + "/answers", t("Answer sheet"), t("Every supplied answer"))}${await ask.row(id)}${await mistakes.row(id)}${mocked.length ? rowLink("#prep/" + id + "/mock", t("Your mock exams"), String(mocked.length)) : ""}${together.shareRow(id)}${together.mineRow(id)}${rowLink("#prep/" + id + "/set", t("Bank settings"), t("Exam, topics and files"))}${banks.list().length === 1 ? rowLink("#prep/banks", t("Your banks"), t("Add another")) : ""}</section>${await mat.rows(id)}</div>
 <section>${heading(t("Topics"))}${topics || `<p class="empty">${t("No topics yet.")}</p>`}</section></div>`,
       };
     }
@@ -419,7 +432,7 @@ ${q.was ? `<section><details><summary>${t("As it was before the fix")}</summary>
     // A bank that's started on an exam's page is connected to that exam.
     const examNamed = (examId) => examId && tasks.exams().find((x) => x.id === examId);
     const upFrom = (x) => (x ? [toExam(x), x.title] : ["#prep/banks", t("Your banks")]);
-    const kit = { topicsOf, topicSelect, topicPicks, hasTopic, drawPictures, SORTS, i18n, store, sync, t, tn, esc, el, $, download, sure, motion, moves, slug, upTo, upFrom, examNamed, isSure, isUnsure, root, LOC, banks, B, tasks, FROM, kept, did, bankAbout, setAbout, keepDoc, unwrite, trySave, openQs, sitOn, isHeld, topicName, examDay, examOf, toExam, bankLink, doButton, rowLink, arrow: go, barLine, options, sortButton, heading, letter, way, sitLine, fromLine, questionHtml, plainOption, givenHtml, showPrefs, markQ, drawPrep, goTo, settleTasks, practiseAbout, daysTo, explain, setShow: (change) => setShow(change), pageHere: () => at, bankHere: () => at.split("/")[1], raw, groups, shared, faces, shareBank };
+    const kit = { dots, topicsOf, topicSelect, topicPicks, hasTopic, drawPictures, SORTS, i18n, store, sync, t, tn, esc, el, $, download, sure, motion, moves, slug, upTo, upFrom, examNamed, isSure, isUnsure, root, LOC, banks, B, tasks, FROM, kept, did, bankAbout, setAbout, keepDoc, unwrite, trySave, openQs, sitOn, isHeld, topicName, examDay, examOf, toExam, bankLink, doButton, rowLink, arrow: go, barLine, srcTag, options, sortButton, heading, letter, way, sitLine, fromLine, questionHtml, plainOption, givenHtml, showPrefs, markQ, drawPrep, goTo, settleTasks, practiseAbout, daysTo, explain, setShow: (change) => setShow(change), pageHere: () => at, bankHere: () => at.split("/")[1], raw, groups, shared, faces, shareBank };
     const together = createTogetherPages(kit);
     kit.together = together;
     const cards = createCardPages(kit);
@@ -428,6 +441,8 @@ ${q.was ? `<section><details><summary>${t("As it was before the fix")}</summary>
     kit.mat = mat;
     const mocks = createMocks(kit), making = createMaking(kit), pages = createBankPages({ ...kit, making }), ask = createAskProposals({ ...kit, making }), past = createPastExams({ ...kit, making, mocks });
     kit.past = past;
+    const mistakes = createMistakes({ ...kit, making });
+    kit.mistakes = mistakes;
     let at = "", token = 0, drawnAt = null, drawn = "", leftAt = {}; // leftAt: how far down the page was that a summary or a form was opened from
     function goTo(hash) {
       if (location.hash === hash) drawPrep();
@@ -442,7 +457,7 @@ ${q.was ? `<section><details><summary>${t("As it was before the fix")}</summary>
       if (part === "go") return goPage(it, more || "");
       if (part === "q") return questionPage(it, more);
       if (part === "mock") return more ? mocks.page(it, more) : mocks.start(it);
-      const draw = pages[part] || together.pages[part] || past.pages[part] || mat.pages[part] || cards.pages[part] || ask.pages[part] || making.pages[part];
+      const draw = pages[part] || together.pages[part] || past.pages[part] || mat.pages[part] || cards.pages[part] || ask.pages[part] || mistakes.pages[part] || making.pages[part];
       return draw ? draw(it, more, last) : bankPage(it);
     }
     // `turn`: which way the page slides in, for a next question.
@@ -518,13 +533,14 @@ ${q.was ? `<section><details><summary>${t("As it was before the fix")}</summary>
         });
       },
       unfix: (v) => trySave(() => banks.edit(at.split("/")[1], (f) => { const q = f.questions[v]; q.t = q.was.t; q.o = q.was.o; delete q.was; }), t("The original is back.")),
-      ...mocks.does, ...pages.does, ...mat.does, ...cards.does, ...ask.does, ...making.does, ...together.does,
+      ...mocks.does, ...pages.does, ...mat.does, ...cards.does, ...ask.does, ...mistakes.does, ...making.does, ...together.does,
     };
     root.addEventListener("click", (e) => {
       const b = e.target.closest("[data-prep]");
       if (b && DOES[b.dataset.prep]) DOES[b.dataset.prep](b.dataset.v, b);
     });
     root.addEventListener("change", (e) => {
+      if (chooseDots(e.target)) return;
       if (e.target.id === "pNote") {
         const key = "q:" + at.split("/")[1] + ":" + e.target.dataset.qn, { note, ...rest } = kept()[key] || {}, now = e.target.value.trim();
         if (now === (note || "")) return;

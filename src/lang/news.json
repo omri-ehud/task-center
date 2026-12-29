@@ -638,5 +638,16 @@
  },
  "A flashcard you missed five times offers to open the place that teaches it, and the questions that ask about it.": {
   "he": "כרטיסייה שפספסת חמש פעמים מציעה לפתוח את המקום שמלמד אותה, ואת השאלות עליה."
+ },
+ "Three dots beside every term, explanation and answer Claude proposed hold what can be done to it, with Report a mistake among them. Unmark it, Take out of my cards and Remove from terms moved there.": {
+  "he": "שלוש נקודות ליד כל מונח, הסבר ותשובה שהציע Claude פותחות תפריט, ובו גם ״דיווח על טעות״. האפשרויות האחרות של מונח עברו לשם.",
+  "en": "Three dots beside every term, explanation and answer Claude proposed open a menu, with Report a mistake in it. A term's other choices moved there."
+ },
+ "Reported mistakes wait on a page in the bank. Claude can check them against your course material, and you accept or refuse each correction.": {
+  "he": "טעויות שדווחו מחכות בדף במאגר. אפשר לבקש מ־Claude לבדוק אותן מול חומר הלימוד, ולאשר או לדחות כל תיקון."
+ },
+ "Terms and explanations in Exam prep can show where the course teaches them, as a tag under the words: the lecture, \"partly\" when only some of it is there, or \"Not taught yet\" and \"Not in the course\". The tag comes with the question bank's own files.": {
+  "he": "מונחים והסברים בהכנה למבחן יכולים להראות איפה הם נלמדו בקורס: תגית עם מספר ההרצאה, \"חלקית\" כשרק חלק נמצא שם, או \"עוד לא נלמד\" ו\"לא בקורס\".",
+  "en": "Terms and explanations can show the lecture they come from: a tag under the words says which one, or that it isn't in the course."
  }
 }

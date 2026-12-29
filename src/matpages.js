@@ -10,7 +10,7 @@
 // does. `prefs.prep.proposed` false hides proposals, `whys` false the explanations, and `prefs.prep.marks` false leaves a document's terms unmarked.
 (function () {
   function createMaterialPages(kit) {
-    const { t, tn, esc, el, $, sure, root, banks, B, FROM, did, tasks, trySave, upTo, letter, way, questionHtml, plainOption, givenHtml, doButton, rowLink, heading, drawPrep, goTo, showPrefs, pageHere, bankHere, openQs, options, sortButton, practiseAbout, cards, topicSelect, topicPicks, hasTopic } = kit;
+    const { t, tn, esc, el, $, sure, root, banks, B, FROM, did, tasks, trySave, upTo, letter, way, questionHtml, plainOption, givenHtml, doButton, srcTag, rowLink, heading, drawPrep, goTo, showPrefs, pageHere, bankHere, openQs, options, sortButton, practiseAbout, cards, topicSelect, topicPicks, hasTopic } = kit;
     const TC = window.TaskCenter, M = TC.material, C = TC.cards, { decode } = TC.formats;
     const SURE = { sure: t("Sure"), likely: t("Likely"), unsure: t("Not sure") };
     const wide = matchMedia("(min-width: 1000px)");
@@ -97,8 +97,12 @@ ${docs.length > 1 ? `<label><span>${t("Document")}</span><select data-seek="doc"
 <div class="qshow"><label><span>${t("Show")}</span><select data-seek="show" id="tShow">${options([["", t("All the terms")], ["asked", t("In questions")], ["missed", t("In ones I missed")], ["due", t("Due now")], ["learning", t("Learning")], ["known", t("Known")], ["new", t("Not started")], ["out", t("Not in my cards")], ["mark", t("Unmarked terms")], ["gone", t("Removed terms")]], seek.show)}</select></label>${sortButton('id="tSort" data-seek="sort"', TERMSORTS(), seek.sort, t("A to Z"))}</div></form><div id="tRows">${termRows(id, m)}</div>`,
       };
     }
-    // What can be done to a term where its definition shows. `marked` false where it isn't marked by itself, but a link that was written.
-    const termActs = (id, m, k, marked = true) => { const x = m.terms[k]; return x.off === "gone" ? doButton("termback", t("Put it back"), { v: k, cls: "lk" }) : (!marked ? "" : x.off ? doButton("termback", t("Mark it again"), { v: k, cls: "lk" }) : doButton("unmark", t("Unmark it"), { v: k, cls: "lk" })) + cards.takeOutLink(k) + doButton("termoff", t("Remove from terms"), { v: k, cls: "lk" }); };
+    // What can be done to a term where its definition shows, behind three dots. `marked` false where it isn't marked by itself, but a link that was written.
+    const termActs = (id, m, k, marked = true, book) => {
+      const x = m.terms[k], key = "t_" + k;
+      if (x.off === "gone") return doButton("termback", t("Put it back"), { v: k, cls: "lk" });
+      return kit.mistakes.line(id, key, x) + kit.dots([...(!marked ? [] : [x.off ? ["termback", k, t("Mark it again")] : ["unmark", k, t("Unmark it")]]), cards.choice(id, m, k, book), ["termoff", k, t("Remove from terms")], kit.mistakes.choice(key)]);
+    };
     async function switchTerm(k, off, words) {
       const id = bankHere(), name = (await banks.material(id)).terms[k].w[0];
       let was;
@@ -119,7 +123,7 @@ ${docs.length > 1 ? `<label><span>${t("Document")}</span><select data-seek="doc"
       const fits = M.allTerms(m, seek.show === "gone").filter((x) => (!inShow || inShow(x)) && hasTopic(seek.topic, x.chapter && x.chapter.id) && (!seek.doc || x.d === seek.doc) && (!asked || asked.has(x.id)) && (!words || [...x.w, x.def].some((s) => s.toLocaleLowerCase().includes(words))));
       const list = seek.sort.length ? M.sortTerms(fits, seek.sort, m, openQs(id), cardSorts(stands)) : fits, able = list.filter((x) => stands.has(x.id)), book = cards.book(id, m);
       listed = list.map((x) => x.id);
-      return `<p class="hint" role="status">${tn(list.length, "{n} term", "{n} terms")}${seek.sort.map((k, n) => (n ? ", " : " · ") + TERMSORTS()[k]).join("")}</p>${able.length ? doButton("cardmix", tn(able.length, "Test me on it", "Test me on these {n}")) : ""}${list.map((x) => `<details class="sheet tdet" data-term="${esc(x.id)}"${unfoldedTerms.has(x.id) ? " open" : ""}><summary><b dir="auto">${esc(x.w.join(", "))}</b><small dir="auto">${esc(x.chapter ? x.chapter.t : "")}</small></summary><div class="mdef">${cards.test(id, m, x.id, book)}<div class="mdo">${doButton("tplace", t("Open in the summary"), { v: x.id, cls: "lk" })}${termActs(id, m, x.id)}</div></div></details>`).join("") || `<p class="empty">${seek.topic && !seek.topic.length ? t("No topic is checked. Check one to see its terms.") : t("No term fits.")}</p>`}`;
+      return `<p class="hint" role="status">${tn(list.length, "{n} term", "{n} terms")}${seek.sort.map((k, n) => (n ? ", " : " · ") + TERMSORTS()[k]).join("")}</p>${able.length ? doButton("cardmix", tn(able.length, "Test me on it", "Test me on these {n}")) : ""}${list.map((x) => `<details class="sheet tdet" data-term="${esc(x.id)}"${unfoldedTerms.has(x.id) ? " open" : ""}><summary><b dir="auto">${esc(x.w.join(", "))}</b><small dir="auto">${esc(x.chapter ? x.chapter.t : "")}</small></summary><div class="mdef">${cards.test(id, m, x.id, book)}<div class="mdo">${doButton("tplace", t("Open in the summary"), { v: x.id, cls: "lk" })}${termActs(id, m, x.id, true, book)}</div></div></details>`).join("") || `<p class="empty">${seek.topic && !seek.topic.length ? t("No topic is checked. Check one to see its terms.") : t("No term fits.")}</p>`}`;
     }
     async function seekTerms(x) {
       const id = x.form.dataset.bank;
@@ -331,21 +335,23 @@ ${docs.length > 1 ? `<label><span>${t("Document")}</span><select data-seek="doc"
     // A line can break after a button, so what ends the words after a term is held to it (U+2060).
     const linked = (text, m) => M.linksIn(text, m).map((x, i, all) => { const s = x.to ? `<button type="button" class="term" data-prep="term" data-v="${esc(x.to)}"${x.own ? " data-own" : ""}>${esc(x.s)}</button>` : (i && all[i - 1].to && /^[.,:;?!)]/.test(x.s) ? "\u2060" : "") + esc(x.s); return x.bold ? `<b>${s}</b>` : s; }).join("");
     const wordsHtml = (text, m) => (text || "").split(/\n+/).filter(Boolean).map((s) => `<p dir="auto">${linked(s, m)}</p>`).join("");
-    const restsOn = (id, x, m) => (x.beyond ? `<p class="hint">${t("This isn't in your course material.")}</p>` : (x.from || []).some((p) => m.parts[p]) ? `<p class="hint">${t("From:")} ${x.from.filter((p) => m.parts[p]).map((p) => `<button type="button" class="term" data-prep="term" data-v="${esc(p)}"><bdi>${esc(m.parts[p].t)}</bdi></button>`).join(", ")}</p>` : "");
+    const restsOn = (id, x, m) => ((x.beyond && !x.src ? `<p class="hint">${t("This isn't in your course material.")}</p>` : (x.from || []).some((p) => m.parts[p]) ? `<p class="hint">${t("From:")} ${x.from.filter((p) => m.parts[p]).map((p) => `<button type="button" class="term" data-prep="term" data-v="${esc(p)}"><bdi>${esc(m.parts[p].t || t("Beginning"))}</bdi></button>`).join(", ")}</p>` : "")) + srcTag(x);
     // Whoever got it wrong can propose, and so can anyone when nothing was supplied.
     const canPropose = (id, q, answer, pick) => { const ok = B.rightOf(answer); return !ok || (pick != null ? !ok.includes(pick) : (did(id)(q.id) || {}).s === "missed"); };
     // The supplied answer, or that there's none, and then what explains it and what was proposed instead. `quiet`: with nothing to press.
     async function answerHtml(id, q, answer, { pick = null, quiet = false } = {}) {
       const [m, p] = await Promise.all([banks.material(id), banks.proposals(id)]), why = p.whys[q.id], out = [givenHtml(q, answer)], given = !!((answer || {}).given || []).length, to = "#prep/" + id + "/propose/" + q.id;
-      if (why && given && showPrefs().whys !== false) out.push(`<div class="prop"><div class="by"><small>${why.by === "claude" ? t("Why, by Claude") : t("Why, by you")}</small>${quiet ? "" : `<a class="lk" href="${esc(to)}/why">${t("Edit")}</a>`}</div>${wordsHtml(why.text, m)}${restsOn(id, why, m)}</div>`);
+      // The three dots of something Claude wrote, after the way to its report once there's one. What the person wrote is only edited.
+      const besides = (key, x, more = []) => `<span class="beside">${kit.mistakes.line(id, key, x)}${kit.dots([...more, kit.mistakes.choice(key)])}</span>`;
+      if (why && given && showPrefs().whys !== false) out.push(`<div class="prop"><div class="by"><small>${why.by === "claude" ? t("Why, by Claude") : t("Why, by you")}</small>${quiet ? "" : why.by === "claude" ? besides("y_" + q.id, why, [["propedit", to + "/why", t("Edit")]]) : `<a class="lk" href="${esc(to)}/why">${t("Edit")}</a>`}</div>${wordsHtml(why.text, m)}${restsOn(id, why, m)}</div>`);
       if (given && showPrefs().whys !== false) out.push(kit.together.whysHtml(id, q, (s) => wordsHtml(s, m)));
-      const everyones = showPrefs().proposed !== false && kit.together.proposedHtml(id, q, p, (s) => wordsHtml(s, m));
+      const everyones = showPrefs().proposed !== false && kit.together.proposedHtml(id, q, p, (s) => wordsHtml(s, m), quiet || !p.claude[q.id] ? "" : besides("p_" + q.id, p.claude[q.id]));
       if (everyones) out.push(everyones);
       else if (showPrefs().proposed !== false) {
         for (const who of ["claude", "me"]) {
           const x = p[who][q.id];
           if (!x) continue;
-          out.push(`<div class="prop" data-by="${who}"><div class="by"><small>${who === "claude" ? t("Claude's proposal, not official") : t("Your proposal")}</small>${who === "claude" ? `<small>${SURE[x.sure] || ""}</small>` : quiet ? "" : `<a class="lk" href="${esc(to)}">${t("Edit")}</a>`}</div>${(x.pick || []).map((n) => `<p dir="${way(q)}"><i>${esc(letter(q, n))}</i> <b><bdi>${esc(q.o[n] || "")}</bdi></b></p>`).join("")}${wordsHtml(x.text, m)}${restsOn(id, x, m)}</div>`);
+          out.push(`<div class="prop" data-by="${who}"><div class="by"><small>${who === "claude" ? t("Claude's proposal, not official") : t("Your proposal")}</small>${who === "claude" ? `<small>${SURE[x.sure] || ""}</small>${quiet ? "" : besides("p_" + q.id, x)}` : quiet ? "" : `<a class="lk" href="${esc(to)}">${t("Edit")}</a>`}</div>${(x.pick || []).map((n) => `<p dir="${way(q)}"><i>${esc(letter(q, n))}</i> <b><bdi>${esc(q.o[n] || "")}</bdi></b></p>`).join("")}${wordsHtml(x.text, m)}${restsOn(id, x, m)}</div>`);
         }
       }
       if (quiet) return out.join("");
@@ -386,6 +392,7 @@ ${docs.length > 1 ? `<label><span>${t("Document")}</span><select data-seek="doc"
       unmark: (k) => switchTerm(k, "mark", (w) => t("{w} isn't marked any more.", { w })),
       termoff: (k) => switchTerm(k, "gone", (w) => t("{w} was removed from the terms.", { w })),
       termback: (k) => switchTerm(k, null, (w) => t("{w} is back.", { w })),
+      propedit: (to) => goTo(to),
       paneoff: () => { paneAt = null; drawPrep(); },
       matread: () => takeDoc(async () => textParts($("matText").value, /<(p|h[1-6]|table|ul|ol)\b/i.test($("matText").value)), t("Course summary")),
       matdrop: async (d) => {
@@ -415,7 +422,7 @@ ${docs.length > 1 ? `<label><span>${t("Document")}</span><select data-seek="doc"
     const matSent = (form) => { const f = { matForm: saveDoc, propForm: saveProp }[form.id]; if (f) f(form); return !!f; };
     // A page of its own was left: the way back and the marked term are for the next one that's opened from a question.
     const matLeft = (at) => { if (!/\/(read\/|go\/about-)/.test(at)) askedAt = null; if (!/\/read\//.test(at)) { back = null; aim = {}; find = ""; if (!/\/terms$/.test(at)) { seek = ANY; unfoldedTerms.clear(); } } if (!/\/addmat/.test(at)) got = null; };
-    return { pages: { read: readingPage, terms: termsPage, addmat: addMatPage, propose: proposePage }, rows: materialRows, readFirst, askedAbout, aboutTerm, answerHtml, termActs, listed: () => listed, hasProposal, beside: besideQuestion, settle: keepPlace, does, changed: matChanged, typed: matTyped, sent: matSent, left: matLeft };
+    return { pages: { read: readingPage, terms: termsPage, addmat: addMatPage, propose: proposePage }, rows: materialRows, readFirst, askedAbout, aboutTerm, answerHtml, wordsHtml, restsOn, termActs, listed: () => listed, hasProposal, beside: besideQuestion, settle: keepPlace, does, changed: matChanged, typed: matTyped, sent: matSent, left: matLeft };
   }
 
   window.TaskCenter = window.TaskCenter || {};

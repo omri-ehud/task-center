@@ -5,10 +5,11 @@
 //   start(id, material)     what the box starts with: the question whether it's remembered, or its definition (cardpages.js)
 //   cover(id)               its definition is asked for again the next time
 //   acts(id, material)      what can be done to a term, as buttons that show once it was pressed, and act(b) does what one says
+//   choose(select)          what a choice in its menu does
 //   stay()                  puts the box beside its term again, after what's in it changed
 //   press(b), shut()        shut() also before the page is drawn again, since the term goes with it
 (function () {
-  function createExplain({ root, motion, place, esc, el, start, cover, acts, act }) {
+  function createExplain({ root, motion, place, esc, el, start, cover, acts, act, choose }) {
     const M = window.TaskCenter.material;
     let from = null, box = null, held = false, material = null; // the term whose definition shows, and whether a press keeps it
     const termWords = (text, m) => {
@@ -39,6 +40,7 @@
       box.setAttribute("role", "tooltip");
       box.innerHTML = start(b.dataset.v, material);
       box.addEventListener("click", (e) => { const to = e.target.closest("[data-prep]"); if (to) act(to); });
+      box.addEventListener("change", (e) => choose(e.target));
       // Pressing a button there leaves the focus on the term, or the box would close before the press ends.
       box.addEventListener("mousedown", (e) => { if (e.target.closest("[data-prep]")) e.preventDefault(); });
       box.addEventListener("focusout", (e) => { if (box && !inside(e.relatedTarget)) shut(); });
@@ -59,9 +61,10 @@
       place.menu(box, rectOf(b));
     }
 
+    const inMenu = () => !!document.activeElement && !!document.activeElement.closest(".menu");
     const termAt = (e) => e.target.closest && e.target.closest("[data-prep=explain]");
     // The mouse can go from the term onto its definition, to read or select it.
-    const inside = (x) => !!x && !!box && (from.contains(x) || box.contains(x));
+    const inside = (x) => !!x && !!box && (from.contains(x) || box.contains(x) || (held && !!x.closest && !!x.closest(".menu"))); // its three dots open a menu over the page
     document.addEventListener("pointerover", (e) => {
       if (e.pointerType !== "mouse") return;
       const b = root.contains(e.target) && termAt(e);
@@ -77,7 +80,7 @@
     });
     document.addEventListener("pointerdown", (e) => { if (box && !inside(e.target)) shut(); }, true);
     document.addEventListener("keydown", (e) => {
-      if (!box || e.key !== "Escape") return;
+      if (!box || e.key !== "Escape" || inMenu()) return;
       if (box.contains(document.activeElement)) from.focus();
       e.preventDefault();
       e.stopPropagation();

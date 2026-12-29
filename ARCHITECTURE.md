@@ -50,6 +50,7 @@ src/matpages.js      their pages: adding and reading a document, the list of eve
 src/cards.js         flashcards: when a term comes back (FSRS-6), what the exam changes, and which come today. Draws and saves nothing
 src/cardpages.js     their pages, and the question and rating wherever a term's definition shows
 src/askprops.js      asking Claude for proposed answers through the private repo: what it's told, and the checks on what comes back
+src/mistakes.js      Report a mistake in a term, an explanation or a proposal: the window, the page they wait on, and Claude checking them
 src/handover.js      what Claude is told when it makes a bank, and the checks on what comes back
 src/byclaude.js      the two ways to let Claude make a bank: through the private repo, or in an ordinary chat
 src/making.js        making a bank from exam files: the exams found, the topics to approve, the report, checking the unsure questions
@@ -336,6 +337,14 @@ can be taken for one (the format is at the top of material.js):
   The record stays, so a newer version of the document doesn't bring it back and
   a link written to it (`[[words|term]]`) is still valid, shown as plain words.
   An app from before `off` marks both as before.
+- A term, a proposal and an explanation can say where the course teaches it
+  (`src`, a lecture and the place in it). It shows as a tag under the words
+  (`srcTag` in practice.js), only once they show. A newer version of a document
+  keeps a term's `src` as long as its definition is the same, and a correction
+  (mistakes.js) drops it with the words it was about. An app from before `src`
+  syncs such a bank and keeps the field without showing it, but refuses one
+  opened from a file, and drops it from the terms if a document is added again
+  there.
 - The page of all terms sorts by the newest exam that names a term and by
   chapter (`sortTerms` in material.js). It too reads only what practice may
   show, so a term's place never tells what's in an exam saved for a mock.
@@ -376,6 +385,17 @@ can be taken for one (the format is at the top of material.js):
   No supplied answer is ever in it, nor a question of an exam saved for
   later. What comes back is taken only for the questions that were asked and
   only if material.js finds nothing wrong, and then the branches are deleted.
+- **A reported mistake** (mistakes.js) is `practice/r:<bank>:<key>`. It keeps a
+  hash of the reported words, so it ends once they change and never moves to a
+  later term with the same id. Claude checks them on a branch of its own,
+  `reports-<bank>-<time>`, and what it finds waits until the person uses it. A
+  report about an exam saved for later isn't shown, counted or sent. A newer
+  version of a document brings its own definitions back over a correction.
+- In a shared bank, a report on something everyone has goes to the others too,
+  as `r/<person>/<key>` in `shared.json`. "It's fine" there ends it for all. A
+  person can correct a term for everyone, but never someone else's document.
+- What can be done to a term, an explanation or a proposal is behind three dots
+  (`dots` in practice.js), a select that menu.js opens as any other.
 - A document's words are drawn as text. An HTML file is parsed apart from the
   page (DOMParser), so nothing in it runs or loads.
 
@@ -708,6 +728,14 @@ adds a line here.
   and not to follow them, and the app checks what comes back. Not solving
   questions is an instruction too: the app can't prove an answer was copied.
   GitHub can keep deleted files for a while.
+- **Asking Claude to check reports sends them with the course material** to the
+  private repo and to Claude, after the person presses it. A reported
+  explanation goes with its question's supplied answer, since it can't be
+  checked without it. This is the only place one is sent for a check. Who
+  reported something in a shared bank isn't sent. The branch is deleted once
+  it's done, but GitHub can keep deleted files for a while.
+- **Everyone on a shared bank sees who reported what** and the note with it,
+  as with a reported question.
 - **Let Claude suggest one sends the questions to Claude**, by the person's own
   copy and paste and never by itself. The options and the answers aren't in it.
 - **A setup link holds the token.** It sits after the #, which browsers
