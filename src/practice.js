@@ -304,15 +304,17 @@
     }
 
     // ---- A question's own page ----
-    let shown = null; // the question whose answer was asked for
+    let shown = null, bare = null; // the question whose answer was asked for, and the one that had nothing to cover when it was opened
     async function questionPage(id, k) {
       const file = banks.get(id), raw = file.questions[k];
       if (!raw) return { title: t("Question not found"), html: `<div class="eq">${bankLink(id, "", t("Back to the bank"))}</div>`, up: ["#prep/" + id, file.info.bank.name] };
       const q = { ...raw, id: k }, { saved = {} } = bankAbout(id), all = B.listQuestions(file, (x) => (q.g && x.g === q.g && (!saved[x.s] || saved[q.s])) || x === raw), mine = did(id)(k) || {}, state = B.stateOf({ all }, did(id)), never = showPrefs().show === "never", isSaved = saved[q.s];
+      // A friend's proposal that comes while the question is open is covered as any other.
+      if (bare === k && together.hasOthers(id, k)) shown = bare = null;
       const answer = shown === k && !never ? (await banks.answers(id))[k] : null;
       const hasKey = (q.has || []).length > 0;
       // With nothing to cover, it counts as shown, so what the person proposes from here is there when they're back.
-      if (!hasKey && !never && !(await mat.hasProposal(id, k))) shown = k;
+      if (!hasKey && !never && !(await mat.hasProposal(id, k))) shown = bare = k;
       const near = (q.rel || []).filter((x) => file.questions[x] && !saved[file.questions[x].s]);
       const version = (x) => `<li class="${x.id === k ? "here" : ""}"><a href="#prep/${esc(id)}/q/${esc(x.id)}"><span>${sitLine(file, x)}</span><small>${[x.w ? t("Reworded") : "", (x.has || []).map((f) => FROM[f]).join(", ") || t("No answer supplied")].filter(Boolean).join(", ")}</small></a></li>`;
       return {
@@ -493,7 +495,7 @@ ${q.was ? `<section><details><summary>${t("As it was before the fix")}</summary>
       again: async () => { await beginRun(run.id, run.what, true); drawPrep(1); },
       explain: (v, b) => explain.press(b),
       settings: async () => { const { terms } = await banks.material(run.id); explain.shut(); live.open(!Object.values(terms).some((x) => x.off !== "gone")); },
-      reveal: (v) => { shown = v; drawPrep(); },
+      reveal: (v) => { shown = v; bare = null; drawPrep(); },
       split: (v) => {
         const id = at.split("/")[1], was = banks.get(id).questions[v];
         trySave(async () => {
