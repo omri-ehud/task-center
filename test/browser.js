@@ -141,6 +141,8 @@ function watchControls() {
     for (const k of ["ask", "do", "cancel"]) if (el.dataset[k]) return k + "=" + el.dataset[k].split(":")[0];
     for (const k of ["ed", "p", "id", "pe", "score", "tab", "sugyes", "sugno", "again", "rmprep", "undo", "before", "found", "feature", "subs", "sub", "day", "ic", "tpl", "tpled", "tplnew", "tplmode", "board", "tg", "tgnew", "tgadd", "hintgo", "th", "hintrm", "xt", "xr", "xs", "xto", "xh", "xc", "xw", "xcl", "xcto", "xclast", "xcon", "xcis", "xcname", "xcother", "askt", "askq", "set", "who", "base", "pick", "opt", "offer", "save", "prepon", "prepno", "xpart", "xconnect", "mrole", "mmove", "mname", "mout", "mine"]) if (el.dataset[k] !== undefined) return k;
     if (el.name === "propPick") return "proposed option";
+    if (el.dataset.dots !== undefined) return "three dots";
+    if (el.closest(".menu") && /^[a-z]+\|/.test(el.value)) return "three dots, " + el.value.split("|")[0];
     if (el.id) return "#" + el.id;
     if (el.closest(".edf") && el.type === "submit") return "save task";
     if (el.closest("#boardBox") && el.type === "submit") return "save board";
@@ -253,6 +255,8 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
   };
   const item = async (id) => (await data()).items[id];
   const itemNamed = async (title) => Object.entries((await data()).items).find(([, i]) => i.title === title);
+  // One choice of the three dots beside something in Exam prep.
+  const dots = async (box, does, p = page) => { await p.click(box + " .tdots select"); await until("its menu", () => p.isVisible(`.menu [value^="${does}|"]`)); await note(p); await p.click(`.menu [value^="${does}|"]`); };
   const save = () => page.click(".edf [type=submit]");
   const undo = () => page.click("#undoBtn");
   const mode = async (p = page) => p.evaluate(() => document.getElementById("syncNow").className);
@@ -2500,21 +2504,23 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
     for (const [does, off] of [["unmark", "mark"], ["termoff", "gone"]]) {
       await until("the term marked", () => word.isVisible());
       await word.click();
-      await until("what can be done to it", () => page.isVisible(`.mdef [data-prep=${does}]`));
-      await page.click(`.mdef [data-prep=${does}]`);
+      await until("what can be done to it", () => page.isVisible(".mdef .tdots select"));
+      await dots(".mdef", does);
       await until("not marked", async () => !(await word.count()) && (await coldOff()) === off);
       await undo();
       await until("marked again", async () => (await word.count()) === 1 && (await coldOff()) === "");
       await word.click();
-      await page.click(`.mdef [data-prep=${does}]`);
+      await dots(".mdef", does);
       await until("not marked again", async () => (await coldOff()) === off);
       await at("#prep/" + bank + "/terms");
       await until("the terms", () => page.isVisible("#tShow"));
       await only(off, "Cold front");
       await page.click("#tRows .tdet summary");
-      await until("its buttons", () => page.isVisible("#tRows [data-prep=termback]"));
+      // One that was removed has only the way back, so it isn't behind the dots.
+      const back = off === "gone" ? "#tRows [data-prep=termback]" : "#tRows .tdots select";
+      await until("the way back", () => page.isVisible(back));
       await note(page);
-      await page.click("#tRows [data-prep=termback]");
+      await (off === "gone" ? page.click(back) : dots("#tRows", "termback"));
       await until("none left there", async () => !(await names()).length && (await coldOff()) === "");
       await only("", abc);
       await page.click("#tRows [open] summary");
@@ -2600,7 +2606,7 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
     await until("its definition", async () => /rain/.test((await page.isVisible(tip)) ? await text(tip) : ""));
     assert.strictEqual(await page.locator(".opts [aria-pressed=true]").count(), 0, "the option was picked");
     await note(page);
-    await page.click(tip + " [data-prep=unmark]");
+    await dots(tip, "unmark");
     await until("not marked, and the option still not picked", async () => !(await page.locator(term).count()) && !(await page.locator(".opts [aria-pressed=true]").count()));
     await undo();
     await until("marked once more", () => page.isVisible(term));
@@ -2743,8 +2749,8 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
     await undo();
     await until("as it was", async () => JSON.stringify((await cards()).Barometer) === JSON.stringify(before));
     await until("asked for the rating again", () => page.isVisible(row + "[data-prep=cardrate]"));
-    await page.click(row + "[data-prep=cardout]");
-    await until("out of the cards", async () => (await cards()).Barometer.out === true && (await page.isVisible(row + "[data-prep=cardin]")) && !(await page.isVisible(row + "[data-prep=cardout]")));
+    await dots(row.trim(), "cardout");
+    await until("out of the cards", async () => (await cards()).Barometer.out === true && (await page.isVisible(row + "[data-prep=cardin]")) && (await page.locator(row + "option[value^='cardout|']").evaluate((o) => o.hidden)));
     await undo();
     await until("back in", async () => !((await cards()).Barometer || {}).out);
     await at("#settings/prep");
@@ -3748,6 +3754,136 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
     await page.click("[data-prep=apdrop]");
     await until("none left", async () => !Object.keys(await props()).length);
   });
+  it("reports mistakes in a term, an explanation and a proposal, has Claude check them, and uses, refuses and undoes", async () => {
+    const shot = async (what, fullPage = false) => { if (!process.env.PICTURES) return; await page.waitForTimeout(700); await page.screenshot({ path: path.join(process.env.PICTURES, name + "-reports-" + what + ".png"), fullPage, style: "#toast { visibility: hidden }" }); };
+    const reports = "#prep/" + bank + "/reports", kept = async () => Object.fromEntries(Object.entries((await data()).practice).filter(([k]) => k.startsWith("r:" + bank + ":")).map(([k, v]) => [k.slice(bank.length + 3), v]));
+    const side = async (what) => JSON.parse(await page.evaluate(async (k) => { const db = await new Promise((r) => { const a = indexedDB.open("task-center"); a.onsuccess = () => r(a.result); }); return JSON.stringify(await new Promise((r) => { const a = db.transaction("answers").objectStore("answers").get(k); a.onsuccess = () => { db.close(); r((a.result || {}).a || {}); }; })); }, bank + "/" + what));
+    const send = async (why, words) => { await until("the window", () => page.isVisible("#mistakeForm")); await page.check(`#mistakeForm [value=${why}]`); if (words) await page.fill("#mistakeText", words); await note(page); await page.click("#mistakeForm [type=submit]"); await until("it's closed", async () => !(await page.isVisible("#mistakeBox"))); };
+    // What Claude explained and proposed comes from the repo, as another device or a session would leave it.
+    const file = "banks/" + bank + "/proposals.json", had = JSON.parse(github.files()[file] || '{"me":{},"claude":{},"whys":{}}');
+    github.push(file, JSON.stringify({ ...had, claude: { ...had.claude, "s5-3": { pick: [0], text: "It's the first.", sure: "likely" } }, whys: { ...had.whys, "s3-1": { text: "A barometer shows it.", by: "claude" } } }));
+    await page.evaluate(() => window.dispatchEvent(new Event("online")));
+    await until("what Claude wrote", async () => !!((await side("proposals")).whys || {})["s3-1"]);
+    await at(reports);
+    await until("nothing yet", () => page.isVisible("#prep .empty"));
+    // A term, on the Terms page. Cancelled first, then taken back.
+    await at("#prep/" + bank + "/terms");
+    await until("the terms", () => page.isVisible("#tRows .tdet"));
+    const row = "#tRows .tdet:has-text('Barometer')", inTerm = async () => { if (!(await page.isVisible(row + " .mdef"))) await page.click(row + " summary"); if (await page.isVisible(row + " [data-prep=cardshow]")) await page.click(row + " [data-prep=cardshow]"); await until("its dots", () => page.isVisible(row + " .tdots")); };
+    await inTerm();
+    await page.click(row + " .tdots select");
+    await until("its menu", () => page.isVisible(".menu [value^='mistake|']"));
+    assert.ok(await page.evaluate(() => { const box = [...document.querySelectorAll("#tRows .tdet[open] .mdef")][0], words = document.createRange(), d = box.querySelector(".tdots").getBoundingClientRect(); words.selectNodeContents(box.querySelector(".ftest > p")); return [...words.getClientRects()].every((w) => w.right <= d.left + 10 || w.left >= d.right - 10 || w.top >= d.bottom - 10); }), "the dots cover the definition");
+    await shot("menu");
+    await page.click(".menu [value^='mistake|']");
+    await until("the window", () => page.isVisible("#mistakeForm"));
+    await shot("window");
+    await page.click("[data-prep=mistakeshut]");
+    await until("it's closed", async () => !(await page.isVisible("#mistakeBox")));
+    assert.deepStrictEqual(await kept(), {});
+    await dots(row, "mistake");
+    await send("course", "It isn't <b>how</b> we learned it, ולא ככה");
+    await until("kept", async () => Object.keys(await kept()).length === 1);
+    await undo();
+    await until("not kept", async () => !Object.keys(await kept()).length);
+    await inTerm();
+    await dots(row, "mistake");
+    await send("wrong", "Look at chapter 3");
+    await until("it says so", () => page.isVisible(row + " a[href$='/reports']"));
+    // An explanation, whose menu has Edit too, and a proposal.
+    const reveal = async (k) => { await at("#prep/" + bank + "/q/" + k); await until("the question", () => page.isVisible(`#pNote[data-qn="${k}"]`)); if (await page.isVisible("[data-prep=reveal]")) await page.click("[data-prep=reveal]"); await until("its dots", () => page.isVisible(".prop .tdots")); };
+    await reveal("s3-1");
+    await dots(".prop", "propedit");
+    await until("the form", () => page.isVisible("#propForm"));
+    await page.click("#prep .pback");
+    await reveal("s3-1");
+    await dots(".prop", "mistake");
+    await send("unclear");
+    await reveal("s5-3");
+    await dots(".prop[data-by=claude]", "mistake");
+    await send("wrong");
+    await until("three", async () => Object.keys(await kept()).length === 3);
+    await at("#prep/" + bank);
+    await page.click(`#prep .prow[href='${reports}']`);
+    await until("the list", async () => (await page.locator("#prep .chg").count()) === 3);
+    await note(page);
+    await shot("list", true);
+    // One in an exam that's saved for later isn't shown, or sent.
+    const saveFor = async (on) => { await at("#prep/" + bank + "/exam/s5"); await page.locator("[data-save=s5]").setChecked(on); await until("saved or not", async () => !!((await data()).practice["b:" + bank].saved || {}).s5 === on); await at(reports); };
+    await saveFor(true);
+    await until("only two", async () => (await page.locator("#prep .chg").count()) === 2);
+    await saveFor(false);
+    await until("three again", async () => (await page.locator("#prep .chg").count()) === 3);
+    await page.click("#prep .chg:has-text('Barometer') [data-prep=mistakeback]");
+    await until("taken back", async () => (await page.locator("#prep .chg").count()) === 2);
+    await undo();
+    await until("there again", async () => (await page.locator("#prep .chg").count()) === 3);
+    // To Claude and back. Stopped once first.
+    const branchNow = () => Object.keys(github.branches).find((b) => b.startsWith("reports-"));
+    await page.click("[data-prep=mistakeask]");
+    await until("the wait", () => page.isVisible("#mistakeGo"));
+    await page.click("[data-prep=mistakestop]");
+    await sure(page, true);
+    await until("stopped", async () => !branchNow() && (await page.isVisible("[data-prep=mistakeask]")));
+    await page.click("[data-prep=mistakeask]");
+    await until("the wait again", () => page.isVisible("#mistakeGo"));
+    await note(page);
+    const branch = branchNow(), sent = github.on(branch), asked = JSON.parse(sent["reports.json"]).reports, [term] = Object.keys(asked).filter((k) => k.startsWith("t_"));
+    assert.deepStrictEqual(Object.keys(asked).sort(), ["p_s5-3", term, "y_s3-1"]);
+    assert.deepStrictEqual(asked[term].said, [{ why: "wrong", text: "Look at chapter 3" }]);
+    assert.ok(asked["y_s3-1"].answer && !asked["p_s5-3"].answer && !sent["answers.json"], "the supplied answers that went out aren't the explained ones");
+    // The check that Claude runs there works on what was sent.
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "reports-"));
+    const checked = { [term]: { say: "It's the pressure of the air.", def: "It measures how hard the air presses.", from: Object.keys(JSON.parse(sent["material.json"]).parts).slice(0, 1) }, "y_s3-1": { say: "It fits chapter 3." }, "p_s5-3": { say: "It's the second.", pick: [1], text: "It's the second one." }, "t_d1-t999": { say: "Nobody asked." } };
+    for (const [f, words] of Object.entries({ ...sent, "checked.json": JSON.stringify({ done: true, checked }) })) if (!f.includes("/")) fs.writeFileSync(path.join(dir, f), words);
+    assert.match(execFileSync(process.execPath, ["check.js"], { cwd: dir, encoding: "utf8" }), /3 checked, 0 left\nNothing wrong found/);
+    fs.rmSync(dir, { recursive: true });
+    await page.click("[data-prep=mistakelook]");
+    await until("nothing yet", async () => !!(await text("#mistakeMsg")).trim());
+    const push = (its) => github.pushTo(branch, "claude/other-name", { "checked.json": JSON.stringify({ done: true, checked: its }) });
+    push({ [term]: { def: "No reason." } });
+    await page.click("[data-prep=mistakelook]");
+    await until("told why not", async () => /doesn't say/.test(await text("#mistakeMsg")));
+    push(checked);
+    await page.click("[data-prep=mistakelook]");
+    await until("all in, and the branches gone", async () => !Object.keys(github.branches).length && (await page.locator("[data-mistake]").count()) === 3);
+    assert.ok(!(await page.locator("[data-mistake='p_s5-3'] .rfix").isVisible()), "an answer shows before it's asked for");
+    await page.click("[data-mistake='p_s5-3'] summary");
+    await note(page);
+    await shot("checked", true);
+    // The term's correction, undone and used again. It's in the glossary too.
+    const defNow = async () => (await side("material")).terms[term.slice(2)].def, first = await defNow();
+    await page.click(`[data-mistake='${term}'] [data-prep=mistakeuse]`);
+    await until("corrected", async () => (await defNow()) === checked[term].def && !(await kept())[term]);
+    assert.ok(JSON.stringify((await side("material")).parts).includes(checked[term].def), "the glossary still has the old one");
+    await undo();
+    await until("as it was", async () => (await defNow()) === first && !!(await kept())[term].fix);
+    await until("its buttons again", () => page.isVisible(`[data-mistake='${term}'] [data-prep=mistakeuse]`));
+    await page.click(`[data-mistake='${term}'] [data-prep=mistakefine]`);
+    await until("refused", async () => (await defNow()) === first && !(await kept())[term]);
+    await page.click("[data-mistake='p_s5-3'] [data-prep=mistakeuse]");
+    await until("another option", async () => (await side("proposals")).claude["s5-3"].pick[0] === 1);
+    // No mistake was found, but it still looks wrong: it waits again, with what Claude said.
+    await page.click("[data-mistake='y_s3-1'] [data-prep=mistake]");
+    await send("wrong", "It's chapter 2");
+    await until("waiting again", async () => { const r = (await kept())["y_s3-1"]; return r && !r.fix && r.said === "It fits chapter 3."; });
+    await page.click("[data-prep=mistakeback]");
+    await until("nothing left", async () => !Object.keys(await kept()).length && (await page.isVisible("#prep .empty")));
+    // On a flashcard, once its other side shows.
+    await at("#prep/" + bank + "/cards");
+    await page.click("#prep a[href*='/cards/ch-'] >> nth=0");
+    await until("a card", () => page.isVisible(".fc"));
+    if (await page.isVisible("[data-prep=cardopen]")) await page.click("[data-prep=cardopen]");
+    await until("its dots", () => page.isVisible(".fc .tdots"));
+    await dots(".fc", "mistake");
+    await send("unclear");
+    await until("it says so", () => page.isVisible(".flinks a[href$='/reports']"));
+    await undo();
+    await until("not kept", async () => !Object.keys(await kept()).length);
+    github.push(file, JSON.stringify(had));
+    await page.evaluate(() => window.dispatchEvent(new Event("online")));
+    await until("as before", async () => !((await side("proposals")).whys || {})["s3-1"]);
+  });
   it("prepares exams for an ordinary chat with Claude, and takes back one at a time", async () => {
     await at("#settings/prep");
     await page.click("#byChat");
@@ -4609,6 +4745,22 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
     await pic(dana, "check");
     await dana.click("[data-prep=rfine]");
     await until("nothing reported", async () => !(await dana.locator("[data-prep=rfine]").count()));
+
+    // Noa reports a term that everyone has. Dana sees who did, and says it's fine, which ends it for both.
+    await go(noa, hers + "/terms");
+    await sees(noa, "#tRows .tdet");
+    await noa.click("#tRows .tdet summary >> nth=0");
+    await noa.click("#tRows [data-prep=cardshow]");
+    await dots("#tRows [open]", "mistake", noa);
+    await sees(noa, "#mistakeForm");
+    await noa.fill("#mistakeText", "Not in the lecture");
+    await noa.click("#mistakeForm [type=submit]");
+    await until2("Dana has it", async () => { await go(dana, home + "/reports"); return (await dana.locator("#prep .chg", { hasText: "Not in the lecture" }).count()) === 1; });
+    assert.ok(/Noa/.test(await text("#prep .chg", dana)), "it doesn't say whose report it is");
+    await pic(dana, "mistakes");
+    await dana.click("[data-prep=mistakefine]");
+    await until("gone", async () => !(await dana.locator("#prep .chg").count()));
+    await until2("gone for Noa too", async () => { await go(noa, hers + "/reports"); return (await noa.isVisible("#prep .empty")) && !(await noa.locator("#prep .chg").count()); });
 
     // Two that look alike.
     await go(dana, home + "/same");

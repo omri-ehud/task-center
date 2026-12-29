@@ -31,6 +31,7 @@
 //                                  the removed ones instead
 //   setOff(material, term, off)    unmarks or removes a term, or with no `off` brings it back. One with the same name goes with it.
 //                                  Gives { <term>: what its `off` was }, for undoing it
+//   setDef(material, term, def, inDocument)   corrects a definition, and in the glossary of its document too unless told not to
 //   lostTerms(material, newer)     the terms that aren't in `newer`, the same material after a document in it was replaced
 //   maybeTerms(material, doc)      names in a document's words that may be terms its glossary doesn't have
 //   sortTerms(terms, how, material, questions)   those terms, sorted by each of `how` in turn: `topic` or `recent`
@@ -392,6 +393,13 @@
     return terms.map((x) => ({ x, at: how.map((k) => by[k](x)) })).sort((a, b) => a.at.reduce((d, n, i) => d || (n === b.at[i] ? 0 : n - b.at[i]), 0)).map((r) => r.x);
   }
 
+  function setDef(material, term, def, inDocument = true) {
+    const x = material.terms[term], old = x.def;
+    const swapped = (v) => (typeof v === "string" ? v.split(old).join(def) : Array.isArray(v) ? v.map(swapped) : v);
+    x.def = def;
+    if (inDocument && old) for (const p of docParts(material, x.d)) if (JSON.stringify(p.b).includes(JSON.stringify(old).slice(1, -1))) material.parts[p.id].b = swapped(p.b);
+  }
+
   // ---- Checking a file ----
   const isId = (s) => /^d\d{1,3}(?:-t?\d{1,5})?$/.test(s), areWords = (s) => typeof s === "string";
   const isBlock = (b, deep = 0) => Array.isArray(b) && b.length === 2 && KINDS.includes(b[0]) && deep < 6 && (b[0] === "p" ? areWords(b[1]) : Array.isArray(b[1]) && b[1].every((x) => (b[0] === "table" ? Array.isArray(x) && x.every(areWords) : areWords(x) || (Array.isArray(x) && x.length === 2 && areWords(x[0]) && Array.isArray(x[1]) && x[1].every((y) => isBlock(y, deep + 1))))));
@@ -429,7 +437,7 @@
     return bad;
   }
 
-  const api = { SURE, fromHtml, fromMarkdown, fromLines, addTo: addDoc, dropFrom, blank, partsOf: docParts, chapterOf, chapterFor, allTerms, setOff, lostTerms, maybeTerms, linksIn, placesIn, termsIn, termsAsked, sortTerms, isGlossary, plain: bareText, checkMaterial, checkProposals };
+  const api = { SURE, fromHtml, fromMarkdown, fromLines, addTo: addDoc, dropFrom, blank, partsOf: docParts, chapterOf, chapterFor, allTerms, setOff, setDef, lostTerms, maybeTerms, linksIn, placesIn, termsIn, termsAsked, sortTerms, isGlossary, plain: bareText, checkMaterial, checkProposals };
   if (typeof window !== "undefined") { window.TaskCenter = window.TaskCenter || {}; window.TaskCenter.material = api; }
   if (isNode) module.exports = api;
 })();

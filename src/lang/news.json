@@ -638,5 +638,12 @@
  },
  "A flashcard you missed five times offers to open the place that teaches it, and the questions that ask about it.": {
   "he": "כרטיסייה שפספסת חמש פעמים מציעה לפתוח את המקום שמלמד אותה, ואת השאלות עליה."
+ },
+ "Three dots beside every term, explanation and answer Claude proposed hold what can be done to it, with Report a mistake among them. Unmark it, Take out of my cards and Remove from terms moved there.": {
+  "he": "שלוש נקודות ליד כל מונח, הסבר ותשובה שהציע Claude פותחות תפריט, ובו גם ״דיווח על טעות״. האפשרויות האחרות של מונח עברו לשם.",
+  "en": "Three dots beside every term, explanation and answer Claude proposed open a menu, with Report a mistake in it. A term's other choices moved there."
+ },
+ "Reported mistakes wait on a page in the bank. Claude can check them against your course material, and you accept or refuse each correction.": {
+  "he": "טעויות שדווחו מחכות בדף במאגר. אפשר לבקש מ־Claude לבדוק אותן מול חומר הלימוד, ולאשר או לדחות כל תיקון."
  }
 }

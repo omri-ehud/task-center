@@ -2978,6 +2978,7 @@ input.sw:checked::after {
 #boardBox,
 #shareBox,
 #pracBox,
+#mistakeBox,
 #askBox {
   width: min(480px, 100% - 32px);
   max-height: 90dvh;
@@ -2992,6 +2993,7 @@ input.sw:checked::after {
 #boardBox::backdrop,
 #shareBox::backdrop,
 #pracBox::backdrop,
+#mistakeBox::backdrop,
 #askBox::backdrop {
   background: #001e1999;
   transition: opacity var(--spring-control-ms) var(--spring-control-edge);
@@ -2999,6 +3001,7 @@ input.sw:checked::after {
 #sureBox.leaving::backdrop,
 #boardBox.leaving::backdrop,
 #shareBox.leaving::backdrop,
+#mistakeBox.leaving::backdrop,
 #pracBox.leaving::backdrop {
   opacity: 0;
 }
@@ -3006,6 +3009,7 @@ input.sw:checked::after {
   #sureBox::backdrop,
   #boardBox::backdrop,
   #shareBox::backdrop,
+  #mistakeBox::backdrop,
   #pracBox::backdrop {
     transition: none;
   }
@@ -3016,6 +3020,7 @@ input.sw:checked::after {
 #boardBox h2,
 #shareBox h2,
 #pracBox h2,
+#mistakeBox h2,
 #askBox h2 {
   outline: 0;
   margin-bottom: 14px;
@@ -3132,6 +3137,7 @@ input.sw:checked::after {
   #boardBox,
   #shareBox,
   #pracBox,
+  #mistakeBox,
   #askBox {
     width: 100%;
     max-width: none;
@@ -5218,7 +5224,8 @@ div.prow {
 }
 .opt i,
 .given i,
-.prop i {
+.prop i,
+.rfix i {
   color: var(--mut);
   font-style: normal;
   font-weight: 700;
@@ -5568,6 +5575,65 @@ label.opt:has(input:checked) {
   display: flex;
   flex-wrap: wrap;
   gap: 0 18px;
+}
+/* Three dots: a select with nothing of its own to see, over the icon. In the corner of a term's box or of its flashcard. */
+.tdots {
+  position: relative;
+  display: inline-block;
+  flex: none;
+  width: 44px;
+  height: 44px;
+}
+.tdots select {
+  appearance: none;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  color: transparent;
+  cursor: pointer;
+}
+.tdots .ic {
+  position: absolute;
+  inset: 0;
+  width: 22px;
+  height: 22px;
+  margin: auto;
+  stroke-width: 3.2;
+  stroke-linecap: round;
+  pointer-events: none;
+}
+.mdef,
+.fc {
+  position: relative;
+}
+.mdef .tdots,
+.fc .tdots {
+  position: absolute;
+  top: 2px;
+  inset-inline-end: 4px;
+}
+/* The dots are on the page's side, whichever way the definition itself runs. */
+.mdef:has(.tdots) .ftest > p:first-child {
+  padding-right: 34px;
+}
+[dir="rtl"] .mdef:has(.tdots) .ftest > p:first-child {
+  padding-right: 0;
+  padding-left: 34px;
+}
+.prop .by .beside {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  margin-block: -8px;
+  margin-inline: auto -10px;
+}
+.mdef a.lk {
+  align-content: center;
 }
 .mwarn {
   margin: 12px 0 0;
@@ -6316,6 +6382,38 @@ button.prow {
   color: var(--mut);
   font-size: 14px;
   font-weight: 400;
+}
+.rstate {
+  display: inline-block;
+  margin-top: 8px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: var(--line);
+  font-size: 13px;
+  font-weight: 600;
+}
+.rstate.got {
+  background: var(--lime);
+  color: var(--on-lime);
+}
+.rfix {
+  margin-top: 8px;
+}
+.rfix p {
+  margin: 0 0 8px;
+  line-height: 1.5;
+}
+.rfix p > :is(i, b) {
+  display: inline;
+}
+.rfix > small {
+  display: block;
+  color: var(--mut);
+  font-size: 13px;
+  font-weight: 600;
+}
+.chg .eq {
+  margin-top: 10px;
 }
 .chg > .act {
   display: inline-flex;

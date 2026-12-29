@@ -176,8 +176,8 @@
       return {
         ...base,
         ready: () => { const b = root.querySelector('.fb [data-g="3"]') || root.querySelector(".fb button"); if (b) b.focus({ preventScroll: true }); },
-        html: `<section class="frun"><div class="fbar">${barLine(done, ses.total)}<small>${t("{a} of {b}", { a: done + 1, b: ses.total })}</small>${undo}</div><div class="fc" aria-live="polite"><small dir="auto">${esc(c.x.chapter ? c.x.chapter.t : "")}</small>${turned ? definition : names}${ses.open ? (turned ? names : definition) : `<small>${turned ? t("Which term is it?") : ""}</small>`}</div>${ses.open ? await stuckHtml(id, c) : ""}
-<div class="fb">${ses.open ? rateHtml("cardgo", id, c.id, c.name, c.card) : doButton("cardopen", turned ? t("Show the term") : t("Show the definition"), { cls: "act go" })}</div><div class="flinks">${doButton("tplace", t("Open in the summary"), { v: c.id, cls: "lk" })}${doButton("cardskip", t("Take out of my cards"), { v: c.id, cls: "lk" })}</div><p class="hint fkeys">${showPrefs().two ? t("On a keyboard, 1 and 2 rate it.") : t("On a keyboard, 1 to 4 rate it.")}</p></section>`,
+        html: `<section class="frun"><div class="fbar">${barLine(done, ses.total)}<small>${t("{a} of {b}", { a: done + 1, b: ses.total })}</small>${undo}</div><div class="fc" aria-live="polite"><small dir="auto">${esc(c.x.chapter ? c.x.chapter.t : "")}</small>${turned ? definition : names}${ses.open ? kit.dots([kit.mistakes.choice("t_" + c.id)]) + (turned ? names : definition) : `<small>${turned ? t("Which term is it?") : ""}</small>`}</div>${ses.open ? await stuckHtml(id, c) : ""}
+<div class="fb">${ses.open ? rateHtml("cardgo", id, c.id, c.name, c.card) : doButton("cardopen", turned ? t("Show the term") : t("Show the definition"), { cls: "act go" })}</div><div class="flinks">${doButton("tplace", t("Open in the summary"), { v: c.id, cls: "lk" })}${doButton("cardskip", t("Take out of my cards"), { v: c.id, cls: "lk" })}${ses.open ? kit.mistakes.line(id, "t_" + c.id, c.x) : ""}</div><p class="hint fkeys">${showPrefs().two ? t("On a keyboard, 1 and 2 rate it.") : t("On a keyboard, 1 to 4 rate it.")}</p></section>`,
       };
     }
     // For a card that keeps being missed: where it's taught, and the questions about it.
@@ -229,16 +229,17 @@
       if (!at && showPrefs().ask !== false) return `<div class="ftest cov" data-k="${esc(k)}"><p dir="auto"><b>${names}</b></p><p dir="auto">${t("Do you remember it?")}</p>${doButton("cardshow", t("Show the definition"), { v: k, cls: "act go" })}</div>`;
       return `<div class="ftest" data-k="${esc(k)}">${def}${at === "rated" ? `<p class="fback" dir="auto" role="status">${comesBack(card, name, id)}</p>` : rateHtml("cardrate", id, k, name, card)}</div>`;
     }
-    // Beside that box, and hidden by its look while the term isn't in the cards.
-    const takeOutLink = (k) => doButton("cardout", t("Take out of my cards"), { v: k, cls: "lk" });
+    // For the term's menu, which has it only while the term is in the cards.
+    const cardChoice = (id, m, k, book) => ["cardout", k, t("Take out of my cards"), !C.isIn(m.terms[k], cardFor(id, m, k, book).card)];
     // Draws the box that was pressed again, with the focus kept in it.
     async function redrawTest(b, k) {
       const old = b && b.closest(".ftest");
       if (!old || !old.isConnected) return;
       const id = bankHere(), box = el("div", ""), held = old.contains(document.activeElement);
       box.innerHTML = testHtml(id, await banks.material(id), k);
-      const now = box.firstElementChild;
+      const now = box.firstElementChild, choice = old.parentNode.querySelector('option[value^="cardout|"]');
       old.before(now);
+      if (choice) choice.hidden = now.classList.contains("noc");
       if (held) { const to = now.querySelector('[data-g="3"], button'); if (to) to.focus({ preventScroll: true }); else { now.tabIndex = -1; now.focus({ preventScroll: true }); } }
       old.remove();
       kit.explain.stay();
@@ -291,7 +292,7 @@
     const cardsStanding = (id, m) => { const deck = deckFor(id, m), by = new Map(deck.map((c) => [c.name, c])), names = C.cardNames(M.allTerms(m), (s) => by.has(s)); return new Map(M.allTerms(m).filter((x) => by.has(names.get(x.id))).map((x) => [x.id, by.get(names.get(x.id))])); };
     const coverTerm = (k) => shown.delete(k);
 
-    return { pages: { cards: (id, what) => (what ? runPage(id, what) : homePage(id)) }, row: rowFor, learned, todayLine, hasCards: async (id) => deckFor(id, await banks.material(id)).length > 0, test: testHtml, takeOutLink, book: bookOf, standing: cardsStanding, cover: coverTerm, does, changed: cardsChanged, left: cardsLeft };
+    return { pages: { cards: (id, what) => (what ? runPage(id, what) : homePage(id)) }, row: rowFor, learned, todayLine, hasCards: async (id) => deckFor(id, await banks.material(id)).length > 0, test: testHtml, choice: cardChoice, book: bookOf, standing: cardsStanding, cover: coverTerm, does, changed: cardsChanged, left: cardsLeft };
   }
 
   window.TaskCenter = window.TaskCenter || {};

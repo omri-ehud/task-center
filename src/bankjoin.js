@@ -345,6 +345,9 @@
     }
     return out;
   }
+  // What the others reported about a term, an explanation or a proposal of Claude's, whose key (mistakes.js) stands in place of a
+  // question: [{ who, key, why, text, at, is }].
+  const mistakesIn = (shared) => Object.entries(shared.recs).filter(([key]) => kindIn(key) === "r" && /^[typ]_/.test(idOf(key).split("/")[1]) && idOf(key).split("/")[0] !== shared.it.me).map(([key, v]) => { const [who, k] = idOf(key).split("/"); return { ...v, who, key: k }; });
   // What the others proposed for a question: [{ who, pick, text, at }].
   const proposedBy = (shared, k, kind = "me") => Object.entries(shared.recs).filter(([key]) => kindIn(key) === kind && idOf(key).split("/")[1] === k).map(([key, v]) => ({ ...v, who: idOf(key).split("/")[0] }));
 
@@ -368,7 +371,7 @@
     for (const x of Object.values(shared.log)) if (x.who === from) x.who = to;
   }
 
-  const api = { HOWS, blankShared, hashOf, howOf, adderOf, typedAt, valueOf, putValue, mayChange: isAllowed, markOwn, sideOf: sentBy, takeSides, pairKey, sameQuestion, closePairs, changesIn, newIn, reportsIn, proposedBy, startShared, renamePerson };
+  const api = { HOWS, blankShared, hashOf, howOf, adderOf, typedAt, valueOf, putValue, mayChange: isAllowed, markOwn, sideOf: sentBy, takeSides, pairKey, sameQuestion, closePairs, changesIn, newIn, reportsIn, mistakesIn, proposedBy, startShared, renamePerson };
   if (typeof window !== "undefined") { window.TaskCenter = window.TaskCenter || {}; window.TaskCenter.bankjoin = api; }
   if (inNode) module.exports = api;
 })();

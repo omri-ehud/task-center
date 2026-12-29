@@ -6,7 +6,8 @@
 //   joined              once a friend's bank is here: whether to keep one of its exams for later
 //   mine                which of its questions are in one's own bank, by who added them and how
 //   same                two questions that may be one
-//   report/<question>   says what's wrong with one
+//   report/<question>   says what's wrong with one. Mistakes in terms and explanations are reported in mistakes.js, which keeps
+//                       what everyone on the bank should see through sayMistake() here
 // bankjoin.js works things out, sharedbanks.js gets it to people, and sharing.js has the window that asks and removes them.
 //
 // `raw` is the whole bank (bankstore.js), and `banks`, as on every page, is without the questions this person leaves out.
@@ -112,7 +113,7 @@
     }
     // 7, 8, 9 and 12 as "7-9, 12".
     const runsOf = (ns) => ns.reduce((out, n) => { const last = out[out.length - 1]; if (last && last[1] === n - 1) last[1] = n; else out.push([n, n]); return out; }, []).map(([a, b]) => (a === b ? i18n.number(a) : "\u2066" + i18n.number(a) + "-" + i18n.number(b) + "\u2069")).join(", ");
-    function togetherPage(id) {
+    async function togetherPage(id) {
       const a = shared.about(id), s = sharedPart(id), base = { title: t("Together"), sub: raw.get(id).info.bank.name, up: upTo(id) };
       if (!isJoint(id)) return { ...base, html: `<p class="empty">${t("This bank isn't shared.")}</p><div class="eq">${bankLink(id, "/share", t("Share this bank"), "act go")}</div>` };
       if (!visits.has(id)) visits.set(id, s.it.seen || 0);
@@ -123,7 +124,7 @@
       return {
         ...base,
         html: `${people}<section>${heading(t("What's new", { _: "bank" }))}${n ? `<div class="eq">${bankLink(id, "/go/new", tn(n, "Practise the {n} new", "Practise the {n} new"), "act go")}</div>` : ""}${pairs ? rowLink("#prep/" + id + "/same", t("Same question?"), tn(pairs, "{n} pair to look at", "{n} pairs to look at")) : ""}${changesHtml(id)}</section>
-${bad.length ? `<section>${heading(t("Reported problems"))}${bad.map(({ q, its }) => `<div class="chg">${face(id, its[0].who)}<div><b dir="${way(q)}">${esc(q.t)}</b>${reportLines(id, its)}</div>${bankLink(id, "/check", t("Open"))}</div>`).join("")}</section>` : ""}
+${bad.length ? `<section>${heading(t("Reported problems"))}${bad.map(({ q, its }) => `<div class="chg">${face(id, its[0].who)}<div><b dir="${way(q)}">${esc(q.t)}</b>${reportLines(id, its)}</div>${bankLink(id, "/check", t("Open"))}</div>`).join("")}</section>` : ""}${await kit.mistakes.row(id)}
 ${missing ? `<section>${heading(t("Still missing"))}${missing}</section>` : ""}
 <section>${heading(t("More"))}${mineRow(id)}${rowLink("#prep/" + id + "/file", t("Give it as a file"), t("For a friend without GitHub"))}</section>`,
       };
@@ -235,6 +236,23 @@ ${missing ? `<section>${heading(t("Still missing"))}${missing}</section>` : ""}
         html: `<form id="reportForm" class="pform" data-bank="${esc(id)}" data-qn="${esc(k)}"><p dir="${way(q)}"><b>${esc(q.t)}</b></p><fieldset class="ways"><legend class="vh">${t("What's wrong?")}</legend>${Object.entries(WHY).map(([v, words], n) => `<label><input type="radio" name="why" value="${v}"${(had.why || "answer") === v || (!had.why && !n) ? " checked" : ""}><span><b>${words}</b></span></label>`).join("")}</fieldset><label class="pnote"><span>${t("A few words, if they help")}</span><textarea id="rText" rows="3" maxlength="300" dir="auto">${esc(had.text || "")}</textarea></label><p class="hint">${t("Everyone on the bank sees it, with your name.")}</p><div class="eq"><button type="submit" class="act go">${t("Report")}</button></div></form>`,
       };
     }
+    // Reports about what stands beside the questions (mistakes.js), of what everyone on the bank has.
+    const VALUE = { t: "mt/", y: "y/", p: "p/" };
+    const isCommon = (id, key) => isJoint(id) && !!(sharedPart(id).marks[VALUE[key[0]] + key.slice(2)] || [])[0];
+    const saysOf = (id) => (isJoint(id) ? J.mistakesIn(sharedPart(id)) : []);
+    const fineAt = (id, key) => (isJoint(id) ? sharedPart(id).recs["f/" + key] || 0 : 0);
+    async function sayMistake(id, key, rec) {
+      if (!isJoint(id)) return;
+      const at = "r/" + sharedPart(id).it.me + "/" + key;
+      if (rec ? isCommon(id, key) : sharedPart(id).recs[at]) await raw.change(id, "shared", (s) => { if (rec) s.recs[at] = rec; else delete s.recs[at]; });
+    }
+    // Nothing is wrong with it, for everyone. Gives what undoes that.
+    async function settleMistake(id, key) {
+      if (!isJoint(id) || !saysOf(id).concat(sharedPart(id).recs["r/" + sharedPart(id).it.me + "/" + key] || []).length) return async () => { /* nobody else saw it */ };
+      const had = fineAt(id, key);
+      await raw.change(id, "shared", (s) => { s.recs["f/" + key] = Date.now(); });
+      return () => raw.change(id, "shared", (s) => { if (had) s.recs["f/" + key] = had; else delete s.recs["f/" + key]; });
+    }
     async function saveReport(form) {
       const { bank: id, qn: k } = form.dataset, text = $("rText").value.trim(), why = form.elements.why.value;
       if (await trySave(() => raw.change(id, "shared", (s) => { s.recs["r/" + s.it.me + "/" + k] = { why, ...(text ? { text } : {}), at: Date.now() }; }), t("Reported. It's under Check the questions."))) goTo(cameFrom || "#prep/" + id + "/q/" + k);
@@ -249,14 +267,14 @@ ${missing ? `<section>${heading(t("Still missing"))}${missing}</section>` : ""}
 
     // ---- Proposed answers, everyone's ----
     // null when nobody else proposed one, and then the page shows them the way it does alone.
-    function proposedHtml(id, q, p, words) {
+    function proposedHtml(id, q, p, words, dots) {
       const s = sharedPart(id), others = isJoint(id) ? J.proposedBy(s, q.id) : [];
       if (!others.length) return null;
       const all = [...(p.me[q.id] ? [{ ...p.me[q.id], who: s.it.me }] : []), ...others, ...(p.claude[q.id] ? [{ ...p.claude[q.id], who: "claude" }] : [])], by = new Map();
       for (const x of all) for (const n of x.pick || []) by.set(n, [...(by.get(n) || []), x.who]);
       const options = [...by].sort((a, b) => b[1].length - a[1].length || a[0] - b[0]).map(([n, whos]) => `<div dir="${way(q)}"><p><i>${esc(letter(q, n))}</i> <b><bdi>${esc(q.o[n] || "")}</bdi></b></p><span class="avs">${whos.filter((w) => w !== "claude").slice(0, 4).map((w) => face(id, w)).join("")}</span><small><bdi>${esc(listNames(id, whos))}</bdi></small></div>`).join("");
       const said = all.filter((x) => x.text).map((x) => `<div class="said"><small>${esc(x.who === "claude" ? t("Claude") : whoName(id, x.who))}</small>${words(x.text)}</div>`).join("");
-      return `<div class="prop"><div class="by"><small>${t("Proposed answers, not official")}</small>${p.me[q.id] ? `<a class="lk" href="#prep/${esc(id)}/propose/${esc(q.id)}">${t("Edit")}</a>` : ""}</div><div class="votes">${options}</div>${said ? `<details><summary>${t("Why they think so")}</summary>${said}</details>` : ""}</div>`;
+      return `<div class="prop"><div class="by"><small>${t("Proposed answers, not official")}</small>${p.me[q.id] ? `<a class="lk" href="#prep/${esc(id)}/propose/${esc(q.id)}">${t("Edit")}</a>` : ""}${dots}</div><div class="votes">${options}</div>${said ? `<details><summary>${t("Why they think so")}</summary>${said}</details>` : ""}</div>`;
     }
     const whysHtml = (id, q, words) => (isJoint(id) ? J.proposedBy(sharedPart(id), q.id, "mw").map((x) => `<div class="prop"><div class="by"><small>${esc(t("Why, by {who}", { who: whoName(id, x.who) }))}</small></div>${words(x.text)}</div>`).join("") : "");
     const aloneTick = (id, k) => (isJoint(id) ? `<label class="pref"><input type="checkbox" id="propShare"${sharedPart(id).alone[k] ? "" : " checked"}><span><b>${t("Share with the bank")}</b><small>${t("The others see it with your name. It can show that you got the question wrong.")}</small></span></label>` : "");
@@ -286,7 +304,7 @@ ${missing ? `<section>${heading(t("Still missing"))}${missing}</section>` : ""}
       trySave(() => setAbout(x.dataset.bank, { leave: x.checked ? leave : { ...leave, [x.dataset.mine]: true } })).then(() => drawPrep());
       return true;
     }
-    return { pages: { together: togetherPage, share: sharePage, file: filePage, joined: joinedPage, mine: minePage, same: samePage, report: reportPage }, row: bankRow, shareRow, mineRow, isMine, newOnes, reported, reportCard, clashHtml, footLine, mayFix, mayRemove, proposedHtml, whysHtml, hasOthers: (id, k) => isJoint(id) && J.proposedBy(sharedPart(id), k).length > 0, aloneTick, mayName: (id) => !isFriend(id), docsFrom, mayReplace, takeFiles: takeShared, onItsWay, does, changed: bankChanged, sent: (form, how) => ["bankShare", "fileForm", "reportForm"].includes(form.id) && (bankSent(form, how), true) };
+    return { pages: { together: togetherPage, share: sharePage, file: filePage, joined: joinedPage, mine: minePage, same: samePage, report: reportPage }, row: bankRow, shareRow, mineRow, isMine, newOnes, reported, reportCard, whoName, isCommon, mistakes: saysOf, fineAt, sayMistake, settleMistake, clashHtml, footLine, mayFix, mayRemove, proposedHtml, whysHtml, hasOthers: (id, k) => isJoint(id) && J.proposedBy(sharedPart(id), k).length > 0, aloneTick, mayName: (id) => !isFriend(id), docsFrom, mayReplace, takeFiles: takeShared, onItsWay, does, changed: bankChanged, sent: (form, how) => ["bankShare", "fileForm", "reportForm"].includes(form.id) && (bankSent(form, how), true) };
   }
 
   window.TaskCenter = window.TaskCenter || {};
