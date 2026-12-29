@@ -5354,9 +5354,11 @@ async function reload(browser, base) {
   ]) {
     const context = await browser.newContext({ viewport: { width: 1280, height: 860 }, colorScheme: c.scheme, locale: "en-GB", serviceWorkers: "block" });
     try {
-      let slow = false, held = 0;
+      let slow = false, held = 0, noted = false;
       await context.route(base, async (route) => {
-        if (slow) await new Promise((done) => setTimeout(done, 200));
+        // The new page waits until the old one has drawn its note: a busy computer can take longer than any set time.
+        // With no note at all it goes on after 5 seconds, and the check below fails.
+        for (let n = 0; slow && n < 25 && (!n || !noted); n++) await new Promise((done) => setTimeout(done, 200));
         await route.continue();
       });
       await context.route("**/*.js?*", async (route) => {
@@ -5366,6 +5368,7 @@ async function reload(browser, base) {
       });
       const page = await context.newPage();
       page.setDefaultTimeout(10000);
+      await page.exposeFunction("noteDrawn", () => { noted = true; });
       await page.addInitScript(([code, theme, lang, dark]) => {
         if (localStorage.getItem("task-center.data")) return;
         if (theme) localStorage.setItem("task-center.theme", theme);
@@ -5381,7 +5384,10 @@ async function reload(browser, base) {
         requestAnimationFrame(function look() {
           const { theme } = document.documentElement.dataset;
           const note = document.getElementById("loading");
-          if (note && !note.hidden) return sessionStorage.setItem("noted", note.textContent);
+          if (note && !note.hidden) {
+            sessionStorage.setItem("noted", note.textContent);
+            return void window.noteDrawn();
+          }
           window.painted.push(JSON.stringify([theme, document.dir, text("headline"), text("tabs"), document.querySelectorAll("#list .row").length]));
           requestAnimationFrame(look);
         });
