@@ -623,5 +623,20 @@
  "The Terms page sorts by due soonest, hardest for you, newly added and longest since reviewed, and shows only the terms that are due, known, being learned, not started or out of your cards.": {
   "he": "בדף המונחים אפשר למיין לפי הקרובים לחזרה, הכי קשים לי, נוספו לאחרונה והכי הרבה זמן בלי חזרה, ולהציג רק חלק מהם.",
   "en": "The Terms page sorts and filters by your flashcards: due soonest, hardest for you, newly added, known, not started and more."
+ },
+ "Today has a line with how many flashcards wait for you. Settings, Exam prep hides it.": {
+  "he": "בהיום מופיעה שורה עם מספר הכרטיסיות שמחכות. אפשר להסתיר אותה בהגדרות, הכנה למבחנים."
+ },
+ "The prep tasks a bank suggests on its exam's page include Learn the terms, which ticks itself once you started every term and know nine in ten.": {
+  "he": "בין משימות ההכנה שמאגר מציע בדף המבחן יש גם ״ללמוד את המונחים״. היא מסומנת לבד כשהתחלת את כל המונחים ויודעים תשעה מתוך עשרה."
+ },
+ "Flashcards can be saved as a file for Anki. Importing a newer file there updates the cards and keeps their progress.": {
+  "he": "אפשר לשמור את הכרטיסיות כקובץ ל־Anki. ייבוא של קובץ חדש יותר מעדכן שם את הכרטיסיות ושומר על ההתקדמות."
+ },
+ "Once you know a term, every second time its flashcard shows the definition and asks for the name. Settings has a switch for it.": {
+  "he": "אחרי שיודעים מונח, בכל פעם שנייה הכרטיסייה מציגה את ההגדרה ושואלת מה השם. אפשר לכבות בהגדרות."
+ },
+ "A flashcard you missed five times offers to open the place that teaches it, and the questions that ask about it.": {
+  "he": "כרטיסייה שפספסת חמש פעמים מציעה לפתוח את המקום שמלמד אותה, ואת השאלות עליה."
  }
 }

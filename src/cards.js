@@ -15,7 +15,7 @@
   const W = [0.212, 1.2931, 2.3065, 8.2956, 6.4133, 0.8334, 3.0194, 0.001, 1.8722, 0.1666, 0.796, 1.4835, 0.0614, 0.2629, 1.6483, 0.6014, 1.8729, 0.5425, 0.0912, 0.0658, 0.1542];
   const LONGEST = 36500, LAST = 3; // LAST: the days before an exam with nothing new, when everything learned comes once more
   const KNOWN = 7; // a card counts as known once it would still be remembered after this many days
-  const PERDAY = 30;
+  const PERDAY = 30, STUCK = 5;
   const clamp = (n, a, b) => Math.min(b, Math.max(a, n)), round8 = (n) => Math.round(n * 1e8) / 1e8;
 
   // ---- Days: "YYYY-MM-DD", in the person's own time ----
@@ -61,6 +61,12 @@
   }
   // "new", "learning" or "known".
   const cardState = (card) => (!isStarted(card) ? "new" : card.g !== AGAIN && Math.round(card.s) >= KNOWN ? "known" : "learning");
+  // Missed so often that seeing it again isn't what helps.
+  const isStuck = (card) => isStarted(card) && card.x >= STUCK;
+  // A known card is asked the other way round every second time: from the definition to the name, unless that says the name.
+  const isTurned = (x, card) => cardState(card) === "known" && card.n % 2 === 1 && !x.w.some((s) => x.def.toLowerCase().includes(s.toLowerCase()));
+  // Learned enough to call the whole deck done: all begun, and nine in ten known.
+  const isLearned = (deck) => deck.length > 0 && deck.every((c) => c.state !== "new") && deck.filter((c) => c.state === "known").length >= deck.length * 0.9;
   const isHardCard = (card) => isStarted(card) && (card.x > 0 || card.d >= 5);
 
   // ---- The deck ----
@@ -103,7 +109,18 @@
     return { fits, need: days ? Math.ceil((waiting + begun) / days) : 0 };
   }
 
-  const api = { AGAIN, HARD, GOOD, EASY, LAST, PERDAY, dayAt, dayPlus, daysFrom, rated, dueOf, cardState, isHardCard, isIn, cardNames, deckOf, daysLeft, todays, pace };
+  // ---- For Anki ----
+  // A text file that Anki's Import reads. The first column is each note's own id, so a newer file updates the cards that are
+  // there and leaves their progress. It's made of the bank and the name, never of when a card was rated.
+  function ankiFile(bank, name, deck) {
+    const asHtml = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/\r?\n/g, "<br>").replace(/\t/g, " ");
+    const guid = (s) => [7, 77].map((h) => { for (const c of s) h = Math.imul(h ^ c.codePointAt(0), 16777619) >>> 0; return h.toString(16).padStart(8, "0"); }).join("");
+    const deckPart = (s) => asHtml(s).replace(/:{2,}/g, ":"), side = (s) => `<div dir="auto">${s}</div>`;
+    const rows = deck.map(({ x, name: card }) => [guid(bank + "/" + card), [name, ...(x.chapter && x.chapter.t ? [x.chapter.t] : [])].map(deckPart).join("::"), "Task_Center", side(asHtml(x.w[0])) + (x.w.length > 1 ? side(asHtml(x.w.slice(1).join(", "))) : ""), side(asHtml(x.def))]);
+    return ["#separator:tab", "#html:true", "#notetype:Basic", "#guid column:1", "#deck column:2", "#tags column:3", ...rows.map((r) => r.join("\t"))].join("\n") + "\n";
+  }
+
+  const api = { AGAIN, HARD, GOOD, EASY, LAST, PERDAY, dayAt, dayPlus, daysFrom, rated, dueOf, cardState, isHardCard, isStuck, isTurned, isLearned, isIn, cardNames, deckOf, daysLeft, todays, pace, ankiFile };
   if (typeof window !== "undefined") { window.TaskCenter = window.TaskCenter || {}; window.TaskCenter.cards = api; }
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })();

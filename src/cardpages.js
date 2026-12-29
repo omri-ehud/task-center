@@ -8,7 +8,8 @@
 // first and then takes the rating, on the same card as the one in the daily review.
 //
 // `b:<bank>.cards` is { perDay, paused, keep: the exam day after which the person chose to go on }. `prefs.prep.two` true
-// gives two buttons in place of four, and `ask` false shows a definition straight away.
+// gives two buttons in place of four, `ask` false shows a definition straight away, `both` false never asks from the definition
+// to the name, and `cardLine` false leaves today's cards off Today.
 //
 // Which cards come first, and which are "in questions", is read only from the words of questions that practice may show:
 // never from their options, which would hint at an answer, and never from an exam saved for later.
@@ -46,10 +47,27 @@
       for (let n = 0; n < qs.length && pageHere() === here; n += 5) { M.termsAsked(qs.slice(n, n + 5), m); await new Promise((done) => setTimeout(done, 20)); }
     }
     function cardFor(id, m, k, { all, names } = bookOf(id, m)) { const name = names.get(k) || m.terms[k].w[0]; return { name, card: all[name] }; }
+    const learned = async (id) => C.isLearned(deckFor(id, await banks.material(id)));
+    // What there is for today, or nothing while it's paused or waits to hear whether to go on after the exam.
+    function dueToday(id, deck) {
+      const look = deckLook(id), { over } = examOn(id), { due, fresh } = C.todays(deck, dayPlan(id));
+      return look.paused || (over && look.keep !== over) ? 0 : due.length + fresh.length;
+    }
+    // Today's line: a row for each bank whose cards were begun, or that has an exam ahead.
+    async function todayLine() {
+      if (showPrefs().cardLine === false) return "";
+      const rows = await Promise.all(banks.list().map(async ({ id, name }) => {
+        const deck = deckFor(id, await banks.material(id)), n = deck.some((c) => c.card && c.card.s) || examOn(id).exam ? dueToday(id, deck) : 0;
+        return n ? `<div class="linkoff skline"><b>${tn(n, "{n} card for today", "{n} cards for today")}<small dir="auto">${esc(name)}</small></b><a class="act go" href="${esc(cardsLink(id))}">${t("Go over them")}</a></div>` : "";
+      }));
+      return rows.join("");
+    }
     // Saves a card, and gives back what puts it as it was.
     async function saveCard(id, name, card) {
       const key = cardKey(id, name), was = kept()[key];
-      return (await trySave(() => keepDoc(key, card))) && (() => (was ? keepDoc(key, was) : unwrite(key)));
+      if (!(await trySave(() => keepDoc(key, card)))) return null;
+      kit.settleTasks();
+      return () => (was ? keepDoc(key, was) : unwrite(key));
     }
 
     // ---- Words ----
@@ -92,7 +110,8 @@
       return {
         title, ready: () => findAhead(id, m), sub: exam ? daysTo(new Date(exam + "T00:00")) : banks.get(id).info.bank.name, up, stats: [[count("known"), t("known")], [count("learning"), t("learning")], [count("new"), t("not started")]],
         html: `<div class="pcols"><div>${now}<section>${heading(t("Study something else"))}${others}</section></div><section id="cardChapters" tabindex="-1">${heading(t("By chapter"))}${chapters || `<p class="empty">${t("Every term was taken out of your cards.")}</p>`}</section></div>
-<section class="fset">${heading(t("New cards a day"))}<label class="stack fnum"><input type="number" id="cardN" min="0" max="200" inputmode="numeric" data-bank="${esc(id)}" value="${look.perDay}" aria-label="${t("New cards a day")}"></label>${paceLine(day, plan)}${exam ? `<p class="hint">${t("Nothing new comes in the last 3 days before the exam. Every card you started comes once more then.")}</p>` : it || over ? "" : `<p class="hint">${t("Connect the bank to an exam and the cards are timed to it.")} <a class="lk" href="#prep/${esc(id)}/set">${t("Bank settings")}</a></p>`}<p class="hint">${t("A card is known once you'd still remember it in a week.")} <a class="lk" href="#settings/prep">${t("Flashcard settings")}</a>${exam && it ? ` <a class="lk" href="${esc(toExam(it))}">${t("Exam page")}</a>` : ""}</p></section>`,
+<section class="fset">${heading(t("New cards a day"))}<label class="stack fnum"><input type="number" id="cardN" min="0" max="200" inputmode="numeric" data-bank="${esc(id)}" value="${look.perDay}" aria-label="${t("New cards a day")}"></label>${paceLine(day, plan)}${exam ? `<p class="hint">${t("Nothing new comes in the last 3 days before the exam. Every card you started comes once more then.")}</p>` : it || over ? "" : `<p class="hint">${t("Connect the bank to an exam and the cards are timed to it.")} <a class="lk" href="#prep/${esc(id)}/set">${t("Bank settings")}</a></p>`}<p class="hint">${t("A card is known once you'd still remember it in a week.")} <a class="lk" href="#settings/prep">${t("Flashcard settings")}</a>${exam && it ? ` <a class="lk" href="${esc(toExam(it))}">${t("Exam page")}</a>` : ""}</p></section>
+<section>${heading(t("Use them in Anki"))}<p class="hint">${t("Makes a file of your cards. On a computer, open Anki and choose File, then Import. A newer file updates the cards there and keeps their progress. What you rated here doesn't go with it.")}</p><div class="eq">${doButton("cardanki", t("Save a file for Anki"))}</div></section>`,
       };
     }
     function nextLine(deck) {
@@ -152,13 +171,20 @@
         const wait = what === "today" || what === "more" ? Math.min(MORE, [...at.values()].filter((x) => x.state === "new").length) : 0;
         return { ...base, html: `<section class="pend">${ses.total ? `<p class="big">${tn(ses.total, "{n} card done", "{n} cards done")}</p>` : `<p>${what === "mix" ? t("Choose the terms on the Terms page.") : t("Nothing is left here for now.")}</p>`}<p>${nextLine([...at.values()])}</p><div class="eq"><a class="act go" href="${esc(cardsLink(id))}">${t("Back to the flashcards")}</a>${wait ? doButton("cardmore", tn(wait, "{n} more new card", "{n} more new cards")) : ""}</div>${undo}</section>` };
       }
-      const done = ses.total - left.length;
+      const done = ses.total - left.length, turned = showPrefs().both !== false && C.isTurned(c.x, c.card), definition = `<p dir="auto">${esc(c.x.def)}</p>`;
+      const names = `<h2 dir="auto">${esc(c.x.w[0])}</h2>${c.x.w.length > 1 ? `<small dir="auto">${esc(c.x.w.slice(1).join(", "))}</small>` : ""}`;
       return {
         ...base,
         ready: () => { const b = root.querySelector('.fb [data-g="3"]') || root.querySelector(".fb button"); if (b) b.focus({ preventScroll: true }); },
-        html: `<section class="frun"><div class="fbar">${barLine(done, ses.total)}<small>${t("{a} of {b}", { a: done + 1, b: ses.total })}</small>${undo}</div><div class="fc" aria-live="polite"><small dir="auto">${esc(c.x.chapter ? c.x.chapter.t : "")}</small><h2 dir="auto">${esc(c.x.w[0])}</h2>${c.x.w.length > 1 ? `<small dir="auto">${esc(c.x.w.slice(1).join(", "))}</small>` : ""}${ses.open ? `<p dir="auto">${esc(c.x.def)}</p>` : ""}</div>
-<div class="fb">${ses.open ? rateHtml("cardgo", id, c.id, c.name, c.card) : doButton("cardopen", t("Show the definition"), { cls: "act go" })}</div><div class="flinks">${doButton("tplace", t("Open in the summary"), { v: c.id, cls: "lk" })}${doButton("cardskip", t("Take out of my cards"), { v: c.id, cls: "lk" })}</div><p class="hint fkeys">${showPrefs().two ? t("On a keyboard, 1 and 2 rate it.") : t("On a keyboard, 1 to 4 rate it.")}</p></section>`,
+        html: `<section class="frun"><div class="fbar">${barLine(done, ses.total)}<small>${t("{a} of {b}", { a: done + 1, b: ses.total })}</small>${undo}</div><div class="fc" aria-live="polite"><small dir="auto">${esc(c.x.chapter ? c.x.chapter.t : "")}</small>${turned ? definition : names}${ses.open ? (turned ? names : definition) : `<small>${turned ? t("Which term is it?") : ""}</small>`}</div>${ses.open ? await stuckHtml(id, c) : ""}
+<div class="fb">${ses.open ? rateHtml("cardgo", id, c.id, c.name, c.card) : doButton("cardopen", turned ? t("Show the term") : t("Show the definition"), { cls: "act go" })}</div><div class="flinks">${doButton("tplace", t("Open in the summary"), { v: c.id, cls: "lk" })}${doButton("cardskip", t("Take out of my cards"), { v: c.id, cls: "lk" })}</div><p class="hint fkeys">${showPrefs().two ? t("On a keyboard, 1 and 2 rate it.") : t("On a keyboard, 1 to 4 rate it.")}</p></section>`,
       };
+    }
+    // For a card that keeps being missed: where it's taught, and the questions about it.
+    async function stuckHtml(id, c) {
+      if (!C.isStuck(c.card)) return "";
+      const units = await kit.mat.askedAbout(id, c.id);
+      return `<div class="examnote fstuck"><p>${t("You missed this one {n} times. Reading about it can help more than another try.", { n: c.card.x })}</p><div class="eq">${doButton("tplace", t("Read about it"), { v: c.id })}${units.length ? doButton("cardabout", tn(units.length, "Practise its question", "Practise its {n} questions"), { v: c.id }) : ""}</div></div>`;
     }
     // One at a time: a second press before the first is saved would rate the card twice.
     async function turnCard(change, card) {
@@ -228,6 +254,11 @@
     }
 
     const does = {
+      cardanki: async () => {
+        const id = bankHere(), { name } = banks.get(id).info.bank;
+        kit.download(id + "-anki.txt", "text/plain;charset=utf-8", C.ankiFile(id, name, deckFor(id, await banks.material(id))));
+      },
+      cardabout: (k) => kit.practiseAbout(bankHere(), k),
       cardopen: () => { ses.open = true; drawPrep(); },
       cardgo: (v, b) => rateIt(Number(b.dataset.g)),
       cardskip: dropCard,
@@ -260,7 +291,7 @@
     const cardsStanding = (id, m) => { const deck = deckFor(id, m), by = new Map(deck.map((c) => [c.name, c])), names = C.cardNames(M.allTerms(m), (s) => by.has(s)); return new Map(M.allTerms(m).filter((x) => by.has(names.get(x.id))).map((x) => [x.id, by.get(names.get(x.id))])); };
     const coverTerm = (k) => shown.delete(k);
 
-    return { pages: { cards: (id, what) => (what ? runPage(id, what) : homePage(id)) }, row: rowFor, test: testHtml, takeOutLink, book: bookOf, standing: cardsStanding, cover: coverTerm, does, changed: cardsChanged, left: cardsLeft };
+    return { pages: { cards: (id, what) => (what ? runPage(id, what) : homePage(id)) }, row: rowFor, learned, todayLine, hasCards: async (id) => deckFor(id, await banks.material(id)).length > 0, test: testHtml, takeOutLink, book: bookOf, standing: cardsStanding, cover: coverTerm, does, changed: cardsChanged, left: cardsLeft };
   }
 
   window.TaskCenter = window.TaskCenter || {};

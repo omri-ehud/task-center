@@ -338,16 +338,25 @@ ${q.was ? `<section><details><summary>${t("As it was before the fix")}</summary>
       if (kind === "missed") return doneSince(id, from) > 0 && !B.unitsOf(openQs(id)).some((u) => B.isBack(u, did(id), Date.now()));
       return doneSince(id, from, topic) >= n;
     }
-    function settleTasks() { tasks.tickPrep(reached); }
+    // Whether the terms are learned takes reading the material, so it's only looked at when a task waits for it.
+    async function settleTasks() {
+      const learned = new Set(), ofCards = tasks.pracOf().filter((p) => p.kind === "cards");
+      if (ofCards.length) await banks.ready;
+      for (const { bank: id } of ofCards) if (banks.get(id) && (await cards.learned(id))) learned.add(id);
+      tasks.tickPrep((p) => (p.kind === "cards" ? learned.has(p.bank) : reached(p)));
+    }
     // What a bank offers for its exam: the weak topics, what was missed, a mock and a past exam, spread over the days that are left.
-    function offers(id) {
+    // The terms come last, for three days before it: by then every card is on its last round.
+    async function offers(id) {
       const file = banks.get(id), units = B.unitsOf(openQs(id)), from = new Date().toISOString(), day = examDay(id);
       const out = B.weakTopics(units, did(id)).slice(0, 6).map((w) => ({ title: t("Practise {topic}", { topic: topicName(file, w.id) }), prac: { bank: id, kind: "topic", topic: w.id, n: Math.min(w.left, 20), from } }));
       if (units.some((u) => B.stateOf(u, did(id)) === "missed")) out.push({ title: t("Go over the questions you missed"), prac: { bank: id, kind: "missed", from } });
       out.push({ title: t("Take a mock exam"), prac: { bank: id, kind: "mock", from } });
       if (past.toTake(id)) out.push({ title: t("Take a past exam"), prac: { bank: id, kind: "exam", from } });
+      const spread = out.length;
+      if ((await cards.hasCards(id)) && !(await cards.learned(id))) out.push({ title: t("Learn the terms"), prac: { bank: id, kind: "cards", from }, said: t("Ticked once you started them all and know 9 in 10") });
       const left = day ? Math.floor((day - Date.now()) / 864e5) - 1 : 0;
-      return out.map((x, n) => ({ ...x, note: x.prac.n ? tn(x.prac.n, "{n} question", "{n} questions") : "", due: left > 0 ? new Date(Date.now() + Math.max(1, Math.round(((n + 1) / out.length) * left)) * 864e5).toLocaleDateString("en-CA") : "" }));
+      return out.map((x, n) => ({ ...x, note: x.said || (x.prac.n ? tn(x.prac.n, "{n} question", "{n} questions") : ""), due: left > 0 ? new Date(Date.now() + Math.max(1, Math.round(n < spread ? ((n + 1) / spread) * left : left - 2)) * 864e5).toLocaleDateString("en-CA") : "" }));
     }
     // ---- On an exam's page, which tasks.js draws ----
     const banksFor = (examId) => banks.list().filter((b) => bankAbout(b.id).exam === examId);
@@ -370,17 +379,18 @@ ${q.was ? `<section><details><summary>${t("As it was before the fix")}</summary>
     }
     // The prep tasks its banks suggest, without the ones that are already waiting among the tasks.
     let offered = [];
-    function offerForm(examId) {
+    async function offerForm(examId) {
       const mine = banksFor(examId), have = tasks.pracOf(examId), same = (a, b) => a.bank === b.bank && a.kind === b.kind && a.topic === b.topic;
-      offered = mine.flatMap((b) => offers(b.id).map((x) => ({ ...x, from: mine.length > 1 ? b.name : "" }))).filter((x) => !have.some((p) => same(p, x.prac)));
+      offered = (await Promise.all(mine.map(async (b) => (await offers(b.id)).map((x) => ({ ...x, from: mine.length > 1 ? b.name : "" }))))).flat().filter((x) => !have.some((p) => same(p, x.prac)));
       if (!offered.length) return `<p class="empty">${t("Everything it would suggest is already in your tasks.")}</p>`;
       return `<p class="hint">${t("Pick which to add to your tasks. Each ticks itself once you did it in Exam prep.")}</p><form id="offerForm">${offered.map((x, n) => `<label class="pref"><input type="checkbox" data-offer="${n}"><span><bdi>${esc(x.title)}</bdi><small>${[x.note, x.due ? t("by {d}", { d: new Date(x.due + "T00:00").toLocaleDateString(LOC, { day: "numeric", month: "short" }) }) : "", x.from && `<bdi>${esc(x.from)}</bdi>`].filter(Boolean).join(", ")}</small></span></label>`).join("")}<p class="eerr" id="offerErr" role="alert"></p><button type="submit" class="act go">${t("Add these tasks")}</button></form>`;
     }
     const exam = $("exampage"), offerBox = $("exOffer"), suggest = $("exSuggest"), examHere = () => decodeURIComponent(location.hash.replace("#exam/", ""));
-    function showOffers(on) {
+    async function showOffers(on) {
       suggest.setAttribute("aria-expanded", on);
       if (!on) return motion.dropOut(offerBox).then(() => { if (suggest.getAttribute("aria-expanded") === "false") offerBox.hidden = true; });
-      offerBox.innerHTML = offerForm(examHere());
+      offerBox.innerHTML = await offerForm(examHere());
+      if (suggest.getAttribute("aria-expanded") === "false") return;
       offerBox.hidden = false;
       motion.dropIn(offerBox);
     }
@@ -525,7 +535,7 @@ ${q.was ? `<section><details><summary>${t("As it was before the fix")}</summary>
     root.addEventListener("submit", (e) => { e.preventDefault(); if (e.target.id === "mockForm") mocks.begin(e.target, (e.submitter || {}).value); else if (!past.sent(e.target, (e.submitter || {}).value) && !together.sent(e.target, (e.submitter || {}).value) && !making.sent(e.target) && !mat.sent(e.target)) pages.sent(e.target); });
 
     // ---- Its part of Settings ----
-    const byBox = $("prepBy"), hereSw = $("termHere"), sumSw = $("termSummary"), markSw = $("termMarks"), askSw = $("cardAsk"), fourSw = $("cardFour"), lookSel = $("prepTogether");
+    const byBox = $("prepBy"), hereSw = $("termHere"), sumSw = $("termSummary"), markSw = $("termMarks"), askSw = $("cardAsk"), fourSw = $("cardFour"), bothSw = $("cardBoth"), lineSw = $("cardToday"), lookSel = $("prepTogether");
     const setShow = (change) => { const all = (store.all().meta || {}).prefs || {}; return trySave(() => store.doc("meta/prefs").set({ ...all, prep: { ...showPrefs(), ...change } })); };
     const live = createPracticeSettings({ motion, place, showPrefs, setShow });
     function drawPrefs() {
@@ -536,6 +546,8 @@ ${q.was ? `<section><details><summary>${t("As it was before the fix")}</summary>
       lookSel.value = showPrefs().together || "row";
       askSw.checked = showPrefs().ask !== false;
       fourSw.checked = !showPrefs().two;
+      bothSw.checked = showPrefs().both !== false;
+      lineSw.checked = showPrefs().cardLine !== false;
       for (const x of byBox.querySelectorAll("input")) x.checked = x.value === making.claude.way();
     }
     // A term has to do something, so turning off the one that's left turns the other on.
@@ -545,6 +557,8 @@ ${q.was ? `<section><details><summary>${t("As it was before the fix")}</summary>
     markSw.addEventListener("change", () => setShow({ marks: markSw.checked }));
     askSw.addEventListener("change", () => setShow({ ask: askSw.checked }));
     fourSw.addEventListener("change", () => setShow({ two: !fourSw.checked }));
+    bothSw.addEventListener("change", () => setShow({ both: bothSw.checked }));
+    lineSw.addEventListener("change", () => setShow({ cardLine: lineSw.checked }));
     byBox.addEventListener("change", (e) => { if (window.TaskCenter.BANK_WAYS.includes(e.target.value)) setShow({ by: e.target.value }); });
     store.doc("meta/prefs").onSnapshot(() => { drawPrefs(); drawAgain(); });
     // Drawn again because something synced, not because of a press. A page with a form waits for the person: what's
@@ -556,7 +570,18 @@ ${q.was ? `<section><details><summary>${t("As it was before the fix")}</summary>
     shared.onChange(drawAgain);
 
     tasks.setPrep({ show: (hash) => { at = hash === "#prep" ? "" : hash; drawPrep(); }, count: missedNow, forExam, progress, sameForm: past.sameForm, pastLink: past.pastLink });
-    settleTasks();
+
+    // ---- Its line on Today, and the tasks that tick themselves ----
+    let lineWait = 0;
+    const lineSoon = () => {
+      clearTimeout(lineWait);
+      lineWait = setTimeout(async () => { await banks.ready; $("cardLine").innerHTML = await cards.todayLine(); tasks.todayBars(); settleTasks(); }, 200);
+    };
+    store.collection("practice").onSnapshot(lineSoon);
+    store.doc("meta/prefs").onSnapshot(lineSoon);
+    banks.onChange(lineSoon);
+    // Left open overnight, it's another day's cards.
+    document.addEventListener("visibilitychange", () => { if (!document.hidden) lineSoon(); });
   }
 
   window.TaskCenter = window.TaskCenter || {};

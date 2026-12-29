@@ -703,6 +703,7 @@
       const here = tab === "today" && !find && !$("list").hidden;
       $("askWrap").hidden = !here || !isOn("askbar");
       $("quick").hidden = !here || !isOn("tplbar");
+      $("cardLine").hidden = !here || !isOn("practice") || !$("cardLine").innerHTML; // practice.js fills it
     }
     let drawn = null; // the list's HTML as last drawn
     const render = () => asMove(drawTasks);
@@ -1258,8 +1259,8 @@ ${infRows.length || usesSkills() ? `<div class="xinfo">${infRows.length ? `<dl>$
         for (const id of ids) if (stored.some((i) => i.id === id)) await takeOut(id);
       };
     }
-    // What the open prep tasks that a bank made for an exam are for.
-    const pracOf = (examId) => stored.filter((i) => i.examId === examId && i.prac && !isDone(i)).map((i) => i.prac);
+    // What the open prep tasks that a bank made are for, for one exam or for all.
+    const pracOf = (examId) => stored.filter((i) => (!examId || i.examId === examId) && i.prac && !isDone(i)).map((i) => i.prac);
     // Ticks the prep tasks whose practice was done. Once each, so one that's unticked by hand stays that way.
     async function tickPrep(reached) {
       for (const i of stored.filter((x) => x.prac && !x.prac.ticked && !isDone(x) && reached(x.prac))) {
@@ -2830,6 +2831,6 @@ ${k === "weekly" ? edF("scope", i18n.t("Apply changes to"), edS("scope", "week",
     // Today, Week and the boards, for the history page: `view` marks the first two, which hold no tasks of their own.
     // A board's course names, and whether lectures and recitations have a place on it.
     const coursesOn = (k) => ({ names: tags.offered(k, "cats"), study: isCourses(k) && isOn("lectures") });
-    return { isOn, exams: examList, pastExams: (examId) => pastOf(items.find((i) => i.id === examId) || {}), fillPast, addPrep, pracOf, tickPrep, setPrep, coursesOn, study: STUDY, toast, setupNow, setChange, setUp, places: boards.places, learning: lessons.left, usesSkills, shareBoard, boardName: (k) => boards.get(k).name, tabs: () => [...boards.views(), ...boards.list()], boardRows: boards.rows, features, boxes: BOXES, onCount, about, putBack, forFiles, fromFiles, repeats: REPEATS, home: boards.home, addBoards: boards.withNew, onImportBoard: boards.onImport, facts, skills, show: showTab, onDraw: (f) => { afterDraw = f; }, locale: LOC };
+    return { isOn, exams: examList, pastExams: (examId) => pastOf(items.find((i) => i.id === examId) || {}), fillPast, addPrep, pracOf, tickPrep, setPrep, todayBars, coursesOn, study: STUDY, toast, setupNow, setChange, setUp, places: boards.places, learning: lessons.left, usesSkills, shareBoard, boardName: (k) => boards.get(k).name, tabs: () => [...boards.views(), ...boards.list()], boardRows: boards.rows, features, boxes: BOXES, onCount, about, putBack, forFiles, fromFiles, repeats: REPEATS, home: boards.home, addBoards: boards.withNew, onImportBoard: boards.onImport, facts, skills, show: showTab, onDraw: (f) => { afterDraw = f; }, locale: LOC };
   }
 })();

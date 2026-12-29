@@ -355,6 +355,11 @@ can be taken for one (the format is at the top of material.js):
 - Wherever a definition shows (`testHtml` in cardpages.js) it's asked for
   first, unless `prefs.prep.ask` is false, and a rating there counts on the same
   card. Taking a mock or a past exam never shows one.
+- Today's line (`#cardLine`, filled by `todayLine`) and the prep task of kind
+  `cards` read the material, so they wait for the banks to open.
+- The file for Anki is text, not an `.apkg`, which would need a database
+  library. Each note's id comes from the bank and the term's name (`ankiFile`),
+  so importing again updates the same cards. Ratings aren't in it.
 - Two devices that rated one card: the later rating wins whole (merge.js).
 - `proposals.json`: `me` and `claude` hold proposed answers, `whys` explains
   supplied ones. Each maker has a collection of its own, since the merge would
