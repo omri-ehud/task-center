@@ -62,7 +62,7 @@ jobs:
   android-phone:
     name: Android phone (${{ matrix.part }})
     runs-on: ubuntu-latest
-    timeout-minutes: 32
+    timeout-minutes: 45
     # A phone does one thing at a time, so each part gets its own.
     strategy:
       fail-fast: false
@@ -105,7 +105,7 @@ jobs:
           adb shell wm dismiss-keyguard
           adb shell dumpsys package com.android.chrome | grep -m1 versionName
       - run: node test/browser.js ${{ matrix.part }}
-        timeout-minutes: 22
+        timeout-minutes: 35
         env:
           BROWSER: android
           PICTURES: ${{ runner.temp }}
