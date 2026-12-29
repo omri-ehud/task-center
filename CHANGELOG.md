@@ -4,7 +4,7 @@ Every release of Task Center, newest first, in words a person using it would
 use. Written only by `node tools/release.js x.y.z`, from the notes in
 `changes/`.
 
-## [0.44.0] - 2026-12-28
+## [0.44.0] - 2026-12-29
 
 ### Added
 - Exam prep: Show in All questions has "Claude disagrees", the questions where Claude's proposal isn't the supplied answer. It's there only when there are some, and it leaves out exams saved for later.
