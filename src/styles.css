@@ -5569,6 +5569,38 @@ label.opt:has(input:checked) {
   flex-wrap: wrap;
   gap: 0 18px;
 }
+/* Where the course teaches it. Dashed when it doesn't, or not yet. */
+.srctag {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  margin: 8px 0 4px;
+  padding: 3px 11px;
+  border: 1px solid var(--field);
+  border-radius: 999px;
+  background: var(--card);
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+.srctag::before {
+  content: "";
+  flex: none;
+  box-sizing: border-box;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--brand);
+}
+.srctag.no {
+  border-style: dashed;
+  color: var(--mut);
+}
+.srctag.no::before {
+  border: 2px solid var(--mut);
+  background: none;
+}
 .mwarn {
   margin: 12px 0 0;
   color: var(--late);

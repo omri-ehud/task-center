@@ -16,7 +16,7 @@
   const BACK_IN = 5, MORE = 10, SECONDS = 10; // cards before a missed one is asked again, new ones added on request, and how long one takes
 
   function createCardPages(kit) {
-    const { t, tn, esc, el, $, root, banks, B, LOC, tasks, kept, did, bankAbout, setAbout, keepDoc, unwrite, trySave, openQs, showPrefs, setShow, examDay, examOf, toExam, daysTo, upTo, rowLink, doButton, barLine, heading, drawPrep, goTo, pageHere, bankHere } = kit;
+    const { t, tn, esc, el, $, root, banks, B, LOC, tasks, kept, did, bankAbout, setAbout, keepDoc, unwrite, trySave, openQs, showPrefs, setShow, examDay, examOf, toExam, daysTo, upTo, rowLink, doButton, barLine, srcTag, heading, drawPrep, goTo, pageHere, bankHere } = kit;
     const { cards: C, material: M } = window.TaskCenter;
     const todayIs = () => C.dayAt(Date.now());
     const cardsLink = (id, what) => "#prep/" + id + "/cards" + (what ? "/" + what : "");
@@ -156,7 +156,7 @@
       return {
         ...base,
         ready: () => { const b = root.querySelector('.fb [data-g="3"]') || root.querySelector(".fb button"); if (b) b.focus({ preventScroll: true }); },
-        html: `<section class="frun"><div class="fbar">${barLine(done, ses.total)}<small>${t("{a} of {b}", { a: done + 1, b: ses.total })}</small>${undo}</div><div class="fc" aria-live="polite"><small dir="auto">${esc(c.x.chapter ? c.x.chapter.t : "")}</small><h2 dir="auto">${esc(c.x.w[0])}</h2>${c.x.w.length > 1 ? `<small dir="auto">${esc(c.x.w.slice(1).join(", "))}</small>` : ""}${ses.open ? `<p dir="auto">${esc(c.x.def)}</p>` : ""}</div>
+        html: `<section class="frun"><div class="fbar">${barLine(done, ses.total)}<small>${t("{a} of {b}", { a: done + 1, b: ses.total })}</small>${undo}</div><div class="fc" aria-live="polite"><small dir="auto">${esc(c.x.chapter ? c.x.chapter.t : "")}</small><h2 dir="auto">${esc(c.x.w[0])}</h2>${c.x.w.length > 1 ? `<small dir="auto">${esc(c.x.w.slice(1).join(", "))}</small>` : ""}${ses.open ? `<p dir="auto">${esc(c.x.def)}</p>${srcTag(c.x)}` : ""}</div>
 <div class="fb">${ses.open ? rateHtml("cardgo", id, c.id, c.name, c.card) : doButton("cardopen", t("Show the definition"), { cls: "act go" })}</div><div class="flinks">${doButton("tplace", t("Open in the summary"), { v: c.id, cls: "lk" })}${doButton("cardskip", t("Take out of my cards"), { v: c.id, cls: "lk" })}</div><p class="hint fkeys">${showPrefs().two ? t("On a keyboard, 1 and 2 rate it.") : t("On a keyboard, 1 to 4 rate it.")}</p></section>`,
       };
     }
@@ -198,7 +198,7 @@
     const shown = new Map(); // by term: "open" once its definition was asked for, "rated" after its rating
     // What a term's box starts with: whether it's remembered, then its definition and the buttons.
     function testHtml(id, m, k, book) {
-      const x = m.terms[k], names = esc(x.w.join(", ")), { name, card } = cardFor(id, m, k, book), at = shown.get(k), def = `<p dir="auto"><b>${names}:</b> ${esc(x.def)}</p>`;
+      const x = m.terms[k], names = esc(x.w.join(", ")), { name, card } = cardFor(id, m, k, book), at = shown.get(k), def = `<p dir="auto"><b>${names}:</b> ${esc(x.def)}</p>${srcTag(x)}`;
       if (!C.isIn(x, card)) return `<div class="ftest noc" data-k="${esc(k)}">${def}${x.off === "gone" ? "" : `<div class="mdo">${doButton("cardin", t("Add to my cards"), { v: k, cls: "lk" })}</div>`}</div>`;
       if (!at && showPrefs().ask !== false) return `<div class="ftest cov" data-k="${esc(k)}"><p dir="auto"><b>${names}</b></p><p dir="auto">${t("Do you remember it?")}</p>${doButton("cardshow", t("Show the definition"), { v: k, cls: "act go" })}</div>`;
       return `<div class="ftest" data-k="${esc(k)}">${def}${at === "rated" ? `<p class="fback" dir="auto" role="status">${comesBack(card, name, id)}</p>` : rateHtml("cardrate", id, k, name, card)}</div>`;

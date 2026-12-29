@@ -100,6 +100,9 @@
     const go = '<svg class="ic arr" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>';
     const rowLink = (href, name, small) => `<a class="prow" href="${esc(href)}"><b dir="auto">${esc(name)}</b><small>${small}</small>${go}</a>`;
     const barLine = (a, b) => `<div class="xbar"><i data-w="${b ? Math.round((a / b) * 100) : 0}"></i></div>`;
+    // Where the course teaches a term or an explanation (`src` in material.js): only the lecture, with the exact place in its title.
+    const TAUGHT = { in: (w) => w, part: (w) => t("{w}, partly", { w }), later: () => t("Not taught yet"), none: () => t("Not in the course") };
+    const srcTag = ({ src }) => (src ? `<div><span class="srctag${src.at && /^(in|part)$/.test(src.is) ? "" : " no"}"${src.at ? ` title="${esc(src.at)}"` : ""}><span>${TAUGHT[src.is](`<bdi>${esc((src.at || "").split(",")[0])}</bdi>`)}</span></span></div>` : "");
     // How far someone is, from bank.js countUnits: "4 of 6 tried, 1 missed", and a bar with what's right, then what's missed.
     const triedOf = (n) => n.done + n.missed, sumOf = (n) => triedOf(n) + n.new;
     const triedLine = (n) => [t("{a} of {b} tried", { a: triedOf(n), b: sumOf(n) }), n.missed ? tn(n.missed, "{n} missed", "{n} missed") : ""].filter(Boolean).join(", ");
@@ -409,7 +412,7 @@ ${q.was ? `<section><details><summary>${t("As it was before the fix")}</summary>
     // A bank that's started on an exam's page is connected to that exam.
     const examNamed = (examId) => examId && tasks.exams().find((x) => x.id === examId);
     const upFrom = (x) => (x ? [toExam(x), x.title] : ["#prep/banks", t("Your banks")]);
-    const kit = { topicsOf, topicSelect, topicPicks, hasTopic, drawPictures, SORTS, i18n, store, sync, t, tn, esc, el, $, download, sure, motion, moves, slug, upTo, upFrom, examNamed, isSure, isUnsure, root, LOC, banks, B, tasks, FROM, kept, did, bankAbout, setAbout, keepDoc, unwrite, trySave, openQs, sitOn, isHeld, topicName, examDay, examOf, toExam, bankLink, doButton, rowLink, arrow: go, barLine, options, sortButton, heading, letter, way, sitLine, fromLine, questionHtml, plainOption, givenHtml, showPrefs, markQ, drawPrep, goTo, settleTasks, practiseAbout, daysTo, explain, setShow: (change) => setShow(change), pageHere: () => at, bankHere: () => at.split("/")[1], raw, groups, shared, faces, shareBank };
+    const kit = { topicsOf, topicSelect, topicPicks, hasTopic, drawPictures, SORTS, i18n, store, sync, t, tn, esc, el, $, download, sure, motion, moves, slug, upTo, upFrom, examNamed, isSure, isUnsure, root, LOC, banks, B, tasks, FROM, kept, did, bankAbout, setAbout, keepDoc, unwrite, trySave, openQs, sitOn, isHeld, topicName, examDay, examOf, toExam, bankLink, doButton, rowLink, arrow: go, barLine, srcTag, options, sortButton, heading, letter, way, sitLine, fromLine, questionHtml, plainOption, givenHtml, showPrefs, markQ, drawPrep, goTo, settleTasks, practiseAbout, daysTo, explain, setShow: (change) => setShow(change), pageHere: () => at, bankHere: () => at.split("/")[1], raw, groups, shared, faces, shareBank };
     const together = createTogetherPages(kit);
     kit.together = together;
     const cards = createCardPages(kit);

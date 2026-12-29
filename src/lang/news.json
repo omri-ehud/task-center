@@ -623,5 +623,9 @@
  "The Terms page sorts by due soonest, hardest for you, newly added and longest since reviewed, and shows only the terms that are due, known, being learned, not started or out of your cards.": {
   "he": "בדף המונחים אפשר למיין לפי הקרובים לחזרה, הכי קשים לי, נוספו לאחרונה והכי הרבה זמן בלי חזרה, ולהציג רק חלק מהם.",
   "en": "The Terms page sorts and filters by your flashcards: due soonest, hardest for you, newly added, known, not started and more."
+ },
+ "Terms and explanations in Exam prep can show where the course teaches them, as a tag under the words: the lecture, \"partly\" when only some of it is there, or \"Not taught yet\" and \"Not in the course\". The tag comes with the question bank's own files.": {
+  "he": "מונחים והסברים בהכנה למבחן יכולים להראות איפה הם נלמדו בקורס: תגית עם מספר ההרצאה, \"חלקית\" כשרק חלק נמצא שם, או \"עוד לא נלמד\" ו\"לא בקורס\".",
+  "en": "Terms and explanations can show the lecture they come from: a tag under the words says which one, or that it isn't in the course."
  }
 }
