@@ -6415,6 +6415,9 @@ button.prow {
   font-size: 14px;
   font-weight: 400;
 }
+#mistakeForm .eq {
+  margin-top: 14px;
+}
 .rstate {
   display: inline-block;
   margin-top: 8px;
