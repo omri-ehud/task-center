@@ -340,8 +340,9 @@ can be taken for one (the format is at the top of material.js):
   (`src`, a lecture and the place in it). It shows as a tag under the words
   (`srcTag` in practice.js), only once they show. A newer version of a document
   keeps a term's `src` as long as its definition is the same. An app from before
-  `src` refuses proposals that have it, so a bank gets it only once the release
-  that knows it is out.
+  `src` syncs such a bank and keeps the field without showing it, but refuses
+  one opened from a file, and drops it from the terms if a document is added
+  again there.
 - The page of all terms sorts by the newest exam that names a term and by
   chapter (`sortTerms` in material.js). It too reads only what practice may
   show, so a term's place never tells what's in an exam saved for a mock.
