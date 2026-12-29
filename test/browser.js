@@ -257,6 +257,15 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
   const itemNamed = async (title) => Object.entries((await data()).items).find(([, i]) => i.title === title);
   // One choice of the three dots beside something in Exam prep.
   const dots = async (box, does, p = page) => { await p.click(box + " .tdots select"); await until("its menu", () => p.isVisible(`.menu [value^="${does}|"]`)); await note(p); await p.click(`.menu [value^="${does}|"]`); };
+  // A picture once nothing moves, without the message at the bottom.
+  const shot = async (what, fullPage = false) => {
+    if (!process.env.PICTURES) return;
+    const hide = (off) => page.evaluate((off) => document.getElementById("toast").style.setProperty("visibility", off ? "hidden" : ""), off);
+    await hide(true);
+    await page.waitForTimeout(700);
+    await page.screenshot({ path: path.join(process.env.PICTURES, name + "-" + what + ".png"), fullPage });
+    await hide(false);
+  };
   const save = () => page.click(".edf [type=submit]");
   const undo = () => page.click("#undoBtn");
   const mode = async (p = page) => p.evaluate(() => document.getElementById("syncNow").className);
@@ -2972,7 +2981,7 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
       await until("where it's taught", async () => (await page.locator(its + ".srctag.no").count()) === (none ? 1 : 0) && (await page.isVisible(its + ".srctag")));
       const [tag, three] = await Promise.all([page.locator(its + ".srctag").boundingBox(), page.locator(its + ".tdots").boundingBox()]);
       assert.ok(tag.x + tag.width <= three.x || tag.x >= three.x + three.width || tag.y >= three.y + three.height - 8, "the tag is under the dots");
-      if (process.env.PICTURES) { await page.waitForTimeout(700); await page.screenshot({ path: path.join(process.env.PICTURES, `${name}-source-${none ? "none" : "lecture"}.png`), style: "#toast { visibility: hidden }" }); }
+      await shot("source-" + (none ? "none" : "lecture"));
     }
     await note(page);
     await at("#prep/" + next + "/list");
@@ -3775,7 +3784,6 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
     await until("none left", async () => !Object.keys(await props()).length);
   });
   it("reports mistakes in a term, an explanation and a proposal, has Claude check them, and uses, refuses and undoes", async () => {
-    const shot = async (what, fullPage = false) => { if (!process.env.PICTURES) return; await page.waitForTimeout(700); await page.screenshot({ path: path.join(process.env.PICTURES, name + "-reports-" + what + ".png"), fullPage, style: "#toast { visibility: hidden }" }); };
     const reports = "#prep/" + bank + "/reports", kept = async () => Object.fromEntries(Object.entries((await data()).practice).filter(([k]) => k.startsWith("r:" + bank + ":")).map(([k, v]) => [k.slice(bank.length + 3), v]));
     const side = async (what) => JSON.parse(await page.evaluate(async (k) => { const db = await new Promise((r) => { const a = indexedDB.open("task-center"); a.onsuccess = () => r(a.result); }); return JSON.stringify(await new Promise((r) => { const a = db.transaction("answers").objectStore("answers").get(k); a.onsuccess = () => { db.close(); r((a.result || {}).a || {}); }; })); }, bank + "/" + what));
     const send = async (why, words) => { await until("the window", () => page.isVisible("#mistakeForm")); await page.check(`#mistakeForm [value=${why}]`); if (words) await page.fill("#mistakeText", words); await note(page); await page.click("#mistakeForm [type=submit]"); await until("it's closed", async () => !(await page.isVisible("#mistakeBox"))); };
@@ -3794,10 +3802,10 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
     await page.click(row + " .tdots select");
     await until("its menu", () => page.isVisible(".menu [value^='mistake|']"));
     assert.ok(await page.evaluate(() => { const box = [...document.querySelectorAll("#tRows .tdet[open] .mdef")][0], words = document.createRange(), d = box.querySelector(".tdots").getBoundingClientRect(); words.selectNodeContents(box.querySelector(".ftest > p")); return [...words.getClientRects()].every((w) => w.right <= d.left + 10 || w.left >= d.right - 10 || w.top >= d.bottom - 10); }), "the dots cover the definition");
-    await shot("menu");
+    await shot("reports-menu");
     await page.click(".menu [value^='mistake|']");
     await until("the window", () => page.isVisible("#mistakeForm"));
-    await shot("window");
+    await shot("reports-window");
     await page.click("[data-prep=mistakeshut]");
     await until("it's closed", async () => !(await page.isVisible("#mistakeBox")));
     assert.deepStrictEqual(await kept(), {});
@@ -3827,7 +3835,7 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
     await page.click(`#prep .prow[href='${reports}']`);
     await until("the list", async () => (await page.locator("#prep .chg").count()) === 3);
     await note(page);
-    await shot("list", true);
+    await shot("reports-list", true);
     // One in an exam that's saved for later isn't shown, or sent.
     const saveFor = async (on) => { await at("#prep/" + bank + "/exam/s5"); await page.locator("[data-save=s5]").setChecked(on); await until("saved or not", async () => !!((await data()).practice["b:" + bank].saved || {}).s5 === on); await at(reports); };
     await saveFor(true);
@@ -3870,7 +3878,7 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
     assert.ok(!(await page.locator("[data-mistake='p_s5-3'] .rfix").isVisible()), "an answer shows before it's asked for");
     await page.click("[data-mistake='p_s5-3'] summary");
     await note(page);
-    await shot("checked", true);
+    await shot("reports-checked", true);
     // The term's correction, undone and used again. It's in the glossary too.
     const defNow = async () => (await side("material")).terms[term.slice(2)].def, first = await defNow();
     await page.click(`[data-mistake='${term}'] [data-prep=mistakeuse]`);
