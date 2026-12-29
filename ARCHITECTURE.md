@@ -19,7 +19,10 @@ src/sync.js          this device and the private repo kept the same
 src/locks.js         locks and opens a group board's files, and the pair of keys each person has
 src/together.js      merges everyone's copies of a group board, field by field
 src/groups.js        group boards: their gists, who's on them, and the tasks and settings the rest of the app reads
-src/sharing.js       the window that shares, invites and joins, and the people card above a group board
+src/sharing.js       the window that shares, invites and joins, for a board or a question bank, and the people card above a group board
+src/bankjoin.js      joins several people's copies of one question bank: who added what and how, the changes, who may do what. Draws and saves nothing
+src/sharedbanks.js   gets a shared bank from person to person: its gists, invitations, leaving and stopping
+src/togetherpages.js the pages of a shared bank: Together, what goes along, the bank as files, choosing one's questions, "Same question?", reporting
 src/repeat.js        a repeating task's next date
 src/week.js          the Week view: seven days, a list of every day, or a month
 src/quickadd.js      finds the day and time in a typed line, English or Hebrew
@@ -41,9 +44,11 @@ src/mock.js          its mock exams, and the pages for taking, checking and prin
 src/pastexams.js     its past exams: the list, a page for each, and the same exam on the course's exam page
 src/bankpages.js     its list, statistics, answer sheet and settings, adding a question, and opening a bank from its files
 src/material.js      what a course's documents, their terms, explanations and proposed answers are: reading and checking them, and finding the terms in a text. Draws and saves nothing
-src/explain.js       a term's definition beside it in the question being practised
+src/explain.js       the box with a term's definition beside it in the question being practised
 src/practset.js      the settings of practising, in Settings and in a window over the question
 src/matpages.js      their pages: adding and reading a document, the list of every term, a term's definition, what stands beside an answer, and writing a proposal
+src/cards.js         flashcards: when a term comes back (FSRS-6), what the exam changes, and which come today. Draws and saves nothing
+src/cardpages.js     their pages, and the question and rating wherever a term's definition shows
 src/askprops.js      asking Claude for proposed answers through the private repo: what it's told, and the checks on what comes back
 src/handover.js      what Claude is told when it makes a bank, and the checks on what comes back
 src/byclaude.js      the two ways to let Claude make a bank: through the private repo, or in an ordinary chat
@@ -334,6 +339,23 @@ can be taken for one (the format is at the top of material.js):
 - The page of all terms sorts by the newest exam that names a term and by
   chapter (`sortTerms` in material.js). It too reads only what practice may
   show, so a term's place never tells what's in an exam saved for a mock.
+- **Flashcards** (`#prep/<bank>/cards`). A card is `practice/c:<bank>:<name>`, by
+  the term's first name and not its id, which a later term can get. A renamed
+  term is found by a name it kept. Only the last rating's results are kept; the
+  day a card comes back is worked out from them (`dueOf` in cards.js), so moving
+  the exam moves every card.
+- The schedule is FSRS-6 with its default weights at 90%, the one Anki uses,
+  written here because the app has no dependencies. `test/cards.test.js` holds
+  numbers from ts-fsrs to compare with.
+- Before an exam, a card that would come after it comes once in the last 3
+  days instead, and nothing new starts then. After it, the page asks whether to
+  go on or pause.
+- New cards come by how many questions name the term, by the question's words
+  alone and only from what practice may show, for the reason above.
+- Wherever a definition shows (`testHtml` in cardpages.js) it's asked for
+  first, unless `prefs.prep.ask` is false, and a rating there counts on the same
+  card. Taking a mock or a past exam never shows one.
+- Two devices that rated one card: the later rating wins whole (merge.js).
 - `proposals.json`: `me` and `claude` hold proposed answers, `whys` explains
   supplied ones. Each maker has a collection of its own, since the merge would
   drop one of two new records with the same id.
@@ -611,6 +633,42 @@ to GitHub. builds.js opens nothing unless the running service worker says it
 does this. Go back drops the copy. A newer commit is offered on the bar and
 keeps the copy; a merged or closed pull request says it's finished.
 
+## Shared question banks
+
+A question bank a few people add to (up to about ten). Everyone has the whole
+bank in their own app and private repo, as any other, so it works offline and
+leaving takes nothing away. It travels as group boards do: secret gists, one per
+person and bank, packed and locked, and invitations through the hello gist
+(sharedbanks.js uses groups.js's keys, messages and rounds through `also`).
+
+- **Beside the bank is `shared.json`** (its fields are at the top of
+  bankjoin.js): whose each thing is, with a hash. Whatever no longer fits its
+  hash was changed here, by the person, by another device or by Claude in the
+  repo, and gets this person's mark. So nothing that changes a bank has to know
+  about sharing; it only goes through `banks.whole`, `edit` or `change`.
+- **`added` says who added each question, when and how**: `hand`, `files` or
+  `claude`. A question keeps them when others change it.
+- **Never shared:** progress, scores, notes, settings, the tied exam, which
+  exams are saved for later and which questions one leaves out. Those are in
+  `practice`, as before. Nothing about a saved exam shows in the changes, their
+  count or the reports (`mayShow`).
+- **Rights are checked when a copy is read** (`mayChange`), so they hold
+  whatever another app sends. Everyone adds and fixes questions; a supplied
+  answer changes, and a question goes, only by whoever added it or the owner.
+  What someone else changed without the right is read again from the others.
+- **What every app works out alike gets the same mark in all**: identical
+  questions join by themselves, and two supplied answers that differ put a
+  `clash` doubt on both, which keeps them out of scores until settled.
+- **Choosing** (`#prep/<bank>/mine`) keeps `leave: { "<who>|<how>": true }`
+  with what the person set for the bank. practice.js gives every page `banks`
+  without those questions, and `raw` with all of them. What saves, shares or
+  exports a bank uses `raw`.
+- **As files:** the same record in two files, questions and answers apart.
+  Opening one that belongs to a bank here joins it instead of replacing the
+  bank. Someone without GitHub is `file-<random>` until they have an account.
+- A new exam's or topic's id comes from its name, so two people who add the same
+  one add one. A friend's documents are numbered from 500.
+
 ## Trade-offs
 
 What the app gives up on purpose, said plainly. A change that adds one
@@ -718,6 +776,17 @@ adds a line here.
   that was typed, so a wrong name or an account that was broken into gets in.
 - **On a group board the later change wins by the clock**, and a gist's file
   stops at about 1 MB: the board then says it's too big and stops syncing.
+- **What's shared in a question bank can't be taken back.** Someone who leaves
+  or is taken off keeps the bank as it was, answers and proposals included. A
+  proposed answer shows who proposed it, and so that they may have got the
+  question wrong; the box under it says so, and it can be kept to oneself.
+- **A question bank given as files isn't locked.** Whoever has them reads them,
+  and since they're plain text someone could write another person's name in one.
+- **Everyone on a shared bank gets all its answers**, though the app shows each
+  only after answering. Course material and answers belong to whoever made them,
+  and it's the person sharing who has to know they may.
+- **Someone on a shared bank with their own code can add or change questions**,
+  within the rights above. Each change says whose it is and can be undone.
 
 ## Traps
 

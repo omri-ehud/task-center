@@ -4,6 +4,21 @@ Every release of Task Center, newest first, in words a person using it would
 use. Written only by `node tools/release.js x.y.z`, from the notes in
 `changes/`.
 
+## [0.45.0] - 2026-12-29
+
+### Added
+- Exam prep: flashcards for the terms of your course material. Today's cards wait on the Flashcards page, and each comes back just before you'd forget it, by the method Anki uses.
+- Flashcards by one chapter, the terms that are hardest for you, the ones in questions you missed, or any list you make on the Terms page.
+- Pressing a term in a summary, an explanation, a question or the Terms page asks whether you remember it, then shows the definition and four buttons to rate yourself. Settings has a switch for two buttons, and one to show the definition straight away.
+- Flashcards are timed to the bank's exam: nothing new in the last 3 days, and every card you started comes once more before it. The page says whether you'll get through all the terms in time.
+- The Terms page sorts by due soonest, hardest for you, newly added and longest since reviewed, and shows only the terms that are due, known, being learned, not started or out of your cards.
+- Exam prep: share a question bank. Everyone on it adds questions and fixes them, each in their own app, and your progress, scores and notes stay yours.
+- A shared bank has a page called Together: who's on it, who added or changed what, with Undo, the new questions to practise, reported problems, and what's still missing.
+- Every question in a shared bank says who added it, when and how: by hand, from exam files or by Claude. In Choose your questions, a table sets which of them are in your bank.
+- In a shared bank, proposed answers show together with everyone's names, the same question from two people counts once, and two that look alike can be joined.
+- A question bank can also be given as files to someone without GitHub. Opening the file they give back adds what's new to your bank.
+- Settings, Exam prep: choose whether the top of a shared bank has one row, or the people with what's new under them.
+
 ## [0.44.0] - 2026-12-29
 
 ### Added

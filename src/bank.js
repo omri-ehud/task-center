@@ -260,7 +260,7 @@
     return { all: list.length, units: units.length, answered: Object.values(by).reduce((a, b) => a + b, 0), by };
   }
 
-  const api = { FORMAT, checkQuestions, checkAnswers, tells, isMisread, refit, kindsOf: sourcesOf, listQuestions, examsOf, gapsIn, placeIn, guessExams, isRecent, unitsOf, inTurn, stateOf, isBack, marked, countUnits, weakTopics, sortUnits, queueOf, mockOf, rightOf, disagrees, scoreOf, statsOf, answerCounts };
+  const api = { FORMAT, FIELDS, FROM, DOUBTS, checkQuestions, checkAnswers, tells, isMisread, refit, kindsOf: sourcesOf, listQuestions, examsOf, gapsIn, placeIn, guessExams, isRecent, unitsOf, inTurn, stateOf, isBack, marked, countUnits, weakTopics, sortUnits, queueOf, mockOf, rightOf, disagrees, scoreOf, statsOf, answerCounts };
   if (typeof window !== "undefined") { window.TaskCenter = window.TaskCenter || {}; window.TaskCenter.bank = api; }
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })();

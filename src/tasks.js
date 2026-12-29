@@ -9,10 +9,10 @@
   window.TaskCenter = window.TaskCenter || {};
   window.TaskCenter.startTasks = startTasks;
 
-  function startTasks({ i18n, motion, moves, groups, lessons, expect, banks }) {
+  function startTasks({ i18n, motion, moves, groups, lessons, expect, banks, cards }) {
     const { $, say, esc, wide, setCover } = window.TaskCenter.dom;
     const db = groups.db; // the person's own tasks and the group boards'
-    const { repeat, createWeek, quickAdd, createTemplates, createBoards, createTags, createAsk, createSkills, addLink, createCards, calendar } = window.TaskCenter;
+    const { repeat, createWeek, quickAdd, createTemplates, createBoards, createTags, createAsk, createSkills, addLink, calendar } = window.TaskCenter;
     const LOC = i18n.lang === "he" ? "he-IL" : "en-GB";
     let UPDATED = "";
     const IC = {
@@ -316,7 +316,6 @@
       examIds = new Set();
     let ticked = {};
     const iso = (d) => d.toLocaleDateString("en-CA");
-    const cards = createCards({ i18n, groups });
     const templates = createTemplates({ i18n, esc, icon });
     let tpls = {},
       tplEdit = false; // the templates' pencil is on
@@ -2745,7 +2744,7 @@ ${k === "weekly" ? edF("scope", i18n.t("Apply changes to"), edS("scope", "week",
       return out;
     }
     // What hints.js decides by.
-    const examList = () => items.filter(isExam).map((i) => ({ id: i.id, title: exName(i), prep: prepOf(i).length, next: nextSit(i) && sDay(nextSit(i)) }));
+    const examList = () => items.filter(isExam).map((i) => ({ id: i.id, title: exName(i), prep: prepOf(i).length, next: nextSit(i) && sDay(nextSit(i)), last: sits(i).map(sDay).sort((a, b) => b - a)[0] }));
     function facts() {
       const exams = examList();
       const ahead = [1, 2, 3, 4, 5, 6].map((n) => parse(inDays(n))).map((day) => ({ day, n: onDay(iso(day)).n }));

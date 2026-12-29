@@ -139,7 +139,7 @@ function watchControls() {
     if (el.closest("#update")) return null;
     for (const k of ["prep", "ea", "s", "sf", "k", "restore", "q", "wk", "wl", "setup", "w", "sure", "term", "lesson", "bd", "sh", "way"]) if (el.dataset[k]) return k + "=" + el.dataset[k];
     for (const k of ["ask", "do", "cancel"]) if (el.dataset[k]) return k + "=" + el.dataset[k].split(":")[0];
-    for (const k of ["ed", "p", "id", "pe", "score", "tab", "sugyes", "sugno", "again", "rmprep", "undo", "before", "found", "feature", "subs", "sub", "day", "ic", "tpl", "tpled", "tplnew", "tplmode", "board", "tg", "tgnew", "tgadd", "hintgo", "th", "hintrm", "xt", "xr", "xs", "xto", "xh", "xc", "xw", "xcl", "xcto", "xclast", "xcon", "xcis", "xcname", "xcother", "askt", "askq", "set", "who", "base", "pick", "opt", "offer", "save", "prepon", "prepno", "xpart", "xconnect", "mrole", "mmove", "mname", "mout"]) if (el.dataset[k] !== undefined) return k;
+    for (const k of ["ed", "p", "id", "pe", "score", "tab", "sugyes", "sugno", "again", "rmprep", "undo", "before", "found", "feature", "subs", "sub", "day", "ic", "tpl", "tpled", "tplnew", "tplmode", "board", "tg", "tgnew", "tgadd", "hintgo", "th", "hintrm", "xt", "xr", "xs", "xto", "xh", "xc", "xw", "xcl", "xcto", "xclast", "xcon", "xcis", "xcname", "xcother", "askt", "askq", "set", "who", "base", "pick", "opt", "offer", "save", "prepon", "prepno", "xpart", "xconnect", "mrole", "mmove", "mname", "mout", "mine"]) if (el.dataset[k] !== undefined) return k;
     if (el.name === "propPick") return "proposed option";
     if (el.id) return "#" + el.id;
     if (el.closest(".edf") && el.type === "submit") return "save task";
@@ -2378,6 +2378,10 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
   });
   it("adds course material, reads and searches it, brings in a newer version, and removes it with an undo", async () => {
     const SUMMARY = fs.readFileSync(path.join(__dirname, "fixtures", "sample-summary.md"), "utf8"), asFile = (n, words) => ({ name: n, mimeType: "text/plain", buffer: Buffer.from(words) });
+    // Definitions straight away here; asking for them first is in the flashcards' step.
+    await at("#settings/prep");
+    await page.uncheck("#cardAsk");
+    await until("not asked first", async () => (await data()).meta.prefs.prep.ask === false);
     await at("#prep/" + bank);
     // In English it's only tight at a phone's width.
     if (name === "computer") await page.setViewportSize(PHONE);
@@ -2418,7 +2422,7 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
     await page.click(".mread p .tword");
     await until("its definition under the line", () => page.isVisible(".mread p + .mdef"));
     // Barometer is only an option in the questions, which would hint at the answer, so there's the definition alone.
-    assert.strictEqual(await page.locator(".mdef > button, .mdef .lk:not([data-prep]), .mask").count(), 0, "a way to the place it's in already, or questions that only have it as an option");
+    assert.strictEqual(await page.locator(".mdef > button, .mdef > .mdo .lk:not([data-prep]), .mask").count(), 0, "a way to the place it's in already, or questions that only have it as an option");
     await note(page);
     await page.click(".mread p .tword");
     await until("folded again", async () => !(await page.locator(".mdef").count()));
@@ -2427,7 +2431,7 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
     assert.strictEqual(await page.locator(".mread .term .tword, .mread .tword .term, .mread .tword .tword").count(), 0, "one inside another");
     await page.click(".mread .mtable .tword >> nth=0");
     await until("its definition under the table", () => page.isVisible(".mread .mtable + .mdef"));
-    await page.click(".mdef button");
+    await page.click(".mdef > .mdo button >> nth=0");
     await until("where it's taught", () => page.isVisible(".mread .here"));
     const chapter = page.url().split("#")[1];
     // The questions about a term: from one of them or all, and back to the place in the summary.
@@ -2470,7 +2474,7 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
     const names = () => page.locator("#tRows .tdet summary b").allTextContents();
     await until("every term, by the alphabet", async () => (await names()).join() === "Air mass,Barometer,Cold front,Cumulonimbus, storm cloud,Warm front");
     // Sorted by both, either or neither: with nothing pressed it's the alphabet again.
-    const order = names, press = (n) => page.locator(".menu [role=option]").nth(n).click(), places = () => page.locator(".menu [role=option]").evaluateAll((a) => a.map((b) => b.lastChild.textContent || "-").join(""));
+    const order = names, press = (n) => page.locator(".menu [role=option]").nth(n).click(), places = () => page.locator(".menu [role=option]").evaluateAll((a) => a.slice(0, 2).map((b) => b.lastChild.textContent || "-").join(""));
     const abc = (await order()).join();
     await page.click("#tSort");
     await until("neither pressed", async () => (await places()) === "--");
@@ -2644,6 +2648,146 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
     await page.selectOption("#prepShow", show);
     await until("as it was", async () => { const p = (await data()).meta.prefs.prep; return p.explain === false && p.show === show; });
   });
+  it("goes through flashcards by day, chapter, list and mix, rates them, takes one back, and stops after the exam", async () => {
+    const home = "#prep/" + bank + "/cards", prep = async () => (await data()).meta.prefs.prep, cards = async () => Object.fromEntries(Object.entries(await practised()).filter(([k]) => k.startsWith("c:" + bank + ":")).map(([k, c]) => [k.split(":")[2], c]));
+    const showing = () => text(".fc h2"), stats = () => page.locator("#stats b").allTextContents(), many = async () => (await stats()).join();
+    const rate = async (g) => {
+      assert.strictEqual(await page.locator(".fc p").count(), 0, "the definition is there before it's asked for");
+      await page.click("[data-prep=cardopen]");
+      await until("its definition", () => page.isVisible(".fc p"));
+      await page.click(`[data-prep=cardgo][data-g="${g}"]`);
+      await until("the next card, or the end", async () => (await page.isVisible(".pend")) || (await page.isVisible("[data-prep=cardopen]")));
+    };
+    await at("#prep/" + bank);
+    await page.click("#prep .prow[href$='/cards']");
+    await until("today's cards", () => page.isVisible(".fday a.act"));
+    assert.strictEqual(await many(), "0,0,5");
+    await page.fill("#cardN", "2");
+    await page.press("#cardN", "Tab");
+    await until("two a day", async () => (await practised())["b:" + bank].cards.perDay === 2);
+    await until("said again", async () => /2/.test(await text(".fday b")));
+    await note(page);
+    await page.click(".fday a.act");
+    await until("the first card", () => page.isVisible(".fc"));
+    const first = await showing();
+    await page.click("[data-prep=cardopen]");
+    await until("four buttons", async () => (await page.locator("[data-prep=cardgo]").count()) === 4);
+    await note(page);
+    await page.click('[data-prep=cardgo][data-g="4"]');
+    await until("the second", async () => (await showing()) !== first);
+    assert.strictEqual((await cards())[first].g, 4);
+    await page.click("[data-prep=cardundo]");
+    await until("the first again, as if it wasn't rated", async () => (await showing()) === first && !(await cards())[first]);
+    await page.keyboard.press("4");
+    await until("rated from the keyboard", async () => !!(await cards())[first] && (await showing()) !== first);
+    const second = await showing();
+    // One that's missed comes again before the end.
+    await rate(1);
+    assert.strictEqual(await showing(), second);
+    await rate(3);
+    await until("the end", () => page.isVisible(".pend"));
+    assert.deepStrictEqual([(await cards())[second].x, (await cards())[second].n], [1, 2]);
+    await page.click("[data-prep=cardmore]");
+    await until("more new ones", async () => /3/.test(await text(".fbar small")));
+    await page.click("[data-prep=tplace]");
+    await until("its place in the summary", () => page.isVisible(".mread .here"));
+    await page.click("#prep .pback");
+    await until("the same run", async () => /3/.test(await text(".fbar small")));
+    const third = await showing();
+    await page.click("[data-prep=cardskip]");
+    await until("taken out", async () => ((await cards())[third] || {}).out === true && (await showing()) !== third);
+    await page.click("#prep .pback");
+    await until("the counts", async () => (await many()) === "1,1,2");
+    // One chapter, the hardest, and what's left for today.
+    await page.click("[data-prep=cardchapters]");
+    await until("the chapters", () => page.evaluate(() => !!document.activeElement.closest("#cardChapters")));
+    await page.click("#cardChapters .prow >> nth=0");
+    await until("a chapter's cards", () => page.isVisible(".fc"));
+    await page.click("#prep .pback");
+    await page.click("#prep .prow[href$='/hard']");
+    await until("the one that was missed", async () => (await showing()) === second);
+    await at(home + "/more");
+    await until("asked for by its address", () => page.isVisible(".fc"));
+    // The Terms page: one put back, and a run of what's listed there.
+    await at("#prep/" + bank + "/terms");
+    await until("the terms", () => page.isVisible("#tShow"));
+    const names = () => page.locator("#tRows .tdet summary b").allTextContents(), only = async (show, n) => { await page.selectOption("#tShow", show); await until("the " + show + " list", async () => (await names()).length === n); };
+    await only("out", 1);
+    await page.click("#tRows .tdet summary");
+    await page.click("#tRows [data-prep=cardin]");
+    await until("in the cards", async () => (await cards())[third].in === true && !(await cards())[third].out);
+    for (const [show, n] of [["known", 1], ["learning", 1], ["new", 3], ["due", 0], ["", 5]]) await only(show, n);
+    await page.click("#tSort");
+    await page.locator(".menu [role=option]").nth(2).click();
+    await until("the soonest first, then the ones with no card yet", async () => (await names())[0].startsWith(second) && (await names())[1].startsWith(first));
+    await page.keyboard.press("Escape");
+    await page.click("[data-prep=cardmix]");
+    await until("a run of all of them", async () => (await showing()) === second && /5/.test(await text(".fbar small")));
+    // Where a term is read it's asked for first, and counts on the same card.
+    await at("#settings/prep");
+    await page.check("#cardAsk");
+    await page.uncheck("#cardFour");
+    await until("asked first, with two buttons", async () => { const p = await prep(); return p.ask && p.two; });
+    await at("#prep/" + bank + "/terms");
+    await until("the terms", () => page.isVisible("#tShow"));
+    const row = "#tRows .tdet:has-text('Barometer') ";
+    await page.click(row + "summary");
+    await until("asked", () => page.isVisible(row + "[data-prep=cardshow]"));
+    assert.strictEqual(await page.locator(row + ".mdo").isVisible(), false, "something beside it that gives it away");
+    await note(page);
+    await page.click(row + "[data-prep=cardshow]");
+    await until("two buttons", async () => (await page.locator(row + "[data-prep=cardrate]").count()) === 2);
+    const before = (await cards()).Barometer;
+    await page.click(row + "[data-prep=cardrate][data-g='3']");
+    await until("rated there", async () => ((await cards()).Barometer || {}).n === ((before || {}).n || 0) + 1 && (await page.isVisible(row + ".fback")));
+    await undo();
+    await until("as it was", async () => JSON.stringify((await cards()).Barometer) === JSON.stringify(before));
+    await until("asked for the rating again", () => page.isVisible(row + "[data-prep=cardrate]"));
+    await page.click(row + "[data-prep=cardout]");
+    await until("out of the cards", async () => (await cards()).Barometer.out === true && (await page.isVisible(row + "[data-prep=cardin]")) && !(await page.isVisible(row + "[data-prep=cardout]")));
+    await undo();
+    await until("back in", async () => !((await cards()).Barometer || {}).out);
+    await at("#settings/prep");
+    await page.check("#cardFour");
+    await until("four again", async () => (await prep()).two === false);
+    // From the questions: it turns the terms there on, and a press there asks too.
+    await at(home);
+    await page.click("[data-prep=cardask]");
+    await until("a question, with its terms on", async () => (await page.isVisible(".qt")) && (await prep()).explain === true);
+    for (let n = 0; n < 15 && !(await page.locator(".ask .tword").count()); n++) {
+      const was = await text(".qtop small");
+      await page.click("[data-prep=next]");
+      await until("the next question", async () => (await text(".qtop small")) !== was);
+    }
+    await page.click(".ask .tword >> nth=0");
+    await until("asked there too", () => page.isVisible("#termTip [data-prep=cardshow]"));
+    await page.click("#termTip [data-prep=cardshow]");
+    await until("its buttons", async () => (await page.locator("#termTip [data-prep=cardrate]").count()) === 4);
+    await note(page);
+    const had = Object.values(await cards()).reduce((n, c) => n + (c.n || 0), 0);
+    await page.click("#termTip [data-prep=cardrate][data-g='2']");
+    await until("rated, with the question still there", async () => Object.values(await cards()).reduce((n, c) => n + (c.n || 0), 0) === had + 1 && (await page.isVisible("#termTip .fback")) && (await page.isVisible(".qt")));
+    await page.keyboard.press("Escape");
+    await at("#settings/prep");
+    await page.uncheck("#termAsk");
+    await page.uncheck("#cardAsk");
+    await until("as it was", async () => { const p = await prep(); return p.explain === false && p.ask === false; });
+    // After the exam: go on, or stop until they're turned on.
+    const examOn = async (day) => { await at("#prep/" + bank + "/set"); await until("its settings", () => page.isVisible("#bDate")); await page.fill("#bDate", day); await page.press("#bDate", "Tab"); await until("the day kept", async () => ((await practised())["b:" + bank].date || "") === day); await at(home); };
+    const plan = async () => (await practised())["b:" + bank].cards;
+    await examOn("2026-12-20");
+    await until("asked what to do", () => page.isVisible("[data-prep=cardkeep]"));
+    await note(page);
+    await page.click("[data-prep=cardpause]");
+    await until("paused", async () => (await plan()).paused === true && (await page.locator(".fday a.act").count()) === 0);
+    await page.click("[data-prep=cardpause]");
+    await until("on again, without asking", async () => !(await plan()).paused && !(await page.locator("[data-prep=cardkeep]").count()));
+    await examOn("2026-12-21");
+    await until("asked about the other exam", () => page.isVisible("[data-prep=cardkeep]"));
+    await page.click("[data-prep=cardkeep]");
+    await until("going on", async () => (await plan()).keep === "2026-12-21" && !(await page.locator("[data-prep=cardkeep]").count()));
+    await examOn("");
+  });
   it("proposes an answer and explains one, with terms that open the summary, and hides proposals in Settings", async () => {
     const q = "#prep/" + bank + "/q/s5-4";
     await at(q);
@@ -2690,7 +2834,7 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
     await until("the proposal again", () => page.isVisible(".prop .term"));
     await page.click(".prop .term >> nth=0");
     await until("only the definition", async () => (await page.isVisible(".mdef")) && !(await page.locator("#mPane").count()));
-    await page.click(".mdef button");
+    await page.click(".mdef > .mdo button >> nth=0");
     await until("the summary", () => page.isVisible(".mread .here"));
     if (await page.locator("#mPane").count()) {
       await note(page);
@@ -4283,6 +4427,245 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
     await sure(noa, true);
     await until("the board gone, the copy kept", async () => !(await noa.locator(`.tab[data-tab=${k}]`).count()) && !!(await board(noa, "Our flat")));
     for (const p of [dana, noa]) await p.context().close();
+  });
+  it("shares a question bank: asking, joining, who added what, undoing, reports, one question or two, choosing, and as files", async () => {
+    const place = town({ "Dana-L": "Dana", noa: "Noa" }), hubs = ["Dana-L", "noa"].map((me) => hub({ me, town: place }));
+    const seed = `window.TaskSample = ${JSON.stringify({ items: { p1: T("Something else") }, ticks: {}, meta: { prefs: { hints: { off: true }, features: { practice: true } } }, awaiting: {}, skipped: {}, past: {}, exams: {} })};localStorage.setItem("task-center.sync", ${JSON.stringify(JSON.stringify({ token: TOKEN, owner: "me", repo: "data", branch: "main" }))});`;
+    const [dana, noa] = [await device(viewport, seed, browser, false, hubs[0]), await device(viewport, seed, browser, false, hubs[1])], dor = await device(viewport, seed.split("localStorage")[0], browser, false);
+    const { questions, answers } = BANK, proposals = { me: {}, claude: { "s2-4": { pick: [0], text: "Warm water gives off vapour, which feeds it.", at: "2026-12-20T08:00:00.000Z" } }, whys: {} }, M = require("../src/material.js"), material = M.blank();
+    M.addTo(material, "Weather summary", M.fromMarkdown(fs.readFileSync(path.join(__dirname, "fixtures", "sample-summary.md"), "utf8")));
+    const does = (p, what) => p.click(`#shareBox [data-sh=${what}]`), send = (p) => p.click("#shareBox [type=submit]");
+    const sees = (p, sel) => until(sel, () => p.locator(sel).first().isVisible());
+    const pic = async (p, what) => { await note(p); const over = await p.evaluate(() => document.documentElement.scrollWidth - innerWidth); if (over > 0) problems.push(`shared bank, ${what}: ${over} px too wide`); if (!process.env.PICTURES) return; await p.waitForFunction(() => !document.getAnimations().length); await p.screenshot({ path: path.join(process.env.PICTURES, `${name}-bank-${what}.png`), fullPage: true }); };
+    const until2 = async (what, ok) => until(what, async () => {
+      if (await ok()) return true;
+      for (const p of [dana, noa]) await p.evaluate(() => window.dispatchEvent(new Event("online")));
+      await page.waitForTimeout(150);
+      return ok();
+    });
+    const go = async (p, to) => { await p.evaluate((h) => { location.hash = h; }, to); };
+    const write = async (p, id, words, more = async () => {}) => {
+      await go(p, `#prep/${id}/add`);
+      await sees(p, "#aText");
+      await p.fill("#aText", words);
+      for (const [n, x] of ["Snow", "Fog", "Hail"].entries()) await p.locator("[data-opt]").nth(n).fill(x);
+      await p.fill("#aSit", "2025, second session");
+      await p.fill("#aTopic", "Clouds and rain");
+      await more();
+      await p.click("#addForm [type=submit]");
+      await until("it's in", async () => (await p.inputValue("#aText")) === "");
+    };
+
+    // Dana's bank, and what goes along.
+    await dana.goto(base + "#prep/open");
+    await sees(dana, "#bFiles");
+    await dana.setInputFiles("#bFiles", [jsonFile("q.json", questions), jsonFile("a.json", answers), jsonFile("m.json", { material, proposals }), { name: "map.png", mimeType: "image/png", buffer: fs.readFileSync(path.join(ROOT, "assets", "icon-180.png")) }]);
+    await sees(dana, ".go3");
+    const id = (await dana.evaluate(() => location.hash)).split("/")[1], home = "#prep/" + id;
+    await dana.click(`a[href='${home}/share']`);
+    await sees(dana, "#bankShare");
+    await pic(dana, "share");
+    await dana.click("#bankShare [value=people]");
+    await sees(dana, "#sh-name");
+    await dana.fill("#sh-name", "Dana");
+    await send(dana);
+    await sees(dana, "#sh-who");
+    await dana.fill("#sh-who", "noa");
+    await send(dana);
+    await sees(dana, "#shareBox .found");
+    await send(dana);
+    await sees(dana, "#sh-link");
+    await pic(dana, "link");
+    const link = await dana.inputValue("#sh-link");
+    await does(dana, "close");
+    await sees(dana, "#prep .brow");
+    await go(dana, home);
+    await sees(dana, ".tg");
+
+    // Noa joins from the link, and is asked about an exam to save.
+    await noa.goto(link);
+    await sees(noa, "#sh-name");
+    await noa.fill("#sh-name", "Noa");
+    await send(noa);
+    await does(noa, "look");
+    await until2("the invitation", () => noa.isVisible("#shareBox [data-sh=join]"));
+    await pic(noa, "join");
+    await does(noa, "join");
+    await until2("whether to save an exam", () => noa.isVisible("[data-save]"));
+    await pic(noa, "joined");
+    assert.ok(!JSON.stringify(place.gists).includes("air pressure"), "a gist holds readable questions");
+    const theirs = (await noa.evaluate(() => location.hash)).split("/")[1], hers = "#prep/" + theirs;
+    await noa.click("[data-save]");
+    await noa.click(`#prep .act.go`);
+    await sees(noa, ".tg");
+    await noa.click(".tg");
+    await until("Together", () => noa.isVisible(".chg, .brow"));
+    await pic(noa, "together-friend");
+
+    // Noa adds two, one of them close to Dana's, fixes a wording and reports a question.
+    await write(noa, theirs, "What falls as balls of ice?");
+    await write(noa, theirs, "What gives a tropical storm its energy now?", async () => { for (const [n, x] of questions.questions["s2-4"].o.entries()) await noa.locator("[data-opt]").nth(n).fill(x); });
+    await write(noa, theirs, "Which zone is the driest one?", async () => { for (const [n, x] of questions.questions["s4-4"].o.entries()) await noa.locator("[data-opt]").nth(n).fill(x); });
+    await go(noa, `${hers}/add/s3-2`);
+    await sees(noa, "#aText");
+    assert.strictEqual(await noa.locator("[data-prep=qdrop]").count(), 0, "a friend can remove a question that isn't theirs");
+    await noa.fill("#aText", "Which of the clouds brings thunder?");
+    await noa.click("#addForm [type=submit]");
+    await sees(noa, "a[href$='/report/s3-2']");
+    await go(noa, `${hers}/q/s4-4`);
+    await sees(noa, "a[href$='/report/s4-4']");
+    await noa.click(`a[href*='/report/']`);
+    await sees(noa, "#reportForm");
+    await noa.click("#reportForm [value=words]");
+    await noa.fill("#rText", "The last option is cut off");
+    await pic(noa, "report");
+    await noa.click("#reportForm [type=submit]");
+
+    // Dana sees who did what, and takes the wording back.
+    await go(dana, home);
+    await until2("what's new", () => dana.isVisible(".tg .nw"));
+    await pic(dana, "row");
+    await at("#settings/prep", dana);
+    await sees(dana, "#prepTogether");
+    await dana.selectOption("#prepTogether", "people");
+    await go(dana, home);
+    await sees(dana, ".pcard .pwho");
+    await pic(dana, "people");
+    await dana.click(".pcard .pwho");
+    await sees(dana, "#shareBox .brow");
+    await pic(dana, "manage");
+    await does(dana, "close");
+    await dana.click(`.pcard a[href='${home}/together']`);
+    await until2("the report", () => dana.isVisible("a[href$='/check']"));
+    await pic(dana, "together");
+    await dana.click("[data-prep=tundo]");
+    await until("Dana's words back", async () => /Which cloud brings thunder/.test(await dana.locator("#prep").textContent()));
+    await go(dana, home + "/check");
+    await sees(dana, "[data-prep=rfine]");
+    await pic(dana, "check");
+    await dana.click("[data-prep=rfine]");
+    await until("nothing reported", async () => !(await dana.locator("[data-prep=rfine]").count()));
+
+    // Two that look alike.
+    await go(dana, home + "/same");
+    await sees(dana, "[data-prep=tjoin]");
+    await pic(dana, "same");
+    const firstPair = await dana.getAttribute("[data-prep=tjoin]", "data-v");
+    await dana.click("[data-prep=tkeep]");
+    await until("the other pair", async () => (await dana.locator("[data-prep=tjoin]").count()) && firstPair !== (await dana.getAttribute("[data-prep=tjoin]", "data-v")));
+    await dana.click("[data-prep=tjoin]");
+    await until("nothing left to compare", async () => !(await dana.locator("[data-prep=tkeep]").count()));
+
+    // The new ones, and then without what Noa added.
+    await go(dana, home + "/go/new");
+    await sees(dana, ".opts");
+    await pic(dana, "new");
+    await go(dana, home + "/mine");
+    await sees(dana, "[data-mine='noa|hand']");
+    await dana.click("[data-mine='noa|hand']");
+    await until("it's off", async () => !(await dana.isChecked("[data-mine='noa|hand']")));
+    await pic(dana, "mine");
+    await go(dana, home + "/list");
+    await sees(dana, "#qRows .qrow");
+    assert.ok(!(await dana.locator("#qRows").textContent()).includes("balls of ice"), "a question that's left out is in the list");
+
+    // What was proposed, with names.
+    const propose = async (p, at, n, why, wait) => {
+      await go(p, at + "/list");
+      const row = p.locator("#qRows .qrow", { hasText: "balls of ice" });
+      await until2("the question in the list", () => row.count());
+      await row.click();
+      // Someone else's is covered until it's asked for.
+      if (wait) { await until2("the other proposal", () => p.isVisible("[data-prep=reveal]")); await p.click("[data-prep=reveal]"); await sees(p, ".votes"); }
+      await sees(p, "a[href*='/propose/']");
+      await p.click("a[href*='/propose/']");
+      await sees(p, "#propForm");
+      // Before it's filled in: a picture of the whole page changes the window's size, which draws the page again.
+      await pic(p, "propose");
+      await p.check(`[name=propPick][value='${n}']`);
+      await p.fill("#propText", why);
+      assert.ok(await p.isChecked("#propShare"), "sharing a proposal isn't on by itself");
+      await p.uncheck("#propShare");
+      await p.check("#propShare");
+      await p.click("#propForm [type=submit]");
+      await sees(p, ".prop");
+    };
+    await propose(noa, hers, 2, "Hail is ice, and it's round.");
+    await go(dana, home + "/mine");
+    await sees(dana, "[data-mine='noa|hand']");
+    await dana.click("[data-mine='noa|hand']");
+    await until("it's on again", () => dana.isChecked("[data-mine='noa|hand']"));
+    await propose(dana, home, 0, "Snow can come in balls.", true);
+    await until("both, with names", async () => (await dana.locator(".votes > div").count()) === 2);
+    await dana.click(".prop summary");
+    await pic(dana, "proposals");
+
+    // The summary came along. A term pressed in a question is asked for first, and what Noa knew of it is only Noa's.
+    await at("#settings/prep", noa);
+    await sees(noa, "#termAsk");
+    await noa.check("#termAsk");
+    await go(noa, hers + "/go/t2");
+    await sees(noa, "#prep .qt");
+    const word = noa.locator(".ask .tword").first();
+    for (let n = 0; n < 6 && !(await word.count()); n++) { const was = await text(".qt", noa); await noa.click("[data-prep=next]"); await until("the next question", async () => (await text(".qt", noa)) !== was); }
+    await noa.click(".ask .tword >> nth=0");
+    await sees(noa, "#termTip [data-prep=cardshow]");
+    await pic(noa, "term");
+    await noa.click("#termTip [data-prep=cardshow]");
+    await sees(noa, "#termTip [data-prep=cardrate]");
+    await noa.click("#termTip [data-prep=cardrate][data-g='3']");
+    const reviews = async (p) => Object.keys((await data(p)).practice || {}).filter((x) => x.startsWith("c:"));
+    await until("the card kept", async () => (await reviews(noa)).length === 1);
+    await write(noa, theirs, "What leaves frost on a window?");
+    await go(dana, home + "/list");
+    await until2("something newer from Noa", async () => /frost/.test(await dana.locator("#prep").textContent()));
+    assert.deepStrictEqual(await reviews(dana), [], "a friend's flashcards came along");
+
+    // The first files again would take everyone's additions away, so they're refused.
+    await go(dana, "#prep/open");
+    await sees(dana, "#bFiles");
+    await dana.setInputFiles("#bFiles", [jsonFile("q.json", questions)]);
+    await until("refused", async () => !!(await text("#bMsg", dana)).trim());
+
+    // As files, for someone without GitHub, and what's in them once.
+    await go(dana, home + "/file");
+    const save = async (p, part) => { const [d] = await Promise.all([p.waitForEvent("download"), p.click(`#fileForm [value=${part}]`)]); return { name: d.suggestedFilename(), mimeType: "application/json", buffer: fs.readFileSync(await d.path()) }; };
+    await sees(dana, "#fileForm");
+    await pic(dana, "file");
+    const files = [await save(dana, "questions"), await save(dana, "answers")];
+    assert.ok(!Object.keys(JSON.parse(files[0].buffer).recs).some((k) => k.startsWith("a/")), "the questions file has answers");
+    assert.ok(!files.some((f) => /"(?:practice|c:[^"]*)"/.test(f.buffer.toString())), "a file has someone's flashcards or progress");
+    await dor.goto(base + "#prep/open");
+    await sees(dor, "#bFiles");
+    await dor.setInputFiles("#bFiles", files);
+    await sees(dor, "[data-save]");
+    const his = (await dor.evaluate(() => location.hash)).split("/")[1];
+    await write(dor, his, "What makes a rainbow?");
+    await go(dor, `#prep/${his}/file`);
+    await sees(dor, "#fName");
+    await dor.fill("#fName", "Dor");
+    await pic(dor, "file-name");
+    const back = await save(dor, "questions");
+    await go(dana, "#prep/open");
+    await sees(dana, "#bFiles");
+    await dana.setInputFiles("#bFiles", [back]);
+    await until("Dor's question", async () => /Dor/.test(await dana.locator("#prep").textContent()) && /rainbow/.test(await dana.locator("#prep").textContent()));
+    await pic(dana, "from-file");
+
+    // Noa leaves: the bank stays, and Dana sees it.
+    await go(noa, hers + "/together");
+    await sees(noa, "#prep [data-sh=open]");
+    await noa.click("#prep [data-sh=open]");
+    await does(noa, "end");
+    await pic(noa, "leave");
+    await does(noa, "yes");
+    await until("it's Noa's own", async () => !(await noa.locator("#prep [data-sh=open]").count()));
+    await go(noa, hers);
+    await sees(noa, ".go3");
+    await until2("Dana told", async () => (await dana.locator("#prep .brow").count()) === 1);
+    await dana.click("#prep [data-sh=more]");
+    await sees(dana, "#shareBox");
+    for (const p of [dana, noa, dor]) await p.context().close();
   });
   it("disconnects on the second press, forgets the token and keeps the tasks", async () => {
     await at("#settings/sync");

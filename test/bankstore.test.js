@@ -8,6 +8,7 @@ require("../src/keel/github.js");
 window.Keel.syncguard = require("../src/keel/syncguard.js");
 window.TaskCenter.merge = require("../src/merge.js");
 window.TaskCenter.bank = require("../src/bank.js");
+window.TaskCenter.bankjoin = require("../src/bankjoin.js");
 require("../src/store.js");
 require("../src/sync.js");
 require("../src/bankstore.js");
@@ -50,7 +51,7 @@ test("a bank reaches the other device, answers and pictures too, in files apart"
 });
 test("material and proposals go in files of their own, and two devices' proposals on one question both stay", async () => {
   const h = hub(), [a, b] = await both(h);
-  assert.deepStrictEqual(Object.keys(h.files()).filter((p) => /material|proposals/.test(p)), []);
+  assert.deepStrictEqual(Object.keys(h.files()).filter((p) => /material|proposals|shared/.test(p)), []);
   await a.banks.change("weather", "material", (m) => { m.docs.d1 = { name: "Summary", n: 1 }; });
   await a.banks.change("weather", "proposals", (p) => { p.me["s5-1"] = { pick: [1] }; });
   await b.banks.change("weather", "proposals", (p) => { p.claude["s5-1"] = { pick: [2] }; });

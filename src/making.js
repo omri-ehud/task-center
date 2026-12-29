@@ -296,11 +296,14 @@ ${plan.asks ? `<div class="card stack"><p>${t("Copy the questions, paste them in
     }
 
     // ---- The report ----
-    const unsureOf = (id) => B.listQuestions(banks.get(id), (q) => isUnsure(id, q));
+    const unsureOf = (id) => B.listQuestions(banks.get(id), (q) => isUnsure(id, q)).filter((q) => kit.together.mayFix(id, q.id));
+    // What someone on a shared bank reported, without what waits here for another reason.
+    const reportsOf = (id) => kit.together.reported(id).filter(({ q }) => !q.doubt && !q.maybe);
+    const waitingFor = (id) => unsureOf(id).length + toPlace(id).length + reportsOf(id).length;
     // The ones with a guess about their exam, which only a person settles. Not while that exam is saved for later.
     const toPlace = (id) => B.listQuestions(banks.get(id), (q) => q.maybe && !q.doubt && !isHeld(id, q));
     async function madePage(id) {
-      const file = banks.get(id), qs = B.listQuestions(file), made = (await banks.aside.get(id + "/.made")) || { left: [], missing: {} }, unsure = unsureOf(id).length + toPlace(id).length, loose = qs.filter((q) => q.loose), back = B.unitsOf(qs).filter((u) => u.times > 1).length, bare = qs.filter((q) => !q.topic).length;
+      const file = banks.get(id), qs = B.listQuestions(file), made = (await banks.aside.get(id + "/.made")) || { left: [], missing: {} }, unsure = waitingFor(id), loose = qs.filter((q) => q.loose), back = B.unitsOf(qs).filter((u) => u.times > 1).length, bare = qs.filter((q) => !q.topic).length;
       const countRow = (name, small, n) => `<div class="prow"><b dir="auto">${esc(name)}${small ? `<small>${small}</small>` : ""}</b><small>${n}</small></div>`;
       const sits = B.examsOf(file).map((x) => {
         const s = x.id, mine = qs.filter((q) => q.s === s), from = [...new Set(mine.flatMap((q) => q.has || []))].map((f) => FROM[f]), lost = made.missing[s] || [];
@@ -331,11 +334,11 @@ ${made.left.length ? `<section>${heading(t("Files left out"))}${made.left.map((x
       const keep = q.doubt.includes("picture") && rec.bytes && !rec.covered ? `<div class="eq">${doButton("ckeep", t("Use this as its picture"), { v: k })}</div>` : "";
       return `<div class="msource"><p class="hint">${rec.bytes ? t("On the page") : t("In the file")}</p>${shut}${keep}</div>`;
     }
-    const checkStats = (id) => { const n = unsureOf(id).length + toPlace(id).length, qs = Object.values(banks.get(id).questions); return [[qs.length, t("questions")], [qs.filter((q) => !q.doubt && !q.maybe).length, t("look fine")], [n, t("unsure", { _: "questions" })]]; };
+    const checkStats = (id) => { const n = waitingFor(id), qs = Object.values(banks.get(id).questions); return [[qs.length, t("questions")], [qs.filter((q) => !q.doubt && !q.maybe).length - reportsOf(id).length, t("look fine")], [n, t("unsure", { _: "questions" })]]; };
     // What the page has: `all` to check, `list` what of it shows, in order, their `topics`, and in how many exams each was asked.
     function toCheck(id) {
       if (seen.bank !== id) seen = { bank: id, topic: null, sort: ["recent"] };
-      const file = banks.get(id), all = [...unsureOf(id), ...toPlace(id)], topics = kit.topicsOf(file, all).filter(([k]) => all.some((q) => (q.topic || "-") === k));
+      const file = banks.get(id), all = [...unsureOf(id), ...toPlace(id), ...reportsOf(id).map((x) => ({ ...x.q, report: x }))], topics = kit.topicsOf(file, all).filter(([k]) => all.some((q) => (q.topic || "-") === k));
       // A checked topic with nothing left to check is gone from the menu. Once all of them are, every topic shows again.
       if (seen.topic && seen.topic.length && !topics.some(([k]) => seen.topic.includes(k))) seen.topic = null;
       const times = new Map(B.unitsOf(B.listQuestions(file, (q) => !isHeld(id, q))).flatMap((u) => u.all.map((q) => [q.id, u.times])));
@@ -352,7 +355,7 @@ ${made.left.length ? `<section>${heading(t("Files left out"))}${made.left.map((x
       const marksHtml = (q) => (!B.isMisread(q) && !q.doubt.includes("fit") && answers[q.id] ? `<div class="msource"><details><summary>${t("Show what the file marks. It gives the answer away.")}</summary>${givenHtml(q, answers[q.id])}</details></div>` : "");
       const checkCard = (q, source) => `<section class="qcard mcheck" data-check="${esc(q.id)}"><div class="qtop"><b>${sitLine(file, q)}</b>${tags(q)}</div><ul class="mwhy">${q.doubt.map((d) => `<li>${WHY[d]}</li>`).join("")}</ul>${source}<div>${source ? `<p class="hint">${t("What the app read")}</p>` : ""}${questionHtml(q, plainOption(q))}</div>${marksHtml(q)}<div class="eq">${doButton("cok", B.isMisread(q) ? t("Looks right") : t("Keep as it is"), { cls: "act go", v: q.id })}${bankLink(id, "/add/" + esc(q.id), t("Fix it"))}${doButton("cout", t("Leave out", { _: "question" }), { v: q.id })}</div></section>`;
       const placeCard = (q) => `<section class="qcard mcheck" data-check="${esc(q.id)}"><div class="qtop"><b>${t("Which exam is it from?")}</b>${tags(q)}</div>${questionHtml(q, plainOption(q))}<p class="hint">${t("Probably from {e}.", { e: `<bdi>${esc(file.sittings[q.maybe.s].name)}</bdi>` })} ${WHY_FROM[q.maybe.why]}.</p><label class="stack"><span>${t("Exam")}</span><select data-placed="${esc(q.id)}">${B.examsOf(file).filter((x) => !(kit.bankAbout(id).saved || {})[x.id]).map((x) => `<option value="${esc(x.id)}"${x.id === q.maybe.s ? " selected" : ""}>${esc(x.name)}</option>`).join("")}</select></label><div class="eq">${doButton("cplace", t("It's from this exam"), { cls: "act go", v: q.id })}${doButton("cloose", t("Leave it unknown"), { v: q.id })}</div></section>`;
-      const cards = await Promise.all(list.slice(0, most).map(async (q) => (q.doubt ? checkCard(q, await sourceHtml(id, q.id, q)) : placeCard(q))));
+      const cards = await Promise.all(list.slice(0, most).map(async (q) => (q.report ? kit.together.reportCard(id, q.report) : q.doubt ? checkCard(q, (await sourceHtml(id, q.id, q)) + (await kit.together.clashHtml(id, q))) : placeCard(q))));
       return list.length ? `<div class="mlist">${cards.join("")}</div>${list.length > most ? `<div class="eq">${doButton("cmore", t("Show more"))}</div>` : ""}` : `<p class="empty">${t("No topic is checked. Check one to see its questions.")}</p>`;
     }
     async function checkPage(id) {
@@ -495,7 +498,7 @@ ${made.left.length ? `<section>${heading(t("Files left out"))}${made.left.map((x
       });
       if (ok) goTo("#prep/" + id + "/add");
     }
-    return { pages: { new: newPage, topics: topicsPage, made: madePage, check: checkPage, ...claude.pages }, claude, does, changed: makingChanged, sent: makingSent, sourceHtml, fixed, toPlace, unsure: (id) => unsureOf(id).length, isStill: () => still };
+    return { pages: { new: newPage, topics: topicsPage, made: madePage, check: checkPage, ...claude.pages }, claude, does, changed: makingChanged, sent: makingSent, sourceHtml, fixed, toPlace, unsure: (id) => unsureOf(id).length, waiting: waitingFor, isStill: () => still };
   }
 
   window.TaskCenter = window.TaskCenter || {};
