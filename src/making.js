@@ -318,7 +318,7 @@ ${made.left.length ? `<section>${heading(t("Files left out"))}${made.left.map((x
     }
 
     // ---- Checking the unsure ones ----
-    let most = SHOW, still = false;
+    let most = SHOW, still = false, seen = {}, turn = 0; // seen: the topics and the order of the page, for its bank; turn: which drawing of the cards is the newest
     const shownAt = new Map(); // the address of each picture on the page, let go once its question is done with
     async function sourceHtml(id, k, q) {
       const rec = await banks.aside.get(id + "/" + k);
@@ -332,17 +332,44 @@ ${made.left.length ? `<section>${heading(t("Files left out"))}${made.left.map((x
       return `<div class="msource"><p class="hint">${rec.bytes ? t("On the page") : t("In the file")}</p>${shut}${keep}</div>`;
     }
     const checkStats = (id) => { const n = unsureOf(id).length + toPlace(id).length, qs = Object.values(banks.get(id).questions); return [[qs.length, t("questions")], [qs.filter((q) => !q.doubt && !q.maybe).length, t("look fine")], [n, t("unsure", { _: "questions" })]]; };
-    async function checkPage(id) {
-      const file = banks.get(id), list = [...unsureOf(id), ...toPlace(id)];
-      const answers = await banks.answers(id), held = B.listQuestions(file, (q) => (q.doubt || q.maybe) && isHeld(id, q)).length, later = held ? `<p class="hint">${tn(held, "{n} more is in an exam saved for later. It shows here once you took that exam.", "{n} more are in exams saved for later. They show here once you took those exams.")}</p>` : "";
+    // What the page has: `all` to check, `list` what of it shows, in order, their `topics`, and in how many exams each was asked.
+    function toCheck(id) {
+      if (seen.bank !== id) seen = { bank: id, topic: null, sort: ["recent"] };
+      const file = banks.get(id), all = [...unsureOf(id), ...toPlace(id)], topics = kit.topicsOf(file, all).filter(([k]) => all.some((q) => (q.topic || "-") === k));
+      // A checked topic with nothing left to check is gone from the menu. Once all of them are, every topic shows again.
+      if (seen.topic && seen.topic.length && !topics.some(([k]) => seen.topic.includes(k))) seen.topic = null;
+      const times = new Map(B.unitsOf(B.listQuestions(file, (q) => !isHeld(id, q))).flatMap((u) => u.all.map((q) => [q.id, u.times])));
+      const rows = all.filter((q) => kit.hasTopic(seen.topic, q.topic)).map((q) => ({ id: q.id, q, all: [q] }));
+      const list = B.sortUnits(rows, seen.sort, { file, did: kit.did(id), asked: (u) => times.get(u.id), turn: new Map(all.map((q, n) => [q.id, n])) }).map((u) => u.q);
+      return { file, all, topics, times, list };
+    }
+    const checkFilters = ({ topics }) => `<div class="pfilt few"><div class="qshow"><label><span>${t("Topic")}</span>${kit.topicSelect('id="cTopic"', topics, seen.topic)}</label>${kit.sortButton('id="cSort"', kit.SORTS(), seen.sort)}</div></div>`;
+    const checkCount = ({ list }) => tn(list.length, "{n} unsure question", "{n} unsure questions") + (seen.sort.join() === "recent" ? "" : " · " + seen.sort.map((x) => kit.SORTS()[x]).join(", "));
+    async function checkCards(id, { file, times, list }) {
+      const answers = await banks.answers(id);
+      const tags = (q) => `<span class="qtags"><span class="kind" dir="auto">${esc(kit.topicName(file, q.topic))}</span>${times.get(q.id) > 1 ? `<small>${tn(times.get(q.id), "Asked in {n} exam", "Asked in {n} exams")}</small>` : ""}</span>`;
       // Where the exam file itself is unclear, what it marks is there to look at, covered: it's the answer.
       const marksHtml = (q) => (!B.isMisread(q) && !q.doubt.includes("fit") && answers[q.id] ? `<div class="msource"><details><summary>${t("Show what the file marks. It gives the answer away.")}</summary>${givenHtml(q, answers[q.id])}</details></div>` : "");
-      const checkCard = (q, source) => `<section class="qcard mcheck" data-check="${esc(q.id)}"><div class="qtop"><b>${sitLine(file, q)}</b></div><ul class="mwhy">${q.doubt.map((d) => `<li>${WHY[d]}</li>`).join("")}</ul>${source}<div>${source ? `<p class="hint">${t("What the app read")}</p>` : ""}${questionHtml(q, plainOption(q))}</div>${marksHtml(q)}<div class="eq">${doButton("cok", B.isMisread(q) ? t("Looks right") : t("Keep as it is"), { cls: "act go", v: q.id })}${bankLink(id, "/add/" + esc(q.id), t("Fix it"))}${doButton("cout", t("Leave out", { _: "question" }), { v: q.id })}</div></section>`;
-      const placeCard = (q) => `<section class="qcard mcheck" data-check="${esc(q.id)}"><div class="qtop"><b>${t("Which exam is it from?")}</b></div>${questionHtml(q, plainOption(q))}<p class="hint">${t("Probably from {e}.", { e: `<bdi>${esc(file.sittings[q.maybe.s].name)}</bdi>` })} ${WHY_FROM[q.maybe.why]}.</p><label class="stack"><span>${t("Exam")}</span><select data-placed="${esc(q.id)}">${B.examsOf(file).filter((x) => !(kit.bankAbout(id).saved || {})[x.id]).map((x) => `<option value="${esc(x.id)}"${x.id === q.maybe.s ? " selected" : ""}>${esc(x.name)}</option>`).join("")}</select></label><div class="eq">${doButton("cplace", t("It's from this exam"), { cls: "act go", v: q.id })}${doButton("cloose", t("Leave it unknown"), { v: q.id })}</div></section>`;
+      const checkCard = (q, source) => `<section class="qcard mcheck" data-check="${esc(q.id)}"><div class="qtop"><b>${sitLine(file, q)}</b>${tags(q)}</div><ul class="mwhy">${q.doubt.map((d) => `<li>${WHY[d]}</li>`).join("")}</ul>${source}<div>${source ? `<p class="hint">${t("What the app read")}</p>` : ""}${questionHtml(q, plainOption(q))}</div>${marksHtml(q)}<div class="eq">${doButton("cok", B.isMisread(q) ? t("Looks right") : t("Keep as it is"), { cls: "act go", v: q.id })}${bankLink(id, "/add/" + esc(q.id), t("Fix it"))}${doButton("cout", t("Leave out", { _: "question" }), { v: q.id })}</div></section>`;
+      const placeCard = (q) => `<section class="qcard mcheck" data-check="${esc(q.id)}"><div class="qtop"><b>${t("Which exam is it from?")}</b>${tags(q)}</div>${questionHtml(q, plainOption(q))}<p class="hint">${t("Probably from {e}.", { e: `<bdi>${esc(file.sittings[q.maybe.s].name)}</bdi>` })} ${WHY_FROM[q.maybe.why]}.</p><label class="stack"><span>${t("Exam")}</span><select data-placed="${esc(q.id)}">${B.examsOf(file).filter((x) => !(kit.bankAbout(id).saved || {})[x.id]).map((x) => `<option value="${esc(x.id)}"${x.id === q.maybe.s ? " selected" : ""}>${esc(x.name)}</option>`).join("")}</select></label><div class="eq">${doButton("cplace", t("It's from this exam"), { cls: "act go", v: q.id })}${doButton("cloose", t("Leave it unknown"), { v: q.id })}</div></section>`;
+      const cards = await Promise.all(list.slice(0, most).map(async (q) => (q.doubt ? checkCard(q, await sourceHtml(id, q.id, q)) : placeCard(q))));
+      return list.length ? `<div class="mlist">${cards.join("")}</div>${list.length > most ? `<div class="eq">${doButton("cmore", t("Show more"))}</div>` : ""}` : `<p class="empty">${t("No topic is checked. Check one to see its questions.")}</p>`;
+    }
+    async function checkPage(id) {
+      const its = toCheck(id), { file } = its, held = B.listQuestions(file, (q) => (q.doubt || q.maybe) && isHeld(id, q)).length;
+      const later = held ? `<p class="hint">${tn(held, "{n} more is in an exam saved for later. It shows here once you took that exam.", "{n} more are in exams saved for later. They show here once you took those exams.")}</p>` : "";
       return {
         title: t("Check the questions"), sub: file.info.bank.name, up: upTo(id), stats: checkStats(id),
-        html: list.length ? `<p class="hint">${t("Questions that may have been read wrong stay out of practice until you check them. Each one goes away once you're done with it.")}</p>${later}<div class="mlist">${(await Promise.all(list.slice(0, most).map(async (q) => (q.doubt ? checkCard(q, await sourceHtml(id, q.id, q)) : placeCard(q))))).join("")}</div>${list.length > most ? `<div class="eq">${doButton("cmore", t("Show more"))}</div>` : ""}` : `<section class="pend"><p class="big">${t("Nothing is left to check.")}</p>${later}<div class="eq">${bankLink(id, "", t("Open the bank"), "act go")}</div></section>`,
+        html: its.all.length ? `<p class="hint">${t("Questions that may have been read wrong stay out of practice until you check them. Each one goes away once you're done with it.")}</p>${later}<div id="cFilt">${checkFilters(its)}</div><p class="hint" id="cCount" role="status">${checkCount(its)}</p><div id="cRows">${await checkCards(id, its)}</div>` : `<section class="pend"><p class="big">${t("Nothing is left to check.")}</p>${later}<div class="eq">${bankLink(id, "", t("Open the bank"), "act go")}</div></section>`,
       };
+    }
+    // Only what's under the menus, so the one that's open keeps its select.
+    async function redrawChecks() {
+      const id = seen.bank, its = toCheck(id), mine = ++turn, html = await checkCards(id, its);
+      if (mine !== turn || !$("cRows") || seen.bank !== id) return;
+      $("cCount").textContent = checkCount(its);
+      $("cRows").innerHTML = html;
+      kit.drawPictures(id);
     }
     function letGo(key) {
       URL.revokeObjectURL(shownAt.get(key));
@@ -367,6 +394,11 @@ ${made.left.length ? `<section>${heading(t("Files left out"))}${made.left.map((x
       const left = checkStats(id);
       document.querySelectorAll("#stats .stat b").forEach((b, i) => { b.textContent = left[i][0]; });
       if (cards.length < 2) drawPrep();
+      else {
+        const its = toCheck(id);
+        $("cFilt").innerHTML = checkFilters(its);
+        $("cCount").textContent = checkCount(its);
+      }
       tasks.toast(said, async () => {
         if (rec) await banks.aside.put(key, rec);
         await banks.edit(id, (f) => { f.questions[k] = was; }, answer ? (a) => { a[k] = answer; } : null);
@@ -419,6 +451,8 @@ ${made.left.length ? `<section>${heading(t("Files left out"))}${made.left.map((x
     function makingChanged(x) {
       const { mrole, mmove, mname, mout, mfrom } = x.dataset, exam = (v) => { const [i, n] = v.split(".").map(Number); return { i, n, e: job.exams[i] }; };
       if (claude.changed(x)) return true;
+      if (x.id === "cTopic") { seen.topic = kit.topicPicks(x); redrawChecks(); return true; }
+      if (x.id === "cSort") { seen.sort = x.dataset.picks.split(" "); redrawChecks(); return true; }
       if (x.id === "mSyll") { const [f] = x.files; if (f) f.arrayBuffer().then((b) => { job.syllabus = { name: f.name, bytes: new Uint8Array(b) }; drawPrep(); }); }
       else if (x.id === "mFolder" || x.id === "mFiles") takeFiles(x.files);
       else if (x.id === "tFile") { if (x.files[0]) readSyllabus(x.files[0]); }

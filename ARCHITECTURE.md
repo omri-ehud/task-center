@@ -318,13 +318,19 @@ can be taken for one (the format is at the top of material.js):
   in quotes, that's found when it's drawn (`placesIn` in material.js), so it
   works for a PDF and for a document that was added before. The links drawn
   inside a PDF aren't read.
-- A document's terms are tinted the first time each part says one, except where
+- A document's terms are tinted the first time each chapter says one, except where
   a chapter link is or in a glossary, unless `prefs.prep.marks` is false.
   Pressing one shows its definition there and the questions about it, which
   `#prep/<bank>/go/about-<term>` practises. Those come from what practice may
   show, so never from a sitting saved for a mock, and a question that has the
   term only in an option is left out, since that would hint at its answer
   (`termsAsked` in material.js). A term with none shows its definition alone.
+- A term the person unmarked has `off: "mark"`: it isn't tinted or linked by
+  itself, but is still on the page of all terms and counted in questions. A
+  removed one has `off: "gone"` and shows nowhere but that page's Removed terms.
+  The record stays, so a newer version of the document doesn't bring it back and
+  a link written to it (`[[words|term]]`) is still valid, shown as plain words.
+  An app from before `off` marks both as before.
 - The page of all terms sorts by the newest exam that names a term and by
   chapter (`sortTerms` in material.js). It too reads only what practice may
   show, so a term's place never tells what's in an exam saved for a mock.
@@ -553,7 +559,11 @@ reads or changes a select needs nothing new. A select with `data-picks`
 (the sort of the question list and of the terms) takes several in order: read
 the attribute, not the value, which is only the first of them. One is always
 on, unless its first option is hidden, which stands for none (the terms, from
-A to Z). The boards window is a
+A to Z). With `data-checks` too it's a menu of checkboxes (the topics of the
+questions, of the unsure ones and of the terms): any of them or none, and an
+option `*` for all or none. `topicSelect` and `topicPicks` in practice.js make
+and read it. While such a menu is open its page redraws only what's under it,
+or the menu would lose its select. The boards window is a
 `<dialog>`, above everything else, so a menu for a select in it goes inside.
 
 ## A new release on the web

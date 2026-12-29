@@ -10,17 +10,18 @@
 // does. `prefs.prep.proposed` false hides proposals, `whys` false the explanations, and `prefs.prep.marks` false leaves a document's terms unmarked.
 (function () {
   function createMaterialPages(kit) {
-    const { t, tn, esc, el, $, sure, root, banks, B, FROM, did, tasks, trySave, upTo, letter, way, questionHtml, plainOption, givenHtml, doButton, rowLink, heading, drawPrep, goTo, showPrefs, pageHere, openQs, options, sortButton, practiseAbout } = kit;
+    const { t, tn, esc, el, $, sure, root, banks, B, FROM, did, tasks, trySave, upTo, letter, way, questionHtml, plainOption, givenHtml, doButton, rowLink, heading, drawPrep, goTo, showPrefs, pageHere, openQs, options, sortButton, practiseAbout, topicSelect, topicPicks, hasTopic } = kit;
     const TC = window.TaskCenter, M = TC.material, { decode } = TC.formats;
     const SURE = { sure: t("Sure"), likely: t("Likely"), unsure: t("Not sure") };
     const wide = matchMedia("(min-width: 1000px)");
     const placeLink = (id, at) => "#prep/" + id + "/read/" + at;
     const matDocs = (m) => Object.entries(m.docs).map(([id, d]) => ({ ...d, id })).sort((a, b) => a.n - b.n);
+    const termsOf = (m, d) => M.allTerms(m).filter((x) => x.d === d);
     const chaptersOf = (m, d) => M.partsOf(m, d).filter((p) => p.h === 1);
 
     // ---- Drawing a document ----
     // Its words are only ever text: everything goes through esc(), and what's read in them is **, the way to another part, and
-    // a term the first time each part says it. `on`: { m, part, seen: the terms that part has said, or null for none }.
+    // a term the first time each chapter says it. `on`: { m, part, seen: the terms that chapter has said, or null for none }.
     const wordHtml = (x, does) => `<button type="button" class="${does === "word" ? "tword" : "term"}" data-prep="${does}" data-v="${esc(x.to)}">${esc(x.s)}</button>`;
     const pieceHtml = (x, { m, seen }) => (x.to ? wordHtml(x, "term") : seen ? M.termsIn(x.s, m, seen).map((y) => (y.to ? wordHtml(y, "word") : esc(y.s))).join("") : esc(x.s));
     const rich = (s, on, isCell) => M.placesIn(s, on.m, on.part, isCell).map((x) => pieceHtml(x, on)).join("").replace(/\*\*(.+?)\*\*/g, "<b>$1</b>");
@@ -32,11 +33,13 @@
       return `<div class="mtable" tabindex="0" role="group" aria-label="${t("Table")}"><table>${tableRow(x[0], "th")}${x.slice(1).map((r) => tableRow(r, "td")).join("")}</table></div>`;
     }
     // A glossary has each definition beside its term already, so nothing is marked there.
-    function partBlocks(m, p) {
-      const seen = showPrefs().marks === false ? null : new Set();
+    function partBlocks(m, p, seen) {
       return p.b.map((b) => blockHtml(b, { m, part: p.id, seen: M.isGlossary(b, p.t) ? null : seen })).join("");
     }
-    const chapterHtml = (m, parts, at) => parts.map((p) => `<section class="mpart" id="p-${esc(p.id)}"><${p.h === 1 ? "h2" : "h3"} dir="auto"${p.id === at ? ' class="here"' : ""}>${esc(p.t || t("Beginning"))}</${p.h === 1 ? "h2" : "h3"}>${partBlocks(m, p)}</section>`).join("");
+    function chapterHtml(m, parts, at) {
+      const seen = showPrefs().marks === false ? null : new Set();
+      return parts.map((p) => `<section class="mpart" id="p-${esc(p.id)}"><${p.h === 1 ? "h2" : "h3"} dir="auto"${p.id === at ? ' class="here"' : ""}>${esc(p.t || t("Beginning"))}</${p.h === 1 ? "h2" : "h3"}>${partBlocks(m, p, seen)}</section>`).join("");
+    }
     function chapterParts(m, part) {
       const { d, n } = m.parts[part], all = M.partsOf(m, d), from = all.filter((p) => p.h === 1 && p.n <= n).pop() || all[0], next = all.find((p) => p.h === 1 && p.n > from.n);
       return { parts: all.filter((p) => p.n >= from.n && (!next || p.n < next.n)), before: all.filter((p) => p.h === 1 && p.n < from.n).pop(), next };
@@ -55,12 +58,12 @@
     }
 
     // ---- Its pages ----
-    const ANY = { find: "", topic: "", doc: "", show: "", sort: [] };
+    const ANY = { find: "", topic: null, doc: "", show: "", sort: [] };
     let back = null, aim = {}, find = "", seek = ANY, unfoldedTerms = new Set(); // back: { hash, words } to the question it was opened from; aim: { at, x, list }, the term to mark there, and whether the list of terms opened it; find: what's searched for in a document; seek: what the terms are filtered and sorted by
     async function readingPage(id, at) {
       const m = await banks.material(id), up = upTo(id);
       if (m.docs[at]) {
-        const { name } = m.docs[at], terms = Object.values(m.terms).filter((x) => x.d === at).length;
+        const { name } = m.docs[at], terms = termsOf(m, at).length;
         return { title: name, sub: [tn(chaptersOf(m, at).length, "{n} chapter", "{n} chapters"), terms ? tn(terms, "{n} term", "{n} terms") : ""].filter(Boolean).join(", "), up, html: `<label class="pfilt mfind"><span class="find"><span>${t("Search it")}</span><input type="search" id="mFind" dir="auto" autocomplete="off" data-bank="${esc(id)}" data-doc="${esc(at)}" value="${esc(find)}"></span></label><div id="mRows">${contents(id, m, at)}</div><div class="eq"><a class="act" href="#prep/${esc(id)}/addmat/${esc(at)}">${t("Bring in a newer version")}</a>${doButton("matdrop", t("Remove it"), { v: at, cls: "act warn" })}</div>` };
       }
       if (!m.parts[at]) return { title: t("Not found"), up, html: `<p>${t("This place isn't in the course material any more.")}</p>` };
@@ -76,34 +79,42 @@
     function contents(id, m, d) {
       const words = find.toLocaleLowerCase(), has = (s) => s.toLocaleLowerCase().includes(words);
       if (!words) return chaptersOf(m, d).map((p) => rowLink(placeLink(id, p.id), p.t || t("Beginning"), "")).join("");
-      const terms = Object.entries(m.terms).filter(([, x]) => x.d === d && x.w.some(has)).slice(0, 12), parts = M.partsOf(m, d).filter((p) => has(p.t) || has(M.plain(JSON.stringify(p.b)))).slice(0, 30);
-      return terms.map(([k, x]) => `<div class="mterm" dir="auto">${doButton("term", esc(x.w.join(", ")), { v: k, cls: "term" })} <span>${esc(x.def)}</span></div>`).join("") + parts.map((p) => { const c = M.chapterOf(m, p.id); return `<a class="qrow" href="${esc(placeLink(id, p.id))}"><b dir="auto">${esc(p.t || t("Beginning"))}</b>${c && c.id !== p.id ? `<small dir="auto">${esc(c.t)}</small>` : ""}</a>`; }).join("") || `<p class="empty">${t("Nothing in it fits.")}</p>`;
+      const terms = termsOf(m, d).filter((x) => x.w.some(has)).slice(0, 12), parts = M.partsOf(m, d).filter((p) => has(p.t) || has(M.plain(JSON.stringify(p.b)))).slice(0, 30);
+      return terms.map((x) => `<div class="mterm" dir="auto">${doButton("term", esc(x.w.join(", ")), { v: x.id, cls: "term" })} <span>${esc(x.def)}</span></div>`).join("") + parts.map((p) => { const c = M.chapterOf(m, p.id); return `<a class="qrow" href="${esc(placeLink(id, p.id))}"><b dir="auto">${esc(p.t || t("Beginning"))}</b>${c && c.id !== p.id ? `<small dir="auto">${esc(c.t)}</small>` : ""}</a>`; }).join("") || `<p class="empty">${t("Nothing in it fits.")}</p>`;
     }
     // ---- Every term ----
     const TERMSORTS = () => ({ recent: t("Recent"), topic: t("Topic") });
     async function termsPage(id) {
-      const m = await banks.material(id), all = M.allTerms(m), docs = matDocs(m).filter((d) => all.some((x) => x.d === d.id));
+      const m = await banks.material(id), all = [...M.allTerms(m), ...M.allTerms(m, true)], docs = matDocs(m).filter((d) => all.some((x) => x.d === d.id));
       if (!all.length) return { title: t("Terms"), up: upTo(id), html: `<p class="empty">${t("No terms yet. They come from a glossary in the course material.")}</p>` };
-      const topics = docs.flatMap((d) => chaptersOf(m, d.id)).filter((p) => all.some((x) => x.chapter && x.chapter.id === p.id));
+      const topics = [...docs.flatMap((d) => chaptersOf(m, d.id)).filter((p) => all.some((x) => x.chapter && x.chapter.id === p.id)).map((p) => [p.id, p.t || t("Beginning")]), ...(all.some((x) => !x.chapter) ? [["-", t("No topic")]] : [])];
       return {
         title: t("Terms"), sub: banks.get(id).info.bank.name, up: upTo(id),
         html: `<form class="pfilt" id="termForm" data-bank="${esc(id)}"><label class="find"><span>${t("Search the terms")}</span><input type="search" data-seek="find" id="tFind" dir="auto" autocomplete="off" value="${esc(seek.find)}"></label>
-<label${docs.length > 1 ? "" : ' class="lone"'}><span>${t("Topic")}</span><select data-seek="topic" id="tTopic">${options([["", t("All topics")], ...topics.map((p) => [p.id, p.t || t("Beginning")])], seek.topic)}</select></label>
+<label${docs.length > 1 ? "" : ' class="lone"'}><span>${t("Topic")}</span>${topicSelect('data-seek="topic" id="tTopic"', topics, seek.topic)}</label>
 ${docs.length > 1 ? `<label><span>${t("Document")}</span><select data-seek="doc" id="tDoc">${options([["", t("All documents")], ...docs.map((d) => [d.id, d.name])], seek.doc)}</select></label>` : ""}
-<div class="qshow"><label><span>${t("Show")}</span><select data-seek="show" id="tShow">${options([["", t("All the terms")], ["asked", t("In questions")], ["missed", t("In ones I missed")]], seek.show)}</select></label>${sortButton('id="tSort" data-seek="sort"', TERMSORTS(), seek.sort, t("A to Z"))}</div></form><div id="tRows">${termRows(id, m)}</div>`,
+<div class="qshow"><label><span>${t("Show")}</span><select data-seek="show" id="tShow">${options([["", t("All the terms")], ["asked", t("In questions")], ["missed", t("In ones I missed")], ["mark", t("Unmarked terms")], ["gone", t("Removed terms")]], seek.show)}</select></label>${sortButton('id="tSort" data-seek="sort"', TERMSORTS(), seek.sort, t("A to Z"))}</div></form><div id="tRows">${termRows(id, m)}</div>`,
       };
+    }
+    // What can be done to a term where its definition shows. `marked` false where it isn't marked by itself, but a link that was written.
+    const termActs = (k, x, marked = true) => (x.off === "gone" ? doButton("termback", t("Put it back"), { v: k, cls: "lk" }) : (!marked ? "" : x.off ? doButton("termback", t("Mark it again"), { v: k, cls: "lk" }) : doButton("unmark", t("Unmark it"), { v: k, cls: "lk" })) + doButton("termoff", t("Remove from terms"), { v: k, cls: "lk" }));
+    async function switchTerm(k, off, words) {
+      const id = bankHere(), name = (await banks.material(id)).terms[k].w[0];
+      let was;
+      if (!(await trySave(() => banks.change(id, "material", (m) => { was = M.setOff(m, k, off); })))) return;
+      tasks.toast(words(name), () => banks.change(id, "material", (m) => { for (const [i, x] of Object.entries(was)) if (m.terms[i]) { if (x) m.terms[i].off = x; else delete m.terms[i].off; } }));
     }
     // The terms that the bank's questions and their options name. Answers aren't read, and an exam saved for later isn't either.
     const askedIn = (id, m, missed) => M.termsAsked(B.unitsOf(openQs(id)).filter((u) => !missed || B.stateOf(u, did(id)) === "missed").flatMap((u) => u.all), m, { options: true });
     function termRows(id, m) {
-      const words = seek.find.toLocaleLowerCase(), asked = seek.show && askedIn(id, m, seek.show === "missed");
-      const fits = M.allTerms(m).filter((x) => (!seek.topic || (x.chapter && x.chapter.id === seek.topic)) && (!seek.doc || x.d === seek.doc) && (!asked || asked.has(x.id)) && (!words || [...x.w, x.def].some((s) => s.toLocaleLowerCase().includes(words))));
+      const words = seek.find.toLocaleLowerCase(), asked = /asked|missed/.test(seek.show) && askedIn(id, m, seek.show === "missed");
+      const fits = M.allTerms(m, seek.show === "gone").filter((x) => (seek.show !== "mark" || x.off === "mark") && hasTopic(seek.topic, x.chapter && x.chapter.id) && (!seek.doc || x.d === seek.doc) && (!asked || asked.has(x.id)) && (!words || [...x.w, x.def].some((s) => s.toLocaleLowerCase().includes(words))));
       const list = seek.sort.length ? M.sortTerms(fits, seek.sort, m, openQs(id)) : fits;
-      return `<p class="hint" role="status">${tn(list.length, "{n} term", "{n} terms")}${seek.sort.map((k, n) => (n ? ", " : " · ") + TERMSORTS()[k]).join("")}</p>${list.map((x) => `<details class="sheet tdet" data-term="${esc(x.id)}"${unfoldedTerms.has(x.id) ? " open" : ""}><summary><b dir="auto">${esc(x.w.join(", "))}</b><small dir="auto">${esc(x.chapter ? x.chapter.t : "")}</small></summary><div class="mdef"><p dir="auto">${esc(x.def)}</p>${doButton("tplace", t("Open in the summary"), { v: x.id, cls: "lk" })}</div></details>`).join("") || `<p class="empty">${t("No term fits.")}</p>`}`;
+      return `<p class="hint" role="status">${tn(list.length, "{n} term", "{n} terms")}${seek.sort.map((k, n) => (n ? ", " : " · ") + TERMSORTS()[k]).join("")}</p>${list.map((x) => `<details class="sheet tdet" data-term="${esc(x.id)}"${unfoldedTerms.has(x.id) ? " open" : ""}><summary><b dir="auto">${esc(x.w.join(", "))}</b><small dir="auto">${esc(x.chapter ? x.chapter.t : "")}</small></summary><div class="mdef"><p dir="auto">${esc(x.def)}</p><div class="mdo">${doButton("tplace", t("Open in the summary"), { v: x.id, cls: "lk" })}${termActs(x.id, x)}</div></div></details>`).join("") || `<p class="empty">${seek.topic && !seek.topic.length ? t("No topic is checked. Check one to see its terms.") : t("No term fits.")}</p>`}`;
     }
     async function seekTerms(x) {
       const id = x.form.dataset.bank;
-      seek = { ...seek, [x.dataset.seek]: x.dataset.picks == null ? x.value.trim() : x.dataset.picks.split(" ").filter(Boolean) };
+      seek = { ...seek, [x.dataset.seek]: x.id === "tTopic" ? topicPicks(x) : x.dataset.picks == null ? x.value.trim() : x.dataset.picks.split(" ").filter(Boolean) };
       const m = await banks.material(id);
       if ($("tRows")) $("tRows").innerHTML = termRows(id, m);
     }
@@ -111,7 +122,7 @@ ${docs.length > 1 ? `<label><span>${t("Document")}</span><select data-seek="doc"
     root.addEventListener("toggle", ({ target: d }) => { if (d.matches("[data-term]")) unfoldedTerms[d.open ? "add" : "delete"](d.dataset.term); }, true);
     const materialRows = async (id) => {
       const m = await banks.material(id);
-      return `<section>${heading(t("Course material"))}${matDocs(m).map((d) => { const n = Object.values(m.terms).filter((x) => x.d === d.id).length; return rowLink(placeLink(id, d.id), d.name, [tn(chaptersOf(m, d.id).length, "{n} chapter", "{n} chapters"), n ? tn(n, "{n} term", "{n} terms") : ""].filter(Boolean).join(", ")); }).join("")}${Object.keys(m.terms).length ? rowLink("#prep/" + id + "/terms", t("Terms"), t("All, with definitions")) : ""}${rowLink("#prep/" + id + "/addmat", t("Add course material"), Object.keys(m.docs).length ? "" : t("A summary, or any document about the course"))}</section>`;
+      return `<section>${heading(t("Course material"))}${matDocs(m).map((d) => { const n = termsOf(m, d.id).length; return rowLink(placeLink(id, d.id), d.name, [tn(chaptersOf(m, d.id).length, "{n} chapter", "{n} chapters"), n ? tn(n, "{n} term", "{n} terms") : ""].filter(Boolean).join(", ")); }).join("")}${Object.keys(m.terms).length ? rowLink("#prep/" + id + "/terms", t("Terms"), t("All, with definitions")) : ""}${rowLink("#prep/" + id + "/addmat", t("Add course material"), Object.keys(m.docs).length ? "" : t("A summary, or any document about the course"))}</section>`;
     };
     // The chapter to read before practising a topic.
     async function readFirst(id, topic) {
@@ -141,8 +152,16 @@ ${docs.length > 1 ? `<label><span>${t("Document")}</span><select data-seek="doc"
       let found = "";
       if (mine) {
         const test = M.blank(), d = M.addTo(test, "x", mine.parts), topics = B.inTurn(banks.get(id)).map((x) => x.name), fit = topics.filter((x) => M.chapterFor(test, x)).length, terms = Object.keys(test.terms).length;
+        let gone = [], maybe = M.maybeTerms(test, d);
+        if (old) {
+          const next = structuredClone(m);
+          M.addTo(next, old.name, mine.parts, into);
+          gone = M.lostTerms(m, next);
+          maybe = M.maybeTerms(next, into);
+        }
+        const foldList = (id, title, names) => (names.length ? `<details class="sheet" id="${id}"><summary>${title}<small>${names.length}</small></summary><p dir="auto">${esc(names.join(", "))}</p></details>` : "");
         const fact = (name, words) => `<div class="prow"><b>${name}</b><small>${words}</small></div>`;
-        found = `<section>${heading(t("Found in it"))}${fact(t("Chapters"), chaptersOf(test, d).length)}${fact(t("Terms with a definition"), terms || t("None, it has no glossary"))}${topics.length ? fact(t("Topics that match a chapter"), t("{a} of {b}", { a: fit, b: topics.length })) : ""}<div class="eq"><button type="submit" class="act go">${old ? t("Replace it") : t("Add it")}</button></div></section>`;
+        found = `<section>${heading(t("Found in it"))}${fact(t("Chapters"), chaptersOf(test, d).length)}${fact(t("Terms with a definition"), terms || t("None, it has no glossary"))}${topics.length ? fact(t("Topics that match a chapter"), t("{a} of {b}", { a: fit, b: topics.length })) : ""}${foldList("matLost", t("Terms it would remove"), gone.map((x) => x.w[0]))}${foldList("matMaybe", t("Words that may be terms"), maybe)}${gone.length ? `<p class="mwarn">${tn(gone.length, "Replacing it takes {n} term off the Terms page, since the new version doesn't have it.", "Replacing it takes {n} terms off the Terms page, since the new version doesn't have them.")}</p>` : ""}<div class="eq"><button type="submit" class="act go">${old ? t("Replace it") : t("Add it")}</button></div></section>`;
       }
       return {
         title: old ? t("Bring in a newer version") : t("Add course material"), sub: old ? old.name : banks.get(id).info.bank.name, up: old ? [placeLink(id, into), old.name] : upTo(id),
@@ -158,12 +177,16 @@ ${docs.length > 1 ? `<label><span>${t("Document")}</span><select data-seek="doc"
       got = { bank, name: typed || name, parts };
       drawPrep();
     }
+    // A document as it was in `was`, the bank's material before it was replaced or removed.
+    const docAsWas = (id, d, was) => banks.change(id, "material", (m) => { M.dropFrom(m, d); for (const c of ["docs", "parts", "terms"]) for (const [k, x] of Object.entries(was[c])) if (k === d || x.d === d) m[c][k] = x; });
     async function saveDoc(form) {
       const { bank: id, into } = form.dataset, name = $("matName").value.trim();
       if (!got) return matSay(t("Choose a file first."));
       if (!name) return matSay(t("Give it a name first."));
+      const was = await banks.material(id);
       let d;
-      if (!(await trySave(() => banks.change(id, "material", (m) => { d = M.addTo(m, name, got.parts, into); }), into ? t("Replaced.") : t("Added.")))) return;
+      if (!(await trySave(() => banks.change(id, "material", (m) => { d = M.addTo(m, name, got.parts, into); })))) return;
+      tasks.toast(into ? t("Replaced.") : t("Added."), into ? () => docAsWas(id, into, was) : undefined);
       got = null;
       goTo(placeLink(id, d));
     }
@@ -219,7 +242,7 @@ ${docs.length > 1 ? `<label><span>${t("Document")}</span><select data-seek="doc"
       for (const b of termsHere()) b.removeAttribute("aria-expanded");
       const from = at && termsHere()[at.i], x = at && m.terms[at.k];
       if (!x || !from || from.dataset.v !== at.k || lineWords(besideOf(from)) !== at.line) { unfolded = null; return; }
-      const box = el("div", "mdef"), def = el("p", ""), chapter = M.chapterOf(m, x.p), line = besideOf(from), inside = from.closest(".mpart");
+      const box = el("div", "mdef"), row = el("div", "mdo"), def = el("p", ""), chapter = M.chapterOf(m, x.p), line = besideOf(from), inside = from.closest(".mpart");
       def.dir = "auto";
       def.append(el("b", "", x.w.join(", ") + ":"), " ", x.def);
       box.append(def);
@@ -229,8 +252,10 @@ ${docs.length > 1 ? `<label><span>${t("Document")}</span><select data-seek="doc"
         more.type = "button";
         more.title = chapter ? chapter.t : "";
         more.addEventListener("click", () => openPlace(id, x.p, x));
-        box.append(more);
+        row.append(more);
       }
+      row.insertAdjacentHTML("beforeend", termActs(at.k, x, !from.hasAttribute("data-own")));
+      box.append(row);
       // Beside a question there's only the definition: practising others would leave that one.
       if (inside && !from.closest(".mpane") && units.length) {
         askedAt = { id, k: at.k, part: inside.id.slice(2) };
@@ -290,7 +315,7 @@ ${docs.length > 1 ? `<label><span>${t("Document")}</span><select data-seek="doc"
 
     // ---- Beside an answer ----
     // A line can break after a button, so what ends the words after a term is held to it (U+2060).
-    const linked = (text, m) => M.linksIn(text, m).map((x, i, all) => { const s = x.to ? `<button type="button" class="term" data-prep="term" data-v="${esc(x.to)}">${esc(x.s)}</button>` : (i && all[i - 1].to && /^[.,:;?!)]/.test(x.s) ? "\u2060" : "") + esc(x.s); return x.bold ? `<b>${s}</b>` : s; }).join("");
+    const linked = (text, m) => M.linksIn(text, m).map((x, i, all) => { const s = x.to ? `<button type="button" class="term" data-prep="term" data-v="${esc(x.to)}"${x.own ? " data-own" : ""}>${esc(x.s)}</button>` : (i && all[i - 1].to && /^[.,:;?!)]/.test(x.s) ? "\u2060" : "") + esc(x.s); return x.bold ? `<b>${s}</b>` : s; }).join("");
     const wordsHtml = (text, m) => (text || "").split(/\n+/).filter(Boolean).map((s) => `<p dir="auto">${linked(s, m)}</p>`).join("");
     const restsOn = (id, x, m) => (x.beyond ? `<p class="hint">${t("This isn't in your course material.")}</p>` : (x.from || []).some((p) => m.parts[p]) ? `<p class="hint">${t("From:")} ${x.from.filter((p) => m.parts[p]).map((p) => `<button type="button" class="term" data-prep="term" data-v="${esc(p)}"><bdi>${esc(m.parts[p].t)}</bdi></button>`).join(", ")}</p>` : "");
     // Whoever got it wrong can propose, and so can anyone when nothing was supplied.
@@ -341,12 +366,15 @@ ${docs.length > 1 ? `<label><span>${t("Document")}</span><select data-seek="doc"
       word: (v, b) => openWord(v, b),
       about: (v, b) => { askedAt.open = true; practiseAbout(bankHere(), v, b.dataset.qn); },
       tplace: async (k) => { const id = bankHere(), x = (await banks.material(id)).terms[k]; if (x) openPlace(id, x.p, x); },
+      unmark: (k) => switchTerm(k, "mark", (w) => t("{w} isn't marked any more.", { w })),
+      termoff: (k) => switchTerm(k, "gone", (w) => t("{w} was removed from the terms.", { w })),
+      termback: (k) => switchTerm(k, null, (w) => t("{w} is back.", { w })),
       paneoff: () => { paneAt = null; drawPrep(); },
       matread: () => takeDoc(async () => textParts($("matText").value, /<(p|h[1-6]|table|ul|ol)\b/i.test($("matText").value)), t("Course summary")),
       matdrop: async (d) => {
         const id = bankHere(), was = await banks.material(id), { name } = was.docs[d];
         if (!(await sure({ title: t("Remove {b}?", { b: name }), text: t("Explanations stay, but their links to it stop working."), yes: t("Remove"), no: t("Keep it") }))) return;
-        if (await trySave(() => banks.change(id, "material", (m) => M.dropFrom(m, d)))) { goTo("#prep/" + id); tasks.toast(t("Removed."), () => banks.change(id, "material", (m) => { for (const c of ["docs", "parts", "terms"]) for (const [k, x] of Object.entries(was[c])) if (k === d || x.d === d) m[c][k] = x; })); }
+        if (await trySave(() => banks.change(id, "material", (m) => M.dropFrom(m, d)))) { goTo("#prep/" + id); tasks.toast(t("Removed."), () => docAsWas(id, d, was)); }
       },
       propdrop: async (k) => {
         const { bank: id, what } = $("propForm").dataset, c = what === "why" ? "whys" : "me", was = (await banks.proposals(id))[c][k];
@@ -370,7 +398,7 @@ ${docs.length > 1 ? `<label><span>${t("Document")}</span><select data-seek="doc"
     const matSent = (form) => { const f = { matForm: saveDoc, propForm: saveProp }[form.id]; if (f) f(form); return !!f; };
     // A page of its own was left: the way back and the marked term are for the next one that's opened from a question.
     const matLeft = (at) => { if (!/\/(read\/|go\/about-)/.test(at)) askedAt = null; if (!/\/read\//.test(at)) { back = null; aim = {}; find = ""; if (!/\/terms$/.test(at)) { seek = ANY; unfoldedTerms.clear(); } } if (!/\/addmat/.test(at)) got = null; };
-    return { pages: { read: readingPage, terms: termsPage, addmat: addMatPage, propose: proposePage }, rows: materialRows, readFirst, askedAbout, aboutTerm, answerHtml, hasProposal, beside: besideQuestion, settle: keepPlace, does, changed: matChanged, typed: matTyped, sent: matSent, left: matLeft };
+    return { pages: { read: readingPage, terms: termsPage, addmat: addMatPage, propose: proposePage }, rows: materialRows, readFirst, askedAbout, aboutTerm, answerHtml, termActs, hasProposal, beside: besideQuestion, settle: keepPlace, does, changed: matChanged, typed: matTyped, sent: matSent, left: matLeft };
   }
 
   window.TaskCenter = window.TaskCenter || {};

@@ -564,5 +564,27 @@
  "A bank Claude made: a question with both Hebrew and English in it is no longer called unsure only because the PDF keeps its words in another order.": {
   "en": "Fewer unsure questions: mixed Hebrew and English no longer looks wrong in a bank Claude made.",
   "he": "מאגר ש-Claude הכין: שאלה שיש בה גם עברית וגם אנגלית כבר לא מסומנת כלא בטוחה רק בגלל שהמילים שמורות ב-PDF בסדר אחר."
+ },
+ "Exam prep: Topic takes several topics at once, in All questions, Check the questions and Terms. Each topic has a checkbox, and All / None at the top checks or unchecks them all.": {
+  "he": "הכנה למבחנים: אפשר לבחור כמה נושאים יחד בכל השאלות, בבדיקת השאלות ובמונחים. לכל נושא יש תיבת סימון, ו״הכול / כלום״ למעלה מסמן או מנקה את כולם."
+ },
+ "Check the questions can be filtered by topic and sorted like All questions: Recent, Most asked, Topic and Longest since practised. Each question there shows its topic and how many exams asked it.": {
+  "he": "בבדיקת השאלות אפשר לסנן לפי נושא ולמיין כמו בכל השאלות: החדשות קודם, הנפוצות קודם, נושא ומה שלא תורגל הכי הרבה זמן. ליד כל שאלה כתוב מה הנושא שלה ובכמה מועדים היא נשאלה."
+ },
+ "Exam prep: the box that opens on a marked term has Unmark it and Remove from terms, each with an Undo. The Terms page can show only the unmarked or the removed ones, to bring them back.": {
+  "he": "לחיצה על מונח מודגש: אפשר לבטל את ההדגשה שלו או להסיר אותו מהמונחים. מחזירים אותו בדף המונחים, תחת הצגה."
+ },
+ "Bringing in a newer version of a summary says first which terms it would remove and which words in it may be terms, and it can be undone.": {
+  "he": "לפני שמביאים גרסה חדשה של סיכום רואים אילו מונחים יוסרו ואילו מילים בו אולי הן מונחים, ואפשר לבטל את ההחלפה."
+ },
+ "Names of two capital letters, such as CF, are marked as terms too.": {
+  "he": "גם שמות של שתי אותיות גדולות באנגלית, כמו CF, מודגשים כמונחים."
+ },
+ "A summary marks each term once in a chapter instead of once in every part of it.": {
+  "he": "בסיכום כל מונח מודגש פעם אחת בפרק, ולא פעם אחת בכל חלק שלו."
+ },
+ "Exam prep: Show in All questions has \"Claude disagrees\", the questions where Claude's proposal isn't the supplied answer. It's there only when there are some, and it leaves out exams saved for later.": {
+  "he": "הכנה למבחנים: בכל השאלות אפשר להציג רק שאלות שבהן ההצעה של Claude שונה מהתשובה שהגיעה עם המבחן.",
+  "en": "Exam prep: All questions can show only the ones where Claude's proposal isn't the supplied answer."
  }
 }

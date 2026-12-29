@@ -211,6 +211,11 @@
     const g = ((answer || {}).given || []).filter((x) => COUNTS.includes(x.from) && x.pick && x.pick.length).sort((a, b) => COUNTS.indexOf(a.from) - COUNTS.indexOf(b.from))[0];
     return g ? g.pick : null;
   }
+  // Whether Claude's proposal picks none of the options that were supplied: the official ones, or without any, the students'.
+  function disagrees(proposal, answer) {
+    const pick = (proposal || {}).pick || [], given = rightOf(answer) || ((answer || {}).given || []).flatMap((x) => x.pick || []);
+    return !!pick.length && !!given.length && !given.some((n) => pick.includes(n));
+  }
   // picks: { <question>: option }. `open` have nothing official to check against, so they're outside the score.
   function scoreOf(qs, picks, answers) {
     const out = { right: [], wrong: [], open: [] };
@@ -255,7 +260,7 @@
     return { all: list.length, units: units.length, answered: Object.values(by).reduce((a, b) => a + b, 0), by };
   }
 
-  const api = { FORMAT, checkQuestions, checkAnswers, tells, isMisread, refit, kindsOf: sourcesOf, listQuestions, examsOf, gapsIn, placeIn, guessExams, isRecent, unitsOf, inTurn, stateOf, isBack, marked, countUnits, weakTopics, sortUnits, queueOf, mockOf, rightOf, scoreOf, statsOf, answerCounts };
+  const api = { FORMAT, checkQuestions, checkAnswers, tells, isMisread, refit, kindsOf: sourcesOf, listQuestions, examsOf, gapsIn, placeIn, guessExams, isRecent, unitsOf, inTurn, stateOf, isBack, marked, countUnits, weakTopics, sortUnits, queueOf, mockOf, rightOf, disagrees, scoreOf, statsOf, answerCounts };
   if (typeof window !== "undefined") { window.TaskCenter = window.TaskCenter || {}; window.TaskCenter.bank = api; }
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })();

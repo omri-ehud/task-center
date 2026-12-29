@@ -4,6 +4,19 @@ Every release of Task Center, newest first, in words a person using it would
 use. Written only by `node tools/release.js x.y.z`, from the notes in
 `changes/`.
 
+## [0.44.0] - 2026-12-29
+
+### Added
+- Exam prep: Show in All questions has "Claude disagrees", the questions where Claude's proposal isn't the supplied answer. It's there only when there are some, and it leaves out exams saved for later.
+- Exam prep: the box that opens on a marked term has Unmark it and Remove from terms, each with an Undo. The Terms page can show only the unmarked or the removed ones, to bring them back.
+- Bringing in a newer version of a summary says first which terms it would remove and which words in it may be terms, and it can be undone.
+- Names of two capital letters, such as CF, are marked as terms too.
+- Exam prep: Topic takes several topics at once, in All questions, Check the questions and Terms. Each topic has a checkbox, and All / None at the top checks or unchecks them all.
+- Check the questions can be filtered by topic and sorted like All questions: Recent, Most asked, Topic and Longest since practised. Each question there shows its topic and how many exams asked it.
+
+### Changed
+- A summary marks each term once in a chapter instead of once in every part of it.
+
 ## [0.43.0] - 2026-12-28
 
 ### Added

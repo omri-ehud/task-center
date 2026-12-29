@@ -75,7 +75,7 @@
       return n < 0 ? "" : n === 0 ? t("Exam today") : tn(n, "Exam in {n} day", "Exam in {n} days");
     }
 
-    const explain = createExplain({ root, motion, place, esc, el });
+    const explain = createExplain({ root, motion, place, esc, el, acts: (k, x) => mat.termActs(k, x), act: (b) => mat.does[b.dataset.prep](b.dataset.v) });
 
     // ---- Pieces the pages share ----
     const bankLink = (id, rest, words, cls = "act") => `<a class="${cls}" href="#prep/${esc(id)}${rest}">${words}</a>`;
@@ -88,9 +88,22 @@
     const triedOf = (n) => n.done + n.missed, sumOf = (n) => triedOf(n) + n.new;
     const triedLine = (n) => [t("{a} of {b} tried", { a: triedOf(n), b: sumOf(n) }), n.missed ? tn(n.missed, "{n} missed", "{n} missed") : ""].filter(Boolean).join(", ");
     const triedBar = (n) => `<div class="xbar tries">${[["yes", n.done], ["no", n.missed]].map(([c, x]) => (x ? `<i class="${c}" data-w="${Math.round((x / sumOf(n)) * 100)}"></i>` : "")).join("")}</div>`;
+    const SORTS = () => ({ recent: t("Recent"), asked: t("Most asked"), topic: t("Topic"), old: t("Longest since practised") });
     // The three lines that sort a list by several things in turn, over a select (menu.js). `none`: what the order is called with
     // nothing pressed; without it one is always on.
     const sortButton = (attrs, sorts, picks, none) => `<div class="qsort"><select ${attrs} data-picks="${picks.join(" ")}" aria-label="${t("Sort by")}" title="${t("Sort by")}">${none ? `<option value="" hidden>${none}</option>` : ""}${options(Object.entries(sorts), picks[0])}</select><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M7 12h10M10 17h4" /></svg></div>`;
+    // The topics of a list, as checkboxes (menu.js, data-checks). `list`: [id, name] of each, "-" for what has none. `on`: the
+    // checked ones, or null for all, so a topic that's added later shows too.
+    const topicsOf = (file, qs) => [...B.inTurn(file).map((x) => [x.id, x.name]), ...(qs.some((q) => !q.topic) ? [["-", t("No topic")]] : [])];
+    const topicWords = (names, all) => (names.length === all ? t("All topics") : !names.length ? t("No topics") : names.length === 1 ? names[0] : t("{n} of {m} topics", { n: names.length, m: all }));
+    const topicSelect = (attrs, list, on) => { const its = list.filter(([k]) => !on || on.includes(k)); return `<select ${attrs} data-checks data-picks="${esc(its.map(([k]) => k).join(" "))}"><option value="" hidden selected>${esc(topicWords(its.map(([, name]) => name), list.length))}</option><option value="*">${t("All / None")}</option>${options(list)}</select>`; };
+    // What was pressed in it, once its closed box says so too.
+    function topicPicks(sel) {
+      const all = [...sel.options].slice(2), its = all.filter((o) => sel.dataset.picks.split(" ").includes(o.value));
+      sel.options[0].textContent = topicWords(its.map((o) => o.textContent), all.length);
+      return its.length === all.length ? null : its.map((o) => o.value);
+    }
+    const hasTopic = (on, k) => !on || on.includes(k || "-");
     const options = (list, now) => list.map(([v, name]) => `<option value="${esc(v)}"${v === now ? " selected" : ""}>${esc(name)}</option>`).join("");
     const heading = (words, small) => `<h2>${words}${small ? `<small>${small}</small>` : ""}</h2>`;
     const isHe = (s) => /[\u0590-\u05ff]/.test(s || "");
@@ -378,7 +391,7 @@ ${q.was ? `<section><details><summary>${t("As it was before the fix")}</summary>
     // A bank that's started on an exam's page is connected to that exam.
     const examNamed = (examId) => examId && tasks.exams().find((x) => x.id === examId);
     const upFrom = (x) => (x ? [toExam(x), x.title] : ["#prep/banks", t("Your banks")]);
-    const kit = { i18n, store, sync, t, tn, esc, el, $, download, sure, motion, moves, slug, upTo, upFrom, examNamed, isSure, isUnsure, root, LOC, banks, B, tasks, FROM, kept, did, bankAbout, setAbout, keepDoc, unwrite, trySave, openQs, sitOn, isHeld, topicName, examDay, examOf, toExam, bankLink, doButton, rowLink, arrow: go, barLine, options, sortButton, heading, letter, way, sitLine, fromLine, questionHtml, plainOption, givenHtml, showPrefs, markQ, drawPrep, goTo, settleTasks, practiseAbout, pageHere: () => at };
+    const kit = { topicsOf, topicSelect, topicPicks, hasTopic, drawPictures, SORTS, i18n, store, sync, t, tn, esc, el, $, download, sure, motion, moves, slug, upTo, upFrom, examNamed, isSure, isUnsure, root, LOC, banks, B, tasks, FROM, kept, did, bankAbout, setAbout, keepDoc, unwrite, trySave, openQs, sitOn, isHeld, topicName, examDay, examOf, toExam, bankLink, doButton, rowLink, arrow: go, barLine, options, sortButton, heading, letter, way, sitLine, fromLine, questionHtml, plainOption, givenHtml, showPrefs, markQ, drawPrep, goTo, settleTasks, practiseAbout, pageHere: () => at };
     const mat = createMaterialPages(kit);
     kit.mat = mat;
     const mocks = createMocks(kit), making = createMaking(kit), pages = createBankPages({ ...kit, making }), ask = createAskProposals({ ...kit, making }), past = createPastExams({ ...kit, making, mocks });
@@ -463,7 +476,7 @@ ${q.was ? `<section><details><summary>${t("As it was before the fix")}</summary>
       goon: () => { run.wait = []; run.page = ""; if (run.picks[run.qs[run.at]] != null) run.at++; drawPrep(1); },
       again: async () => { await beginRun(run.id, run.what, true); drawPrep(1); },
       explain: (v, b) => explain.press(b),
-      settings: async () => { const { terms } = await banks.material(run.id); explain.shut(); live.open(!Object.keys(terms).length); },
+      settings: async () => { const { terms } = await banks.material(run.id); explain.shut(); live.open(!Object.values(terms).some((x) => x.off !== "gone")); },
       reveal: (v) => { shown = v; drawPrep(); },
       split: (v) => {
         const id = at.split("/")[1], was = banks.get(id).questions[v];

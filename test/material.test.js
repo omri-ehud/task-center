@@ -66,6 +66,43 @@ it("keeps the ids of what's still there in a newer version, and never gives an o
   assert.ok(!had.terms[termNamed(m, "Trade wind")[0]]);
   assert.ok(M.partsOf(m, "d1").findIndex((p) => p.t === "Mist") < M.partsOf(m, "d1").findIndex((p) => p.t === "Fog"));
 });
+it("unmarks and removes a term, keeps that in a newer version, and undoes it", () => {
+  const m = made(), [cold] = termNamed(m, "Cold front"), had = structuredClone(m), marked = (mat) => M.termsIn("A cold front brings a cumulonimbus.", structuredClone(mat), new Set()).filter((x) => x.to).map((x) => x.s);
+  assert.deepStrictEqual(marked(m), ["cold front", "cumulonimbus"]);
+  assert.deepStrictEqual(M.setOff(m, cold, "mark"), { [cold]: undefined });
+  assert.deepStrictEqual(marked(m), ["cumulonimbus"]);
+  assert.deepStrictEqual(M.termsIn("cold front", structuredClone(m), new Set(), true)[0].to, cold);
+  assert.ok(M.allTerms(m).some((x) => x.id === cold));
+  assert.deepStrictEqual([...M.termsAsked([{ id: "a", t: "What is a cold front?", o: [] }], structuredClone(m)).keys()], [cold]);
+  // One that was removed is nowhere, and what links to it by its id is only words.
+  assert.deepStrictEqual(M.setOff(m, cold, "gone"), { [cold]: "mark" });
+  assert.deepStrictEqual(M.checkMaterial(m), []);
+  assert.deepStrictEqual(M.linksIn(`See [[it|${cold}]], a cold front.`, structuredClone(m)).filter((x) => x.to), []);
+  assert.ok(!M.allTerms(m).some((x) => x.id === cold));
+  assert.deepStrictEqual(M.allTerms(m, true).map((x) => x.id), [cold]);
+  assert.strictEqual(M.termsAsked([{ id: "a", t: "What is a cold front?", o: [] }], structuredClone(m)).size, 0);
+  const newer = structuredClone(m);
+  made(text, newer, "d1");
+  assert.strictEqual(newer.terms[cold].off, "gone");
+  M.setOff(m, cold);
+  assert.deepStrictEqual(m, had);
+  m.terms[cold].off = "maybe";
+  assert.strictEqual(M.checkMaterial(m).length, 1);
+});
+it("knows a name of two capital letters, written the same way only", () => {
+  const m = made(text.replace("| Cold front | The", "| Cold front, CF | The").replace("| Air mass |", "| Air mass, am |"));
+  assert.deepStrictEqual(M.termsIn("I am at a cf, a CF, or CFs.", m, new Set()).filter((x) => x.to).map((x) => x.s), ["CF"]);
+});
+it("tells which terms a newer version would remove, and which words may be terms", () => {
+  const m = made(), newer = structuredClone(m);
+  made(text.replace(/\| Air mass \|.*\n/, "").replace("### Fog\n", "### Fog\n\nA **dew point** (DP) comes first.\n"), newer, "d1");
+  assert.deepStrictEqual(M.lostTerms(m, newer).map((x) => x.w[0]), ["Air mass"]);
+  assert.deepStrictEqual(M.maybeTerms(m, "d1"), ["Cumulus", "Stratus", "pressure"]);
+  assert.deepStrictEqual(M.maybeTerms(newer, "d1"), ["Cumulus", "Stratus", "dew point", "pressure"]);
+  const he = M.blank();
+  M.addTo(he, "סיכום", M.fromMarkdown("# ענן\n\nהערפל (Fog) הוא **ענן נמוך (Stratus)** ליד **חזית קרה** (Cold front).\n\n# מילון\n\n| מונח | English | הגדרה |\n|---|---|---|\n| חזית | Cold front | אוויר קר |"));
+  assert.deepStrictEqual(M.maybeTerms(he, "d1").sort(), ["Fog", "Stratus"]);
+});
 it("links a term the first time it's written, in Hebrew with its first letters joined on too", () => {
   const m = made(), [cold] = termNamed(m, "Cold front"), linked = (s, mat = m) => M.linksIn(s, mat).filter((x) => x.to).map((x) => [x.s, x.to]);
   assert.deepStrictEqual(linked("A cold front meets another cold front."), [["cold front", cold]]);
