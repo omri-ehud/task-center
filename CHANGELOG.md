@@ -4,6 +4,13 @@ Every release of Task Center, newest first, in words a person using it would
 use. Written only by `node tools/release.js x.y.z`, from the notes in
 `changes/`.
 
+## [0.47.0] - 2026-12-29
+
+### Added
+- Three dots beside every term, explanation and answer Claude proposed hold what can be done to it, with Report a mistake among them. Unmark it, Take out of my cards and Remove from terms moved there.
+- Reported mistakes wait on a page in the bank. Claude can check them against your course material, and you accept or refuse each correction.
+- Terms and explanations in Exam prep can show where the course teaches them, as a tag under the words: the lecture, "partly" when only some of it is there, or "Not taught yet" and "Not in the course". The tag comes with the question bank's own files.
+
 ## [0.46.0] - 2026-12-29
 
 ### Added
