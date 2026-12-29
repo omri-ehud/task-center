@@ -44,9 +44,11 @@ src/mock.js          its mock exams, and the pages for taking, checking and prin
 src/pastexams.js     its past exams: the list, a page for each, and the same exam on the course's exam page
 src/bankpages.js     its list, statistics, answer sheet and settings, adding a question, and opening a bank from its files
 src/material.js      what a course's documents, their terms, explanations and proposed answers are: reading and checking them, and finding the terms in a text. Draws and saves nothing
-src/explain.js       a term's definition beside it in the question being practised
+src/explain.js       the box with a term's definition beside it in the question being practised
 src/practset.js      the settings of practising, in Settings and in a window over the question
 src/matpages.js      their pages: adding and reading a document, the list of every term, a term's definition, what stands beside an answer, and writing a proposal
+src/cards.js         flashcards: when a term comes back (FSRS-6), what the exam changes, and which come today. Draws and saves nothing
+src/cardpages.js     their pages, and the question and rating wherever a term's definition shows
 src/askprops.js      asking Claude for proposed answers through the private repo: what it's told, and the checks on what comes back
 src/handover.js      what Claude is told when it makes a bank, and the checks on what comes back
 src/byclaude.js      the two ways to let Claude make a bank: through the private repo, or in an ordinary chat
@@ -337,6 +339,23 @@ can be taken for one (the format is at the top of material.js):
 - The page of all terms sorts by the newest exam that names a term and by
   chapter (`sortTerms` in material.js). It too reads only what practice may
   show, so a term's place never tells what's in an exam saved for a mock.
+- **Flashcards** (`#prep/<bank>/cards`). A card is `practice/c:<bank>:<name>`, by
+  the term's first name and not its id, which a later term can get. A renamed
+  term is found by a name it kept. Only the last rating's results are kept; the
+  day a card comes back is worked out from them (`dueOf` in cards.js), so moving
+  the exam moves every card.
+- The schedule is FSRS-6 with its default weights at 90%, the one Anki uses,
+  written here because the app has no dependencies. `test/cards.test.js` holds
+  numbers from ts-fsrs to compare with.
+- Before an exam, a card that would come after it comes once in the last 3
+  days instead, and nothing new starts then. After it, the page asks whether to
+  go on or pause.
+- New cards come by how many questions name the term, by the question's words
+  alone and only from what practice may show, for the reason above.
+- Wherever a definition shows (`testHtml` in cardpages.js) it's asked for
+  first, unless `prefs.prep.ask` is false, and a rating there counts on the same
+  card. Taking a mock or a past exam never shows one.
+- Two devices that rated one card: the later rating wins whole (merge.js).
 - `proposals.json`: `me` and `claude` hold proposed answers, `whys` explains
   supplied ones. Each maker has a collection of its own, since the merge would
   drop one of two new records with the same id.

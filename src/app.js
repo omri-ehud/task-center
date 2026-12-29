@@ -145,7 +145,7 @@
     const moves = TC.createMoves({ motion });
     const tasks = TC.startTasks({ i18n, motion, banks, cards, moves, groups, lessons: TC.createLessons({ i18n, store, sync, esc: TC.dom.esc }), expect: sync.expect });
     const { shareBank } = TC.startSharing({ i18n, motion, groups, banks, shared, sync, tasks, cards, sure });
-    TC.startPractice({ i18n, motion, moves, place: K.place, store, sync, banks, groups, shared, cards, shareBank, tasks, sure });
+    TC.startPractice({ i18n, motion, moves, place: K.place, store, sync, banks, groups, shared, faces: cards, shareBank, tasks, sure });
     const settings = TC.startSettings({ i18n, motion, store, sync, theme, tasks, version: APP_VERSION });
     TC.startTransfer({ i18n, store, sync, tasks, sure });
     TC.startHistory({ i18n, store, sync, tasks, sure });

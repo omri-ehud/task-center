@@ -2,15 +2,18 @@
 // shows beside it while a mouse is on it, when the keyboard reaches it, or after a press, which keeps it open.
 //
 //   words(text, material)   the text as HTML, its terms as buttons that practice.js sends to press()
-//   acts(id, term), act(b)  what can be done to a term, as buttons that show once it was pressed, and what pressing one does
+//   start(id, material)     what the box starts with: the question whether it's remembered, or its definition (cardpages.js)
+//   cover(id)               its definition is asked for again the next time
+//   acts(id, material)      what can be done to a term, as buttons that show once it was pressed, and act(b) does what one says
+//   stay()                  puts the box beside its term again, after what's in it changed
 //   press(b), shut()        shut() also before the page is drawn again, since the term goes with it
 (function () {
-  function createExplain({ root, motion, place, esc, el, acts, act }) {
+  function createExplain({ root, motion, place, esc, el, start, cover, acts, act }) {
     const M = window.TaskCenter.material;
-    let from = null, box = null, held = false, defs = {}; // the term whose definition shows, and whether a press keeps it
-    const termWords = (text, material) => {
-      defs = material.terms;
-      return M.termsIn(text, material, new Set()).map((x) => (x.to ? `<button type="button" class="tword" data-prep="explain" data-v="${esc(x.to)}">${esc(x.s)}</button>` : esc(x.s))).join("");
+    let from = null, box = null, held = false, material = null; // the term whose definition shows, and whether a press keeps it
+    const termWords = (text, m) => {
+      material = m;
+      return M.termsIn(text, m, new Set()).map((x) => (x.to ? `<button type="button" class="tword" data-prep="explain" data-v="${esc(x.to)}">${esc(x.s)}</button>` : esc(x.s))).join("");
     };
     // Under the last line of a term that's broken over two.
     const rectOf = (b) => [...b.getClientRects()].pop() || b.getBoundingClientRect();
@@ -28,16 +31,13 @@
     function showTip(b) {
       if (from === b) return;
       shut();
-      const x = defs[b.dataset.v];
-      if (!x) return;
+      if (!material.terms[b.dataset.v]) return;
+      cover(b.dataset.v);
       from = b;
       box = el("div", "mdef tip");
       box.id = "termTip";
       box.setAttribute("role", "tooltip");
-      const p = el("p", "");
-      p.dir = "auto";
-      p.append(el("b", "", x.w.join(", ") + ":"), " ", x.def);
-      box.append(p);
+      box.innerHTML = start(b.dataset.v, material);
       box.addEventListener("click", (e) => { const to = e.target.closest("[data-prep]"); if (to) act(to); });
       // Pressing a button there leaves the focus on the term, or the box would close before the press ends.
       box.addEventListener("mousedown", (e) => { if (e.target.closest("[data-prep]")) e.preventDefault(); });
@@ -54,7 +54,7 @@
       held = !!box;
       if (!held) return;
       const row = el("div", "mdo");
-      row.innerHTML = acts(b.dataset.v, defs[b.dataset.v]);
+      row.innerHTML = acts(b.dataset.v, material);
       box.append(row);
       place.menu(box, rectOf(b));
     }
@@ -86,7 +86,7 @@
     const stay = () => { if (box) place.menu(box, rectOf(from)); };
     window.addEventListener("resize", stay);
     document.addEventListener("scroll", (e) => { if (!box || !box.contains(e.target)) stay(); }, true);
-    return { words: termWords, press: pressTerm, shut };
+    return { words: termWords, press: pressTerm, stay, shut };
   }
 
   window.TaskCenter = window.TaskCenter || {};

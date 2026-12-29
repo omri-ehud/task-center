@@ -15,7 +15,7 @@
   const HOWS = window.TaskCenter.bankjoin.HOWS, MANY = 40; // changes on the page
 
   function createTogetherPages(kit) {
-    const { t, tn, esc, $, i18n, raw, banks, groups, shared, cards, B, tasks, bankAbout, setAbout, trySave, isHeld, sitLine, topicName, way, questionHtml, plainOption, letter, upTo, bankLink, doButton, rowLink, heading, drawPrep, goTo, slug, pageHere, showPrefs, download } = kit;
+    const { t, tn, esc, $, i18n, raw, banks, groups, shared, faces, B, tasks, bankAbout, setAbout, trySave, isHeld, sitLine, topicName, way, questionHtml, plainOption, letter, upTo, bankLink, doButton, rowLink, heading, drawPrep, goTo, slug, pageHere, showPrefs, download } = kit;
     const { bankjoin: J } = window.TaskCenter, { bytesToBase64, base64ToBytes } = window.Keel.github;
     const HOW = { hand: t("Typed by hand"), files: t("From exam files"), claude: t("Written by Claude") }, HOW_SHORT = { hand: t("By hand"), files: t("Files"), claude: t("Claude") };
     const WHY = { answer: t("The answer looks wrong"), words: t("The wording is wrong"), picture: t("The picture is wrong or missing"), topic: t("It's under the wrong topic"), other: t("Something else") };
@@ -25,8 +25,8 @@
     const isJoint = (id) => !!sharedPart(id).it.code;
     const isMe = (id, login) => !login || login === sharedPart(id).it.me;
     const whoName = (id, login) => (isMe(id, login) ? t("You") : (sharedPart(id).people[login] || {}).name || login);
-    const face = (id, login) => { const name = isMe(id, login) ? groups.me.name || t("You") : whoName(id, login); return cards.avatar(name, isMe(id, login)); };
-    const listNames = (id, logins) => cards.namesOf(logins.map((p) => (p === "claude" ? t("Claude") : whoName(id, p))));
+    const face = (id, login) => { const name = isMe(id, login) ? groups.me.name || t("You") : whoName(id, login); return faces.avatar(name, isMe(id, login)); };
+    const listNames = (id, logins) => faces.namesOf(logins.map((p) => (p === "claude" ? t("Claude") : whoName(id, p))));
     const mayI = (id, key, v) => !isJoint(id) || J.mayChange(sharedPart(id), sharedPart(id).it.me, key, v);
     // A question that was read wrong is put right by whoever has its page, and so is one whose answers differ.
     const mayFix = (id, k) => mayI(id, "a/" + k), mayRemove = (id, k) => mayI(id, "q/" + k, null);
@@ -69,11 +69,11 @@
       const a = shared.about(id);
       if (!a) return "";
       if (a.out) return `<div class="card pcard"><b>${t("This bank isn't shared with you any more")}</b><small>${t("Everything in it stays yours. Nothing new comes.")}</small><div class="eq"><button type="button" class="act" data-sh="fine" data-bank="${esc(id)}">${t("OK")}</button></div></div>`;
-      const n = newOnes(id).length, bad = reported(id).length, faces = a.people.slice(0, 4).map((p) => face(id, p.login)).join("");
-      const wait = cards.troubleOf(a) || (a.people.length < 2 && a.asked.length ? esc(t("Waiting for {who} to join", { who: cards.namesOf(a.asked) })) : "");
-      if (showPrefs().together !== "people") return `<a class="tg" href="#prep/${esc(id)}/together"><span class="avs">${faces}</span><span><b>${t("Together")}</b>${wait ? `<small>${wait}</small>` : ""}</span>${n ? `<span class="nw">${tn(n, "{n} new", "{n} new", { _: "questions" })}</span>` : ""}${kit.arrow}</a>`;
+      const n = newOnes(id).length, bad = reported(id).length, some = a.people.slice(0, 4).map((p) => face(id, p.login)).join("");
+      const wait = faces.troubleOf(a) || (a.people.length < 2 && a.asked.length ? esc(t("Waiting for {who} to join", { who: faces.namesOf(a.asked) })) : "");
+      if (showPrefs().together !== "people") return `<a class="tg" href="#prep/${esc(id)}/together"><span class="avs">${some}</span><span><b>${t("Together")}</b>${wait ? `<small>${wait}</small>` : ""}</span>${n ? `<span class="nw">${tn(n, "{n} new", "{n} new", { _: "questions" })}</span>` : ""}${kit.arrow}</a>`;
       const changeLine = wait || [n ? newWords(n) : t("Nothing new"), bad ? tn(bad, "{n} reported problem", "{n} reported problems") : ""].filter(Boolean).join(", ");
-      return `<div class="card pcard">${cards.peopleLine(a, { bank: id })}<small>${changeLine}</small><div class="eq">${n ? bankLink(id, "/go/new", tn(n, "Practise the {n} new", "Practise the {n} new"), "act go") : ""}${bankLink(id, "/together", t("Changes"))}</div></div>`;
+      return `<div class="card pcard">${faces.peopleLine(a, { bank: id })}<small>${changeLine}</small><div class="eq">${n ? bankLink(id, "/go/new", tn(n, "Practise the {n} new", "Practise the {n} new"), "act go") : ""}${bankLink(id, "/together", t("Changes"))}</div></div>`;
     }
     const shareRow = (id) => (shared.about(id) ? "" : rowLink("#prep/" + id + "/share", t("Share this bank"), t("Everyone adds questions")));
 
@@ -93,7 +93,7 @@
       // Only the last change of a thing can be taken back.
       const isTopped = (x) => all.some((y) => y.a === x.a && y.k === x.k && y.at > x.at);
       const changeLine = (x) => {
-        const ks = x.ks.filter((k) => file.questions[k]), q = file.questions[x.k] || (s.gone[x.k] || {}).q, when = cards.ago(new Date(x.at)), about = x.ks.length > 1 ? "" : q ? `<bdi>${esc(q.t.slice(0, 80))}</bdi>, ` : "";
+        const ks = x.ks.filter((k) => file.questions[k]), q = file.questions[x.k] || (s.gone[x.k] || {}).q, when = faces.ago(new Date(x.at)), about = x.ks.length > 1 ? "" : q ? `<bdi>${esc(q.t.slice(0, 80))}</bdi>, ` : "";
         const act = x.a === "gone" ? (s.gone[x.k] && s.gone[x.k].q ? doButton("tback", t("Restore"), { v: x.k }) : "") : x.a === "add" ? (ks.length === 1 ? bankLink(id, "/q/" + esc(ks[0]), t("See")) : "") : ["words", "topic", "pic"].includes(x.a) && "was" in x && file.questions[x.k] && !isTopped(x) ? doButton("tundo", t("Undo"), { v: x.id }) : q && file.questions[x.k] ? bankLink(id, "/q/" + esc(x.k), t("See")) : "";
         const more = x.a === "words" && x.was ? `<details><summary>${t("As it was")}</summary><p dir="auto">${esc(x.was.t)}</p></details>` : ks.length > 1 ? `<details><summary>${t("See them")}</summary>${ks.slice(0, MANY).map((k) => wordsRow(id, k)).join("")}</details>` : "";
         return `<div class="chg">${face(id, x.who)}<div><b>${esc(LINE[x.a](whoName(id, x.who), x.ks.length))}</b><small>${about}${when}</small>${more}</div>${act}</div>`;
@@ -119,7 +119,7 @@
       if (J.changesIn(partsHere(id)).some((x) => x.got > (s.it.seen || 0))) raw.change(id, "shared", (x) => { x.it.seen = Date.now(); });
       const added = {}, n = newOnes(id).length, bad = reported(id), pairs = pairsHere(id).length, missing = missingHtml(id);
       for (const k of Object.keys(raw.get(id).questions)) { const w = J.adderOf(s, k); added[w] = (added[w] || 0) + 1; }
-      const people = a && !a.out ? `<section>${heading(t("People"))}${a.people.map((p) => cards.person(p.login, p.name, [p.login === a.owner ? t("Shared this bank") : "", tn(added[p.login] || 0, "Added {n} question", "Added {n} questions")].filter(Boolean).join(". "), "", p.me)).join("")}${a.asked.map((p) => cards.person(p, p, t("Hasn't joined yet"), "")).join("")}${cards.troubleOf(a) ? `<p class="eerr">${cards.troubleOf(a)}</p>` : ""}<div class="eq">${a.mine ? `<button type="button" class="act" data-sh="more" data-bank="${esc(id)}">${t("Add people")}</button>` : ""}<button type="button" class="act" data-sh="open" data-bank="${esc(id)}">${a.mine ? t("Manage people") : t("Leave bank")}</button></div></section>` : "";
+      const people = a && !a.out ? `<section>${heading(t("People"))}${a.people.map((p) => faces.person(p.login, p.name, [p.login === a.owner ? t("Shared this bank") : "", tn(added[p.login] || 0, "Added {n} question", "Added {n} questions")].filter(Boolean).join(". "), "", p.me)).join("")}${a.asked.map((p) => faces.person(p, p, t("Hasn't joined yet"), "")).join("")}${faces.troubleOf(a) ? `<p class="eerr">${faces.troubleOf(a)}</p>` : ""}<div class="eq">${a.mine ? `<button type="button" class="act" data-sh="more" data-bank="${esc(id)}">${t("Add people")}</button>` : ""}<button type="button" class="act" data-sh="open" data-bank="${esc(id)}">${a.mine ? t("Manage people") : t("Leave bank")}</button></div></section>` : "";
       return {
         ...base,
         html: `${people}<section>${heading(t("What's new", { _: "bank" }))}${n ? `<div class="eq">${bankLink(id, "/go/new", tn(n, "Practise the {n} new", "Practise the {n} new"), "act go")}</div>` : ""}${pairs ? rowLink("#prep/" + id + "/same", t("Same question?"), tn(pairs, "{n} pair to look at", "{n} pairs to look at")) : ""}${changesHtml(id)}</section>
@@ -224,7 +224,7 @@ ${missing ? `<section>${heading(t("Still missing"))}${missing}</section>` : ""}
       const s = sharedPart(id), [who, at] = s.added[k] || [];
       if (!who) return "";
       cameFrom = pageHere();
-      return `${esc(t("Added by {who}, {when}", { who: whoName(id, who), when: cards.ago(new Date(at)) }))}, ${esc(HOW[J.howOf(s, k)].toLocaleLowerCase())}. ${bankLink(id, "/report/" + esc(k), t("Report a problem"), "lk")}`;
+      return `${esc(t("Added by {who}, {when}", { who: whoName(id, who), when: i18n.date(new Date(at), { day: "numeric", month: "short" }) }))}, ${esc(HOW[J.howOf(s, k)].toLocaleLowerCase())}. ${bankLink(id, "/report/" + esc(k), t("Report a problem"), "lk")}`;
     }
     function reportPage(id, k) {
       const raw1 = raw.get(id).questions[k], back = [cameFrom || "#prep/" + id + "/q/" + k, t("The question")];

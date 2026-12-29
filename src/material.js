@@ -357,13 +357,21 @@
     return out.filter((x) => x.s);
   }
 
+  // The terms a text names, kept, since looking through every question of a big bank takes a second.
+  const named = new WeakMap();
+  function namedIn(text, material) {
+    if (!named.has(material)) named.set(material, new Map());
+    const mine = named.get(material);
+    if (!mine.has(text)) mine.set(text, linksIn(text, material, true).flatMap((x) => (material.terms[x.to] ? material.terms[x.to].w : [])));
+    return mine.get(text);
+  }
   // Which questions name each term: Map of a term's id to the questions' ids. The caller gives only questions that may be shown.
   // Options count only when asked for, since a way from a term to a question that has it as an option can tell its answer.
   function termsAsked(questions, material, { options = false } = {}) {
     const same = new Map(), out = new Map(), keyOf = (s) => s.toLowerCase();
     for (const [id, x] of Object.entries(material.terms)) if (!isGone(x)) for (const s of x.w) same.set(keyOf(s), [...(same.get(keyOf(s)) || []), id]);
     for (const q of questions) {
-      const found = linksIn([q.lead, q.t, ...(options ? q.o : [])].filter(Boolean).join("\n"), material, true).flatMap((x) => (material.terms[x.to] ? material.terms[x.to].w : []));
+      const found = namedIn([q.lead, q.t, ...(options ? q.o : [])].filter(Boolean).join("\n"), material);
       for (const id of new Set(found.flatMap((s) => same.get(keyOf(s))))) out.set(id, [...(out.get(id) || []), q.id]);
     }
     return out;
@@ -371,8 +379,8 @@
 
   // Terms sorted by each of `how` in turn, and the ones alike in all of it as they came: `topic`, the order the documents teach
   // their chapters in, and `recent`, the newest exam that asks about a term first and never asked last. `questions` are only
-  // those that may be shown, newest exam first, the way listQuestions gives them.
-  function sortTerms(terms, how, material, questions) {
+  // those that may be shown, newest exam first, the way listQuestions gives them. `more`: other orders, { <name>: (term) => number }.
+  function sortTerms(terms, how, material, questions, more = {}) {
     const turn = new Map(), exams = new Map(), newest = new Map();
     for (const p of Object.keys(material.docs).sort((a, b) => material.docs[a].n - material.docs[b].n).flatMap((d) => docParts(material, d))) turn.set(p.id, turn.size);
     if (how.includes("recent")) {
@@ -380,8 +388,8 @@
       const place = new Map(questions.map((q) => [q.id, exams.get(q.s)]));
       for (const [id, qs] of termsAsked(questions, material, { options: true })) newest.set(id, Math.min(...qs.map((q) => place.get(q))));
     }
-    const by = { topic: (x) => (x.chapter ? turn.get(x.chapter.id) : turn.size), recent: (x) => newest.get(x.id) ?? exams.size };
-    return terms.map((x) => ({ x, at: how.map((k) => by[k](x)) })).sort((a, b) => a.at.reduce((d, n, i) => d || n - b.at[i], 0)).map((r) => r.x);
+    const by = { topic: (x) => (x.chapter ? turn.get(x.chapter.id) : turn.size), recent: (x) => newest.get(x.id) ?? exams.size, ...more };
+    return terms.map((x) => ({ x, at: how.map((k) => by[k](x)) })).sort((a, b) => a.at.reduce((d, n, i) => d || (n === b.at[i] ? 0 : n - b.at[i]), 0)).map((r) => r.x);
   }
 
   // ---- Checking a file ----
