@@ -231,9 +231,9 @@ ${docs.length > 1 ? `<label><span>${t("Document")}</span><select data-seek="doc"
     }
     // A definition open in place: { i, k, line }, the term's place among the page's terms, the term, and the words it's in.
     let unfolded = null;
-    const termsHere = () => [...root.querySelectorAll(".prop .term, .mread .tword")];
+    const termsHere = () => [...root.querySelectorAll(".prop .term, .compare .term, .mread .tword")];
     // What a definition opens under: the term's line, or the whole table it's in. In a list it opens inside the item.
-    const foldHere = () => root.querySelector(".prop .mdef, .mread .mdef");
+    const foldHere = () => root.querySelector(".prop .mdef, .compare .mdef, .mread .mdef");
     const besideOf = (b) => b.closest(".mtable, li, p");
     function lineWords(line) {
       const copy = line.cloneNode(true);
