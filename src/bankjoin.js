@@ -13,6 +13,7 @@
 //   recs    what has no place in the bank itself: the others' proposals, reports, and answers to "Same question?"
 //   log     the changes, { a, k, who, at, got: when it came here, was }
 //   gone    { <question>: { q, a } }, what was removed, to put back
+//   on      { <login>: { gist } }, who's on it now beside the owner; pics { <picture>: { gist, key, who } }, where each is (sharedbanks.js)
 //   without { material, claude: true }, what the owner didn't share; alone { <question>: true }, own proposals kept to oneself
 //
 // A key is <kind>/<id>. A person sends only what their own marks are on (`sideOf`), and `takeSides` lets the later change of
@@ -32,7 +33,7 @@
   const WORDS = ["t", "o", "lead", "was"], GROUP = ["g", "w", "rel", "apart"], PLACE = ["s", "n", "neg", "clin", "gap", "note", "maybe"];
   const LOGGED = { q: "exam", w: "words", c: "topic", i: "pic", a: "answer", name: "name" };
 
-  const blankShared = () => ({ it: {}, people: {}, marks: {}, added: {}, recs: {}, log: {}, gone: {}, without: {}, alone: {} });
+  const blankShared = () => ({ it: {}, people: {}, marks: {}, added: {}, recs: {}, log: {}, gone: {}, without: {}, alone: {}, on: {}, pics: {} });
   const kindOf = (key) => key.slice(0, key.indexOf("/")), idOf = (key) => key.slice(key.indexOf("/") + 1);
   const inOrder = (v) => (Array.isArray(v) ? v.map(inOrder) : isMap(v) ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, inOrder(v[k])])) : v);
   // A short name for a value, the same whatever order its fields came in.
@@ -330,7 +331,7 @@
 
   // ---- What the pages ask ----
   // The changes, newest first, without those about a question `may` leaves out.
-  const changesIn = (parts, may = () => true) => Object.entries(parts.shared.log).map(([id, x]) => ({ ...x, id })).filter((x) => x.a === "name" || may({ ...(parts.questions.questions[x.k] || (parts.shared.gone[x.k] || {}).q), id: x.k })).sort((a, b) => b.got - a.got || b.at - a.at);
+  const changesIn = (parts, may = () => true) => Object.entries(parts.shared.log).map(([id, x]) => ({ ...x, id })).filter((x) => ["name", "joined", "left"].includes(x.a) || may({ ...(parts.questions.questions[x.k] || (parts.shared.gone[x.k] || {}).q), id: x.k })).sort((a, b) => b.got - a.got || b.at - a.at);
   // The questions others added since `seen`.
   const newIn = (parts, seen, may) => [...new Set(changesIn(parts, may).filter((x) => x.a === "add" && x.who !== parts.shared.it.me && x.got > seen && parts.questions.questions[x.k]).map((x) => x.k))];
   // The reports nobody answered yet, by question: Map of its id to [{ who, why, text, at }]. A later fix of its words answers one too.

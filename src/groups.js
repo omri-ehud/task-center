@@ -190,12 +190,17 @@
     const ownerOf = (gist) => ((gist.owner || {}).login || "").toLowerCase();
     const content = (file) => { if (file.truncated) throw failure("big"); return file.content; };
 
+    // The shared question banks (sharedbanks.js) go the same way, in the same rounds.
+    let guest = null;
+    const lendTo = (make) => { guest = make({ ownSide, change, getFresh, forgetRead: (path) => etags.delete(path), ownerOf, content, failure, timeNow, randomId, soon: () => syncSoon(), api: (...a) => sync.api(...a) }); };
+
     // ---- Hearing from people ----
     let invites = new Map(); // a board: { from, who, name, icon, key, gist }
     const loginsOn = (k) => Object.keys(boardView(k).people);
     function contacts() {
       const { login, from = {} } = ownSide(), all = new Set(Object.keys(from));
       for (const [k, b] of Object.entries(boardsOf())) for (const p of [b.owner, ...Object.keys(b.asked || {}), ...Object.keys(b.in || {}), ...loginsOn(k)]) all.add(p);
+      if (guest) for (const p of guest.contacts()) all.add(p);
       all.delete(login);
       return [...all];
     }
@@ -226,6 +231,7 @@
       const ours = heard.filter((m) => m && KEY.test(m.board));
       // Only what's no longer said goes: the rest can be joined while this runs.
       for (const [k, i] of invites) if (i.from === login && !ours.some((m) => m.k === "in" && m.board === k)) invites.delete(k);
+      if (guest) guest.heard(login, ours);
       for (const m of ours) await receive(login, m);
       tellAll();
     }
@@ -252,7 +258,7 @@
           x.in = { ...x.in, [from]: timeNow() };
         });
         editBoard(m.board, [["people/" + from, { name: String(m.who || from).slice(0, 40), gist: m.gist }]], asked ? ["joined", "", from] : null);
-      }
+      } else if (guest) await guest.receive(from, m);
     }
     // Reads a board whole again, and writes this device's copy with its newest key.
     function readAgain(k) {
@@ -270,6 +276,7 @@
         else for (const p of Object.keys({ ...b.asked, ...b.in })) out.push([p, { k: "in", board: k, name: board.name, icon: board.icon, who: name, key: b.keys[0], gist: b.gist, at: (b.asked || {})[p] || b.in[p] }]);
       }
       for (const [k, them] of Object.entries(over)) for (const p of Object.keys(them)) out.push([p, { k: "out", board: k }]);
+      if (guest) out.push(...guest.messages());
       return out.filter(([p]) => cache.known[p]);
     }
     async function sayHello() {
@@ -380,6 +387,7 @@
           if (!["big", "tooold"].includes(e.kind)) throw e;
         }
       }
+      if (guest) await guest.round();
       await sayHello();
       await throwOut();
     }
@@ -543,7 +551,8 @@
       db: { doc: docAt, collection, all: allDocs },
       isGroup: isShared, about: aboutBoard, friends, turnOn: turnSharingOn, lookUp, begin, ask, takeOff, join: joinBoard, decline, leave: leaveBoard, keepCopy, stop: stopSharing, listen,
       drop: (k) => forget(k, 0),
-      now: syncBoards,
+      now: syncBoards, also: lendTo,
+      async settled() { while (running) await running; },
       get me() { const { login, name, hello, from } = ownSide(); return { login, name, on: !!hello, from: Object.keys(from || {}) }; },
       invites: () => [...invites].map(([key, { from, who, name, icon }]) => ({ key, from, who, name, icon })),
       onChange(f) { watchBoth("meta", f); },

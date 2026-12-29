@@ -5,7 +5,8 @@
 // in the files.
 //
 // In the repo: banks/<id>/questions.json, answers.json, material.json (the
-// course's summaries) and proposals.json (material.js has both), and
+// course's summaries), proposals.json (material.js has both) and shared.json
+// (who each thing is from, once the bank is shared: bankjoin.js), and
 // banks/<id>/pictures/<name>. After every sync of the tasks, sync() here looks
 // whether the branch moved or something here changed, and only then asks GitHub.
 // Two devices' changes are merged question by question (merge.js), and a
@@ -15,8 +16,10 @@
 //   banks.list()                [{ id, name, n }]
 //   banks.get(id)               the questions file; don't change it, use edit
 //   banks.answers(id)           a promise of { <question>: answer }
-//   banks.material(id)          a promise of the course material, the same object until it changes; banks.proposals(id) too
-//   banks.change(id, what, f)   f changes one of those two
+//   banks.material(id)          a promise of the course material, the same object until it changes; banks.proposals(id) and banks.shared(id) too
+//   banks.change(id, what, f)   f changes one of those three
+//   banks.whole(id, f)          f changes any of { questions, answers, material, proposals, shared } at once; false leaves it all
+//   banks.astray                the banks where something was changed that only someone else may, so it has to come from them again
 //   banks.picture(id, name)     a promise of an address to show, or null
 //   banks.edit(id, f, g)        f changes the questions file, g its answers
 //   banks.put(id, { questions, answers, pictures })   a whole bank, from a file
@@ -27,13 +30,14 @@
 //   banks.onChange(f)
 (function () {
   const DB = "task-center", STORES = ["banks", "answers", "pictures", "meta"], EDIT_WAIT = 2000;
-  const PATH = /^banks\/([a-z0-9-]{1,40})\/(questions\.json|answers\.json|material\.json|proposals\.json|pictures\/([\w-]{1,60}\.(?:png|jpg|webp)))$/;
-  // What's beside the questions, all kept in the "answers" store: how each is there and in its file. An app from before the last
-  // two leaves their files alone.
+  const PATH = /^banks\/([a-z0-9-]{1,40})\/(questions\.json|answers\.json|material\.json|proposals\.json|shared\.json|pictures\/([\w-]{1,60}\.(?:png|jpg|webp)))$/;
+  // What's beside the questions, all kept in the "answers" store: how each is there and in its file. An app from before the
+  // last three leaves their files alone.
   const SIDES = {
     answers: { key: (id) => id, out: (a) => ({ answers: a }), back: (f) => f.answers || {}, none: () => ({}) },
     material: { key: (id) => id + "/material", out: (m) => m, back: (f) => f, none: () => ({ docs: {}, parts: {}, terms: {} }) },
     proposals: { key: (id) => id + "/proposals", out: (p) => p, back: (f) => f, none: () => ({ me: {}, claude: {}, whys: {} }) },
+    shared: { key: (id) => id + "/shared", out: (s) => s, back: (f) => f, none: () => window.TaskCenter.bankjoin.blankShared() },
   };
   const SIDE_NAMES = Object.keys(SIDES);
   const TYPES = { png: "image/png", jpg: "image/jpeg", webp: "image/webp" };
@@ -90,29 +94,32 @@
       clearTimeout(timer);
       timer = setTimeout(syncNow, EDIT_WAIT);
     }
-    async function editBank(id, f, g) {
-      const rec = all.get(id), q = structuredClone(rec.q);
-      f(q);
-      if (g) {
-        const held = await readSide(id, "answers"), a = structuredClone(held.a);
-        g(a);
-        await putSide(id, "answers", { ...held, a });
-      }
-      await keepRecord(id, { ...rec, q, dirty: ++stamp });
-      tellSubs();
-      sendSoon();
+    // One change at a time, so none is made on what another is about to replace. In a shared bank, whatever changed is marked as
+    // this person's in the same write (bankjoin.js).
+    let line = Promise.resolve();
+    const astray = new Set();
+    function wholeBank(id, f) {
+      const mine = line.then(async () => {
+        const rec = all.get(id), held = {}, was = { questions: rec.q };
+        for (const what of SIDE_NAMES) { held[what] = await readSide(id, what); was[what] = held[what].a; }
+        const now = structuredClone(was);
+        if (f(now) === false) return;
+        if (now.shared.it.code && window.TaskCenter.bankjoin.markOwn(now, Date.now(), { before: was })) astray.add(id);
+        const changed = SIDE_NAMES.filter((what) => !merge.same(was[what], now[what]));
+        if (!changed.length && merge.same(was.questions, now.questions)) return;
+        for (const what of changed) await putSide(id, what, { ...held[what], a: now[what] });
+        await keepRecord(id, { ...all.get(id), q: now.questions, dirty: ++stamp });
+        tellSubs();
+        sendSoon();
+      });
+      line = mine.catch(() => { /* whoever asked for it hears */ });
+      return mine;
     }
-    async function changeSide(id, what, f) {
-      const held = await readSide(id, what), a = structuredClone(held.a);
-      f(a);
-      await putSide(id, what, { ...held, a });
-      await keepRecord(id, { ...all.get(id), dirty: ++stamp });
-      tellSubs();
-      sendSoon();
-    }
+    const editBank = (id, f, g) => wholeBank(id, (p) => { f(p.questions); if (g) g(p.answers); });
+    const changeSide = (id, what, f) => wholeBank(id, (p) => { f(p[what]); });
     // What isn't given stays as it is.
-    async function putBank(id, { questions, answers = {}, pictures = {}, material, proposals }) {
-      const rec = all.get(id) || { base: { q: {}, shas: {} } }, sides = { answers, material, proposals };
+    async function putBank(id, { questions, answers = {}, pictures = {}, material, proposals, shared }) {
+      const rec = all.get(id) || { base: { q: {}, shas: {} } }, sides = { answers, material, proposals, shared };
       for (const [name, bytes] of Object.entries(pictures)) await shelf.put("pictures", id + "/" + name, bytes);
       for (const what of SIDE_NAMES) if (sides[what]) await putSide(id, what, { ...(await readSide(id, what)), a: sides[what] });
       await keepRecord(id, { ...rec, q: questions, gone: false, dirty: ++stamp });
@@ -201,7 +208,7 @@
         for (const what of SIDE_NAMES) {
           const { out, back, none } = SIDES[what], file = what + ".json", there = await readFile(file, out(held[what].base)), v = merge.all(out(held[what].base), out(held[what].a), there);
           now[what] = { ...none(), ...back(v) };
-          // The last two have a file only once there's something in it.
+          // The last three have a file only once there's something in it.
           if (what === "answers" || shas[file] || Object.values(now[what]).some((x) => Object.keys(x).length)) outs.push([file, v, there]);
         }
         for (const [p, v, t] of outs) {
@@ -265,7 +272,7 @@
       ready: opening, edit: editBank, put: putBank, remove, picture: pictureOf, pictureBytes: (id, name) => shelf.get("pictures", id + "/" + name), aside, keepPicture: (id, name, bytes) => shelf.put("pictures", id + "/" + name, bytes), sync: syncNow,
       list: () => openBanks().map(([id, r]) => ({ id, name: r.q.info.bank.name, n: Object.keys(r.q.questions).length })).sort((a, b) => a.name.localeCompare(b.name)),
       get: (id) => { const r = all.get(id); return r && !r.gone && r.q.info ? r.q : null; },
-      answers: async (id) => (await readSide(id, "answers")).a, material: (id) => sideOf(id, "material"), proposals: (id) => sideOf(id, "proposals"), change: changeSide,
+      answers: async (id) => (await readSide(id, "answers")).a, material: (id) => sideOf(id, "material"), proposals: (id) => sideOf(id, "proposals"), shared: (id) => sideOf(id, "shared"), change: changeSide, whole: wholeBank, astray,
       onChange: (f) => { subs.push(f); },
     };
   }
