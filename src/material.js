@@ -209,9 +209,9 @@
     })));
   }
   const inPlace = (parts) => { let chapter = ""; return parts.map((p) => { if (p.h === 1) chapter = p.t; return p.h === 1 ? p.t : chapter + "\n" + p.t; }); };
-  function addDoc(material, name, list, into) {
+  function addDoc(material, name, list, into, first = 1) {
     const ids = Object.keys(material.docs), old = into && material.docs[into];
-    let n = ids.length + 1;
+    let n = Math.max(ids.length + 1, first);
     while (material.docs["d" + n]) n++;
     const d = old ? into : "d" + n, boldIn = (blocks) => [...JSON.stringify(blocks).matchAll(/\*\*(.+?)\*\*/g)].map((m) => m[1]);
     const before = docParts(material, d), where = inPlace(before), named = inPlace(list);

@@ -5,11 +5,11 @@ const sample = require("./fixtures/sample-bank.js").en;
 
 const T0 = Date.parse("2026-12-29T08:00:00Z"), MIN = 6e4;
 const whole = () => ({ questions: structuredClone(sample.questions), answers: structuredClone(sample.answers.answers), material: { docs: {}, parts: {}, terms: {} }, proposals: { me: {}, claude: {}, whys: {} }, shared: J.blankShared() });
-const bare = (me, code, owner) => ({ ...whole(), questions: { info: { bank: { name: "", format: 1 } }, sittings: {}, topics: {}, questions: {} }, answers: {}, shared: { ...J.blankShared(), it: { me, owner, code, seen: 0 }, people: { [me]: { name: me } } } });
+const bare = (me, code, owner) => ({ ...whole(), questions: { info: { bank: { name: "", format: 1 } }, sittings: {}, topics: {}, questions: {} }, answers: {}, shared: { ...J.blankShared(), it: { me, owner, code, live: code, seen: 0 }, people: { [me]: { name: me } } } });
 // Dana's bank, with Noa and Omer on it. `say(from, to...)` is what an app does when it reads another's copy.
 function three() {
   const dana = whole();
-  J.startShared(dana, { code: "c1", me: "dana", name: "Dana" }, T0);
+  J.startShared(dana, { code: "c1", me: "dana", name: "Dana" }, T0); dana.shared.it.live = "c1";
   const all = { dana, noa: bare("noa", "c1", "dana"), omer: bare("omer", "c1", "dana") }, members = ["dana", "noa", "omer"];
   let now = T0;
   const say = (from, ...to) => { now += MIN; return to.map((x) => J.takeSides(all[x], [{ from, side: structuredClone(J.sideOf(all[from], { members })) }], now, { quiet: now === T0 + MIN })); };
@@ -139,7 +139,7 @@ test("what the owner left out never goes, and the owner passes on what's from so
   dana.material.docs.d1 = { name: "Summary", n: 1 };
   dana.proposals.claude["s5-1"] = { pick: [1] };
   dana.proposals.me["s5-2"] = { pick: [1] };
-  J.startShared(dana, { code: "c1", me: "dana", name: "Dana", without: { material: true, claude: true }, keepMine: true }, T0);
+  J.startShared(dana, { code: "c1", me: "dana", name: "Dana", without: { material: true, claude: true }, keepMine: true }, T0); dana.shared.it.live = "c1";
   const noa = bare("noa", "c1", "dana"), omer = bare("omer", "c1", "dana");
   assert.ok(!Object.keys(J.sideOf(dana).recs).some((k) => /^(md|p|me)\//.test(k)));
   J.takeSides(noa, [{ from: "dana", side: J.sideOf(dana) }], T0 + 1, { quiet: true });
@@ -164,7 +164,7 @@ test("a question whose exam hasn't come yet waits, and asks to be read again", (
 });
 test("sharing by file first and by GitHub later is one person", () => {
   const dana = whole();
-  J.startShared(dana, { code: "c1", me: "file-abc", name: "Dana" }, T0);
+  J.startShared(dana, { code: "c1", me: "file-abc", name: "Dana" }, T0); dana.shared.it.live = "c1";
   dana.shared.recs["r/file-abc/s5-1"] = { why: "words" };
   J.markOwn(dana, T0 + 1);
   J.renamePerson(dana.shared, "file-abc", "dana");

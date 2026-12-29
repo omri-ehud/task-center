@@ -21,8 +21,8 @@
   function createSharedBanks({ groups, banks, storage = window.localStorage, clock = Date.now }) {
     const { locks, bankjoin: J } = window.TaskCenter;
     let link; // what groups.js lends: its side of meta, its way to GitHub
-    const banksOf = () => link.ownSide().banks || {};
-    const keyFor = (id) => Object.keys(banksOf()).find((k) => banksOf()[k].id === id && !banksOf()[k].out);
+    const sharedOf = () => link.ownSide().banks || {};
+    const keyFor = (id) => Object.keys(sharedOf()).find((k) => sharedOf()[k].id === id && !sharedOf()[k].out);
     const invites = new Map(), trouble = new Map(), views = new Map(), subs = [];
     const tellPages = () => { for (const f of subs) f(); };
     // What was sent last from this device, so the same isn't sent again.
@@ -30,9 +30,9 @@
     try { sent = JSON.parse(storage.getItem(SENT)) || {}; } catch (e) { /* it's sent once more */ }
     const keepSent = (k, sig) => { sent = { ...sent, [k]: sig }; try { storage.setItem(SENT, JSON.stringify(sent)); } catch (e) { /* full: it's sent once more next time */ } };
     const empty = () => ({ questions: { info: { bank: { name: "", format: window.TaskCenter.bank.FORMAT } }, sittings: {}, topics: {}, questions: {} }, answers: {}, material: { docs: {}, parts: {}, terms: {} }, proposals: { me: {}, claude: {}, whys: {} }, shared: J.blankShared() });
-    async function partsOf(id) {
-      const [answers, material, proposals, shared] = await Promise.all([banks.answers(id), banks.material(id), banks.proposals(id), banks.shared(id)]);
-      return { questions: banks.get(id), answers, material, proposals, shared };
+    async function wholeOf(id) {
+      const [answers, material, proposals] = await Promise.all([banks.answers(id), banks.material(id), banks.proposals(id)]);
+      return { questions: banks.get(id), answers, material, proposals, shared: banks.shared(id) };
     }
 
     // ---- Reading the others ----
@@ -44,7 +44,7 @@
       ways.set(k, new Set([...(ways.get(k) || []), path]));
       if (!r || r.same || link.ownerOf(r.data) !== login || !r.data.files[FILE]) return null;
       const text = link.content(r.data.files[FILE]);
-      for (const key of banksOf()[k].keys) {
+      for (const key of sharedOf()[k].keys) {
         let side;
         try { side = await locks.unpack(await locks.openBytes(key, text)); } catch (e) { continue; } // an older or a newer key
         if (side.v > FORMAT) throw link.failure("tooold");
@@ -67,9 +67,9 @@
     const picturesIn = (parts) => [...new Set(Object.values(parts.questions.questions).flatMap((q) => q.pic || []))];
 
     async function readBank(k) {
-      const b = banksOf()[k], { login, name } = link.ownSide(), here = !!banks.get(b.id), mine = b.owner === login, sides = [];
+      const b = sharedOf()[k], { login, name } = link.ownSide(), here = !!banks.get(b.id), mine = b.owner === login, sides = [];
       if (banks.astray.delete(b.id)) readAfresh(k);
-      const was = here ? await banks.shared(b.id) : J.blankShared(), on = mine ? Object.fromEntries(Object.entries(b.in || {}).map(([p, x]) => [p, { gist: x.gist }])) : { ...was.on };
+      const was = here ? banks.shared(b.id) : J.blankShared(), on = mine ? Object.fromEntries(Object.entries(b.in || {}).map(([p, x]) => [p, { gist: x.gist }])) : { ...was.on };
       if (!mine) {
         const first = await readFrom(k, b.owner, b.at);
         if (first) {
@@ -81,7 +81,7 @@
       }
       for (const [p, x] of Object.entries(on)) if (p !== login) { const s = await readFrom(k, p, x.gist); if (s) sides.push(s); }
       const left = sides.filter((s) => s.side.left).map((s) => s.from), changedOn = JSON.stringify(on) !== JSON.stringify(was.on || {});
-      if (!sides.length && !changedOn && here) return getPictures(b.id, picturesIn(await partsOf(b.id)), was.pics || {});
+      if (!sides.length && !changedOn && here) return getPictures(b.id, picturesIn(await wholeOf(b.id)), was.pics || {});
       const now = clock();
       let again = false;
       const takeAll = (parts) => {
@@ -109,9 +109,9 @@
         await link.change((n) => { n.banks[k].got = true; });
       }
       if (again) readAfresh(k);
-      if (here) { const parts = await partsOf(b.id); await getPictures(b.id, picturesIn(parts), parts.shared.pics); }
+      if (here) { const parts = await wholeOf(b.id); await getPictures(b.id, picturesIn(parts), parts.shared.pics); }
       // Someone who left still has the key, so the bank gets a new one.
-      if (mine && left.length) await newKey(k, (x) => { for (const p of left) delete x.in[p]; });
+      if (mine && left.length) await newBankKey(k, (x) => { for (const p of left) delete x.in[p]; });
       tellPages();
     }
 
@@ -136,9 +136,9 @@
       if (Object.keys(add).length) await banks.change(id, "shared", (s) => { Object.assign(s.pics, add); });
     }
     async function writeBank(k, more = {}) {
-      const b = banksOf()[k], { login } = link.ownSide(), members = [b.owner, ...Object.keys((await banks.shared(b.id)).on)];
-      if (!more.left) await sendPictures(b.id, await partsOf(b.id), members);
-      const parts = await partsOf(b.id), { shared } = parts, side = { ...J.sideOf(parts, { members }), pics: Object.fromEntries(Object.entries(shared.pics).filter(([, x]) => x.who === login && !x.big).map(([name, x]) => [name, [x.gist, x.key]])), ...more };
+      const b = sharedOf()[k], { login } = link.ownSide(), members = [b.owner, ...Object.keys(banks.shared(b.id).on)];
+      if (!more.left) await sendPictures(b.id, await wholeOf(b.id), members);
+      const parts = await wholeOf(b.id), { shared } = parts, side = { ...J.sideOf(parts, { members }), pics: Object.fromEntries(Object.entries(shared.pics).filter(([, x]) => x.who === login && !x.big).map(([name, x]) => [name, [x.gist, x.key]])), ...more };
       if (b.owner === login) side.on = Object.fromEntries(Object.entries(b.in || {}).map(([p, x]) => [p, x.gist]));
       const sig = J.hashOf([side, b.keys[0]]);
       if (b.gist && sent[k] === sig) return;
@@ -152,17 +152,17 @@
       }
       keepSent(k, sig);
     }
-    const newKey = (k, also) => link.change((n) => {
+    const newBankKey = (k, also) => link.change((n) => {
       const x = n.banks[k];
       x.keys = [locks.newKey(), ...x.keys].slice(0, KEYS_KEPT);
       also(x, n);
     });
     async function bankRound() {
       await banks.ready;
-      for (const k of Object.keys(banksOf())) {
-        const b = banksOf()[k], here = banks.get(b.id), { login } = link.ownSide();
+      for (const k of Object.keys(sharedOf())) {
+        const b = sharedOf()[k], here = banks.get(b.id), { login } = link.ownSide();
         // One that isn't here yet comes with the person's own sync first, when another device of theirs has it.
-        if (b.out || (!here && (b.got || b.owner === login)) || (here && (await banks.shared(b.id)).it.live !== k)) continue;
+        if (b.out || (!here && (b.got || b.owner === login)) || (here && banks.shared(b.id).it.live !== k)) continue;
         try {
           await readBank(k);
           if (banks.get(b.id)) await writeBank(k);
@@ -176,9 +176,9 @@
     }
 
     // ---- What people say to each other ----
-    function messages() {
+    function bankMessages() {
       const { login, name } = link.ownSide(), out = [];
-      for (const [k, b] of Object.entries(banksOf())) {
+      for (const [k, b] of Object.entries(sharedOf())) {
         const file = banks.get(b.id);
         if (!b.gist || b.out || !file) continue;
         if (b.owner !== login) out.push([b.owner, { k: "bankjoined", board: k, who: name, gist: b.gist }]);
@@ -186,13 +186,13 @@
       }
       return out;
     }
-    const contacts = () => Object.values(banksOf()).flatMap((b) => [b.owner, ...Object.keys(b.asked || {}), ...Object.keys(b.in || {})]);
+    const bankPeople = () => Object.values(sharedOf()).flatMap((b) => [b.owner, ...Object.keys(b.asked || {}), ...Object.keys(b.in || {})]);
     // Everything one person says now: an invitation that isn't in it any more is off.
     function heard(from, all) {
       for (const [k, i] of invites) if (i.from === from && !all.some((m) => m.k === "bank" && m.board === k)) { invites.delete(k); tellPages(); }
     }
-    async function receive(from, m) {
-      const b = banksOf()[m.board], { login, no = {} } = link.ownSide();
+    async function hearOne(from, m) {
+      const b = sharedOf()[m.board], { login, no = {} } = link.ownSide();
       if (m.k === "bank" && typeof m.key === "string" && typeof m.gist === "string") {
         if (!b || (b.out && b.owner === from)) {
           if (no[m.board] >= String(m.at || "") || invites.has(m.board)) return;
@@ -221,16 +221,16 @@
     // ---- What the person does ----
     // From here on the bank is only theirs, with everything in it and everyone's names.
     const makeOwn = (id) => banks.get(id) && banks.whole(id, ({ shared }) => { shared.it = { me: shared.it.me, owner: shared.it.me, seen: shared.it.seen, was: shared.it.code, code: "own-" + link.randomId() }; shared.on = {}; shared.pics = {}; });
-    const picGists = async (id) => { const { pics, it } = await banks.shared(id); return [...new Set(Object.values(pics).filter((x) => x.who === it.me && x.gist).map((x) => x.gist))]; };
-    // what: { material, claude, mine }, false for what isn't shared.
-    async function begin(id, what) {
+    const picGists = (id) => { const { pics, it } = banks.shared(id); return [...new Set(Object.values(pics).filter((x) => x.who === it.me && x.gist).map((x) => x.gist))]; };
+    // what: { answers, material, claude, mine }, false for what isn't shared.
+    async function beginBank(id, what) {
       const { login, name } = link.ownSide(), k = "b" + clock().toString(36) + "-" + link.randomId();
       await banks.whole(id, (parts) => {
-        const { shared } = parts, without = { ...(what.material ? {} : { material: true }), ...(what.claude ? {} : { claude: true }) };
-        if (!shared.it.code) J.startShared(parts, { code: k, me: login, name, without, keepMine: !what.mine }, clock());
+        const { shared } = parts, without = Object.fromEntries(["material", "claude", "answers"].filter((x) => what[x] === false).map((x) => [x, true]));
+        if (!shared.it.code) J.startShared(parts, { code: k, me: login, name, without, keepMine: what.mine === false }, clock());
         else {
           J.renamePerson(shared, shared.it.me, login);
-          if (!what.mine) for (const q of new Set([...Object.keys(parts.proposals.me), ...Object.keys(parts.proposals.whys)])) shared.alone[q] = true;
+          if (what.mine === false) for (const q of new Set([...Object.keys(parts.proposals.me), ...Object.keys(parts.proposals.whys)])) shared.alone[q] = true;
           shared.without = without;
         }
         Object.assign(parts.shared.it, { code: k, live: k, owner: login });
@@ -238,7 +238,7 @@
       await link.change((n) => { n.banks = { ...n.banks, [k]: { id, owner: login, keys: [locks.newKey()], got: true } }; });
       return k;
     }
-    async function ask(k, login) {
+    async function askTo(k, login) {
       await link.change((n) => {
         const x = n.banks[k];
         x.asked = { ...x.asked, [login]: link.timeNow() };
@@ -247,8 +247,8 @@
       groups.now();
       tellPages();
     }
-    async function takeOff(k, login) {
-      await newKey(k, (x, n) => {
+    async function takeOffBank(k, login) {
+      await newBankKey(k, (x, n) => {
         for (const list of [x.asked, x.in]) if (list) delete list[login];
         n.over = { ...n.over, [k]: { ...(n.over || {})[k], [login]: link.timeNow() } };
       });
@@ -260,7 +260,7 @@
       const i = invites.get(k), { login } = link.ownSide();
       let id = "";
       // One that was left keeps what the person did there.
-      for (const b of banks.list()) if ((await banks.shared(b.id)).it.was === k) id = b.id;
+      for (const b of banks.list()) if (banks.shared(b.id).it.was === k) id = b.id;
       const back = !!id;
       if (!id) id = /^[a-z0-9-]{1,40}$/.test(i.id) && !banks.get(i.id) ? i.id : "bank-" + link.randomId();
       if (back) await banks.whole(id, ({ shared }) => { Object.assign(shared.it, { code: k, live: k, me: login, owner: i.from }); });
@@ -270,49 +270,49 @@
       tellPages();
       return id;
     }
-    async function decline(k) {
+    async function declineBank(k) {
       invites.delete(k);
       await link.change((n) => { n.no = { ...n.no, [k]: link.timeNow() }; });
       tellPages();
     }
-    async function forget(k, gists, after) {
+    async function forgetBank(k, gists, after) {
       await link.change((n) => { delete n.banks[k]; for (const g of gists) throwLater(n, g, after); });
       trouble.delete(k);
       tellPages();
     }
-    async function leave(k) {
-      const { id, gist } = banksOf()[k], pics = await picGists(id);
+    async function leaveBank(k) {
+      const { id, gist } = sharedOf()[k], pics = picGists(id);
       await groups.settled();
       await writeBank(k, { left: true });
       await makeOwn(id);
-      await forget(k, [gist, ...pics], LEFT_FOR);
+      await forgetBank(k, [gist, ...pics], LEFT_FOR);
     }
     // The owner ends it. Everyone keeps the bank as it is with them.
-    async function stop(k) {
-      const { id, gist, asked, in: on } = banksOf()[k], pics = await picGists(id);
+    async function stopBank(k) {
+      const { id, gist, asked, in: on } = sharedOf()[k], pics = picGists(id);
       await groups.settled();
       await link.change((n) => { n.over = { ...n.over, [k]: Object.fromEntries(Object.keys({ ...asked, ...on }).map((p) => [p, link.timeNow()])) }; });
       await makeOwn(id);
-      await forget(k, [gist, ...pics], 0);
+      await forgetBank(k, [gist, ...pics], 0);
       groups.now();
     }
     // The bank is about to be removed here.
-    const letGo = async (id) => { const k = keyFor(id); if (k) await (banksOf()[k].owner === link.ownSide().login ? stop(k) : leave(k)); };
+    const letGoOf = async (id) => { const k = keyFor(id); if (k) await (sharedOf()[k].owner === link.ownSide().login ? stopBank(k) : leaveBank(k)); };
 
     // What the pages need to know about one bank, or null when it isn't shared.
-    async function about(id) {
-      const k = Object.keys(banksOf()).find((x) => banksOf()[x].id === id);
+    function aboutBank(id) {
+      const k = Object.keys(sharedOf()).find((x) => sharedOf()[x].id === id);
       if (!k) return null;
-      const b = banksOf()[k], { login, name } = link.ownSide(), { people, on } = await banks.shared(id), ids = [...new Set([login, b.owner, ...Object.keys(on)])];
+      const b = sharedOf()[k], { login, name } = link.ownSide(), { people, on } = banks.shared(id), ids = [...new Set([login, b.owner, ...Object.keys(on)])];
       return { key: k, owner: b.owner, mine: b.owner === login, out: !!b.out, asked: Object.keys(b.asked || {}), trouble: trouble.get(k), people: ids.map((p) => ({ login: p, me: p === login, name: p === login ? name : (people[p] || {}).name || p })) };
     }
 
-    groups.also((lent) => { link = lent; return { contacts, messages, heard, receive, round: bankRound }; });
-    banks.onChange(() => { if (Object.keys(banksOf()).length) link.soon(); });
+    groups.also((lent) => { link = lent; return { contacts: bankPeople, messages: bankMessages, heard, receive: hearOne, round: bankRound }; });
+    banks.onChange(() => { if (Object.keys(sharedOf()).length) link.soon(); });
     return {
-      begin, ask, takeOff, join: joinBank, decline, leave, stop, letGo, about, drop: (k) => forget(k, [], 0),
+      begin: beginBank, ask: askTo, takeOff: takeOffBank, join: joinBank, decline: declineBank, leave: leaveBank, stop: stopBank, letGo: letGoOf, about: aboutBank, drop: (k) => forgetBank(k, [], 0),
       invites: () => [...invites].map(([key, { from, who, name }]) => ({ key, from, who, name })),
-      coming: () => Object.values(banksOf()).filter((b) => !b.got && !b.out).map((b) => b.id),
+      coming: () => Object.values(sharedOf()).filter((b) => !b.got && !b.out).map((b) => b.id),
       isShared: (id) => !!keyFor(id),
       onChange: (f) => { subs.push(f); },
     };

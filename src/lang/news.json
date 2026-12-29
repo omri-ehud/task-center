@@ -586,5 +586,23 @@
  "Exam prep: Show in All questions has \"Claude disagrees\", the questions where Claude's proposal isn't the supplied answer. It's there only when there are some, and it leaves out exams saved for later.": {
   "he": "הכנה למבחנים: בכל השאלות אפשר להציג רק שאלות שבהן ההצעה של Claude שונה מהתשובה שהגיעה עם המבחן.",
   "en": "Exam prep: All questions can show only the ones where Claude's proposal isn't the supplied answer."
+ },
+ "Exam prep: share a question bank. Everyone on it adds questions and fixes them, each in their own app, and your progress, scores and notes stay yours.": {
+  "he": "הכנה למבחנים: אפשר לשתף מאגר שאלות. כולם מוסיפים שאלות ומתקנים אותן, כל אחד באפליקציה שלו, וההתקדמות, הציונים וההערות נשארים רק אצלך."
+ },
+ "A shared bank has a page called Together: who's on it, who added or changed what, with Undo, the new questions to practise, reported problems, and what's still missing.": {
+  "he": "למאגר משותף יש עמוד ״ביחד״: מי בו, מי הוסיף או שינה מה, עם אפשרות ביטול, השאלות החדשות לתרגול, בעיות שדווחו ומה עדיין חסר."
+ },
+ "Every question in a shared bank says who added it, when and how: by hand, from exam files or by Claude. In Choose your questions, a table sets which of them are in your bank.": {
+  "he": "בכל שאלה במאגר משותף כתוב מי הוסיף אותה, מתי ואיך: ידנית, מקובצי מבחן או על ידי Claude. ב״בחירת השאלות שלך״ קובעים בטבלה אילו מהן יהיו במאגר שלך."
+ },
+ "In a shared bank, proposed answers show together with everyone's names, the same question from two people counts once, and two that look alike can be joined.": {
+  "he": "במאגר משותף ההצעות של כולם מוצגות יחד עם השמות, שאלה זהה משני אנשים נספרת פעם אחת, ואפשר לאחד שתיים שנראות דומות."
+ },
+ "A question bank can also be given as files to someone without GitHub. Opening the file they give back adds what's new to your bank.": {
+  "he": "אפשר לתת מאגר שאלות גם כקבצים, למי שאין חשבון GitHub. פתיחה של הקובץ שחוזר מוסיפה למאגר שלך את מה שחדש."
+ },
+ "Settings, Exam prep: choose whether the top of a shared bank has one row, or the people with what's new under them.": {
+  "he": "בהגדרות, הכנה למבחנים: בוחרים אם בראש מאגר משותף תהיה שורה אחת, או האנשים ומתחתם מה שחדש."
  }
 }

@@ -141,11 +141,11 @@
     const sure = TC.dom.createSure(motion);
     TC.startMenus({ motion, place: K.place });
     const groups = TC.createGroups({ store, sync });
-    const banks = TC.createBanks({ sync });
+    const banks = TC.createBanks({ sync }), shared = TC.createSharedBanks({ groups, banks }), cards = TC.createCards({ i18n, groups, shared });
     const moves = TC.createMoves({ motion });
-    const tasks = TC.startTasks({ i18n, motion, banks, moves, groups, lessons: TC.createLessons({ i18n, store, sync, esc: TC.dom.esc }), expect: sync.expect });
-    TC.startPractice({ i18n, motion, moves, place: K.place, store, sync, banks, tasks, sure });
-    TC.startSharing({ i18n, motion, groups, sync, tasks, sure });
+    const tasks = TC.startTasks({ i18n, motion, banks, cards, moves, groups, lessons: TC.createLessons({ i18n, store, sync, esc: TC.dom.esc }), expect: sync.expect });
+    const { shareBank } = TC.startSharing({ i18n, motion, groups, banks, shared, sync, tasks, cards, sure });
+    TC.startPractice({ i18n, motion, moves, place: K.place, store, sync, banks, groups, shared, cards, shareBank, tasks, sure });
     const settings = TC.startSettings({ i18n, motion, store, sync, theme, tasks, version: APP_VERSION });
     TC.startTransfer({ i18n, store, sync, tasks, sure });
     TC.startHistory({ i18n, store, sync, tasks, sure });

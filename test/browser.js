@@ -139,7 +139,7 @@ function watchControls() {
     if (el.closest("#update")) return null;
     for (const k of ["prep", "ea", "s", "sf", "k", "restore", "q", "wk", "wl", "setup", "w", "sure", "term", "lesson", "bd", "sh", "way"]) if (el.dataset[k]) return k + "=" + el.dataset[k];
     for (const k of ["ask", "do", "cancel"]) if (el.dataset[k]) return k + "=" + el.dataset[k].split(":")[0];
-    for (const k of ["ed", "p", "id", "pe", "score", "tab", "sugyes", "sugno", "again", "rmprep", "undo", "before", "found", "feature", "subs", "sub", "day", "ic", "tpl", "tpled", "tplnew", "tplmode", "board", "tg", "tgnew", "tgadd", "hintgo", "th", "hintrm", "xt", "xr", "xs", "xto", "xh", "xc", "xw", "xcl", "xcto", "xclast", "xcon", "xcis", "xcname", "xcother", "askt", "askq", "set", "who", "base", "pick", "opt", "offer", "save", "prepon", "prepno", "xpart", "xconnect", "mrole", "mmove", "mname", "mout"]) if (el.dataset[k] !== undefined) return k;
+    for (const k of ["ed", "p", "id", "pe", "score", "tab", "sugyes", "sugno", "again", "rmprep", "undo", "before", "found", "feature", "subs", "sub", "day", "ic", "tpl", "tpled", "tplnew", "tplmode", "board", "tg", "tgnew", "tgadd", "hintgo", "th", "hintrm", "xt", "xr", "xs", "xto", "xh", "xc", "xw", "xcl", "xcto", "xclast", "xcon", "xcis", "xcname", "xcother", "askt", "askq", "set", "who", "base", "pick", "opt", "offer", "save", "prepon", "prepno", "xpart", "xconnect", "mrole", "mmove", "mname", "mout", "mine"]) if (el.dataset[k] !== undefined) return k;
     if (el.name === "propPick") return "proposed option";
     if (el.id) return "#" + el.id;
     if (el.closest(".edf") && el.type === "submit") return "save task";
@@ -4283,6 +4283,222 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
     await sure(noa, true);
     await until("the board gone, the copy kept", async () => !(await noa.locator(`.tab[data-tab=${k}]`).count()) && !!(await board(noa, "Our flat")));
     for (const p of [dana, noa]) await p.context().close();
+  });
+  it("shares a question bank: asking, joining, who added what, undoing, reports, one question or two, choosing, and as files", async () => {
+    const place = town({ "Dana-L": "Dana", noa: "Noa" }), hubs = ["Dana-L", "noa"].map((me) => hub({ me, town: place }));
+    const seed = `window.TaskSample = ${JSON.stringify({ items: { p1: T("Something else") }, ticks: {}, meta: { prefs: { hints: { off: true }, features: { practice: true } } }, awaiting: {}, skipped: {}, past: {}, exams: {} })};localStorage.setItem("task-center.sync", ${JSON.stringify(JSON.stringify({ token: TOKEN, owner: "me", repo: "data", branch: "main" }))});`;
+    const [dana, noa] = [await device(viewport, seed, browser, false, hubs[0]), await device(viewport, seed, browser, false, hubs[1])], dor = await device(viewport, seed.split("localStorage")[0], browser, false);
+    const { questions, answers } = BANK, proposals = { me: {}, claude: { "s2-4": { pick: [0], text: "Warm water gives off vapour, which feeds it.", at: "2026-12-20T08:00:00.000Z" } }, whys: {} }, material = { docs: {}, parts: {}, terms: {} };
+    const does = (p, what) => p.click(`#shareBox [data-sh=${what}]`), send = (p) => p.click("#shareBox [type=submit]");
+    const sees = (p, sel) => until(sel, () => p.locator(sel).first().isVisible());
+    const pic = async (p, what) => { await note(p); const over = await p.evaluate(() => document.documentElement.scrollWidth - innerWidth); if (over > 0) problems.push(`shared bank, ${what}: ${over} px too wide`); if (!process.env.PICTURES) return; await p.waitForFunction(() => !document.getAnimations().length); await p.screenshot({ path: path.join(process.env.PICTURES, `${name}-bank-${what}.png`), fullPage: true }); };
+    const until2 = async (what, ok) => until(what, async () => {
+      if (await ok()) return true;
+      for (const p of [dana, noa]) await p.evaluate(() => window.dispatchEvent(new Event("online")));
+      await page.waitForTimeout(150);
+      return ok();
+    });
+    const go = async (p, to) => { await p.evaluate((h) => { location.hash = h; }, to); };
+    const write = async (p, id, words, more = async () => {}) => {
+      await go(p, `#prep/${id}/add`);
+      await sees(p, "#aText");
+      await p.fill("#aText", words);
+      for (const [n, x] of ["Snow", "Fog", "Hail"].entries()) await p.locator("[data-opt]").nth(n).fill(x);
+      await p.fill("#aSit", "2025, second session");
+      await p.fill("#aTopic", "Clouds and rain");
+      await more();
+      await p.click("#addForm [type=submit]");
+      await until("it's in", async () => (await p.inputValue("#aText")) === "");
+    };
+
+    // Dana's bank, and what goes along.
+    await dana.goto(base + "#prep/open");
+    await sees(dana, "#bFiles");
+    await dana.setInputFiles("#bFiles", [jsonFile("q.json", questions), jsonFile("a.json", answers), jsonFile("m.json", { material, proposals }), { name: "map.png", mimeType: "image/png", buffer: fs.readFileSync(path.join(ROOT, "assets", "icon-180.png")) }]);
+    await sees(dana, ".go3");
+    const id = (await dana.evaluate(() => location.hash)).split("/")[1], home = "#prep/" + id;
+    await dana.click(`a[href='${home}/share']`);
+    await sees(dana, "#bankShare");
+    await pic(dana, "share");
+    await dana.click("#bankShare [value=people]");
+    await sees(dana, "#sh-name");
+    await dana.fill("#sh-name", "Dana");
+    await send(dana);
+    await sees(dana, "#sh-who");
+    await dana.fill("#sh-who", "noa");
+    await send(dana);
+    await sees(dana, "#shareBox .found");
+    await send(dana);
+    await sees(dana, "#sh-link");
+    await pic(dana, "link");
+    const link = await dana.inputValue("#sh-link");
+    await does(dana, "close");
+    await sees(dana, "#prep .brow");
+    await go(dana, home);
+    await sees(dana, ".tg");
+
+    // Noa joins from the link, and is asked about an exam to save.
+    await noa.goto(link);
+    await sees(noa, "#sh-name");
+    await noa.fill("#sh-name", "Noa");
+    await send(noa);
+    await does(noa, "look");
+    await until2("the invitation", () => noa.isVisible("#shareBox [data-sh=join]"));
+    await pic(noa, "join");
+    await does(noa, "join");
+    await until2("whether to save an exam", () => noa.isVisible("[data-save]"));
+    await pic(noa, "joined");
+    assert.ok(!JSON.stringify(place.gists).includes("air pressure"), "a gist holds readable questions");
+    const theirs = (await noa.evaluate(() => location.hash)).split("/")[1], hers = "#prep/" + theirs;
+    await noa.click("[data-save]");
+    await noa.click(`#prep .act.go`);
+    await sees(noa, ".tg");
+    await noa.click(".tg");
+    await until("Together", () => noa.isVisible(".chg, .brow"));
+    await pic(noa, "together-friend");
+
+    // Noa adds two, one of them close to Dana's, fixes a wording and reports a question.
+    await write(noa, theirs, "What falls as balls of ice?");
+    await write(noa, theirs, "What gives a tropical storm its energy now?", async () => { for (const [n, x] of questions.questions["s2-4"].o.entries()) await noa.locator("[data-opt]").nth(n).fill(x); });
+    await write(noa, theirs, "Which zone is the driest one?", async () => { for (const [n, x] of questions.questions["s4-4"].o.entries()) await noa.locator("[data-opt]").nth(n).fill(x); });
+    await go(noa, `${hers}/add/s3-2`);
+    await sees(noa, "#aText");
+    assert.strictEqual(await noa.locator("[data-prep=qdrop]").count(), 0, "a friend can remove a question that isn't theirs");
+    await noa.fill("#aText", "Which of the clouds brings thunder?");
+    await noa.click("#addForm [type=submit]");
+    await sees(noa, "a[href$='/report/s3-2']");
+    await go(noa, `${hers}/q/s4-4`);
+    await sees(noa, "a[href$='/report/s4-4']");
+    await noa.click(`a[href*='/report/']`);
+    await sees(noa, "#reportForm");
+    await noa.click("#reportForm [value=words]");
+    await noa.fill("#rText", "The last option is cut off");
+    await pic(noa, "report");
+    await noa.click("#reportForm [type=submit]");
+
+    // Dana sees who did what, and takes the wording back.
+    await go(dana, home);
+    await until2("what's new", () => dana.isVisible(".tg .nw"));
+    await pic(dana, "row");
+    await at("#settings/prep", dana);
+    await sees(dana, "#prepTogether");
+    await dana.selectOption("#prepTogether", "people");
+    await go(dana, home);
+    await sees(dana, ".pcard .pwho");
+    await pic(dana, "people");
+    await dana.click(".pcard .pwho");
+    await sees(dana, "#shareBox .brow");
+    await pic(dana, "manage");
+    await does(dana, "close");
+    await dana.click(`.pcard a[href='${home}/together']`);
+    await until2("the report", () => dana.isVisible("a[href$='/check']"));
+    await pic(dana, "together");
+    await dana.click("[data-prep=tundo]");
+    await until("Dana's words back", async () => /Which cloud brings thunder/.test(await dana.locator("#prep").textContent()));
+    await go(dana, home + "/check");
+    await sees(dana, "[data-prep=rfine]");
+    await pic(dana, "check");
+    await dana.click("[data-prep=rfine]");
+    await until("nothing reported", async () => !(await dana.locator("[data-prep=rfine]").count()));
+
+    // Two that look alike.
+    await go(dana, home + "/same");
+    await sees(dana, "[data-prep=tjoin]");
+    await pic(dana, "same");
+    const firstPair = await dana.getAttribute("[data-prep=tjoin]", "data-v");
+    await dana.click("[data-prep=tkeep]");
+    await until("the other pair", async () => (await dana.locator("[data-prep=tjoin]").count()) && firstPair !== (await dana.getAttribute("[data-prep=tjoin]", "data-v")));
+    await dana.click("[data-prep=tjoin]");
+    await until("nothing left to compare", async () => !(await dana.locator("[data-prep=tkeep]").count()));
+
+    // The new ones, and then without what Noa added.
+    await go(dana, home + "/go/new");
+    await sees(dana, ".opts");
+    await pic(dana, "new");
+    await go(dana, home + "/mine");
+    await sees(dana, "[data-mine='noa|hand']");
+    await dana.click("[data-mine='noa|hand']");
+    await until("it's off", async () => !(await dana.isChecked("[data-mine='noa|hand']")));
+    await pic(dana, "mine");
+    await go(dana, home + "/list");
+    await sees(dana, "#qRows .qrow");
+    assert.ok(!(await dana.locator("#qRows").textContent()).includes("balls of ice"), "a question that's left out is in the list");
+
+    // What was proposed, with names.
+    const propose = async (p, at, n, why, wait) => {
+      await go(p, at + "/list");
+      const row = p.locator("#qRows .qrow", { hasText: "balls of ice" });
+      await until2("the question in the list", () => row.count());
+      await row.click();
+      // Someone else's is covered until it's asked for.
+      if (wait) { await until2("the other proposal", () => p.isVisible("[data-prep=reveal]")); await p.click("[data-prep=reveal]"); await sees(p, ".votes"); }
+      await sees(p, "a[href*='/propose/']");
+      await p.click("a[href*='/propose/']");
+      await sees(p, "#propForm");
+      // Before it's filled in: a picture of the whole page changes the window's size, which draws the page again.
+      await pic(p, "propose");
+      await p.check(`[name=propPick][value='${n}']`);
+      await p.fill("#propText", why);
+      assert.ok(await p.isChecked("#propShare"), "sharing a proposal isn't on by itself");
+      await p.uncheck("#propShare");
+      await p.check("#propShare");
+      await p.click("#propForm [type=submit]");
+      await sees(p, ".prop");
+    };
+    await propose(noa, hers, 2, "Hail is ice, and it's round.");
+    await go(dana, home + "/mine");
+    await sees(dana, "[data-mine='noa|hand']");
+    await dana.click("[data-mine='noa|hand']");
+    await until("it's on again", () => dana.isChecked("[data-mine='noa|hand']"));
+    await propose(dana, home, 0, "Snow can come in balls.", true);
+    await until("both, with names", async () => (await dana.locator(".votes > div").count()) === 2);
+    await dana.click(".prop summary");
+    await pic(dana, "proposals");
+
+    // The first files again would take everyone's additions away, so they're refused.
+    await go(dana, "#prep/open");
+    await sees(dana, "#bFiles");
+    await dana.setInputFiles("#bFiles", [jsonFile("q.json", questions)]);
+    await until("refused", async () => !!(await text("#bMsg", dana)).trim());
+
+    // As files, for someone without GitHub, and what's in them once.
+    await go(dana, home + "/file");
+    const save = async (p, part) => { const [d] = await Promise.all([p.waitForEvent("download"), p.click(`#fileForm [value=${part}]`)]); return { name: d.suggestedFilename(), mimeType: "application/json", buffer: fs.readFileSync(await d.path()) }; };
+    await sees(dana, "#fileForm");
+    await pic(dana, "file");
+    const files = [await save(dana, "questions"), await save(dana, "answers")];
+    assert.ok(!Object.keys(JSON.parse(files[0].buffer).recs).some((k) => k.startsWith("a/")), "the questions file has answers");
+    await dor.goto(base + "#prep/open");
+    await sees(dor, "#bFiles");
+    await dor.setInputFiles("#bFiles", files);
+    await sees(dor, "[data-save]");
+    const his = (await dor.evaluate(() => location.hash)).split("/")[1];
+    await write(dor, his, "What makes a rainbow?");
+    await go(dor, `#prep/${his}/file`);
+    await sees(dor, "#fName");
+    await dor.fill("#fName", "Dor");
+    await pic(dor, "file-name");
+    const back = await save(dor, "questions");
+    await go(dana, "#prep/open");
+    await sees(dana, "#bFiles");
+    await dana.setInputFiles("#bFiles", [back]);
+    await until("Dor's question", async () => /Dor/.test(await dana.locator("#prep").textContent()) && /rainbow/.test(await dana.locator("#prep").textContent()));
+    await pic(dana, "from-file");
+
+    // Noa leaves: the bank stays, and Dana sees it.
+    await go(noa, hers + "/together");
+    await sees(noa, "#prep [data-sh=open]");
+    await noa.click("#prep [data-sh=open]");
+    await does(noa, "end");
+    await pic(noa, "leave");
+    await does(noa, "yes");
+    await until("it's Noa's own", async () => !(await noa.locator("#prep [data-sh=open]").count()));
+    await go(noa, hers);
+    await sees(noa, ".go3");
+    await until2("Dana told", async () => (await dana.locator("#prep .brow").count()) === 1);
+    await dana.click("#prep [data-sh=more]");
+    await sees(dana, "#shareBox");
+    for (const p of [dana, noa, dor]) await p.context().close();
   });
   it("disconnects on the second press, forgets the token and keeps the tasks", async () => {
     await at("#settings/sync");

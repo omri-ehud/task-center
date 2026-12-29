@@ -16,7 +16,8 @@
 //   banks.list()                [{ id, name, n }]
 //   banks.get(id)               the questions file; don't change it, use edit
 //   banks.answers(id)           a promise of { <question>: answer }
-//   banks.material(id)          a promise of the course material, the same object until it changes; banks.proposals(id) and banks.shared(id) too
+//   banks.material(id)          a promise of the course material, the same object until it changes; banks.proposals(id) too
+//   banks.shared(id)            who everything in it is from, at once
 //   banks.change(id, what, f)   f changes one of those three
 //   banks.whole(id, f)          f changes any of { questions, answers, material, proposals, shared } at once; false leaves it all
 //   banks.astray                the banks where something was changed that only someone else may, so it has to come from them again
@@ -70,12 +71,12 @@
   function createBanks({ sync, shelf = openShelf(), merge = window.TaskCenter.merge, bank = window.TaskCenter.bank, github = window.Keel.github }) {
     // Each bank: { q: questions, base: { q, a, shas: { <path in the bank>: sha } }, dirty, gone }. base is what the repo and
     // this device last agreed on; its answers are in the "answers" store beside the ones in use, { a, base }.
-    const all = new Map(), subs = [], urls = new Map(), kept = new Map(); // kept: the material and proposals that were asked for
+    const all = new Map(), subs = [], urls = new Map(), kept = new Map(), whose = new Map(); // kept: the material and proposals that were asked for; whose: every bank's `shared`
     let meta = { where: "", head: null, seen: [] }, running = null, again = false, timer = 0, stamp = 0;
     const tellSubs = () => { for (const f of subs) f(); };
     const keepRecord = (id, rec) => { all.set(id, rec); return shelf.put("banks", id, rec); };
     const readSide = async (id, what) => (await shelf.get("answers", SIDES[what].key(id))) || { a: SIDES[what].none(), base: SIDES[what].none() };
-    const putSide = (id, what, v) => { kept.delete(id + "/" + what); return shelf.put("answers", SIDES[what].key(id), v); };
+    const putSide = (id, what, v) => { kept.delete(id + "/" + what); if (what === "shared") whose.set(id, v.a); return shelf.put("answers", SIDES[what].key(id), v); };
     async function sideOf(id, what) {
       const k = id + "/" + what;
       if (!kept.has(k)) kept.set(k, readSide(id, what).then((v) => v.a));
@@ -84,7 +85,7 @@
 
     const opening = (async () => {
       try {
-        for (const id of await shelf.keys("banks")) all.set(id, await shelf.get("banks", id));
+        for (const id of await shelf.keys("banks")) { whose.set(id, (await readSide(id, "shared")).a); all.set(id, await shelf.get("banks", id)); }
         meta = (await shelf.get("meta", "sync")) || meta;
       } catch (e) { window.Keel.errlog.note("banks", String(e)); }
       tellSubs();
@@ -138,6 +139,7 @@
       for (const what of SIDE_NAMES) { kept.delete(id + "/" + what); await shelf.drop("answers", SIDES[what].key(id)); }
       await shelf.drop("banks", id);
       all.delete(id);
+      whose.delete(id);
     }
     // Gives back what undoes it.
     async function remove(id) {
@@ -272,7 +274,7 @@
       ready: opening, edit: editBank, put: putBank, remove, picture: pictureOf, pictureBytes: (id, name) => shelf.get("pictures", id + "/" + name), aside, keepPicture: (id, name, bytes) => shelf.put("pictures", id + "/" + name, bytes), sync: syncNow,
       list: () => openBanks().map(([id, r]) => ({ id, name: r.q.info.bank.name, n: Object.keys(r.q.questions).length })).sort((a, b) => a.name.localeCompare(b.name)),
       get: (id) => { const r = all.get(id); return r && !r.gone && r.q.info ? r.q : null; },
-      answers: async (id) => (await readSide(id, "answers")).a, material: (id) => sideOf(id, "material"), proposals: (id) => sideOf(id, "proposals"), shared: (id) => sideOf(id, "shared"), change: changeSide, whole: wholeBank, astray,
+      answers: async (id) => (await readSide(id, "answers")).a, material: (id) => sideOf(id, "material"), proposals: (id) => sideOf(id, "proposals"), shared: (id) => whose.get(id) || SIDES.shared.none(), change: changeSide, whole: wholeBank, astray,
       onChange: (f) => { subs.push(f); },
     };
   }

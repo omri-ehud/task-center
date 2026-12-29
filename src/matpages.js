@@ -64,7 +64,7 @@
       const m = await banks.material(id), up = upTo(id);
       if (m.docs[at]) {
         const { name } = m.docs[at], terms = termsOf(m, at).length;
-        return { title: name, sub: [tn(chaptersOf(m, at).length, "{n} chapter", "{n} chapters"), terms ? tn(terms, "{n} term", "{n} terms") : ""].filter(Boolean).join(", "), up, html: `<label class="pfilt mfind"><span class="find"><span>${t("Search it")}</span><input type="search" id="mFind" dir="auto" autocomplete="off" data-bank="${esc(id)}" data-doc="${esc(at)}" value="${esc(find)}"></span></label><div id="mRows">${contents(id, m, at)}</div><div class="eq"><a class="act" href="#prep/${esc(id)}/addmat/${esc(at)}">${t("Bring in a newer version")}</a>${doButton("matdrop", t("Remove it"), { v: at, cls: "act warn" })}</div>` };
+        return { title: name, sub: [tn(chaptersOf(m, at).length, "{n} chapter", "{n} chapters"), terms ? tn(terms, "{n} term", "{n} terms") : ""].filter(Boolean).join(", "), up, html: `<label class="pfilt mfind"><span class="find"><span>${t("Search it")}</span><input type="search" id="mFind" dir="auto" autocomplete="off" data-bank="${esc(id)}" data-doc="${esc(at)}" value="${esc(find)}"></span></label><div id="mRows">${contents(id, m, at)}</div>${kit.together.mayReplace(id, at) ? `<div class="eq"><a class="act" href="#prep/${esc(id)}/addmat/${esc(at)}">${t("Bring in a newer version")}</a>${doButton("matdrop", t("Remove it"), { v: at, cls: "act warn" })}</div>` : ""}` };
       }
       if (!m.parts[at]) return { title: t("Not found"), up, html: `<p>${t("This place isn't in the course material any more.")}</p>` };
       const { d } = m.parts[at], { parts, before, next } = chapterParts(m, at), term = aim.at === at && aim.x, from = back;
@@ -185,7 +185,7 @@ ${docs.length > 1 ? `<label><span>${t("Document")}</span><select data-seek="doc"
       if (!name) return matSay(t("Give it a name first."));
       const was = await banks.material(id);
       let d;
-      if (!(await trySave(() => banks.change(id, "material", (m) => { d = M.addTo(m, name, got.parts, into); })))) return;
+      if (!(await trySave(() => banks.change(id, "material", (m) => { d = M.addTo(m, name, got.parts, into, kit.together.docsFrom(id)); })))) return;
       tasks.toast(into ? t("Replaced.") : t("Added."), into ? () => docAsWas(id, into, was) : undefined);
       got = null;
       goTo(placeLink(id, d));
@@ -324,7 +324,10 @@ ${docs.length > 1 ? `<label><span>${t("Document")}</span><select data-seek="doc"
     async function answerHtml(id, q, answer, { pick = null, quiet = false } = {}) {
       const [m, p] = await Promise.all([banks.material(id), banks.proposals(id)]), why = p.whys[q.id], out = [givenHtml(q, answer)], given = !!((answer || {}).given || []).length, to = "#prep/" + id + "/propose/" + q.id;
       if (why && given && showPrefs().whys !== false) out.push(`<div class="prop"><div class="by"><small>${why.by === "claude" ? t("Why, by Claude") : t("Why, by you")}</small>${quiet ? "" : `<a class="lk" href="${esc(to)}/why">${t("Edit")}</a>`}</div>${wordsHtml(why.text, m)}${restsOn(id, why, m)}</div>`);
-      if (showPrefs().proposed !== false) {
+      if (given && showPrefs().whys !== false) out.push(kit.together.whysHtml(id, q, (s) => wordsHtml(s, m)));
+      const everyones = showPrefs().proposed !== false && kit.together.proposedHtml(id, q, p, (s) => wordsHtml(s, m));
+      if (everyones) out.push(everyones);
+      else if (showPrefs().proposed !== false) {
         for (const who of ["claude", "me"]) {
           const x = p[who][q.id];
           if (!x) continue;
@@ -338,7 +341,7 @@ ${docs.length > 1 ? `<label><span>${t("Document")}</span><select data-seek="doc"
     }
 
     // With nothing supplied, a proposal is still covered until it's asked for.
-    async function hasProposal(id, k) { const p = await banks.proposals(id); return showPrefs().proposed !== false && !!(p.me[k] || p.claude[k]); }
+    async function hasProposal(id, k) { const p = await banks.proposals(id); return showPrefs().proposed !== false && !!(p.me[k] || p.claude[k] || kit.together.hasOthers(id, k)); }
 
     // ---- Writing one ----
     const from = new Map(); // by question, where its answer was shown last: to go back there, and to start with the option that was picked
@@ -349,7 +352,7 @@ ${docs.length > 1 ? `<label><span>${t("Document")}</span><select data-seek="doc"
       const pickOption = (text, n) => `<label class="opt"><input type="radio" name="propPick" value="${n}"${now === n ? " checked" : ""}><span><i>${esc(letter(q, n))}</i> <bdi>${esc(text)}</bdi></span></label>`;
       return {
         title: isWhy ? t("Explain the answer") : t("Propose my answer"), sub: banks.get(id).info.bank.name, up: shown ? [shown.hash, t("The question")] : up,
-        html: `<form id="propForm" class="qcard" data-bank="${esc(id)}" data-qn="${esc(k)}" data-what="${isWhy ? "why" : "me"}">${questionHtml(q, isWhy ? plainOption(q) : pickOption)}<label class="pnote"><span>${isWhy ? t("Why this is the answer") : t("Why you think so")}</span><textarea id="propText" rows="5" dir="auto">${esc(had ? had.text || "" : "")}</textarea></label><p class="hint">${t("Terms from your course material become links by themselves.")}${isWhy ? "" : " " + t("A proposal changes neither the supplied answer nor your score.")}</p><p class="eerr" id="propErr" role="alert"></p><div class="eq"><button type="submit" class="act go">${t("Save")}</button>${had ? doButton("propdrop", t("Remove it"), { v: k, cls: "act warn" }) : ""}</div></form>`,
+        html: `<form id="propForm" class="qcard" data-bank="${esc(id)}" data-qn="${esc(k)}" data-what="${isWhy ? "why" : "me"}">${questionHtml(q, isWhy ? plainOption(q) : pickOption)}<label class="pnote"><span>${isWhy ? t("Why this is the answer") : t("Why you think so")}</span><textarea id="propText" rows="5" dir="auto">${esc(had ? had.text || "" : "")}</textarea></label><p class="hint">${t("Terms from your course material become links by themselves.")}${isWhy ? "" : " " + t("A proposal changes neither the supplied answer nor your score.")}</p>${kit.together.aloneTick(id, k)}<p class="eerr" id="propErr" role="alert"></p><div class="eq"><button type="submit" class="act go">${t("Save")}</button>${had ? doButton("propdrop", t("Remove it"), { v: k, cls: "act warn" }) : ""}</div></form>`,
       };
     }
     const goBackTo = (id, k) => goTo((from.get(k) || { hash: "#prep/" + id + "/q/" + k }).hash);
@@ -357,8 +360,8 @@ ${docs.length > 1 ? `<label><span>${t("Document")}</span><select data-seek="doc"
       const { bank: id, qn: k, what } = form.dataset, q = banks.get(id).questions[k], picked = form.querySelector("[name=propPick]:checked"), text = $("propText").value.trim(), isWhy = what === "why";
       if (!isWhy && q.o.length && !picked) return ($("propErr").textContent = t("Pick an option first."));
       if (!text && (isWhy || !q.o.length)) return ($("propErr").textContent = t("Write it first."));
-      const at = new Date().toISOString(), rec = isWhy ? { text, by: "me", at } : { ...(picked ? { pick: [Number(picked.value)] } : {}), ...(text ? { text } : {}), at };
-      if (await trySave(() => banks.change(id, "proposals", (p) => { p[isWhy ? "whys" : "me"][k] = rec; }), t("Saved"))) goBackTo(id, k);
+      const tick = $("propShare"), at = new Date().toISOString(), rec = isWhy ? { text, by: "me", at } : { ...(picked ? { pick: [Number(picked.value)] } : {}), ...(text ? { text } : {}), at };
+      if (await trySave(() => banks.whole(id, ({ proposals, shared }) => { proposals[isWhy ? "whys" : "me"][k] = rec; if (tick) { if (tick.checked) delete shared.alone[k]; else shared.alone[k] = true; } }), t("Saved"))) goBackTo(id, k);
     }
 
     const does = {
