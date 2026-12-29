@@ -210,7 +210,7 @@ it("a proposal goes with its option when the options are fixed, and is gone with
 });
 it("Claude hears of unsure questions only when there are some, answers before it sees the marks, and must say why", () => {
   const { askRules, takeProposals } = require("../src/askprops.js"), rules = askRules({ n: 3, unsure: 2, hasMaterial: true });
-  for (const x of ["marks.json", "Only then open marks.json", "never name an option in it", "2 of them", "\n6. Write"]) assert.ok(rules.includes(x), x);
+  for (const x of ["marks.json", "Only then open marks.json", "only together with the answers", "2 of them", "\n6. Write"]) assert.ok(rules.includes(x), x);
   assert.ok(!/marks\.json|undefined/.test(askRules({ n: 3, hasMaterial: true })) && !/undefined|\$\{/.test(rules));
   const file = structuredClone(questions);
   file.questions["s3-3"].doubt = ["marks"];

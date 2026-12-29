@@ -14,8 +14,8 @@
 //              What comes before the first comma in `at` is what shows. Gone when a newer version words the definition differently
 //   proposals  { me: { <question>: {...} }, claude: { <question>: {...} }, whys: { <question>: { text, by, from, src } } }
 //     a proposal  { pick: [option, from 0], text, sure: "sure", "likely" or "unsure", from: [parts it rests on], beyond: true when
-//              the material doesn't cover it, doubt: what makes an unsure question unclear, src, at }. `doubt` shows before the
-//              answer does, so it never says which option is right. Such a proposal needs no `pick` when no option is right
+//              the material doesn't cover it, doubt: what makes an unsure question unclear, src, at }. It can name options,
+//              so it shows only with the answer. Such a proposal needs no `pick` when no option is right
 //     whys     what explains a supplied answer
 //
 // In an explanation, [[these words|a term or a part]] are a link, and a term's own name is one the first time it's written.

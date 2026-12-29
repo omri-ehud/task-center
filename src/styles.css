@@ -5940,10 +5940,10 @@ label.opt:has(input:checked) {
   gap: 12px;
 }
 .mwhy {
-  margin: 0;
-  padding: 0;
   color: var(--mut);
-  list-style: none;
+}
+.mwhy p {
+  margin: 0;
 }
 .mcheck .hint,
 .msource .hint {
@@ -5969,6 +5969,33 @@ label.opt:has(input:checked) {
 }
 .msource .eq {
   margin-top: 8px;
+}
+.compare .two {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  gap: 10px;
+}
+.compare .given {
+  margin-top: 0;
+  overflow-wrap: anywhere;
+}
+.compare .given + .given {
+  margin-top: 8px;
+}
+.compare :is(.unsure, .said) {
+  margin: 0 0 12px;
+  line-height: 1.55;
+}
+.compare .said {
+  margin: 12px 0 0;
+}
+.compare :is(.unsure, .said) > small {
+  color: var(--mut);
+  font-size: 13px;
+  font-weight: 600;
+}
+.compare :is(.unsure, .said) p {
+  margin: 4px 0 0;
 }
 .mshot.words {
   padding: 10px 14px;

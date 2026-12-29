@@ -649,5 +649,15 @@
  "Terms and explanations in Exam prep can show where the course teaches them, as a tag under the words: the lecture, \"partly\" when only some of it is there, or \"Not taught yet\" and \"Not in the course\". The tag comes with the question bank's own files.": {
   "he": "מונחים והסברים בהכנה למבחן יכולים להראות איפה הם נלמדו בקורס: תגית עם מספר ההרצאה, \"חלקית\" כשרק חלק נמצא שם, או \"עוד לא נלמד\" ו\"לא בקורס\".",
   "en": "Terms and explanations can show the lecture they come from: a tag under the words says which one, or that it isn't in the course."
+ },
+ "Claude answers the unsure questions in Exam prep too, with an explanation, and says why each one is unsure. When Claude makes a bank from your exams it does this by itself, and otherwise a link on Check the questions asks it.": {
+  "he": "Claude עונה גם על השאלות הלא בטוחות בהכנה למבחן, עם הסבר, ואומר למה כל אחת לא בטוחה. במאגר ש־Claude מכין מהמבחנים זה קורה מעצמו, ובאחרים יש לזה קישור בבדיקת השאלות.",
+  "en": "Claude answers unsure questions too: with an explanation, and why each one is unsure."
+ },
+ "On Check the questions, one press shows what the exam file marks beside Claude's answer. Why a question is unsure now waits there too, so it can't hint at the answer.": {
+  "he": "בבדיקת השאלות, לחיצה אחת מציגה את מה שמסומן בקובץ המבחן לצד התשובה של Claude. גם הסיבה שהשאלה לא בטוחה מחכה שם, כדי שלא תרמוז על התשובה."
+ },
+ "A bank's course material and proposals open again from a file after one of its questions was removed.": {
+  "he": "קובץ של חומר הלימוד וההצעות נפתח שוב גם אחרי שהוסרה שאלה מהמאגר."
  }
 }

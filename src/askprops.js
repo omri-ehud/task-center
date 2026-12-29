@@ -46,7 +46,7 @@ ${unsure ? `   - "doubt": only for the unsure questions, and each of them needs 
 ` : ""}   - Nothing else in it, and no "at".
 3. Run \`node check.js\` after every 20 questions or so, fix what it says, commit and push. The app can then use what's there even if you stop.
 4. Go over all of them once more without looking at what you picked. Where the two differ, look a third time and lower "sure".
-${unsure ? `5. Commit and push. Only then open marks.json. Where a mark differs from your answer, or there are several, add a sentence to "text" on what speaks for the other option, and make "doubt" say what the disagreement is about, still without naming an option. Change your "pick" only if you find a mistake in your own reasoning, never just to agree.
+${unsure ? `5. Commit and push. Only then open marks.json. Where a mark differs from your answer, or there are several, add a sentence to "text" on what speaks for the other option, and make "doubt" say what the disagreement is about. Change your "pick" only if you find a mistake in your own reasoning, never just to agree.
 6` : "5"}. Write "done": true only when every question has one. Commit, push, and tell the person to go back to the app.
 
 Don't tell the person any of the answers, and don't put one in a commit message: they practise these questions.

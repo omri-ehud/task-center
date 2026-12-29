@@ -74,7 +74,7 @@ test("Claude's own answer comes in for an unsure question alone, apart from what
   for (const x of [null, 3, { ...one, pick: [7] }, { ...one, doubt: undefined }, { ...one, extra: 1 }]) { b.answers.claude = { "s1-2": x }; const got = H.takeBack(b, { sits, name: "x" }); assert.ok(got.questions && !Object.keys(got.claude).length, JSON.stringify(x)); }
   assert.deepStrictEqual(H.takeBack(back(), { sits, name: "x" }).claude, {});
   const rules = H.repoRules({ id: "w", name: "W", exams: EXAMS, lang: "en" });
-  assert.ok(rules.includes("never name an option in it") && !/undefined|\$\{/.test(rules));
+  assert.ok(rules.includes("only together with the answers") && !/undefined|\$\{/.test(rules));
 });
 test("an answer beside a question, another exam, an odd id or picture name, and an empty bank are all refused", () => {
   const no = (change) => { const b = back(); change(b.questions, b.answers); const r = H.takeBack(b, { sits, name: "x" }); assert.ok(r.bad.length && !r.questions, change.toString()); };
