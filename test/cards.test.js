@@ -89,4 +89,21 @@ it("takes the later review of a card that two devices went over, and joins what 
   assert.deepStrictEqual(all(undefined, theirs, mine), theirs, "a device that joins keeps its own later review");
   assert.deepStrictEqual(all(base, { ...base, out: true }, theirs), { ...theirs, out: true });
 });
+it("turns a known card round every second time, unless its definition says the name", () => {
+  const known = after([4, "2027-01-01"]), x = { w: ["Rain"], def: "Water that falls." };
+  assert.deepStrictEqual([C.isTurned(x, known), C.isTurned(x, { ...known, n: 2 }), C.isTurned(x, after([3, "2027-01-01"])), C.isTurned({ ...x, def: "rain that falls" }, known)], [true, false, false, false]);
+});
+it("calls the deck learned when all of it began and nine in ten are known", () => {
+  const terms = Array.from({ length: 10 }, (_, n) => term("d1-t" + n, "T" + n)), all = Object.fromEntries(terms.map((x) => [x.w[0], after([4, "2027-01-01"])]));
+  const learned = (records) => C.isLearned(C.deckOf(terms, records, null)), { T0, ...most } = all;
+  assert.deepStrictEqual([learned(all), learned({ ...most, T0: after([1, "2027-01-01"]) }), learned(most), C.isLearned([])], [true, true, false, false]);
+});
+it("writes a file Anki can import, the same ids every time, with nothing that breaks its lines", () => {
+  const deck = C.deckOf([{ ...term("d1-t1", ["Cold front", "CF"]), def: "Cold <b> &\nair\t\"moves\"", chapter: { t: "2. Fronts::storms" } }], {}, null), file = C.ankiFile("w", "Weather", deck), [row, ...rest] = file.split("\n").filter((l) => l && !l.startsWith("#"));
+  const [guid, where, tag, front, back, ...more] = row.split("\t");
+  assert.deepStrictEqual([rest.length, more.length, where, tag], [0, 0, "Weather::2. Fronts:storms", "Task_Center"]);
+  assert.ok(/^[0-9a-f]{16}$/.test(guid) && front.includes("Cold front") && front.includes("CF") && back.includes("Cold &lt;b&gt; &amp;<br>air &quot;moves&quot;"), row);
+  assert.strictEqual(C.ankiFile("w", "Weather", [{ ...deck[0], x: { ...deck[0].x, def: "Other" } }]).includes(guid), true);
+  assert.strictEqual(C.ankiFile("other", "Weather", deck).includes(guid), false);
+});
 console.log(passed + " passed");

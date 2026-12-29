@@ -2772,6 +2772,70 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
     await page.uncheck("#termAsk");
     await page.uncheck("#cardAsk");
     await until("as it was", async () => { const p = await prep(); return p.explain === false && p.ask === false; });
+    // The file for Anki has every card, and says nothing of how they went.
+    await at(home);
+    const file = await download(() => page.click("[data-prep=cardanki]"));
+    assert.ok(/-anki\.txt$/.test(file.name) && file.text.startsWith("#separator:tab"), file.name);
+    assert.strictEqual(file.text.trim().split("\n").filter((l) => !l.startsWith("#")).length, 5);
+    // A known one is asked from its definition, unless that's turned off; one missed five times offers more than another try.
+    const put = (name, card) => page.evaluate(([k, c]) => { const all = JSON.parse(localStorage.getItem("task-center.data")); all.practice[k] = c; localStorage.setItem("task-center.data", JSON.stringify(all)); }, ["c:" + bank + ":" + name, card]);
+    const rated = { d: 6, at: "2026-12-01T08:00:00.000Z", since: "2026-12-01" };
+    await put("Barometer", { ...rated, s: 9, g: 3, n: 3, x: 0 });
+    await put("Cold front", { ...rated, s: 1, g: 1, n: 7, x: 5 });
+    await page.reload();
+    await at("#prep/" + bank + "/terms");
+    await until("the terms", async () => (await names()).length > 1);
+    const allNames = (await names()).map((n) => n.split(",")[0]);
+    const turn = async (on) => { await at("#settings/prep"); await page.locator("#cardBoth").setChecked(on); await until("kept", async () => (await prep()).both === on); await at("#prep/" + bank + "/terms"); await until("the terms", () => page.isVisible("#tShow")); await page.selectOption("#tShow", ""); await page.fill("#tFind", "Barometer"); await until("only that one", async () => (await names()).length === 1); await page.click("[data-prep=cardmix]"); await until("its card", () => page.isVisible(".fc")); };
+    await turn(false);
+    assert.strictEqual(await showing(), "Barometer");
+    await turn(true);
+    assert.deepStrictEqual([await page.locator(".fc h2").count(), await page.locator(".fc p").count()], [0, 1], "its name is there before it's asked for");
+    await note(page);
+    await page.click("[data-prep=cardopen]");
+    await until("its name", async () => (await showing()) === "Barometer");
+    await at(home);
+    await page.click("#prep .prow[href$='/hard']");
+    for (let n = 0; n < 4 && (await showing()) !== "Cold front"; n++) await rate(3);
+    assert.strictEqual(await page.locator(".fstuck").count(), 0, "offered before it was tried");
+    await page.click("[data-prep=cardopen]");
+    await until("more than another try", () => page.isVisible(".fstuck"));
+    await note(page);
+    await page.click("[data-prep=cardabout]");
+    await until("a question about it", async () => page.url().includes("/go/about-") && (await page.isVisible(".qt")));
+    // The line on Today, and off.
+    await page.click(".tab[data-tab=today]");
+    await until("today's cards", () => page.isVisible("#cardLine a"));
+    await note(page);
+    await page.click("#cardLine a");
+    await until("the flashcards", async () => (await page.isVisible(".fday")) && !(await page.isVisible("#cardLine")));
+    for (const on of [false, true]) {
+      await at("#settings/prep");
+      await page.locator("#cardToday").setChecked(on);
+      await until("kept", async () => (await prep()).cardLine === on);
+      await at("");
+      await tab("today");
+      await until("the line " + on, async () => (await page.isVisible("#cardLine a")) === on);
+    }
+    // A task to learn them, which ticks itself once they're known.
+    const tied = async (exam) => { await at("#prep/" + bank + "/set"); await until("its settings", () => page.isVisible("#bExam")); await page.selectOption("#bExam", exam); await until("tied", async () => ((await practised())["b:" + bank].exam || "") === exam); };
+    const learn = async () => Object.entries((await data()).items).find(([, i]) => i.prac && i.prac.kind === "cards");
+    await tied("exam-la");
+    await at("#exam/exam-la");
+    await page.click("#exSuggest");
+    await until("offers", () => page.isVisible("#offerForm"));
+    await page.locator("[data-offer]").last().check();
+    await page.click("#offerForm [type=submit]");
+    await until("the task", learn);
+    await until("the offers closed", () => page.isHidden("#exOffer"));
+    const isDone = async () => { const [id, i] = await learn(), all = await data(); return !!(i.done || (all.ticks || {})[id]); };
+    assert.strictEqual(await isDone(), false);
+    for (const name of allNames) await put(name, { ...rated, s: 40, g: 3, n: 4, x: 0 });
+    await page.reload();
+    await until("ticked by itself", isDone);
+    await tied("");
+    await page.evaluate((id) => { const all = JSON.parse(localStorage.getItem("task-center.data")); delete all.items[id]; if (all.ticks) delete all.ticks[id]; localStorage.setItem("task-center.data", JSON.stringify(all)); }, (await learn())[0]);
+    await page.reload();
     // After the exam: go on, or stop until they're turned on.
     const examOn = async (day) => { await at("#prep/" + bank + "/set"); await until("its settings", () => page.isVisible("#bDate")); await page.fill("#bDate", day); await page.press("#bDate", "Tab"); await until("the day kept", async () => ((await practised())["b:" + bank].date || "") === day); await at(home); };
     const plan = async () => (await practised())["b:" + bank].cards;

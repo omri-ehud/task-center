@@ -6123,6 +6123,17 @@ button.prow {
 .mdef .fback {
   margin-top: 8px;
 }
+#cardLine b small {
+  display: block;
+  font-size: 14px;
+  font-weight: 400;
+}
+#prep .fstuck {
+  max-width: none;
+}
+.fstuck p {
+  margin: 0 0 8px;
+}
 /* Until the definition was asked for, nothing beside it gives it away. */
 .ftest.cov ~ *,
 .ftest.noc ~ .mdo [data-prep="cardout"] {
