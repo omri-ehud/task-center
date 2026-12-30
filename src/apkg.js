@@ -18,7 +18,7 @@
   const broken = () => new Error("unknown");
 
   // ---- Unpacking ----
-  function unpack(bytes, fzstd, room = MOST) {
+  function unzstd(bytes, fzstd, room = MOST) {
     const parts = [];
     let size = 0;
     const from = new fzstd.Decompress((part) => { size += part.length; if (size > room) throw new Error("big"); parts.push(part); });
@@ -34,7 +34,7 @@
     for (;;) { if (at >= b.length) throw broken(); const c = b[at++]; n += (c & 127) * by; by *= 128; if (c < 128) return [n, at]; }
   }
   // Each field of a protobuf message that holds bytes: [its number, them].
-  function* fieldsOf(b) {
+  function* protoFields(b) {
     let at = 0;
     while (at < b.length) {
       let tag, n;
@@ -43,7 +43,7 @@
       if ((tag & 7) === 2) { if (at + n > b.length) throw broken(); yield [tag >> 3, b.subarray(at, at + n)]; at += n; } else if (tag & 7) throw broken();
     }
   }
-  const mediaList = (b) => [...fieldsOf(b)].map(([, entry]) => { for (const [k, v] of fieldsOf(entry)) if (k === 1) return new TextDecoder().decode(v); return ""; });
+  const mediaList = (b) => [...protoFields(b)].map(([, entry]) => { for (const [k, v] of protoFields(entry)) if (k === 1) return new TextDecoder().decode(v); return ""; });
 
   // ---- The database ----
   // Gives a function of a table's name: its rows, each a list of its columns.
@@ -52,7 +52,7 @@
     const v = new DataView(b.buffer, b.byteOffset, b.byteLength), page = v.getUint16(16) === 1 ? 65536 : v.getUint16(16), used = page - b[20], words = new TextDecoder();
     // SQLite's number has its high part first, and a ninth byte is whole.
     const longInt = (d, at) => { let n = 0; for (let i = 0; i < 8; i++) { const c = d[at++]; n = n * 128 + (c & 127); if (c < 128) return [n, at]; } return [n * 256 + d[at], at + 1]; };
-    function rowOf(d) {
+    function rowCells(d) {
       const dv = new DataView(d.buffer, d.byteOffset, d.byteLength), out = [];
       let [head, at] = longInt(d, 0), body = head;
       while (at < head) {
@@ -93,7 +93,7 @@
         [n, at] = longInt(b, at);
         let id = null;
         if (kind === 13) [id, at] = longInt(b, at);
-        const row = rowOf(wholeRow(at, n, kind === 13));
+        const row = rowCells(wholeRow(at, n, kind === 13));
         // A table's own number isn't in the row.
         if (id != null && row[0] === null) row[0] = id;
         yield row;
@@ -107,14 +107,14 @@
   // ---- A card's words ----
   const SIGNS = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " " };
   const plainOf = (s) => s.replace(/&(?:#(\d{1,7})|#x([\da-f]{1,6})|([a-z]+));/gi, (all, d, x, w) => { const n = d ? Number(d) : x ? parseInt(x, 16) : 0; return n && n < 0x110000 ? String.fromCodePoint(n) : SIGNS[(w || "").toLowerCase()] || all; });
-  const wordsOf = (html) => plainOf(html.replace(/<(style|script)\b[\s\S]*?<\/\1\s*>/gi, "").replace(/\[sound:[^\]]*\]/g, "").replace(/<(?:br|\/?(?:div|p|li|tr|h\d))\b[^>]*>/gi, "\n").replace(/<!--[\s\S]*?-->|<\/?[a-z][^>]*>/gi, "")).replace(/[^\S\n]+/g, " ").replace(/ ?\n[\n ]*/g, "\n").trim();
+  const cardWords = (html) => plainOf(html.replace(/<(style|script)\b[\s\S]*?<\/\1\s*>/gi, "").replace(/\[sound:[^\]]*\]/g, "").replace(/<(?:br|\/?(?:div|p|li|tr|h\d))\b[^>]*>/gi, "\n").replace(/<!--[\s\S]*?-->|<\/?[a-z][^>]*>/gi, "")).replace(/[^\S\n]+/g, " ").replace(/ ?\n[\n ]*/g, "\n").trim();
   function picsOf(html) {
     return [...html.matchAll(/<img\b[^>]*?\bsrc\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/gi)].map((m) => { const s = plainOf(m[1] || m[2] || m[3] || ""); try { return decodeURIComponent(s); } catch (e) { return s; } }).filter((s) => PIC.test(s));
   }
   function cardOf([, id, , , , tags, flds]) {
     if (/\{\{c\d+::image-occlusion:/.test(flds)) return "covered";
     if (/\{\{c\d+::/.test(flds)) return "cloze";
-    const sides = flds.split("\x1f").map((s) => ({ words: wordsOf(s), pics: picsOf(s) })), said = sides.filter((s) => s.words);
+    const sides = flds.split("\x1f").map((s) => ({ words: cardWords(s), pics: picsOf(s) })), said = sides.filter((s) => s.words);
     if (!said.length) return "empty";
     const [name, ...lines] = said[0].words.split("\n"), def = [...lines, ...said.slice(1).map((s) => s.words)].join("\n");
     if (name.length > NAME_MOST) return "empty";
@@ -126,9 +126,9 @@
     if (!base || !files.has("media")) throw broken();
     let table, numbers;
     try {
-      table = database(isNew ? unpack(base, fzstd) : base);
+      table = database(isNew ? unzstd(base, fzstd) : base);
       const list = files.get("media");
-      numbers = new Map(isNew ? mediaList(unpack(list, fzstd)).map((name, i) => [name, String(i)]) : Object.entries(JSON.parse(new TextDecoder().decode(list))).map(([n, name]) => [name, n]));
+      numbers = new Map(isNew ? mediaList(unzstd(list, fzstd)).map((name, i) => [name, String(i)]) : Object.entries(JSON.parse(new TextDecoder().decode(list))).map(([n, name]) => [name, n]));
     } catch (e) { throw e.message === "big" ? e : broken(); }
     const left = { covered: 0, cloze: 0, empty: 0 }, cards = [];
     for (const note of table("notes")) { const c = cardOf(note); if (typeof c === "string") left[c]++; else cards.push({ ...c, pics: c.pics.filter((p) => numbers.has(p)) }); }
@@ -136,7 +136,7 @@
     const names = new Map(isNew ? table("decks").map((r) => [r[0], r[1]]) : Object.values(JSON.parse(table("col")[0][10])).map((d) => [d.id, d.name])), counts = new Map();
     for (const c of table("cards")) counts.set(c[2], (counts.get(c[2]) || 0) + 1);
     const [most] = [...counts].sort((a, b) => b[1] - a[1])[0] || [];
-    return { name: String(names.get(most) || "").split(/\x1f|::/).pop(), cards, left, picture: (name) => { const b = files.get(numbers.get(name)); return !b ? null : isNew ? unpack(b, fzstd) : b; } };
+    return { name: String(names.get(most) || "").split(/\x1f|::/).pop(), cards, left, picture: (name) => { const b = files.get(numbers.get(name)); return !b ? null : isNew ? unzstd(b, fzstd) : b; } };
   }
 
   // ---- Which term a card is about ----

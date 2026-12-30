@@ -98,6 +98,10 @@
     <dialog id="boardBox"></dialog>
     <dialog id="shareBox"></dialog>
     <dialog id="askBox"></dialog>
+    <dialog id="picBox" aria-label="The picture" data-t-attr="aria-label">
+      <div class="picpane"><img id="picBig" alt="" /></div>
+      <div class="eq"><button type="button" class="act" id="picCloser"></button><button type="button" class="act go" id="picDone" data-t>Close</button></div>
+    </dialog>
     <dialog id="mistakeBox" aria-labelledby="mistakeName"></dialog>
     <dialog id="sureBox"></dialog>
     <dialog id="pracBox" aria-labelledby="pracName">
@@ -304,6 +308,13 @@
                     ><b data-t>Show them on Today</b
                     ><small data-t>A line with how many cards wait for you today.</small></span
                   ><input type="checkbox" class="sw" id="cardToday"
+                /></label>
+                <h3 data-t>Pictures from Anki decks</h3>
+                <label class="swl"
+                  ><span
+                    ><b data-t>Offer to let Claude match them</b
+                    ><small data-t>Pictures join your terms by their names. With this on, you can also send a deck to Claude, which looks at each picture. It goes through your private repo and needs Claude Pro or higher.</small></span
+                  ><input type="checkbox" class="sw" id="deckClaude"
                 /></label>
               </div>
               <h2 data-t>Shared banks</h2>
@@ -713,6 +724,7 @@
                 <a class="setrow" href="https://github.com/danielnoam/keel" target="_blank" rel="noopener"><b><bdi>Keel</bdi><small data-t>The code under the app: updates, languages, motion and builds</small><small data-t>Used with permission</small></b><small dir="ltr">danielnoam</small><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 16L17 7M9 7h8v8" /></svg></a>
                 <a class="setrow" href="https://github.com/danielnoam/waypage" target="_blank" rel="noopener"><b><bdi>Waypage</bdi><small data-t>The model for Settings and this page</small><small data-t>Used with permission</small></b><small dir="ltr">danielnoam</small><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 16L17 7M9 7h8v8" /></svg></a>
                 <a class="setrow" href="https://github.com/cozmo/jsQR" target="_blank" rel="noopener"><b><bdi>jsQR</bdi><small data-t>Reads the QR code that adds a device</small></b><small dir="ltr">cozmo · Apache 2.0</small><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 16L17 7M9 7h8v8" /></svg></a>
+                <a class="setrow" href="https://github.com/101arrowz/fzstd" target="_blank" rel="noopener"><b><bdi>fzstd</bdi><small data-t>Unpacks Anki decks</small></b><small dir="ltr">101arrowz · MIT</small><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 16L17 7M9 7h8v8" /></svg></a>
                 <a class="setrow" href="https://github.com/mozilla/pdf.js" target="_blank" rel="noopener"><b><bdi>PDF.js</bdi><small data-t>Reads PDF files when you make a question bank</small></b><small dir="ltr">mozilla · Apache 2.0</small><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 16L17 7M9 7h8v8" /></svg></a>
                 <a class="setrow" href="https://github.com/open-spaced-repetition/ts-fsrs" target="_blank" rel="noopener"><b><bdi>FSRS</bdi><small data-t>The method that decides when a flashcard comes back, the one Anki uses</small></b><small dir="ltr">open-spaced-repetition · MIT</small><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 16L17 7M9 7h8v8" /></svg></a>
               </div>
@@ -852,6 +864,8 @@
     <script src="src/matpages.js?v=0.48.0"></script>
     <script src="src/cards.js?v=0.48.0"></script>
     <script src="src/cardpages.js?v=0.48.0"></script>
+    <script src="src/decks.js?v=0.48.0"></script>
+    <script src="src/deckpages.js?v=0.48.0"></script>
     <script src="src/byclaude.js?v=0.48.0"></script>
     <script src="src/askprops.js?v=0.48.0"></script>
     <script src="src/mistakes.js?v=0.48.0"></script>
@@ -877,6 +891,7 @@
     <script src="src/tasks.js?v=0.48.0"></script>
     <script src="src/scan.js?v=0.48.0"></script>
     <script src="src/formats.js?v=0.48.0"></script>
+    <script src="src/apkg.js?v=0.48.0"></script>
     <script src="src/xlsx.js?v=0.48.0"></script>
     <script src="src/docx.js?v=0.48.0"></script>
     <script src="src/examread.js?v=0.48.0"></script>

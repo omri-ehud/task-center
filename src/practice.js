@@ -12,7 +12,7 @@
 //                       exams, exam/<sitting>[/<id>] (pastexams.js),
 //                       q/<question>, stats, answers, set, add[/<question>], topics, made, check,
 //                       matpages.js's read/<document or part>, addmat[/<document>], propose/<question>[/why],
-//                       cardpages.js's cards[/<what>],
+//                       cardpages.js's cards[/<what>], deckpages.js's deck and decks,
 //                       askprops.js's claude, mistakes.js's reports, and togetherpages.js's together, share, file, joined, mine, same, report/<question>
 //
 // What the person did is in the store's `practice`, so it syncs with the tasks:
@@ -21,7 +21,7 @@
 //                         leave (togetherpages.js) }
 //                         saved: exams kept for later, out of practice until they're taken
 //   m:<id>                a mock exam, or a past exam that was taken (mock.js)
-//   c:<bank>:<term>       a flashcard, by the term's name (cards.js)
+//   c:<bank>:<term>       a flashcard, by the term's name (cards.js), or pic/<card> for a picture of an Anki deck (decks.js)
 //   r:<bank>:<key>        a mistake that was reported in a term, an explanation or Claude's proposal (mistakes.js)
 // When an answer shows is meta/prefs.prep: { show: "each", "some", "end" or "never", n, and what practset.js switches:
 // explain (off at first), topic, timer (off at first), size: "s", "m" or "l", whys, proposed }.
@@ -34,7 +34,7 @@
   function startPractice({ i18n, motion, moves, place, store, sync, banks: raw, groups, shared, faces, shareBank, tasks, sure }) {
     const { t, tn } = i18n;
     const { $, esc, el, download } = window.TaskCenter.dom;
-    const { bank: B, createMocks, createPastExams, createBankPages, createMaterialPages, createAskProposals, createMaking, createTogetherPages, createExplain, createPracticeSettings, createCardPages, createMistakes } = window.TaskCenter;
+    const { bank: B, createMocks, createPastExams, createBankPages, createMaterialPages, createAskProposals, createMaking, createTogetherPages, createExplain, createPracticeSettings, createCardPages, createDeckPages, createMistakes } = window.TaskCenter;
     const root = $("prep"), LOC = tasks.locale;
     const FROM = { official: t("Official key"), marked: t("Highlighted copy"), student: t("Student suggestion, not official") };
 
@@ -168,7 +168,7 @@
       return other ? `<p class="hint">${t("An earlier version of this question has an answer.")} ${bankLink(id, "/q/" + esc(other.id), t("See it"), "lk")}</p>` : "";
     }
     async function drawPictures(id) {
-      for (const img of root.querySelectorAll("img[data-pic]:not([src])")) {
+      for (const img of document.querySelectorAll("img[data-pic]:not([src])")) {
         const at = await banks.picture(id, img.dataset.pic);
         if (at) img.src = at;
         else img.replaceWith(el("p", "hint", t("The picture isn't on this device yet.")));
@@ -432,7 +432,7 @@ ${q.was ? `<section><details><summary>${t("As it was before the fix")}</summary>
     // A bank that's started on an exam's page is connected to that exam.
     const examNamed = (examId) => examId && tasks.exams().find((x) => x.id === examId);
     const upFrom = (x) => (x ? [toExam(x), x.title] : ["#prep/banks", t("Your banks")]);
-    const kit = { dots, topicsOf, topicSelect, topicPicks, hasTopic, drawPictures, SORTS, i18n, store, sync, t, tn, esc, el, $, download, sure, motion, moves, slug, upTo, upFrom, examNamed, isSure, isUnsure, root, LOC, banks, B, tasks, FROM, kept, did, bankAbout, setAbout, keepDoc, unwrite, trySave, openQs, sitOn, isHeld, topicName, examDay, examOf, toExam, bankLink, doButton, rowLink, arrow: go, barLine, srcTag, options, sortButton, heading, letter, way, sitLine, fromLine, questionHtml, plainOption, givenHtml, showPrefs, markQ, drawPrep, goTo, settleTasks, practiseAbout, daysTo, explain, setShow: (change) => setShow(change), pageHere: () => at, bankHere: () => at.split("/")[1], raw, groups, shared, faces, shareBank };
+    const kit = { CARD: window.TaskCenter.decks.CARD, dots, topicsOf, topicSelect, topicPicks, hasTopic, drawPictures, SORTS, i18n, store, sync, t, tn, esc, el, $, download, sure, motion, moves, slug, upTo, upFrom, examNamed, isSure, isUnsure, root, LOC, banks, B, tasks, FROM, kept, did, bankAbout, setAbout, keepDoc, unwrite, trySave, openQs, sitOn, isHeld, topicName, examDay, examOf, toExam, bankLink, doButton, rowLink, arrow: go, barLine, srcTag, options, sortButton, heading, letter, way, sitLine, fromLine, questionHtml, plainOption, givenHtml, showPrefs, markQ, drawPrep, goTo, settleTasks, practiseAbout, daysTo, explain, setShow: (change) => setShow(change), pageHere: () => at, bankHere: () => at.split("/")[1], raw, groups, shared, faces, shareBank };
     const together = createTogetherPages(kit);
     kit.together = together;
     const cards = createCardPages(kit);
@@ -443,6 +443,8 @@ ${q.was ? `<section><details><summary>${t("As it was before the fix")}</summary>
     Object.assign(kit, { past, ask });
     const mistakes = createMistakes({ ...kit, making });
     kit.mistakes = mistakes;
+    const decks = createDeckPages({ ...kit, making });
+    kit.decks = decks;
     let at = "", token = 0, drawnAt = null, drawn = "", leftAt = {}; // leftAt: how far down the page was that a summary or a form was opened from
     function goTo(hash) {
       if (location.hash === hash) drawPrep();
@@ -457,14 +459,14 @@ ${q.was ? `<section><details><summary>${t("As it was before the fix")}</summary>
       if (part === "go") return goPage(it, more || "");
       if (part === "q") return questionPage(it, more);
       if (part === "mock") return more ? mocks.page(it, more) : mocks.start(it);
-      const draw = pages[part] || together.pages[part] || past.pages[part] || mat.pages[part] || cards.pages[part] || ask.pages[part] || mistakes.pages[part] || making.pages[part];
+      const draw = pages[part] || together.pages[part] || past.pages[part] || decks.pages[part] || mat.pages[part] || cards.pages[part] || ask.pages[part] || mistakes.pages[part] || making.pages[part];
       return draw ? draw(it, more, last) : bankPage(it);
     }
     // `turn`: which way the page slides in, for a next question.
     async function drawPrep(turn, synced) {
       if (!root || root.hidden) return;
       const mine = ++token, isAside = (hash) => /\/(read|propose)\//.test(hash || "");
-      if (at !== drawnAt) { mat.left(at); cards.left(at); }
+      if (at !== drawnAt) { mat.left(at); cards.left(at); decks.left(at); }
       const page = await banks.ready.then(() => pageAt(at || "#prep")), body = await mat.beside(page.html);
       if (mine !== token || root.hidden) return;
       // A sync that changes nothing here leaves the page alone, so a button isn't swapped under a finger.
@@ -533,7 +535,7 @@ ${q.was ? `<section><details><summary>${t("As it was before the fix")}</summary>
         });
       },
       unfix: (v) => trySave(() => banks.edit(at.split("/")[1], (f) => { const q = f.questions[v]; q.t = q.was.t; q.o = q.was.o; delete q.was; }), t("The original is back.")),
-      ...mocks.does, ...pages.does, ...mat.does, ...cards.does, ...ask.does, ...mistakes.does, ...making.does, ...together.does,
+      ...mocks.does, ...pages.does, ...mat.does, ...cards.does, ...decks.does, ...ask.does, ...mistakes.does, ...making.does, ...together.does,
     };
     root.addEventListener("click", (e) => {
       const b = e.target.closest("[data-prep]");
@@ -545,13 +547,13 @@ ${q.was ? `<section><details><summary>${t("As it was before the fix")}</summary>
         const key = "q:" + at.split("/")[1] + ":" + e.target.dataset.qn, { note, ...rest } = kept()[key] || {}, now = e.target.value.trim();
         if (now === (note || "")) return;
         trySave(() => (now || rest.s ? keepDoc(key, now ? { ...rest, note: now } : rest) : unwrite(key)));
-      } else if (!mocks.changed(e.target) && !past.changed(e.target) && !making.changed(e.target) && !mat.changed(e.target) && !cards.changed(e.target) && !together.changed(e.target)) pages.changed(e.target);
+      } else if (!mocks.changed(e.target) && !past.changed(e.target) && !making.changed(e.target) && !mat.changed(e.target) && !cards.changed(e.target) && !decks.changed(e.target) && !together.changed(e.target)) pages.changed(e.target);
     });
-    root.addEventListener("input", (e) => { pages.typed(e.target); mat.typed(e.target); });
+    root.addEventListener("input", (e) => { pages.typed(e.target); mat.typed(e.target); decks.typed(e.target); });
     root.addEventListener("submit", (e) => { e.preventDefault(); if (e.target.id === "mockForm") mocks.begin(e.target, (e.submitter || {}).value); else if (!past.sent(e.target, (e.submitter || {}).value) && !together.sent(e.target, (e.submitter || {}).value) && !making.sent(e.target) && !mat.sent(e.target)) pages.sent(e.target); });
 
     // ---- Its part of Settings ----
-    const byBox = $("prepBy"), hereSw = $("termHere"), sumSw = $("termSummary"), markSw = $("termMarks"), askSw = $("cardAsk"), fourSw = $("cardFour"), bothSw = $("cardBoth"), lineSw = $("cardToday"), lookSel = $("prepTogether");
+    const byBox = $("prepBy"), hereSw = $("termHere"), sumSw = $("termSummary"), markSw = $("termMarks"), askSw = $("cardAsk"), fourSw = $("cardFour"), bothSw = $("cardBoth"), lineSw = $("cardToday"), deckSw = $("deckClaude"), lookSel = $("prepTogether");
     const setShow = (change) => { const all = (store.all().meta || {}).prefs || {}; return trySave(() => store.doc("meta/prefs").set({ ...all, prep: { ...showPrefs(), ...change } })); };
     const live = createPracticeSettings({ motion, place, showPrefs, setShow });
     function drawPrefs() {
@@ -564,6 +566,7 @@ ${q.was ? `<section><details><summary>${t("As it was before the fix")}</summary>
       fourSw.checked = !showPrefs().two;
       bothSw.checked = showPrefs().both !== false;
       lineSw.checked = showPrefs().cardLine !== false;
+      deckSw.checked = showPrefs().decks === "claude";
       for (const x of byBox.querySelectorAll("input")) x.checked = x.value === making.claude.way();
     }
     // A term has to do something, so turning off the one that's left turns the other on.
@@ -575,13 +578,14 @@ ${q.was ? `<section><details><summary>${t("As it was before the fix")}</summary>
     fourSw.addEventListener("change", () => setShow({ two: !fourSw.checked }));
     bothSw.addEventListener("change", () => setShow({ both: bothSw.checked }));
     lineSw.addEventListener("change", () => setShow({ cardLine: lineSw.checked }));
+    deckSw.addEventListener("change", () => setShow({ decks: deckSw.checked ? "claude" : "name" }));
     byBox.addEventListener("change", (e) => { if (window.TaskCenter.BANK_WAYS.includes(e.target.value)) setShow({ by: e.target.value }); });
     store.doc("meta/prefs").onSnapshot(() => { drawPrefs(); drawAgain(); });
     // Drawn again because something synced, not because of a press. A page with a form waits for the person: what's
     // typed there would be lost, and a file being chosen would come back to a box that's gone.
-    const drawAgain = () => { const [, id, page, more] = at.split("/"); if (!["new", "open"].includes(id) && !(["add", "topics", "chat", "addmat", "propose", "share", "file", "report"].includes(page) && banks.get(id)) && !(page === "mock" && !more && $("mockForm"))) drawPrep(0, true); };
+    const drawAgain = () => { const [, id, page, more] = at.split("/"); if (!["new", "open"].includes(id) && !(["add", "topics", "chat", "addmat", "propose", "share", "file", "report", "deck"].includes(page) && banks.get(id)) && !(page === "mock" && !more && $("mockForm")) && !$("dkDef") && !$("dkFind")) drawPrep(0, true); };
     // An answer pressed here draws its own page; what another device did shows on the pages that only count.
-    store.collection("practice").onSnapshot(() => { if (!/\/(go|mock|q|set|add|terms)\b|\/(exam\/[^/]+|cards)\/./.test(at)) drawAgain(); });
+    store.collection("practice").onSnapshot(() => { if (!/\/(go|mock|q|set|add|terms)\b|\/(exam\/[^/]+|cards|decks)\/./.test(at)) drawAgain(); });
     banks.onChange(() => { if (!making.isStill()) drawAgain(); });
     shared.onChange(drawAgain);
 

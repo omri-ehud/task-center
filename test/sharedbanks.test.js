@@ -7,7 +7,7 @@ const sample = require("./fixtures/sample-bank.js").en;
 global.window = { addEventListener() {}, TaskCenter: {}, Keel: { errlog: { note: (w, m) => { throw new Error(w + ": " + m); } } } };
 require("../src/keel/github.js");
 window.Keel.syncguard = require("../src/keel/syncguard.js");
-for (const [name, f] of [["merge", "merge"], ["bank", "bank"], ["material", "material"], ["examRead", "examread"], ["bankjoin", "bankjoin"]]) window.TaskCenter[name] = require("../src/" + f + ".js");
+for (const [name, f] of [["merge", "merge"], ["bank", "bank"], ["material", "material"], ["examRead", "examread"], ["bankjoin", "bankjoin"], ["decks", "decks"]]) window.TaskCenter[name] = require("../src/" + f + ".js");
 for (const f of ["store", "sync", "locks", "together", "groups", "bankstore", "sharedbanks"]) require("../src/" + f + ".js");
 const { createStore, createSync, createGroups, createBanks, createSharedBanks, bankjoin: J } = window.TaskCenter;
 const real = window.Keel.github;

@@ -4,6 +4,7 @@
 // A card is one record in the store's `practice`, "c:<bank>:<the term's name>":
 //   { s, d, at, g, n, x, since }   s: the days until there's a 90% chance to still know it, d: how hard it is, 1 to 10,
 //                                  at: when it was last rated, g: that rating, n: times rated, x: times missed, since: the day it began
+//                                  "c:<bank>:pic/<card>" is a picture's, from an Anki deck (decks.js)
 //   { out: true }                  taken out of the cards. { in: true } put in, for a term that isn't one by itself
 // It's kept by name since a term's id can go to another term once it's removed (idsFrom in material.js).
 //
@@ -15,7 +16,7 @@
   const W = [0.212, 1.2931, 2.3065, 8.2956, 6.4133, 0.8334, 3.0194, 0.001, 1.8722, 0.1666, 0.796, 1.4835, 0.0614, 0.2629, 1.6483, 0.6014, 1.8729, 0.5425, 0.0912, 0.0658, 0.1542];
   const LONGEST = 36500, LAST = 3; // LAST: the days before an exam with nothing new, when everything learned comes once more
   const KNOWN = 7; // a card counts as known once it would still be remembered after this many days
-  const PERDAY = 30, STUCK = 5;
+  const PERDAY = 30, STUCK = 5, PICS = 3; // PICS: one in this many new cards is a picture from an Anki deck, while there are both
   const clamp = (n, a, b) => Math.min(b, Math.max(a, n)), round8 = (n) => Math.round(n * 1e8) / 1e8;
 
   // ---- Days: "YYYY-MM-DD", in the person's own time ----
@@ -99,7 +100,10 @@
     const due = deck.filter((c) => c.due && c.due <= today).sort((a, b) => (a.due < b.due ? -1 : a.due > b.due ? 1 : 0));
     const begun = deck.filter((c) => c.card && c.card.since === today).length, room = exam && !daysLeft(today, exam) && exam >= today ? 0 : Math.max(0, perDay - begun);
     const waiting = deck.filter((c) => c.state === "new").map((c, n) => ({ c, n, at: first(c) })).sort((a, b) => b.at - a.at || a.n - b.n).map((w) => w.c);
-    return { due, fresh: waiting.slice(0, room + more), waiting: waiting.length, begun };
+    const all = room + more, ofPics = Math.max(0, Math.ceil((perDay + more) / PICS) - deck.filter((c) => c.pic && c.card && c.card.since === today).length);
+    // So many pictures and the rest terms. What one of the two has too few of, the other fills.
+    const pics = waiting.filter((c) => c.pic), words = waiting.filter((c) => !c.pic), n = Math.min(all, pics.length, Math.max(ofPics, all - words.length)), chosen = new Set([...pics.slice(0, n), ...words.slice(0, all - n)]);
+    return { due, fresh: waiting.filter((c) => chosen.has(c)), waiting: waiting.length, begun };
   }
   // How many of the new ones begin before the exam, and how many a day it would take for all of them.
   function pace(waiting, { today, exam, perDay = PERDAY, begun = 0 }) {
