@@ -201,7 +201,7 @@ ${q ? "" : `<label><span>${t("Exam and session")}</span><input type="text" id="a
     });
     async function openFiles(files, exam) {
       const fileSay = (words) => { $("bMsg").textContent = words; $("bMsg").classList.add("bad"); }, pictures = {}, sides = [];
-      let questions = null, answers = null, material, proposals;
+      let questions = null, answers = null, material, proposals, fresh;
       try {
         for (const f of files) {
           if (/\.(png|jpg|webp)$/.test(f.name)) { pictures[f.name] = new Uint8Array(await f.arrayBuffer()); continue; }
@@ -209,12 +209,12 @@ ${q ? "" : `<label><span>${t("Exam and session")}</span><input type="text" id="a
           if (got.recs) sides.push(got);
           else if (got.questions) questions = got;
           else if (got.answers) answers = got;
-          else if (got.material && got.proposals) ({ material, proposals } = got);
+          else if (got.material && got.proposals) ({ material, proposals, fresh } = got);
         }
       } catch (e) { return fileSay(t("That isn't a bank file.")); }
       if (sides.length) { const why = await together.takeFiles(sides, exam); return why ? fileSay(why) : undefined; }
       if (!questions) return fileSay(t("Choose the questions file too."));
-      const bad = [...B.checkQuestions(questions), ...(answers ? B.checkAnswers(answers, questions) : []), ...(material ? M.checkMaterial(material) : []), ...(proposals ? M.checkProposals(proposals, questions, material) : [])];
+      const bad = [...B.checkQuestions(questions), ...(answers ? B.checkAnswers(answers, questions) : []), ...(material ? M.checkMaterial(material) : []), ...(proposals ? M.checkProposals(proposals, questions, material) : []), ...(fresh ? window.TaskCenter.fresh.checkFresh(fresh, questions, material) : [])];
       if (bad.length) return fileSay(t("This file can't be used: {why}", { why: bad.slice(0, 3).join(", ") }));
       // The same bank again takes the place of the one here, after asking.
       const same = banks.list().find((b) => b.name === questions.info.bank.name);
@@ -228,7 +228,7 @@ ${q ? "" : `<label><span>${t("Exam and session")}</span><input type="text" id="a
         if (has.length) q.has = has;
         else delete q.has;
       }
-      if (await trySave(() => banks.put(id, { questions, answers: answers ? answers.answers : {}, pictures, material, proposals }), tn(Object.keys(questions.questions).length, "{n} question added.", "{n} questions added.")) && (!exam || (await trySave(() => setAbout(id, { exam }))))) goTo("#prep/" + id);
+      if (await trySave(() => banks.put(id, { questions, answers: answers ? answers.answers : {}, pictures, material, proposals, fresh }), tn(Object.keys(questions.questions).length, "{n} question added.", "{n} questions added.")) && (!exam || (await trySave(() => setAbout(id, { exam }))))) goTo("#prep/" + id);
     }
 
     // ---- What's pressed, typed and sent ----
@@ -239,7 +239,7 @@ ${q ? "" : `<label><span>${t("Exam and session")}</span><input type="text" id="a
       outm: async (id) => {
         // One about a question that was removed since would keep the file from opening.
         const { questions } = banks.get(id), proposals = Object.fromEntries(Object.entries(await banks.proposals(id)).map(([who, all]) => [who, Object.fromEntries(Object.entries(all).filter(([k]) => questions[k]))]));
-        download(id + "-material.json", "application/json", JSON.stringify({ material: await banks.material(id), proposals }, null, 1));
+        download(id + "-material.json", "application/json", JSON.stringify({ material: await banks.material(id), proposals, ...(Object.keys(raw.fresh(id).qs).length ? { fresh: { ...raw.fresh(id), wait: {} } } : {}) }, null, 1));
       },
       outa: async (id) => download(id + "-answers.json", "application/json", JSON.stringify({ answers: await banks.answers(id) }, null, 1)),
       bdrop: async (id) => {

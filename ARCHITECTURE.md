@@ -54,6 +54,8 @@ src/decks.js         what's kept of a bank's Anki decks (decks.json), which term
 src/deckpages.js     adding a deck, the wall where it's checked, the pictures under terms, and asking Claude to match them
 src/askprops.js      asking Claude for proposed answers through the private repo: what it's told, and the checks on what comes back
 src/mistakes.js      Report a mistake in a term, an explanation or a proposal: the window, the page they wait on, and Claude checking them
+src/fresh.js         new questions that Claude writes: their file (fresh.json), what Claude is told, and the checks on what comes back. Draws nothing
+src/freshpages.js    their pages: practising them, asking for more, and each set that was asked for
 src/handover.js      what Claude is told when it makes a bank, and the checks on what comes back
 src/byclaude.js      the two ways to let Claude make a bank: through the private repo, or in an ordinary chat
 src/making.js        making a bank from exam files: the exams found, the topics to approve, the report, checking the unsure questions
@@ -277,7 +279,7 @@ is at the top of bank.js). Reading a file refuses fields it doesn't know,
 and a question that tells its own answer, so the two never mix. Banks are too big for
 localStorage, so bankstore.js keeps them in IndexedDB, and in the repo as
 `banks/<id>/questions.json`, `answers.json`, `material.json`,
-`proposals.json` and `pictures/`. They sync right
+`proposals.json`, `fresh.json` and `pictures/`. They sync right
 after the tasks do and merge question by question.
 
 What the person did (done, missed, notes, mocks) isn't in the bank. It's in
@@ -427,6 +429,26 @@ can be taken for one (the format is at the top of material.js):
   person can correct a term for everyone, but never someone else's document.
 - What can be done to a term, an explanation or a proposal is behind three dots
   (`dots` in practice.js), a select that menu.js opens as any other.
+- **Questions Claude wrote** are in `fresh.json`, never in `questions.json`:
+  everything there feeds the counts, the repeats and the past exams, and these
+  never may. `sets` is what was asked for, `qs` the questions, each with its
+  answer, reasons and where the material says so. Practising and mocks reach
+  both kinds through `qAt` in practice.js, and nothing else does. A mock keeps
+  their score apart (`checked.own`). Whoever changes how a question is drawn
+  keeps the tag on it, before the answer and after.
+- They're asked for in two steps, each on a branch or in a chat of its own.
+  `questions-<bank>-<time>` gets the course material and a few real questions
+  with no answers. `solve-<bank>-<time>` gets the new ones with no answers, and
+  only those where both agree come in. Until then they wait in `wait`, locked
+  (locks.js), with the key in the store's `practice`. That keeps a Claude that
+  reads the repo from coming across the answers. It isn't a secret from anyone
+  who can read the repo, since the key is there too.
+- A new question too close to a real one is left out. The page says how many and
+  never which, since it could be one from an exam saved for later.
+- A reported one (`m_<question>`) isn't asked until that's settled.
+- In a shared bank they stay the person's own until `without.fresh` is false,
+  which sends them as `fs/<set>` and `fq/<question>`. An app from before these
+  leaves those alone.
 - A document's words are drawn as text. An HTML file is parsed apart from the
   page (DOMParser), so nothing in it runs or loads.
 
@@ -776,6 +798,12 @@ adds a line here.
   the questions and the course material to Claude, through the private repo. For
   the unsure ones what the exam file marks goes along, and that Claude answers
   before looking at it is an instruction, not something the app can check.
+- **Claude's new questions can be wrong or off the course** even when two
+  sessions agree, since both are Claude and read the same material. So each says
+  it's Claude's and not from an exam, and has a source to look up. That the
+  second one hasn't seen the answers rests on a new session or chat, which the
+  app can't check. The course material and some real questions go to Claude, and
+  in an ordinary chat they go as a file the person attaches.
 - **An Anki deck is someone else's file.** It's read as words and pictures, and
   no script or style in it is run or kept. Each picture is drawn anew before
   it's saved, so what else was in its file, such as where it was taken, is gone.

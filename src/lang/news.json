@@ -691,5 +691,15 @@
  },
  "A change to a question bank made at the very moment a sync ends is no longer lost.": {
   "he": "שינוי במאגר שאלות שנעשה בדיוק כשהסנכרון מסתיים כבר לא הולך לאיבוד."
+ },
+ "Claude can write new questions for a question bank. Under More, Claude's questions, you pick the topics and how many, and a second Claude solves them without seeing the answers. Only the ones where both agree come in.": {
+  "en": "Claude's questions: Claude writes new ones for a bank on the topics you pick, and only those a second Claude answers the same come in.",
+  "he": "שאלות של Claude: אפשר לבקש שאלות חדשות למאגר בנושאים שבוחרים, ונכנסות רק אלה ש־Claude שני ענה עליהן אותו דבר."
+ },
+ "Every question Claude wrote says Written by Claude and Not from an exam, before you answer and after. They have counts and a mock score of their own, and join normal practice, mocks or a shared bank only if you say so.": {
+  "he": "על כל שאלה ש־Claude כתב כתוב שהיא לא ממבחן. יש להן ספירה וציון נפרדים, והן נכנסות לתרגול הרגיל, למבחני דמה או למאגר משותף רק אם בוחרים בכך."
+ },
+ "A mistake in a question Claude wrote can be reported, and it isn't asked again until that's settled.": {
+  "he": "אפשר לדווח על טעות בשאלה ש־Claude כתב, והיא לא תישאל שוב עד שהדיווח יטופל."
  }
 }

@@ -429,7 +429,7 @@ ${docs.length > 1 ? `<label><span>${t("Document")}</span><select data-seek="doc"
     const matSent = (form) => { const f = { matForm: saveDoc, propForm: saveProp }[form.id]; if (f) f(form); return !!f; };
     // A page of its own was left: the way back and the marked term are for the next one that's opened from a question.
     const matLeft = (at) => { if (!/\/(read\/|go\/about-)/.test(at)) askedAt = null; if (!/\/read\//.test(at)) { back = null; aim = {}; find = ""; if (!/\/terms$/.test(at)) { seek = ANY; unfoldedTerms.clear(); } } if (!/\/addmat/.test(at)) got = null; };
-    return { pages: { read: readingPage, terms: termsPage, addmat: addMatPage, propose: proposePage }, rows: materialRows, readFirst, askedAbout, aboutTerm, answerHtml, wordsHtml, restsOn, SURE, termActs, listed: () => listed, hasProposal, beside: besideQuestion, settle: keepPlace, does, changed: matChanged, typed: matTyped, sent: matSent, left: matLeft };
+    return { pages: { read: readingPage, terms: termsPage, addmat: addMatPage, propose: proposePage }, rows: materialRows, readFirst, askedAbout, aboutTerm, answerHtml, wordsHtml, linked, restsOn, SURE, termActs, listed: () => listed, hasProposal, beside: besideQuestion, settle: keepPlace, does, changed: matChanged, typed: matTyped, sent: matSent, left: matLeft };
   }
 
   window.TaskCenter = window.TaskCenter || {};

@@ -29,10 +29,10 @@
     let sent = {};
     try { sent = JSON.parse(storage.getItem(SENT)) || {}; } catch (e) { /* it's sent once more */ }
     const keepSent = (k, sig) => { sent = { ...sent, [k]: sig }; try { storage.setItem(SENT, JSON.stringify(sent)); } catch (e) { /* full: it's sent once more next time */ } };
-    const empty = () => ({ questions: { info: { bank: { name: "", format: window.TaskCenter.bank.FORMAT } }, sittings: {}, topics: {}, questions: {} }, answers: {}, material: { docs: {}, parts: {}, terms: {} }, proposals: { me: {}, claude: {}, whys: {} }, shared: J.blankShared() });
+    const empty = () => ({ questions: { info: { bank: { name: "", format: window.TaskCenter.bank.FORMAT } }, sittings: {}, topics: {}, questions: {} }, answers: {}, material: { docs: {}, parts: {}, terms: {} }, proposals: { me: {}, claude: {}, whys: {} }, shared: J.blankShared(), fresh: window.TaskCenter.fresh.blank() });
     async function wholeOf(id) {
       const [answers, material, proposals] = await Promise.all([banks.answers(id), banks.material(id), banks.proposals(id)]);
-      return { questions: banks.get(id), answers, material, proposals, shared: banks.shared(id) };
+      return { questions: banks.get(id), answers, material, proposals, shared: banks.shared(id), fresh: banks.fresh(id) };
     }
 
     // ---- Reading the others ----
@@ -222,11 +222,11 @@
     // From here on the bank is only theirs, with everything in it and everyone's names.
     const makeOwn = (id) => banks.get(id) && banks.whole(id, ({ shared }) => { shared.it = { me: shared.it.me, owner: shared.it.me, seen: shared.it.seen, was: shared.it.code, code: "own-" + link.randomId() }; shared.on = {}; shared.pics = {}; });
     const picGists = (id) => { const { pics, it } = banks.shared(id); return [...new Set(Object.values(pics).filter((x) => x.who === it.me && x.gist).map((x) => x.gist))]; };
-    // what: { answers, material, claude, mine }, false for what isn't shared.
+    // what: { answers, material, claude, mine }, false for what isn't shared, and { fresh: true } to share Claude's new questions.
     async function beginBank(id, what) {
       const { login, name } = link.ownSide(), k = "b" + clock().toString(36) + "-" + link.randomId();
       await banks.whole(id, (parts) => {
-        const { shared } = parts, without = Object.fromEntries(["material", "claude", "answers"].filter((x) => what[x] === false).map((x) => [x, true]));
+        const { shared } = parts, without = J.withoutOf(what);
         if (!shared.it.code) J.startShared(parts, { code: k, me: login, name, without, keepMine: what.mine === false }, clock());
         else {
           J.renamePerson(shared, shared.it.me, login);

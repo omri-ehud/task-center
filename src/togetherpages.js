@@ -131,18 +131,18 @@ ${missing ? `<section>${heading(t("Still missing"))}${missing}</section>` : ""}
     }
 
     // ---- Sharing it ----
-    const shareTick = (name, words, small, more = "") => `<label class="pref"><input type="checkbox" name="${name}" checked${more}><span><b>${words}</b>${small ? `<small>${small}</small>` : ""}</span></label>`;
+    const shareTick = (name, words, small, more = " checked") => `<label class="pref"><input type="checkbox" name="${name}"${more}><span><b>${words}</b>${small ? `<small>${small}</small>` : ""}</span></label>`;
     async function sharePage(id) {
       const [m, p, answers] = await Promise.all([raw.material(id), raw.proposals(id), raw.answers(id)]), docs = Object.keys(m.docs).length, whys = Object.values(p.whys), n = Object.keys(raw.get(id).questions).length;
       return {
         title: t("Share this bank"), sub: raw.get(id).info.bank.name + ", " + tn(n, "{n} question", "{n} questions"), up: upTo(id),
-        html: `<form id="bankShare" class="pform" data-bank="${esc(id)}"><p>${t("The people you add see everything you tick, add questions and fix them. What was shared can't be taken back.")}</p>${shareTick("questions", t("Questions, exams and topics"), t("Always shared"), " disabled")}${Object.keys(answers).length ? shareTick("answers", t("Supplied answers"), t("Each shows only after someone answers")) : ""}${docs ? shareTick("material", t("Course summary and its terms"), tn(docs, "{n} document", "{n} documents")) : ""}${Object.keys(p.claude).length || whys.some((x) => x.by === "claude") ? shareTick("claude", t("Claude's explanations and proposals")) : ""}${Object.keys(p.me).length || whys.some((x) => x.by === "me") ? shareTick("mine", t("My proposed answers"), t("They can show that you got a question wrong")) : ""}<p class="hint">${t("Your progress, scores and notes always stay yours, and so does which exams you saved for later.")}</p><p class="eerr" id="bsErr" role="alert"></p><div class="eq"><button type="submit" class="act go" value="people">${t("Choose people")}</button><button type="submit" class="act" value="file">${t("Give it as a file")}</button></div></form>`,
+        html: `<form id="bankShare" class="pform" data-bank="${esc(id)}"><p>${t("The people you add see everything you tick, add questions and fix them. What was shared can't be taken back.")}</p>${shareTick("questions", t("Questions, exams and topics"), t("Always shared"), " checked disabled")}${Object.keys(answers).length ? shareTick("answers", t("Supplied answers"), t("Each shows only after someone answers")) : ""}${docs ? shareTick("material", t("Course summary and its terms"), tn(docs, "{n} document", "{n} documents")) : ""}${Object.keys(p.claude).length || whys.some((x) => x.by === "claude") ? shareTick("claude", t("Claude's explanations and proposals")) : ""}${Object.keys(p.me).length || whys.some((x) => x.by === "me") ? shareTick("mine", t("My proposed answers"), t("They can show that you got a question wrong")) : ""}${Object.keys(raw.fresh(id).qs).length ? shareTick("fresh", t("Questions Claude wrote"), t("Not from an exam, and marked so for everyone"), "") : ""}<p class="hint">${t("Your progress, scores and notes always stay yours, and so does which exams you saved for later.")}</p><p class="eerr" id="bsErr" role="alert"></p><div class="eq"><button type="submit" class="act go" value="people">${t("Choose people")}</button><button type="submit" class="act" value="file">${t("Give it as a file")}</button></div></form>`,
       };
     }
     let picked = {}; // what was ticked, on the way to a file
     async function bankSent(form, how) {
       if (form.id === "bankShare") {
-        const id = form.dataset.bank, what = Object.fromEntries(["answers", "material", "claude", "mine"].filter((x) => form.elements[x]).map((x) => [x, form.elements[x].checked]));
+        const id = form.dataset.bank, what = Object.fromEntries(["answers", "material", "claude", "mine", "fresh"].filter((x) => form.elements[x]).map((x) => [x, form.elements[x].checked]));
         if (how === "file") { picked = { id, what }; return goTo("#prep/" + id + "/file"); }
         return kit.shareBank(id, what);
       }
@@ -167,10 +167,10 @@ ${missing ? `<section>${heading(t("Still missing"))}${missing}</section>` : ""}
       const ready = await trySave(() => raw.whole(id, (parts) => {
         const { it, people } = parts.shared;
         if (it.code) { people[it.me] = { ...people[it.me], name }; return; }
-        J.startShared(parts, { code: "f" + Date.now().toString(36) + "-" + newPerson().slice(5), me: groups.me.login || newPerson(), name, without: Object.fromEntries(["material", "claude", "answers"].filter((x) => what[x] === false).map((x) => [x, true])), keepMine: what.mine === false }, Date.now());
+        J.startShared(parts, { code: "f" + Date.now().toString(36) + "-" + newPerson().slice(5), me: groups.me.login || newPerson(), name, without: J.withoutOf(what), keepMine: what.mine === false }, Date.now());
       }));
       if (!ready) return;
-      const [answers, material, proposals] = await Promise.all([raw.answers(id), raw.material(id), raw.proposals(id)]), side = J.sideOf({ questions: raw.get(id), answers, material, proposals, shared: sharedPart(id) }, { all: true });
+      const [answers, material, proposals] = await Promise.all([raw.answers(id), raw.material(id), raw.proposals(id)]), side = J.sideOf({ questions: raw.get(id), answers, material, proposals, shared: sharedPart(id), fresh: raw.fresh(id) }, { all: true });
       const isAnswer = ([key]) => key.startsWith("a/"), recs = Object.fromEntries(Object.entries(side.recs).filter((x) => isAnswer(x) === (part === "answers"))), pics = {};
       if (part === "questions") for (const n of new Set(Object.values(raw.get(id).questions).flatMap((q) => q.pic || []))) { const bytes = await raw.pictureBytes(id, n); if (bytes) pics[n] = bytesToBase64(bytes); }
       download(id + "-" + part + "-to-share.json", "application/json", JSON.stringify({ ...side, recs, pics }));
@@ -186,7 +186,7 @@ ${missing ? `<section>${heading(t("Still missing"))}${missing}</section>` : ""}
       const ok = await trySave(async () => {
         for (const s of sides) for (const [name, text] of Object.entries(s.pics || {})) if (/^[\w-]{1,60}\.(?:png|jpg|webp)$/.test(name) && !(await raw.pictureBytes(id, name))) await raw.keepPicture(id, name, base64ToBytes(String(text)));
         if (had) return raw.whole(id, (parts) => { J.markOwn(parts, now); J.takeSides(parts, given, now); });
-        const me = groups.me.login || newPerson(), parts = { questions: { info: { bank: { name: "", format: B.FORMAT } }, sittings: {}, topics: {}, questions: {} }, answers: {}, material: { docs: {}, parts: {}, terms: {} }, proposals: { me: {}, claude: {}, whys: {} }, shared: { ...J.blankShared(), it: { code, me, owner: String(owner), seen: now } } };
+        const me = groups.me.login || newPerson(), parts = { questions: { info: { bank: { name: "", format: B.FORMAT } }, sittings: {}, topics: {}, questions: {} }, answers: {}, material: { docs: {}, parts: {}, terms: {} }, proposals: { me: {}, claude: {}, whys: {} }, shared: { ...J.blankShared(), it: { code, me, owner: String(owner), seen: now } }, fresh: window.TaskCenter.fresh.blank() };
         J.takeSides(parts, given, now, { quiet: true });
         await raw.put(id, parts);
         if (exam) await setAbout(id, { exam });
@@ -237,7 +237,7 @@ ${missing ? `<section>${heading(t("Still missing"))}${missing}</section>` : ""}
       };
     }
     // Reports about what stands beside the questions (mistakes.js), of what everyone on the bank has.
-    const VALUE = { t: "mt/", y: "y/", p: "p/" };
+    const VALUE = { t: "mt/", y: "y/", p: "p/", m: "fq/" };
     const isCommon = (id, key) => isJoint(id) && !!(sharedPart(id).marks[VALUE[key[0]] + key.slice(2)] || [])[0];
     const saysOf = (id) => (isJoint(id) ? J.mistakesIn(sharedPart(id)) : []);
     const fineAt = (id, key) => (isJoint(id) ? sharedPart(id).recs["f/" + key] || 0 : 0);
@@ -304,7 +304,7 @@ ${missing ? `<section>${heading(t("Still missing"))}${missing}</section>` : ""}
       trySave(() => setAbout(x.dataset.bank, { leave: x.checked ? leave : { ...leave, [x.dataset.mine]: true } })).then(() => drawPrep());
       return true;
     }
-    return { pages: { together: togetherPage, share: sharePage, file: filePage, joined: joinedPage, mine: minePage, same: samePage, report: reportPage }, row: bankRow, shareRow, mineRow, isMine, newOnes, reported, reportCard, whoName, isCommon, mistakes: saysOf, fineAt, sayMistake, settleMistake, clashHtml, footLine, mayFix, mayRemove, proposedHtml, whysHtml, hasOthers: (id, k) => isJoint(id) && J.proposedBy(sharedPart(id), k).length > 0, aloneTick, mayName: (id) => !isFriend(id), docsFrom, mayReplace, takeFiles: takeShared, onItsWay, does, changed: bankChanged, sent: (form, how) => ["bankShare", "fileForm", "reportForm"].includes(form.id) && (bankSent(form, how), true) };
+    return { pages: { together: togetherPage, share: sharePage, file: filePage, joined: joinedPage, mine: minePage, same: samePage, report: reportPage }, row: bankRow, shareRow, mineRow, isMine, newOnes, reported, reportCard, whoName, isCommon, mistakes: saysOf, fineAt, sayMistake, settleMistake, clashHtml, footLine, mayFix, mayRemove, mayDrop: (id, k) => mayI(id, "fq/" + k, null), proposedHtml, whysHtml, hasOthers: (id, k) => isJoint(id) && J.proposedBy(sharedPart(id), k).length > 0, aloneTick, mayName: (id) => !isFriend(id), docsFrom, mayReplace, takeFiles: takeShared, onItsWay, does, changed: bankChanged, sent: (form, how) => ["bankShare", "fileForm", "reportForm"].includes(form.id) && (bankSent(form, how), true) };
   }
 
   window.TaskCenter = window.TaskCenter || {};

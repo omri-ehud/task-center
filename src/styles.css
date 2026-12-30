@@ -5888,6 +5888,9 @@ label.opt:has(input:checked) {
 .csteps p {
   margin: 0 0 8px;
 }
+.csteps summary {
+  font-size: 14px;
+}
 .csteps textarea {
   width: 100%;
 }
