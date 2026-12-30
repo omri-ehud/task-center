@@ -3433,11 +3433,13 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
     await loose.locator("summary").click();
     await loose.locator("[data-mto]").selectOption("s3");
     await until("nothing new in the key", async () => (await page.locator('.mexam:has(select[data-mto] > option[value=""])').count()) === 0);
+    // A menu shows what was picked before the page is drawn again. Once it is, its option is marked and only its exam is open.
+    const drawnAs = async (v) => (await page.locator(".mexam[open]").count()) === 1 && (await page.locator(`.mexam[open] [data-mto] option[value="${v}"][selected]`).count()) === 1;
     await rows.first().locator("summary").click();
     await rows.first().locator("[data-mto]").selectOption("mixed");
-    await until("of no known exam", async () => (await page.locator("[data-mto]").evaluateAll((l) => l.filter((x) => x.value === "mixed").length)) === 1);
+    await until("of no known exam", () => drawnAs("mixed"));
     await page.locator(".mexam[open] [data-mto]").selectOption("new");
-    await until("a new exam again", async () => (await page.locator("[data-mto]").evaluateAll((l) => l.filter((x) => x.value === "new").length)) === 1);
+    await until("a new exam again", () => drawnAs("new"));
     await page.locator(".mexam[open] [data-mout]").check();
     await until("left out", async () => (await statsNow())[0] === "0");
     await page.locator(".mexam[open] [data-mout]").uncheck();
