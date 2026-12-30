@@ -171,7 +171,7 @@ ${q ? "" : `<label><span>${t("Exam and session")}</span><input type="text" id="a
       if (k) {
         // An answer names an option by its place, so taking one away could make it name another.
         if (o.length !== file.questions[k].o.length && (file.questions[k].has || []).length) return wrong(t("This question has an answer, so it keeps as many options as it has."));
-        if (await trySave(() => banks.edit(id, (f) => { delete putQuestion(f, said, k).doubt; }), t("Saved"))) goTo("#prep/" + id + (file.questions[k].doubt ? "/check" : "/q/" + k));
+        if (await trySave(() => banks.whole(id, ({ questions: f, proposals }) => { const was = f.questions[k].o; delete putQuestion(f, said, k).doubt; M.refitProposals(proposals, k, was, said.o); }), t("Saved"))) goTo("#prep/" + id + (file.questions[k].doubt ? "/check" : "/q/" + k));
         return;
       }
       const sit = $("aSit").value.trim(), pick = $("aPick").value;
@@ -236,7 +236,11 @@ ${q ? "" : `<label><span>${t("Exam and session")}</span><input type="text" id="a
       lmore: () => { look.max += SHOW; redrawRows(); },
       lgo: (v) => { const id = location.hash.split("/")[1]; look = { ...blank, bank: id, ...JSON.parse(v) }; goTo("#prep/" + id + "/list"); },
       outq: (id) => download(id + "-questions.json", "application/json", JSON.stringify(raw.get(id), null, 1)),
-      outm: async (id) => download(id + "-material.json", "application/json", JSON.stringify({ material: await banks.material(id), proposals: await banks.proposals(id) }, null, 1)),
+      outm: async (id) => {
+        // One about a question that was removed since would keep the file from opening.
+        const { questions } = banks.get(id), proposals = Object.fromEntries(Object.entries(await banks.proposals(id)).map(([who, all]) => [who, Object.fromEntries(Object.entries(all).filter(([k]) => questions[k]))]));
+        download(id + "-material.json", "application/json", JSON.stringify({ material: await banks.material(id), proposals }, null, 1));
+      },
       outa: async (id) => download(id + "-answers.json", "application/json", JSON.stringify({ answers: await banks.answers(id) }, null, 1)),
       bdrop: async (id) => {
         const b = banks.list().find((x) => x.id === id);

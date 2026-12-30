@@ -194,6 +194,30 @@ it("refuses proposals that point at nothing, or say more than they may", () => {
   assert.ok(M.checkProposals(file({ nope: { pick: [0] } }), questions, m).length);
   assert.ok(M.checkProposals({ answers: {} }, questions, m).length);
 });
+it("a proposal to an unsure question says why it's unsure, and needs no option when none is right", () => {
+  const check = (x) => M.checkProposals({ me: {}, claude: { "s5-4": x }, whys: {} }, questions, made());
+  assert.deepStrictEqual(check({ pick: [1], doubt: "Its wording is loose." }), []);
+  assert.deepStrictEqual(check({ text: "None of these.", doubt: "An option is cut off." }), []);
+  for (const x of [{ pick: [1], doubt: "" }, { pick: [1], doubt: 3 }, { doubt: "No answer in it." }, { text: "No option and no reason." }, { pick: [9], doubt: "No such option." }]) assert.ok(check(x).length, JSON.stringify(x));
+});
+it("a proposal goes with its option when the options are fixed, and is gone without it", () => {
+  const p = () => ({ me: { a: { pick: [0] } }, claude: { a: { pick: [2], text: "why", doubt: "cut off" } }, whys: {} }), after = (was, now, x = p()) => { M.refitProposals(x, "a", was, now); return x; };
+  assert.deepStrictEqual(after(["A", "B", "C"], ["A", "New", "B", "C"]), { me: { a: { pick: [0] } }, claude: { a: { pick: [3], text: "why" } }, whys: {} });
+  assert.deepStrictEqual(after(["A", "B", "C"], ["A", "B"]).claude, {});
+  assert.deepStrictEqual(after(["A", "B", "C"], ["A", "B", "C2"]).claude.a.pick, [2]);
+  const words = () => ({ me: {}, claude: { a: { text: "None of them.", doubt: "cut off" } }, whys: {} });
+  assert.deepStrictEqual([after(["A"], ["A"], words()).claude.a.text, after(["A"], ["A", "B"], words()).claude], ["None of them.", {}]);
+});
+it("Claude hears of unsure questions only when there are some, answers before it sees the marks, and must say why", () => {
+  const { askRules, takeProposals } = require("../src/askprops.js"), rules = askRules({ n: 3, unsure: 2, hasMaterial: true });
+  for (const x of ["marks.json", "Only then open marks.json", "only together with the answers", "2 of them", "\n6. Write"]) assert.ok(rules.includes(x), x);
+  assert.ok(!/marks\.json|undefined/.test(askRules({ n: 3, hasMaterial: true })) && !/undefined|\$\{/.test(rules));
+  const file = structuredClone(questions);
+  file.questions["s3-3"].doubt = ["marks"];
+  const back = (x) => takeProposals({ done: true, claude: { "s3-3": x } }, ["s3-3"], file, made(), M).bad;
+  assert.ok(back({ pick: [1] }).length);
+  assert.deepStrictEqual(back({ pick: [1], doubt: "Two readings." }), []);
+});
 it("gives Claude the rules and a check that runs, and takes back only what was asked for", () => {
   const { askRules, ASK_CHECK, takeProposals } = require("../src/askprops.js"), m = made(), os = require("os"), { execFileSync } = require("child_process");
   const rules = askRules({ n: 2, hasMaterial: true, he: true });

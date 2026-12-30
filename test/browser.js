@@ -3387,9 +3387,10 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
     for (const [k, why] of [["s3-1", "marks"], ["s2-1", "clash"], ["s1-2", "fit"], ["s4-2", "marks"]]) file.questions[k].doubt = [why];
     answers.answers["s3-1"].given[0].pick = [0, 1];
     file.info.bank.name += " 2";
+    const claudes = { "s3-1": { pick: [1], text: "Most of the air is nitrogen.", sure: "sure", doubt: "Oxygen is marked too, and it's only a fifth." }, "s1-2": { text: "None of them, as it's written.", doubt: "It doesn't say when." } };
     await at("#prep/open");
     await until("the files", () => page.locator("#bFiles").count());
-    await page.setInputFiles("#bFiles", [jsonFile("q.json", file), jsonFile("a.json", answers)]);
+    await page.setInputFiles("#bFiles", [jsonFile("q.json", file), jsonFile("a.json", answers), jsonFile("m.json", { material: { docs: {}, parts: {}, terms: {} }, proposals: { me: {}, claude: claudes, whys: {} } })]);
     await until("the bank", async () => (await page.isVisible(".go3")) && (await title()) === file.info.bank.name);
     const mine = await page.evaluate(() => location.hash.split("/")[1]), here = () => page.evaluate(() => location.hash);
     await at("#prep/" + mine + "/set");
@@ -3438,7 +3439,9 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
     assert.ok(await card("s3-1").locator("details:not([open])").count(), "the marks aren't covered");
     assert.ok(!(await card("s3-1").locator(".given").first().isVisible()));
     await card("s3-1").locator("summary").click();
-    await until("the marks", () => card("s3-1").locator(".given").first().isVisible());
+    await until("the marks beside Claude's answer", async () => (await card("s3-1").locator(".given:visible").count()) === 2 && (await card("s3-1").locator(".unsure").innerText()).includes("only a fifth"));
+    await note(page);
+    assert.ok(!/two different answers|שתי תשובות/.test(await card("s2-1").innerText()), "why it's unsure shows before the answers do");
     await card("s3-1").locator("[data-prep=cok]").click();
     await until("two left", async () => (await left()) === 2 && !(await card("s3-1").count()));
     // Fixing its words keeps its answer and how it was written.
@@ -3783,6 +3786,36 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
     await until("stopped", async () => !askBranch() && (await page.isVisible("[data-prep=apdrop]")));
     await page.click("[data-prep=apdrop]");
     await until("none left", async () => !Object.keys(await props()).length);
+    // An unsure question is asked about although it has an answer. What its file marks goes in a file of its own.
+    const file = structuredClone(BANK.questions);
+    file.questions["s3-3"].doubt = ["marks"];
+    file.info.bank.name += " 3";
+    await at("#prep/open");
+    await until("the files", () => page.locator("#bFiles").count());
+    await page.setInputFiles("#bFiles", [jsonFile("q.json", file), jsonFile("a.json", BANK.answers)]);
+    await until("the bank", async () => (await page.isVisible(".go3")) && (await title()) === file.info.bank.name);
+    const third = await page.evaluate(() => location.hash.split("/")[1]);
+    await at("#prep/" + third + "/check");
+    await page.click("#prep .prow[href$='/claude']");
+    await until("only the unsure", () => page.isVisible("[data-prep=apunsure]"));
+    await note(page);
+    await page.click("[data-prep=apunsure]");
+    await until("the wait", () => page.isVisible("#propsGo"));
+    const own = askBranch(), went = github.on(own);
+    assert.deepStrictEqual([Object.keys(JSON.parse(went["questions.json"]).questions), Object.keys(JSON.parse(went["marks.json"]))], [["s3-3"], ["s3-3"]]);
+    assert.ok(!/"(given|has|from)"/.test(went["questions.json"]));
+    github.pushTo(own, "claude/another-name", { "proposals.json": JSON.stringify({ done: true, claude: { "s3-3": { pick: [1], text: "It lifts it.", sure: "likely", doubt: "Two of them are marked." } } }) });
+    await page.click("[data-prep=aplook]");
+    await until("it's in", () => !Object.keys(github.branches).length);
+    await at("#prep/" + third + "/check");
+    await until("its card", () => page.locator("[data-check] summary").isVisible());
+    assert.ok(!(await page.locator(".unsure").isVisible()) && !(await page.locator("#prep .prow[href$='/claude']").count()));
+    await page.click("[data-check] summary");
+    await until("why", async () => (await page.locator(".unsure").innerText()).includes("Two of them"));
+    await at("#prep/" + third + "/set");
+    await page.click("[data-prep=bdrop]");
+    await sure(page, true);
+    await until("the bank gone", async () => (await page.evaluate(() => location.hash)) === "#prep/banks");
   });
   it("reports mistakes in a term, an explanation and a proposal, has Claude check them, and uses, refuses and undoes", async () => {
     const reports = "#prep/" + bank + "/reports", kept = async () => Object.fromEntries(Object.entries((await data()).practice).filter(([k]) => k.startsWith("r:" + bank + ":")).map(([k, v]) => [k.slice(bank.length + 3), v]));
@@ -5321,9 +5354,11 @@ async function reload(browser, base) {
   ]) {
     const context = await browser.newContext({ viewport: { width: 1280, height: 860 }, colorScheme: c.scheme, locale: "en-GB", serviceWorkers: "block" });
     try {
-      let slow = false, held = 0;
+      let slow = false, held = 0, noted = false;
       await context.route(base, async (route) => {
-        if (slow) await new Promise((done) => setTimeout(done, 200));
+        // The new page waits until the old one has drawn its note: a busy computer can take longer than any set time.
+        // With no note at all it goes on after 5 seconds, and the check below fails.
+        for (let n = 0; slow && n < 25 && (!n || !noted); n++) await new Promise((done) => setTimeout(done, 200));
         await route.continue();
       });
       await context.route("**/*.js?*", async (route) => {
@@ -5333,6 +5368,7 @@ async function reload(browser, base) {
       });
       const page = await context.newPage();
       page.setDefaultTimeout(10000);
+      await page.exposeFunction("noteDrawn", () => { noted = true; });
       await page.addInitScript(([code, theme, lang, dark]) => {
         if (localStorage.getItem("task-center.data")) return;
         if (theme) localStorage.setItem("task-center.theme", theme);
@@ -5348,7 +5384,10 @@ async function reload(browser, base) {
         requestAnimationFrame(function look() {
           const { theme } = document.documentElement.dataset;
           const note = document.getElementById("loading");
-          if (note && !note.hidden) return sessionStorage.setItem("noted", note.textContent);
+          if (note && !note.hidden) {
+            sessionStorage.setItem("noted", note.textContent);
+            return void window.noteDrawn();
+          }
           window.painted.push(JSON.stringify([theme, document.dir, text("headline"), text("tabs"), document.querySelectorAll("#list .row").length]));
           requestAnimationFrame(look);
         });

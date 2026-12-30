@@ -382,8 +382,10 @@ can be taken for one (the format is at the top of material.js):
   supplied.
 - **Asking Claude** (askprops.js) puts the questions with no supplied answer
   and the course material on a branch of their own, `proposals-<bank>-<time>`.
-  No supplied answer is ever in it, nor a question of an exam saved for
-  later. What comes back is taken only for the questions that were asked and
+  The unsure ones go too, and Claude also says what makes each unsure (`doubt`
+  on its proposal). What their file marks is in `marks.json`, which it's told to
+  open only once its own answers are pushed. No other supplied answer is ever in
+  it, nor a question of an exam saved for later. What comes back is taken only for the questions that were asked and
   only if material.js finds nothing wrong, and then the branches are deleted.
 - **A reported mistake** (mistakes.js) is `practice/r:<bank>:<key>`. It keeps a
   hash of the reported words, so it ends once they change and never moves to a
@@ -416,7 +418,9 @@ and marks.
   until `b:<bank>.unsure` is switched on in the list.
 - `doubt` is also for a question that was read right but is unclear in the exam
   itself (`marks`, `clash`, `fit`), so any bank can have a list to check. What
-  the file marks is on its card, covered. Taking the whole exam keeps these.
+  the file marks is on its card beside Claude's answer, covered, and so is why
+  it's unsure, since that can hint at the answer. How a question was read wrong
+  shows at once: it's what to look for on its page. Taking the whole exam keeps these.
 - A sync never redraws a page with a form on it, or one where nothing changed
   (`drawAgain` in practice.js), so buttons stay under the finger and
   what's typed or being chosen there stays.
@@ -446,6 +450,9 @@ and marks.
   - What comes back is checked like a bank file and then some (`takeBack`): only
     the exams that were given, only known fields, answers only in their own
     file. A question whose words aren't in the file's own text is unsure.
+  - Claude also answers each question it marks as unsure itself, under `claude`
+    in the answers file. That goes in as its proposal (`takeBack`), never among
+    the supplied answers.
 - pdf.js is 1.9 MB, so it's in sw.js's `LATER`: kept for offline the first time
   it's used, not when the app is installed.
 
@@ -707,7 +714,9 @@ adds a line here.
   setup steps ask for a token that reaches only the data repo.
 - **Claude's proposals can be wrong**, and nothing here can tell. They say who
   made them and how sure it was, and stay out of scores. Asking for them sends
-  the questions and the course material to Claude, through the private repo.
+  the questions and the course material to Claude, through the private repo. For
+  the unsure ones what the exam file marks goes along, and that Claude answers
+  before looking at it is an instruction, not something the app can check.
 - **Course material is on the device unlocked too**, as text in IndexedDB,
   like the question banks below, and unlocked in the private repo.
 - **Question banks are on the device unlocked**, and past exams may not be

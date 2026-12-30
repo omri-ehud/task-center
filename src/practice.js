@@ -440,7 +440,7 @@ ${q.was ? `<section><details><summary>${t("As it was before the fix")}</summary>
     const mat = createMaterialPages(kit);
     kit.mat = mat;
     const mocks = createMocks(kit), making = createMaking(kit), pages = createBankPages({ ...kit, making }), ask = createAskProposals({ ...kit, making }), past = createPastExams({ ...kit, making, mocks });
-    kit.past = past;
+    Object.assign(kit, { past, ask });
     const mistakes = createMistakes({ ...kit, making });
     kit.mistakes = mistakes;
     let at = "", token = 0, drawnAt = null, drawn = "", leftAt = {}; // leftAt: how far down the page was that a summary or a form was opened from

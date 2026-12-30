@@ -302,6 +302,11 @@ ${plan.asks ? `<div class="card stack"><p>${t("Copy the questions, paste them in
     const waitingFor = (id) => unsureOf(id).length + toPlace(id).length + reportsOf(id).length;
     // The ones with a guess about their exam, which only a person settles. Not while that exam is saved for later.
     const toPlace = (id) => B.listQuestions(banks.get(id), (q) => q.maybe && !q.doubt && !isHeld(id, q));
+    // The way to Claude's answers, while an unsure question has none.
+    async function unsureRow(id) {
+      const n = (await kit.ask.unsure(id)).length, there = kit.bankAbout(id).ask;
+      return n || there ? rowLink("#prep/" + id + "/claude", t("Ask Claude about the unsure ones"), there ? t("Waiting for Claude") : tn(n, "An answer to {n}, and why it's unsure", "An answer to each of {n}, and why it's unsure")) : "";
+    }
     async function madePage(id) {
       const file = banks.get(id), qs = B.listQuestions(file), made = (await banks.aside.get(id + "/.made")) || { left: [], missing: {} }, unsure = waitingFor(id), loose = qs.filter((q) => q.loose), back = B.unitsOf(qs).filter((u) => u.times > 1).length, bare = qs.filter((q) => !q.topic).length;
       const countRow = (name, small, n) => `<div class="prow"><b dir="auto">${esc(name)}${small ? `<small>${small}</small>` : ""}</b><small>${n}</small></div>`;
@@ -312,7 +317,7 @@ ${plan.asks ? `<div class="card stack"><p>${t("Copy the questions, paste them in
       const agreedOf = ([a, b]) => t("{a} of {b}", { a, b });
       return {
         title: t("Your bank is ready"), sub: file.info.bank.name, up: upTo(id), stats: [[qs.length, t("questions")], [sits.length, t("exams")], [unsure, t("unsure", { _: "questions" })]],
-        html: `<div class="eq">${bankLink(id, "", t("Open the bank"), "act go")}${unsure ? bankLink(id, "/check", tn(unsure, "Check {n} unsure question", "Check {n} unsure questions")) : ""}</div>${claude.filesHtml(id)}<section>${heading(t("From each exam"))}${sits.join("")}</section>
+        html: `<div class="eq">${bankLink(id, "", t("Open the bank"), "act go")}${unsure ? bankLink(id, "/check", tn(unsure, "Check {n} unsure question", "Check {n} unsure questions")) : ""}</div>${await unsureRow(id)}${claude.filesHtml(id)}<section>${heading(t("From each exam"))}${sits.join("")}</section>
 ${loose.length ? `<section>${heading(t("Which exam they're from"))}${countRow(t("Known"), "", qs.length - loose.length)}${countRow(t("Probably known"), t("Only you can confirm it, in Check the questions"), loose.filter((q) => q.maybe).length)}${countRow(t("Exam unknown"), t("In practice and mock exams, and in no past exam"), loose.filter((q) => !q.maybe).length)}</section>` : ""}
 <section>${heading(t("All together"))}${countRow(t("Came back in another exam"), "", back)}${bare ? countRow(t("No topic yet"), t("Give one on the question's page, or change the topics"), bare) : ""}${(made.agreed || {}).topics ? countRow(t("Claude gave the same topic twice"), t("It sorted the questions two times, apart"), agreedOf(made.agreed.topics)) : ""}${(made.agreed || {}).repeats ? countRow(t("Claude found the same repeats twice"), "", agreedOf(made.agreed.repeats)) : ""}</section>
 ${made.left.length ? `<section>${heading(t("Files left out"))}${made.left.map((x) => countRow(x.name, OUT[x.why] || "", "")).join("")}</section>` : ""}<section>${rowLink("#prep/" + id + "/topics", t("Topics"), tn(Object.keys(file.topics).length, "{n} topic", "{n} topics"))}</section>
@@ -351,9 +356,17 @@ ${made.left.length ? `<section>${heading(t("Files left out"))}${made.left.map((x
     async function checkCards(id, { file, times, list }) {
       const answers = await banks.answers(id);
       const tags = (q) => `<span class="qtags"><span class="kind" dir="auto">${esc(kit.topicName(file, q.topic))}</span>${times.get(q.id) > 1 ? `<small>${tn(times.get(q.id), "Asked in {n} exam", "Asked in {n} exams")}</small>` : ""}</span>`;
-      // Where the exam file itself is unclear, what it marks is there to look at, covered: it's the answer.
-      const marksHtml = (q) => (!B.isMisread(q) && !q.doubt.includes("fit") && answers[q.id] ? `<div class="msource"><details><summary>${t("Show what the file marks. It gives the answer away.")}</summary>${givenHtml(q, answers[q.id])}</details></div>` : "");
-      const checkCard = (q, source) => `<section class="qcard mcheck" data-check="${esc(q.id)}"><div class="qtop"><b>${sitLine(file, q)}</b>${tags(q)}</div><ul class="mwhy">${q.doubt.map((d) => `<li>${WHY[d]}</li>`).join("")}</ul>${source}<div>${source ? `<p class="hint">${t("What the app read")}</p>` : ""}${questionHtml(q, plainOption(q))}</div>${marksHtml(q)}<div class="eq">${doButton("cok", B.isMisread(q) ? t("Looks right") : t("Keep as it is"), { cls: "act go", v: q.id })}${bankLink(id, "/add/" + esc(q.id), t("Fix it"))}${doButton("cout", t("Leave out", { _: "question" }), { v: q.id })}</div></section>`;
+      const [m, p] = await Promise.all([banks.material(id), banks.proposals(id)]), whyList = (q) => q.doubt.map((d) => `<p>${WHY[d]}</p>`).join("");
+      // What the file marks beside Claude's answer, covered: it's the answer. Why it's unsure is in there too, since that can hint
+      // at it, except how it was read wrong, which is what the person looks for on its page.
+      const answersHtml = (q) => {
+        const claudes = kit.showPrefs().proposed === false ? null : p.claude[q.id], given = answers[q.id], why = p.whys[q.id], said = claudes ? claudes.text || (why && why.by === "claude" ? why.text : "") : "";
+        if (!claudes && !given) return "";
+        const name = claudes && given ? t("Compare the answers. It gives them away.") : claudes ? t("Show Claude's answer. It gives the answer away.") : t("Show what the file marks. It gives the answer away.");
+        const claudesHtml = claudes ? `<div class="given"><small>${t("Claude, not official")}</small>${(claudes.pick || []).map((n) => `<p dir="${way(q)}"><i>${esc(kit.letter(q, n))}</i> <bdi>${esc(q.o[n] || "")}</bdi></p>`).join("") || `<p>${t("None of these options")}</p>`}<small>${kit.mat.SURE[claudes.sure] || ""}</small></div>` : "";
+        return `<div class="msource compare"><details><summary>${name}</summary>${B.isMisread(q) && !(claudes && claudes.doubt) ? "" : `<div class="unsure"><small>${t("Why it's unsure")}</small>${B.isMisread(q) ? "" : whyList(q)}${claudes && claudes.doubt ? kit.mat.wordsHtml(claudes.doubt, m) : ""}</div>`}<div class="two">${given ? `<div>${givenHtml(q, given)}</div>` : ""}${claudesHtml ? `<div>${claudesHtml}</div>` : ""}</div>${said ? `<div class="said"><small>${t("Claude's explanation")}</small>${kit.mat.wordsHtml(said, m)}${claudes.text ? kit.mat.restsOn(id, claudes, m) : ""}</div>` : ""}</details></div>`;
+      };
+      const checkCard = (q, source) => { const both = answersHtml(q); return `<section class="qcard mcheck" data-check="${esc(q.id)}"><div class="qtop"><b>${sitLine(file, q)}</b>${tags(q)}</div>${B.isMisread(q) || !both ? `<div class="mwhy">${whyList(q)}</div>` : ""}${source}<div>${source ? `<p class="hint">${t("What the app read")}</p>` : ""}${questionHtml(q, plainOption(q))}</div>${both}<div class="eq">${doButton("cok", B.isMisread(q) ? t("Looks right") : t("Keep as it is"), { cls: "act go", v: q.id })}${bankLink(id, "/add/" + esc(q.id), t("Fix it"))}${doButton("cout", t("Leave out", { _: "question" }), { v: q.id })}</div></section>`; };
       const placeCard = (q) => `<section class="qcard mcheck" data-check="${esc(q.id)}"><div class="qtop"><b>${t("Which exam is it from?")}</b>${tags(q)}</div>${questionHtml(q, plainOption(q))}<p class="hint">${t("Probably from {e}.", { e: `<bdi>${esc(file.sittings[q.maybe.s].name)}</bdi>` })} ${WHY_FROM[q.maybe.why]}.</p><label class="stack"><span>${t("Exam")}</span><select data-placed="${esc(q.id)}">${B.examsOf(file).filter((x) => !(kit.bankAbout(id).saved || {})[x.id]).map((x) => `<option value="${esc(x.id)}"${x.id === q.maybe.s ? " selected" : ""}>${esc(x.name)}</option>`).join("")}</select></label><div class="eq">${doButton("cplace", t("It's from this exam"), { cls: "act go", v: q.id })}${doButton("cloose", t("Leave it unknown"), { v: q.id })}</div></section>`;
       const cards = await Promise.all(list.slice(0, most).map(async (q) => (q.report ? kit.together.reportCard(id, q.report) : q.doubt ? checkCard(q, (await sourceHtml(id, q.id, q)) + (await kit.together.clashHtml(id, q))) : placeCard(q))));
       return list.length ? `<div class="mlist">${cards.join("")}</div>${list.length > most ? `<div class="eq">${doButton("cmore", t("Show more"))}</div>` : ""}` : `<p class="empty">${t("No topic is checked. Check one to see its questions.")}</p>`;
@@ -363,7 +376,7 @@ ${made.left.length ? `<section>${heading(t("Files left out"))}${made.left.map((x
       const later = held ? `<p class="hint">${tn(held, "{n} more is in an exam saved for later. It shows here once you took that exam.", "{n} more are in exams saved for later. They show here once you took those exams.")}</p>` : "";
       return {
         title: t("Check the questions"), sub: file.info.bank.name, up: upTo(id), stats: checkStats(id),
-        html: its.all.length ? `<p class="hint">${t("Questions that may have been read wrong stay out of practice until you check them. Each one goes away once you're done with it.")}</p>${later}<div id="cFilt">${checkFilters(its)}</div><p class="hint" id="cCount" role="status">${checkCount(its)}</p><div id="cRows">${await checkCards(id, its)}</div>` : `<section class="pend"><p class="big">${t("Nothing is left to check.")}</p>${later}<div class="eq">${bankLink(id, "", t("Open the bank"), "act go")}</div></section>`,
+        html: its.all.length ? `<p class="hint">${t("Questions that may have been read wrong stay out of practice until you check them. Each one goes away once you're done with it.")}</p>${later}${await unsureRow(id)}<div id="cFilt">${checkFilters(its)}</div><p class="hint" id="cCount" role="status">${checkCount(its)}</p><div id="cRows">${await checkCards(id, its)}</div>` : `<section class="pend"><p class="big">${t("Nothing is left to check.")}</p>${later}<div class="eq">${bankLink(id, "", t("Open the bank"), "act go")}</div></section>`,
       };
     }
     // Only what's under the menus, so the one that's open keeps its select.
@@ -483,6 +496,7 @@ ${made.left.length ? `<section>${heading(t("Files left out"))}${made.left.map((x
           delete q.doubt;
           if (has.length) q.has = has; else delete q.has;
         }, (a) => { if (given.length) a[k] = { given }; else delete a[k]; });
+        await banks.change(id, "proposals", (p) => TC.material.refitProposals(p, k, was.o, o));
         await letGo(key);
       }, lost ? t("Saved. Its answer didn't fit the options, so it was left out.") : t("Saved"));
       if (ok) goTo("#prep/" + id + "/check");

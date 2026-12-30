@@ -231,9 +231,9 @@ ${docs.length > 1 ? `<label><span>${t("Document")}</span><select data-seek="doc"
     }
     // A definition open in place: { i, k, line }, the term's place among the page's terms, the term, and the words it's in.
     let unfolded = null;
-    const termsHere = () => [...root.querySelectorAll(".prop .term, .mread .tword")];
+    const termsHere = () => [...root.querySelectorAll(".prop .term, .compare .term, .mread .tword")];
     // What a definition opens under: the term's line, or the whole table it's in. In a list it opens inside the item.
-    const foldHere = () => root.querySelector(".prop .mdef, .mread .mdef");
+    const foldHere = () => root.querySelector(".prop .mdef, .compare .mdef, .mread .mdef");
     const besideOf = (b) => b.closest(".mtable, li, p");
     function lineWords(line) {
       const copy = line.cloneNode(true);
@@ -351,7 +351,7 @@ ${docs.length > 1 ? `<label><span>${t("Document")}</span><select data-seek="doc"
         for (const who of ["claude", "me"]) {
           const x = p[who][q.id];
           if (!x) continue;
-          out.push(`<div class="prop" data-by="${who}"><div class="by"><small>${who === "claude" ? t("Claude's proposal, not official") : t("Your proposal")}</small>${who === "claude" ? `<small>${SURE[x.sure] || ""}</small>${quiet ? "" : besides("p_" + q.id, x)}` : quiet ? "" : `<a class="lk" href="${esc(to)}">${t("Edit")}</a>`}</div>${(x.pick || []).map((n) => `<p dir="${way(q)}"><i>${esc(letter(q, n))}</i> <b><bdi>${esc(q.o[n] || "")}</bdi></b></p>`).join("")}${wordsHtml(x.text, m)}${restsOn(id, x, m)}</div>`);
+          out.push(`<div class="prop" data-by="${who}"><div class="by"><small>${who === "claude" ? t("Claude's proposal, not official") : t("Your proposal")}</small>${who === "claude" ? `<small>${SURE[x.sure] || ""}</small>${quiet ? "" : besides("p_" + q.id, x)}` : quiet ? "" : `<a class="lk" href="${esc(to)}">${t("Edit")}</a>`}</div>${(x.pick || []).map((n) => `<p dir="${way(q)}"><i>${esc(letter(q, n))}</i> <b><bdi>${esc(q.o[n] || "")}</bdi></b></p>`).join("")}${wordsHtml(x.text, m)}${x.doubt ? `<p><b>${t("Why it's unsure")}</b></p>${wordsHtml(x.doubt, m)}` : ""}${restsOn(id, x, m)}</div>`);
         }
       }
       if (quiet) return out.join("");
@@ -422,7 +422,7 @@ ${docs.length > 1 ? `<label><span>${t("Document")}</span><select data-seek="doc"
     const matSent = (form) => { const f = { matForm: saveDoc, propForm: saveProp }[form.id]; if (f) f(form); return !!f; };
     // A page of its own was left: the way back and the marked term are for the next one that's opened from a question.
     const matLeft = (at) => { if (!/\/(read\/|go\/about-)/.test(at)) askedAt = null; if (!/\/read\//.test(at)) { back = null; aim = {}; find = ""; if (!/\/terms$/.test(at)) { seek = ANY; unfoldedTerms.clear(); } } if (!/\/addmat/.test(at)) got = null; };
-    return { pages: { read: readingPage, terms: termsPage, addmat: addMatPage, propose: proposePage }, rows: materialRows, readFirst, askedAbout, aboutTerm, answerHtml, wordsHtml, restsOn, termActs, listed: () => listed, hasProposal, beside: besideQuestion, settle: keepPlace, does, changed: matChanged, typed: matTyped, sent: matSent, left: matLeft };
+    return { pages: { read: readingPage, terms: termsPage, addmat: addMatPage, propose: proposePage }, rows: materialRows, readFirst, askedAbout, aboutTerm, answerHtml, wordsHtml, restsOn, SURE, termActs, listed: () => listed, hasProposal, beside: besideQuestion, settle: keepPlace, does, changed: matChanged, typed: matTyped, sent: matSent, left: matLeft };
   }
 
   window.TaskCenter = window.TaskCenter || {};

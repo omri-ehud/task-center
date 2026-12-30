@@ -4,6 +4,17 @@ Every release of Task Center, newest first, in words a person using it would
 use. Written only by `node tools/release.js x.y.z`, from the notes in
 `changes/`.
 
+## [0.48.0] - 2026-12-29
+
+### Added
+- Claude answers the unsure questions in Exam prep too, with an explanation, and says why each one is unsure. When Claude makes a bank from your exams it does this by itself, and otherwise a link on Check the questions asks it.
+
+### Changed
+- On Check the questions, one press shows what the exam file marks beside Claude's answer. Why a question is unsure now waits there too, so it can't hint at the answer.
+
+### Fixed
+- A bank's course material and proposals open again from a file after one of its questions was removed.
+
 ## [0.47.0] - 2026-12-29
 
 ### Added
