@@ -115,6 +115,22 @@ test("another device wrote in between: the commit is made again on the new head"
   assert.ok(h.files()["banks/weather/questions.json"].includes('"note": "one"'));
   assert.deepStrictEqual(a.store.all().items, { x: { title: "theirs" } });
 });
+test("a change made just as a sync ends isn't lost", async () => {
+  const h = hub(), [a] = await both(h), put = a.shelf.put, words = async () => (await a.banks.answers("weather"))["s5-1"].given;
+  await a.banks.edit("weather", () => {}, (x) => { x["s5-1"] = { given: [{ from: "marked", pick: [0] }] }; });
+  let late;
+  // The answers are kept, and the bank isn't yet, when the sync writes what it had.
+  h.before = () => {
+    a.shelf.put = async (s, k, v) => { await put(s, k, v); if (s === "answers") { a.shelf.put = put; await new Promise((r) => setTimeout(r, 60)); } };
+    late = a.banks.edit("weather", () => {}, (x) => { x["s5-1"] = { given: [{ from: "marked", pick: [1] }] }; });
+  };
+  await a.sync.now();
+  await a.banks.sync();
+  await late;
+  assert.deepStrictEqual(await words(), [{ from: "marked", pick: [1] }]);
+  await a.turn();
+  assert.ok(h.files()["banks/weather/answers.json"].replace(/\s/g, "").includes('"s5-1":{"given":[{"from":"marked","pick":[1]}]}'));
+});
 test("a removed bank goes from the repo and the other device, and can be brought back", async () => {
   const h = hub(), [a, b] = await both(h);
   const undo = await a.banks.remove("weather");
