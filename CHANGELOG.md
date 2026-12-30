@@ -4,6 +4,20 @@ Every release of Task Center, newest first, in words a person using it would
 use. Written only by `node tools/release.js x.y.z`, from the notes in
 `changes/`.
 
+## [0.50.0] - 2026-12-30
+
+### Added
+- Add exam files to a question bank you already have: new exams, answer keys and better copies, in PDF or Word. It's in Past exams and in the bank's settings.
+- Before anything goes in, you see which exams are new, what's for exams you already have, and what adds nothing. What you practised, your topics and what you fixed stay as they are, and it can be undone.
+- It works with Claude too: only the exams that are new go to it, and what it makes joins your bank, sorted by the topics you have.
+- New bank reads old Word files (.doc) too, and the answer table the university's scanner prints. Pictures in an old file aren't read, so their questions wait in Check the questions.
+
+### Fixed
+- PDFs are read right in New bank: options in English inside a Hebrew exam, two columns, brackets, and answers marked by highlighting or in bold.
+- New bank finds more of the questions in an exam: options numbered 1 to 5, one list of options for several questions, numbers with no dot, and explanations after an answer.
+- Answers marked in one copy of an exam reach the clean copy even when its options stand in another order or are worded a little differently.
+- A change to a question bank made at the very moment a sync ends is no longer lost.
+
 ## [0.49.0] - 2026-12-30
 
 ### Added
