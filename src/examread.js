@@ -29,8 +29,8 @@
   // ---- The lines of a PDF page ----
   // An item: { str, x, y, w, size, lit, bold }, y from the top. A line in Hebrew runs from the right, and what's in English or in
   // numbers inside it from the left, so a PDF's pieces are put back in the order they're read.
-  const howMany = (s, of) => (s.match(of) || []).length, FLIP = { "(": ")", ")": "(", "[": "]", "]": "[" };
-  const isMostlyHebrew = (s) => isHebrew(s) && howMany(s, /[א-ת]/g) * 2 >= howMany(s, /[A-Za-z]/g), isNeutral = (i) => !/[\p{L}\p{N}]/u.test(i.str);
+  const signsIn = (s, of) => (s.match(of) || []).length, FLIP = { "(": ")", ")": "(", "[": "]", "]": "[" };
+  const isMostlyHebrew = (s) => isHebrew(s) && signsIn(s, /[א-ת]/g) * 2 >= signsIn(s, /[A-Za-z]/g), isNeutral = (i) => !/[\p{L}\p{N}]/u.test(i.str);
   const isDigits = (i) => /^[\d.,:/%-]*\d[\d.,:/%-]*$/.test(i.str.trim()), gapOf = (a, b) => b.x - (a.x + a.w);
   const isBracket = (i) => /^\s*[()[\]]/.test(i.str), opens = (i) => /^\s*[([]/.test(i.str);
   // Pieces with no Hebrew among them, given from the left, as runs from the right: { its, ltr }, `ltr` for one read from the left.
@@ -69,7 +69,7 @@
     const its = row.its.sort((a, b) => a.x - b.x), words = its.map((i) => i.str).join(" ");
     let rtl = isMostlyHebrew(words) || (page && isHebrew(words)), runs = [];
     if (!rtl && !(page && !isHebrew(words))) return { rtl, runs: its.map((i) => ({ its: [i], ltr: true })) };
-    const many = howMany(its.map((i) => i.str).join("").replace(/\s/g, ""), /\(\d\)/g) > 1;
+    const many = signsIn(its.map((i) => i.str).join("").replace(/\s/g, ""), /\(\d\)/g) > 1;
     let near = [];
     const flush = (first) => { if (near.length) runs.push(...piecesOf(near, first, many)); near = []; };
     for (const i of [...its].reverse()) if (isHebrew(i.str)) { flush(!runs.length); runs.push({ its: [i], ltr: false }); } else near.unshift(i);
@@ -135,7 +135,7 @@
       return line;
     });
     // Most PDFs keep a bracket in Hebrew as it looks, which is the other one of its pair. The page's own brackets say if this one does.
-    const seen = lines.map((l) => l.flips.map(([a, b]) => l.text.slice(a, b)).join("").replace(/[^()]/g, "")).join(""), isTurned = howMany(seen, /\)\(/g) > howMany(seen, /\(\)/g);
+    const seen = lines.map((l) => l.flips.map(([a, b]) => l.text.slice(a, b)).join("").replace(/[^()]/g, "")).join(""), isTurned = signsIn(seen, /\)\(/g) > signsIn(seen, /\(\)/g);
     return lines.map(({ flips, ...l }) => {
       if (isTurned) for (const [a, b] of flips) l.text = l.text.slice(0, a) + l.text.slice(a, b).replace(/[()[\]]/g, (c) => FLIP[c]) + l.text.slice(b);
       return l;
