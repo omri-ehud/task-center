@@ -49,6 +49,9 @@ src/practset.js      the settings of practising, in Settings and in a window ove
 src/matpages.js      their pages: adding and reading a document, the list of every term, a term's definition, what stands beside an answer, and writing a proposal
 src/cards.js         flashcards: when a term comes back (FSRS-6), what the exam changes, and which come today. Draws and saves nothing
 src/cardpages.js     their pages, and the question and rating wherever a term's definition shows
+src/apkg.js          reads an Anki deck (.apkg) on the device, and finds the term each card is about by its name
+src/decks.js         what's kept of a bank's Anki decks (decks.json), which term each picture is of, and the cards they make
+src/deckpages.js     adding a deck, the wall where it's checked, the pictures under terms, and asking Claude to match them
 src/askprops.js      asking Claude for proposed answers through the private repo: what it's told, and the checks on what comes back
 src/mistakes.js      Report a mistake in a term, an explanation or a proposal: the window, the page they wait on, and Claude checking them
 src/handover.js      what Claude is told when it makes a bank, and the checks on what comes back
@@ -78,6 +81,7 @@ src/builds.js        About's test builds and the Unreleased switch: lists them, 
 src/testrun.js, testrun.css  inside an open build: keeps it to the copy, and the bar with Go back
 src/scan.js          reads the setup QR code with the camera, on the device
 src/vendor/jsqr/     jsQR 1.4.0, the QR reader scan.js loads, with its licence
+src/vendor/fzstd/    fzstd 0.1.1, which unpacks Anki decks and deckpages.js loads, with its licence
 src/vendor/pdfjs/    PDF.js 6.5.438 (the legacy build, for older browsers), which pdfread.js loads, with its licence
 src/vendor/fonts/    Inter, Inter Tight and Rubik (Hebrew), with their licences
 src/keel/github.js, syncguard.js, qr.js  the GitHub calls, the checks before a sync, the setup QR (from keel)
@@ -370,6 +374,27 @@ can be taken for one (the format is at the top of material.js):
   library. Each note's id comes from the bank and the term's name (`ankiFile`),
   so importing again updates the same cards. Ratings aren't in it.
 - Two devices that rated one card: the later rating wins whole (merge.js).
+- **Anki decks** (apkg.js, decks.js, deckpages.js) bring pictures. A card with a
+  picture and a name joins the term of that name, and the picture then shows
+  under the term's definition and is a flashcard of its own, `pic/<card>`. An
+  unclear name waits for the person on a wall of the deck's pictures. A card
+  with no term keeps its own name, and joins by itself once a term has it.
+- The database in a deck is read by apkg.js itself. A library would need
+  WebAssembly, which the page's policy keeps out.
+- A card keeps its term's first name, not its id, and its own id is the deck's
+  and the note's. So the same deck added again keeps every choice and rating.
+- `decks.json` is a file of its own because everything in `material.json` goes
+  out with a shared bank, and a deck may not be the person's to pass on.
+- A deck's pictures are named by a hash and their size, since the names in the
+  deck give the answer away. One that no card has is deleted from the repo and
+  the devices at the next sync (`round` in bankstore.js). While a deck is being
+  checked its pictures and `aside:<bank>/anki-deck` are only on that device.
+- A third of a day's new cards are pictures while there are both (`todays` in
+  cards.js), and two about one term are kept apart (`apart` in decks.js).
+- With `prefs.prep.decks` "claude", a deck can go to Claude on a branch of its
+  own, `deck-<bank>-<time>`: the pictures, their names and the terms, and no
+  question. What it's sure of is joined, unless the name said another term, and
+  the rest waits on the wall.
 - `proposals.json`: `me` and `claude` hold proposed answers, `whys` explains
   supplied ones. Each maker has a collection of its own, since the merge would
   drop one of two new records with the same id.
@@ -717,6 +742,16 @@ adds a line here.
   the questions and the course material to Claude, through the private repo. For
   the unsure ones what the exam file marks goes along, and that Claude answers
   before looking at it is an instruction, not something the app can check.
+- **An Anki deck is someone else's file.** It's read as words and pictures, and
+  no script or style in it is run or kept. Each picture is drawn anew before
+  it's saved, so what else was in its file, such as where it was taken, is gone.
+  The pictures may be under copyright, so they go only to the person's private
+  repo and never into a shared bank. Removing a deck leaves it in the repo's
+  history.
+- **Letting Claude match a deck sends its pictures and the bank's terms to
+  Claude**, through the private repo. It's off until it's switched on, and then
+  each deck still waits for a press. The branch is deleted once it's done, but
+  GitHub can keep deleted files for a while.
 - **Course material is on the device unlocked too**, as text in IndexedDB,
   like the question banks below, and unlocked in the private repo.
 - **Question banks are on the device unlocked**, and past exams may not be

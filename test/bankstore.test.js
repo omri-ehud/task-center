@@ -7,6 +7,7 @@ global.window = { addEventListener() {}, TaskCenter: {}, Keel: { errlog: { note:
 require("../src/keel/github.js");
 window.Keel.syncguard = require("../src/keel/syncguard.js");
 window.TaskCenter.merge = require("../src/merge.js");
+window.TaskCenter.decks = require("../src/decks.js");
 window.TaskCenter.bank = require("../src/bank.js");
 window.TaskCenter.bankjoin = require("../src/bankjoin.js");
 require("../src/store.js");
@@ -67,6 +68,24 @@ test("material and proposals go in files of their own, and two devices' proposal
   assert.deepStrictEqual([Object.keys(h.files()).filter((p) => p.startsWith("banks/")), b.shelf.m.answers.size], [[], 0]);
   await undo();
   assert.deepStrictEqual((await a.banks.proposals("weather")).claude["s5-1"], { pick: [2] });
+});
+test("a deck's pictures go with it in one commit, wait while it's still being checked, and leave every device with it", async () => {
+  const h = hub(), [a, b] = await both(h), pic = "deck-0123456789abcdef-4x3.webp", other = "deck-fedcba9876543210-4x3.webp", there = () => Object.keys(h.files()).filter((p) => /decks|deck-/.test(p));
+  await a.banks.keepPicture("weather", pic, new Uint8Array([1, 2]));
+  await a.banks.keepPicture("weather", other, new Uint8Array([3]));
+  await a.banks.edit("weather", (f) => { f.info.bank.name = "Weather"; });
+  await a.turn();
+  assert.deepStrictEqual([there(), a.shelf.m.pictures.has("weather/" + pic)], [[], true]);
+  const deck = { decks: { a1: { name: "Clouds", n: 1 } }, cards: { "a1-1": { d: "a1", n: 0, name: "Cumulus", pics: [pic] } } };
+  await a.banks.change("weather", "decks", (d) => { Object.assign(d, structuredClone(deck)); });
+  await a.turn(); await b.turn();
+  assert.deepStrictEqual(there(), ["banks/weather/decks.json", "banks/weather/pictures/" + pic]);
+  assert.deepStrictEqual([b.banks.decks("weather"), [...b.shelf.m.pictures.get("weather/" + pic)]], [deck, [1, 2]]);
+  await b.banks.change("weather", "decks", (d) => { d.decks = {}; d.cards = {}; });
+  await b.turn(); await a.turn();
+  assert.deepStrictEqual(there(), ["banks/weather/decks.json"]);
+  for (const d of [a, b]) assert.ok(!d.shelf.m.pictures.has("weather/" + pic) && d.shelf.m.pictures.has("weather/map.png"));
+  assert.ok(a.shelf.m.pictures.has("weather/" + other), "a deck that's being checked keeps its pictures");
 });
 test("nothing changed: no commit, and not even a look", async () => {
   const h = hub(), [a, b] = await both(h);

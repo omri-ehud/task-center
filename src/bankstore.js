@@ -5,9 +5,9 @@
 // in the files.
 //
 // In the repo: banks/<id>/questions.json, answers.json, material.json (the
-// course's summaries), proposals.json (material.js has both) and shared.json
-// (who each thing is from, once the bank is shared: bankjoin.js), and
-// banks/<id>/pictures/<name>. After every sync of the tasks, sync() here looks
+// course's summaries), proposals.json (material.js has both), shared.json
+// (who each thing is from, once the bank is shared: bankjoin.js) and decks.json
+// (Anki decks: decks.js), and banks/<id>/pictures/<name>. After every sync of the tasks, sync() here looks
 // whether the branch moved or something here changed, and only then asks GitHub.
 // Two devices' changes are merged question by question (merge.js), and a
 // commit goes on the exact head it was made from, as in sync.js.
@@ -18,27 +18,31 @@
 //   banks.answers(id)           a promise of { <question>: answer }
 //   banks.material(id)          a promise of the course material, the same object until it changes; banks.proposals(id) too
 //   banks.shared(id)            who everything in it is from, at once
-//   banks.change(id, what, f)   f changes one of those three
-//   banks.whole(id, f)          f changes any of { questions, answers, material, proposals, shared } at once; false leaves it all
+//   banks.decks(id)             its Anki decks, at once
+//   banks.change(id, what, f)   f changes one of those four
+//   banks.whole(id, f)          f changes any of { questions, answers, material, proposals, shared, decks } at once; false leaves it all
 //   banks.astray                the banks where something was changed that only someone else may, so it has to come from them again
 //   banks.picture(id, name)     a promise of an address to show, or null
 //   banks.edit(id, f, g)        f changes the questions file, g its answers
 //   banks.put(id, { questions, answers, pictures })   a whole bank, from a file
 //   banks.remove(id)            here, and in the repo at the next sync
-//   banks.keepPicture(id, name, bytes)   a picture of one of its questions
+//   banks.keepPicture(id, name, bytes)   a picture of one of its questions, or of a deck. A deck's goes to the repo only once a
+//                               card has it, and is deleted there, and on every device, once none does
+//   banks.dropPicture(id, name) a deck's picture that no card has, off this device
 //   banks.aside                 get(key), put(key, v), drop(key): what only this device needs while a bank is made from files
 //                               (making.js). It never syncs, and what's under "<id>/" goes with that bank
 //   banks.onChange(f)
 (function () {
   const DB = "task-center", STORES = ["banks", "answers", "pictures", "meta"], EDIT_WAIT = 2000;
-  const PATH = /^banks\/([a-z0-9-]{1,40})\/(questions\.json|answers\.json|material\.json|proposals\.json|shared\.json|pictures\/([\w-]{1,60}\.(?:png|jpg|webp)))$/;
+  const PATH = /^banks\/([a-z0-9-]{1,40})\/(questions\.json|answers\.json|material\.json|proposals\.json|shared\.json|decks\.json|pictures\/([\w-]{1,60}\.(?:png|jpg|webp)))$/;
   // What's beside the questions, all kept in the "answers" store: how each is there and in its file. An app from before the
-  // last three leaves their files alone.
+  // last four leaves their files alone.
   const SIDES = {
     answers: { key: (id) => id, out: (a) => ({ answers: a }), back: (f) => f.answers || {}, none: () => ({}) },
     material: { key: (id) => id + "/material", out: (m) => m, back: (f) => f, none: () => ({ docs: {}, parts: {}, terms: {} }) },
     proposals: { key: (id) => id + "/proposals", out: (p) => p, back: (f) => f, none: () => ({ me: {}, claude: {}, whys: {} }) },
     shared: { key: (id) => id + "/shared", out: (s) => s, back: (f) => f, none: () => window.TaskCenter.bankjoin.blankShared() },
+    decks: { key: (id) => id + "/decks", out: (d) => d, back: (f) => f, none: () => window.TaskCenter.decks.blankDecks() },
   };
   const SIDE_NAMES = Object.keys(SIDES);
   const TYPES = { png: "image/png", jpg: "image/jpeg", webp: "image/webp" };
@@ -68,15 +72,15 @@
     };
   }
 
-  function createBanks({ sync, shelf = openShelf(), merge = window.TaskCenter.merge, bank = window.TaskCenter.bank, github = window.Keel.github }) {
+  function createBanks({ sync, shelf = openShelf(), merge = window.TaskCenter.merge, bank = window.TaskCenter.bank, decks = window.TaskCenter.decks, github = window.Keel.github }) {
     // Each bank: { q: questions, base: { q, a, shas: { <path in the bank>: sha } }, dirty, gone }. base is what the repo and
     // this device last agreed on; its answers are in the "answers" store beside the ones in use, { a, base }.
-    const all = new Map(), subs = [], urls = new Map(), kept = new Map(), whose = new Map(); // kept: the material and proposals that were asked for; whose: every bank's `shared`
+    const all = new Map(), subs = [], urls = new Map(), kept = new Map(), atOnce = { shared: new Map(), decks: new Map() }, sent = new Map(); // kept: the material and proposals that were asked for; atOnce: every bank's `shared` and `decks`; sent: pictures GitHub has from a round that didn't end
     let meta = { where: "", head: null, seen: [] }, running = null, again = false, timer = 0, stamp = 0;
     const tellSubs = () => { for (const f of subs) f(); };
     const keepRecord = (id, rec) => { all.set(id, rec); return shelf.put("banks", id, rec); };
     const readSide = async (id, what) => (await shelf.get("answers", SIDES[what].key(id))) || { a: SIDES[what].none(), base: SIDES[what].none() };
-    const putSide = (id, what, v) => { kept.delete(id + "/" + what); if (what === "shared") whose.set(id, v.a); return shelf.put("answers", SIDES[what].key(id), v); };
+    const putSide = (id, what, v) => { kept.delete(id + "/" + what); if (atOnce[what]) atOnce[what].set(id, v.a); return shelf.put("answers", SIDES[what].key(id), v); };
     async function sideOf(id, what) {
       const k = id + "/" + what;
       if (!kept.has(k)) kept.set(k, readSide(id, what).then((v) => v.a));
@@ -85,7 +89,7 @@
 
     const opening = (async () => {
       try {
-        for (const id of await shelf.keys("banks")) { whose.set(id, (await readSide(id, "shared")).a); all.set(id, await shelf.get("banks", id)); }
+        for (const id of await shelf.keys("banks")) { for (const what of Object.keys(atOnce)) atOnce[what].set(id, (await readSide(id, what)).a); all.set(id, await shelf.get("banks", id)); }
         meta = (await shelf.get("meta", "sync")) || meta;
       } catch (e) { window.Keel.errlog.note("banks", String(e)); }
       tellSubs();
@@ -119,8 +123,8 @@
     const editBank = (id, f, g) => wholeBank(id, (p) => { f(p.questions); if (g) g(p.answers); });
     const changeSide = (id, what, f) => wholeBank(id, (p) => { f(p[what]); });
     // What isn't given stays as it is.
-    async function putBank(id, { questions, answers = {}, pictures = {}, material, proposals, shared }) {
-      const rec = all.get(id) || { base: { q: {}, shas: {} } }, sides = { answers, material, proposals, shared };
+    async function putBank(id, { questions, answers = {}, pictures = {}, material, proposals, shared, decks }) {
+      const rec = all.get(id) || { base: { q: {}, shas: {} } }, sides = { answers, material, proposals, shared, decks };
       for (const [name, bytes] of Object.entries(pictures)) await shelf.put("pictures", id + "/" + name, bytes);
       for (const what of SIDE_NAMES) if (sides[what]) await putSide(id, what, { ...(await readSide(id, what)), a: sides[what] });
       await keepRecord(id, { ...rec, q: questions, gone: false, dirty: ++stamp });
@@ -139,7 +143,7 @@
       for (const what of SIDE_NAMES) { kept.delete(id + "/" + what); await shelf.drop("answers", SIDES[what].key(id)); }
       await shelf.drop("banks", id);
       all.delete(id);
-      whose.delete(id);
+      for (const m of Object.values(atOnce)) m.delete(id);
     }
     // Gives back what undoes it.
     async function remove(id) {
@@ -164,6 +168,8 @@
       }
       return urls.get(key);
     }
+
+    const dropPicture = (id, name) => { const key = id + "/" + name; if (urls.has(key)) { URL.revokeObjectURL(urls.get(key)); urls.delete(key); } return shelf.drop("pictures", key); };
 
     // ---- The repo ----
     const fileWords = (v) => JSON.stringify(v, null, 1) + "\n";
@@ -210,7 +216,7 @@
         for (const what of SIDE_NAMES) {
           const { out, back, none } = SIDES[what], file = what + ".json", there = await readFile(file, out(held[what].base)), v = merge.all(out(held[what].base), out(held[what].a), there);
           now[what] = { ...none(), ...back(v) };
-          // The last three have a file only once there's something in it.
+          // The last four have a file only once there's something in it.
           if (what === "answers" || shas[file] || Object.values(now[what]).some((x) => Object.keys(x).length)) outs.push([file, v, there]);
         }
         for (const [p, v, t] of outs) {
@@ -218,15 +224,21 @@
           files.push({ path: "banks/" + id + "/" + p, text: fileWords(v) });
           next[p] = await github.blobSha(fileWords(v));
         }
-        // Pictures never change: a new one has a new name.
+        // Pictures never change: a new one has a new name. A deck's that no card has is dropped where it was before, and one
+        // that was never there waits: its deck is still being checked on this device.
+        const wanted = decks.picsIn(now.decks), isLoose = (name) => decks.isDeckPic(name) && !wanted.has(name), loose = [];
         const mine = (await shelf.keys("pictures")).filter((k) => k.startsWith(id + "/")).map((k) => k.slice(id.length + 1));
         for (const p of Object.keys(shas)) {
           const name = p.startsWith("pictures/") && p.slice(9);
+          if (name && isLoose(name)) { files.push({ path: "banks/" + id + "/" + p, sha: null }); delete next[p]; continue; }
           if (name && !mine.includes(name)) await shelf.put("pictures", id + "/" + name, github.base64ToBytes(await repo.blob(shas[p])));
         }
         for (const name of mine) {
-          const p = "pictures/" + name;
-          if (!shas[p]) files.push({ path: "banks/" + id + "/" + p, sha: next[p] = await repo.keepBlob(await shelf.get("pictures", id + "/" + name)) });
+          const p = "pictures/" + name, key = at + "/" + id + "/" + name;
+          if (isLoose(name)) { if (rec.base.shas[p]) loose.push(name); continue; }
+          if (shas[p]) continue;
+          if (!sent.has(key)) sent.set(key, await repo.keepBlob(await shelf.get("pictures", id + "/" + name)));
+          files.push({ path: "banks/" + id + "/" + p, sha: next[p] = sent.get(key) });
         }
         done.push(async () => {
           // What was changed here while this ran goes on top.
@@ -236,6 +248,7 @@
             const { out, back } = SIDES[what], a = now[what];
             await putSide(id, what, { a: changed ? back(merge.all(out(held[what].a), out((await readSide(id, what)).a), out(a))) : a, base: a });
           }
+          for (const name of loose) if (!decks.picsIn(atOnce.decks.get(id)).has(name)) await dropPicture(id, name);
           await keepRecord(id, { q: changed ? merge.all(rec.q, late.q, q) : q, base: { q, shas: next }, dirty: changed && late.dirty });
         });
       }
@@ -271,10 +284,10 @@
 
     const openBanks = () => [...all].filter(([, r]) => !r.gone && r.q.info);
     return {
-      ready: opening, edit: editBank, put: putBank, remove, picture: pictureOf, pictureBytes: (id, name) => shelf.get("pictures", id + "/" + name), aside, keepPicture: (id, name, bytes) => shelf.put("pictures", id + "/" + name, bytes), sync: syncNow,
+      ready: opening, edit: editBank, put: putBank, remove, picture: pictureOf, pictureBytes: (id, name) => shelf.get("pictures", id + "/" + name), aside, keepPicture: (id, name, bytes) => shelf.put("pictures", id + "/" + name, bytes), dropPicture, sync: syncNow,
       list: () => openBanks().map(([id, r]) => ({ id, name: r.q.info.bank.name, n: Object.keys(r.q.questions).length })).sort((a, b) => a.name.localeCompare(b.name)),
       get: (id) => { const r = all.get(id); return r && !r.gone && r.q.info ? r.q : null; },
-      answers: async (id) => (await readSide(id, "answers")).a, material: (id) => sideOf(id, "material"), proposals: (id) => sideOf(id, "proposals"), shared: (id) => whose.get(id) || SIDES.shared.none(), change: changeSide, whole: wholeBank, astray,
+      answers: async (id) => (await readSide(id, "answers")).a, material: (id) => sideOf(id, "material"), proposals: (id) => sideOf(id, "proposals"), shared: (id) => atOnce.shared.get(id) || SIDES.shared.none(), decks: (id) => atOnce.decks.get(id) || SIDES.decks.none(), change: changeSide, whole: wholeBank, astray,
       onChange: (f) => { subs.push(f); },
     };
   }

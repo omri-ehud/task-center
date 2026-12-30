@@ -4,6 +4,12 @@ Every release of Task Center, newest first, in words a person using it would
 use. Written only by `node tools/release.js x.y.z`, from the notes in
 `changes/`.
 
+## [0.49.0] - 2026-12-30
+
+### Added
+- Add an Anki deck of pictures to a question bank: each picture joins the term with its name, shows under the term's definition, and becomes a flashcard that asks which term it is. The unclear ones wait on a wall of the pictures, or one at a time.
+- Settings, Exam prep has a switch that lets Claude match a deck's pictures to your terms. It's off until you turn it on.
+
 ## [0.48.0] - 2026-12-29
 
 ### Added

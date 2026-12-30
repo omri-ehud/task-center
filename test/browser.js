@@ -97,7 +97,9 @@ async function finger(thing) {
         // The tap counts by where its click lands: a form still settling can move the thing away, and Chrome can take a tap for the start of a scroll.
         await thing.evaluate((el) => {
           window.tapped = "";
-          window.addEventListener("click", (e) => { window.tapped = el.contains(e.target) || (e.target.closest("label") || {}).control === el ? "it" : e.target.outerHTML.slice(0, 90); }, { capture: true, once: true });
+          // A sync can draw the page again under the finger: then the tap lands on the same button, made anew.
+          const same = (x) => !el.isConnected && !!x && x.outerHTML === el.outerHTML;
+          window.addEventListener("click", (e) => { window.tapped = el.contains(e.target) || (e.target.closest("label") || {}).control === el || same(e.target.closest(el.tagName)) ? "it" : e.target.outerHTML.slice(0, 90); }, { capture: true, once: true });
         });
         await page.touchscreen.tap(at.x, at.y);
         // A page that never heard of the tap is a new one, which the click opened.
@@ -3945,6 +3947,171 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
     github.push(file, JSON.stringify(had));
     await page.evaluate(() => window.dispatchEvent(new Event("online")));
     await until("as before", async () => !((await side("proposals")).whys || {})["s3-1"]);
+  });
+  it("adds an Anki deck of pictures, checks which term each is of, has Claude match them, studies them, and takes it out again", async () => {
+    const home = "#prep/" + bank, deckFile = (kind) => path.join(__dirname, "fixtures", `anki-${kind}.apkg`), state = async () => (await page.evaluate(async (b) => { const db = await new Promise((r) => { const a = indexedDB.open("task-center"); a.onsuccess = () => r(a.result); }), get = (store, k) => new Promise((r) => { const a = db.transaction(store).objectStore(store).get(k); a.onsuccess = () => r(a.result); }); const out = { draft: await get("meta", "aside:" + b + "/anki-deck"), ...((await get("answers", b + "/decks")) || { a: {} }).a, pics: await new Promise((r) => { const a = db.transaction("pictures").objectStore("pictures").getAllKeys(); a.onsuccess = () => r(a.result.filter((x) => x.includes("/deck-"))); }) }; db.close(); return out; }, bank));
+    const cardNamed = (its, name) => Object.values(its || {}).find((c) => c.name.startsWith(name)) || {}, repoPics = () => Object.keys(github.files()).filter((f) => f.startsWith("banks/" + bank + "/pictures/deck-"));
+    const drawn = (sel) => page.locator(sel).evaluateAll((all) => all.length > 0 && all.every((i) => i.naturalWidth > 0));
+    // Something that isn't a deck first.
+    await at(home + "/terms");
+    await page.click("#prep a[href$='/deck']");
+    await until("where a deck is chosen", () => page.locator("#dkFile").count());
+    await page.setInputFiles("#dkFile", [{ name: "deck.apkg", mimeType: "application/zip", buffer: Buffer.from("no deck") }]);
+    await until("told so", async () => (await page.locator("#dkMsg.bad").count()) === 1);
+    await page.setInputFiles("#dkFile", deckFile("new"));
+    await until("its pictures", async () => (await page.locator(".dcard.look").count()) === 3 && (await drawn(".dcard img")));
+    assert.deepStrictEqual([(await state()).pics.length, repoPics(), Object.keys((await state()).cards || {})], [3, [], []], "something of it was kept before it's added");
+    assert.ok(!(await page.locator("[data-prep=dkask]").count()), "Claude is offered though it's off");
+    await note(page);
+    await shot("deck-wall");
+    // One at a time: skipped, joined by its name, undone, joined with a term that's searched for, and one that keeps its name.
+    await page.click("#prep a[href$='/deck/check']");
+    await until("the first", () => page.isVisible(".dbig"));
+    assert.ok(!/ans|front/.test(await page.locator(".dbig img").getAttribute("data-pic")), "the picture's name gives it away");
+    await shot("deck-one");
+    const inDraft = async (name) => cardNamed(((await state()).draft || {}).cards, name);
+    await page.click(".dbig [data-prep=dkto]");
+    await until("joined", async () => (await inDraft("cold front")).to === "Cold front");
+    await undo();
+    await until("not joined, and asked again", async () => !(await inDraft("cold front")).to && (await page.isVisible(".dbig [data-prep=dkto]")));
+    await page.click("[data-prep=dkskip]");
+    await until("the second", () => page.isVisible(".dbig .act.go[data-prep=dkown]"));
+    await page.click("[data-prep=dkpick]");
+    await page.fill("#dkFind", "cumulon");
+    await until("the term", () => page.isVisible("#dkFound [data-prep=dkto]"));
+    await note(page);
+    await shot("deck-another");
+    await page.click("#dkFound [data-prep=dkto]");
+    await until("joined with that one", async () => (await inDraft("Cumulus")).to === "Cumulonimbus");
+    await until("the third", async () => /\u05e1/.test(await text(".dbig small")));
+    await page.fill("#dkDef", "A flat grey cloud");
+    await page.click(".dbig [data-prep=dkown]");
+    await until("its own name, with what was written", async () => { const c = await inDraft("\u05e1"); return c.own && c.def === "A flat grey cloud"; });
+    await until("the end of them", () => page.isVisible(".pend [data-prep=dkadd]"));
+    await page.click("#prep .pback");
+    await until("the skipped one still waits", async () => (await page.locator(".dcard.look").count()) === 1);
+    // Put away, and nothing of it stays.
+    await page.click("[data-prep=dkstop]");
+    await sure(page, true);
+    await until("gone from here", async () => { const s = await state(); return !s.draft && !s.pics.length && /\/terms$/.test(await hashNow()); });
+    // With Claude, which has to be turned on.
+    await at("#settings/prep");
+    await page.check("#deckClaude");
+    await until("on", async () => (await data()).meta.prefs.prep.decks === "claude");
+    await at(home + "/deck");
+    await page.setInputFiles("#dkFile", deckFile("new"));
+    await until("Claude is offered", () => page.isVisible("[data-prep=dkask]"));
+    const branchNow = () => Object.keys(github.branches).find((b) => b.startsWith("deck-"));
+    await page.click("[data-prep=dkask]");
+    await until("the wait", () => page.isVisible("#dkGo"));
+    await page.click("[data-prep=dkunask]");
+    await until("stopped", async () => !branchNow() && (await page.isVisible("[data-prep=dkask]")));
+    await page.click("[data-prep=dkask]");
+    await until("the wait again", () => page.isVisible("#dkGo"));
+    await note(page);
+    await shot("deck-claude");
+    const branch = branchNow(), sent = github.on(branch), given = JSON.parse(sent["cards.json"]).cards, idOf = (name) => Object.keys(given).find((k) => given[k].name.startsWith(name));
+    assert.deepStrictEqual([Object.keys(given).length, given[idOf("cold front")].maybe, Object.keys(sent).filter((f) => f.startsWith("pictures/")).length], [3, ["Cold front"], 3]);
+    assert.ok(!Object.keys(sent).some((f) => /question|answer/.test(f)), "questions went along");
+    const claude = { [idOf("cold front")]: { to: "Cold front", sure: "sure", why: "The blue line is the front." }, [idOf("Cumulus")]: { to: "Cumulonimbus", sure: "unsure", why: "It may be the tall one." }, [idOf("\u05e1")]: { to: null, sure: "sure", why: "No term is a flat cloud." } }, dir = fs.mkdtempSync(path.join(os.tmpdir(), "deck-"));
+    for (const [f, words] of Object.entries({ ...sent, "matches.json": JSON.stringify({ done: true, claude }) })) if (!f.includes("/")) fs.writeFileSync(path.join(dir, f), words);
+    assert.match(execFileSync(process.execPath, ["check.js"], { cwd: dir, encoding: "utf8" }), /^0 left\nNothing wrong found/);
+    fs.rmSync(dir, { recursive: true });
+    await page.click("[data-prep=dklook]");
+    await until("nothing yet", async () => !!(await text("#dkMsg")).trim());
+    const push = (its) => github.pushTo(branch, "claude/a-name", { "matches.json": JSON.stringify({ done: true, claude: its }) });
+    push({ [idOf("Cumulus")]: { to: "Fog", sure: "sure", why: "x" } });
+    await page.click("[data-prep=dklook]");
+    await until("told why not", async () => /Fog/.test(await text("#dkMsg")));
+    push(claude);
+    await page.click("[data-prep=dklook]");
+    await until("one joined, two to look at, and the branches gone", async () => !Object.keys(github.branches).length && (await page.locator(".dcard.look").count()) === 2 && (await inDraft("cold front")).by === "claude");
+    // Added with one unchecked, undone, and added again.
+    await page.click(".dcard:has-text('Cumulus')");
+    await until("what Claude says", () => page.isVisible(".dbig .hint"));
+    await page.click("[data-prep=dkout]");
+    await until("left out, and the wall again", async () => (await inDraft("Cumulus")).out && (await page.isVisible(".dcard.off")));
+    await page.click(".mback [data-prep=dkadd]");
+    await until("in", async () => { const s = await state(); return !s.draft && Object.keys(s.cards || {}).length === 3 && /\/decks\//.test(await hashNow()); });
+    await until("in the repo", () => repoPics().length === 3);
+    await undo();
+    await until("out again", async () => { const s = await state(); return !Object.keys(s.decks).length && !s.pics.length; });
+    await until("and out of the repo", () => !repoPics().length);
+    await at(home + "/deck");
+    await until("the page for a file", () => page.locator("#dkFile").count());
+    await page.setInputFiles("#dkFile", deckFile("new"));
+    await until("the wall", () => page.isVisible(".mback [data-prep=dkadd]"));
+    await page.click(".mback [data-prep=dkadd]");
+    await until("in", async () => Object.keys((await state()).cards).length === 3 && /\/decks\//.test(await hashNow()));
+    // What's in can still be changed.
+    const saved = async (name) => cardNamed((await state()).cards, name), deck = (await hashNow()).split("/").pop();
+    await page.click(".dcard:has-text('cold front')");
+    await page.click(".dbig .act.go[data-prep=dkto]");
+    await until("joined", async () => (await saved("cold front")).to === "Cold front");
+    await page.click(".dcard:has-text('Cumulus')");
+    await page.click("[data-prep=dkout]");
+    await until("left out", async () => (await saved("Cumulus")).out === true);
+    await page.click(".dcard:has-text('Cumulus')");
+    await page.click("[data-prep=dkin]");
+    await until("back", async () => !(await saved("Cumulus")).out && (await page.isVisible(".dwall")));
+    // The same deck again, from an older Anki: what was chosen stays.
+    await page.click("#prep a[href$='/deck']");
+    await until("the page for a file", () => page.locator("#dkFile").count());
+    await page.setInputFiles("#dkFile", deckFile("old"));
+    await until("the wall", () => page.isVisible(".mback [data-prep=dkadd]"));
+    await page.click(".mback [data-prep=dkadd]");
+    await until("still one deck, and the choice", async () => { const s = await state(); return !s.draft && Object.keys(s.decks).join() === deck && Object.keys(s.cards).length === 3 && cardNamed(s.cards, "cold front").mine === true; });
+    // Its cards: the picture asks, and the answer has the term's own definition.
+    await until("the deck's page", () => page.isVisible("#prep a[href*='/cards/deck-']"));
+    await page.click("#prep a[href*='/cards/deck-']");
+    await until("a picture that asks", async () => (await page.isVisible(".fpic")) && (await drawn(".fpic img")));
+    assert.strictEqual(await page.locator(".fpic h2").count(), 0);
+    assert.strictEqual(await page.locator(".flinks a").count(), 0, "a way to the answer shows before it's asked for");
+    await note(page);
+    await shot("deck-question");
+    await page.click(".fpic [data-prep=picbig]");
+    await until("the picture, big", async () => (await page.isVisible("#picBox")) && (await drawn("#picBig")));
+    await page.click("#picCloser");
+    await until("closer", () => page.locator(".picpane.close").count());
+    await note(page);
+    await page.click("#picBig");
+    await until("all of it", async () => !(await page.locator(".picpane.close").count()));
+    await page.click("#picDone");
+    await until("closed", async () => !(await page.isVisible("#picBox")));
+    await page.click("[data-prep=cardopen]");
+    await until("the answer", () => page.isVisible(".fpic h2"));
+    await shot("deck-answer");
+    assert.match(await text(".fpic h2") + (await text(".fpic p")), /Cold front.*pushes under/);
+    await page.click('[data-prep=cardgo][data-g="3"]');
+    await until("a record of its own", async () => Object.entries(await practised()).some(([k, c]) => k.startsWith("c:" + bank + ":pic/" + deck + "-") && c.n === 1));
+    // Where the term's definition shows.
+    await at(home + "/terms");
+    await page.selectOption("#tShow", "pics");
+    const row = "#tRows .tdet:has-text('Cold front')";
+    await until("only those with a picture", async () => (await page.locator("#tRows .tdet").count()) === 3);
+    if (!(await page.isVisible(row + " .mdef"))) await page.click(row + " summary");
+    if (await page.isVisible(row + " [data-prep=cardshow]")) await page.click(row + " [data-prep=cardshow]");
+    await until("its picture", () => drawn(row + " .tpics img"));
+    await note(page);
+    await shot("deck-term");
+    await page.click("#tRows [data-prep=cardmix]");
+    await until("only pictures are asked", async () => (await page.isVisible(".fpic")) && /3/.test(await text(".fbar small")));
+    // And out.
+    await at(home + "/decks");
+    await page.click("#prep .prow");
+    await until("the deck", () => page.isVisible("[data-prep=dkdrop]"));
+    await page.click("[data-prep=dkdrop]");
+    await sure(page, true);
+    await until("out", async () => { const s = await state(); return !Object.keys(s.cards).length && !s.pics.length && (await page.isVisible("#prep .empty")); });
+    await undo();
+    await until("back, pictures too", async () => { const s = await state(); return Object.keys(s.cards).length === 3 && s.pics.length === 3; });
+    await page.click("#prep .prow");
+    await page.click("[data-prep=dkdrop]");
+    await sure(page, true);
+    await until("out for good", async () => !Object.keys((await state()).cards).length && !repoPics().length);
+    await at("#settings/prep");
+    await page.uncheck("#deckClaude");
+    await until("off", async () => (await data()).meta.prefs.prep.decks === "name");
   });
   it("prepares exams for an ordinary chat with Claude, and takes back one at a time", async () => {
     await at("#settings/prep");

@@ -659,5 +659,12 @@
  },
  "A bank's course material and proposals open again from a file after one of its questions was removed.": {
   "he": "קובץ של חומר הלימוד וההצעות נפתח שוב גם אחרי שהוסרה שאלה מהמאגר."
+ },
+ "Add an Anki deck of pictures to a question bank: each picture joins the term with its name, shows under the term's definition, and becomes a flashcard that asks which term it is. The unclear ones wait on a wall of the pictures, or one at a time.": {
+  "he": "חפיסות Anki: תמונות מצטרפות למונחים שלך, מופיעות מתחת להגדרות והופכות לכרטיסיות.",
+  "en": "Anki decks: pictures join your terms, show under their definitions and become flashcards."
+ },
+ "Settings, Exam prep has a switch that lets Claude match a deck's pictures to your terms. It's off until you turn it on.": {
+  "he": "בהגדרות, בהכנה למבחנים, יש מתג שמאפשר ל־Claude להתאים את התמונות של חפיסה למונחים שלך. הוא כבוי עד שמפעילים אותו."
  }
 }
