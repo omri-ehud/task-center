@@ -12,12 +12,13 @@ const level = (n, fmt, text) => `<w:lvl w:ilvl="${n}"><w:start w:val="1"/><w:num
 const NUMBERS = `<w:numbering><w:abstractNum w:abstractNumId="0">${level(0, "decimal", "%1.")}${level(1, "hebrew1", "%2.")}</w:abstractNum><w:num w:numId="1"><w:abstractNumId w:val="0"/></w:num></w:numbering>`;
 const docx = (paras) => zip({ "word/document.xml": `<w:document><w:body>${paras.map(block).join("")}</w:body></w:document>`, "word/numbering.xml": NUMBERS });
 
-// A PDF with English words only, a page for each list of { x, y, t, lit }; y from the top.
+// A PDF with English words only, a page for each list of { x, y, t, lit, box, bold }; y from the top. `lit` is a highlight laid
+// over the page, `box` one painted under the words, as Word's own PDFs have.
 function pdf(pages) {
-  const objs = ["<</Type/Catalog/Pages 2 0 R>>", "", "<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>"], kids = [];
+  const objs = ["<</Type/Catalog/Pages 2 0 R>>", "", "<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>", "<</Type/Font/Subtype/Type1/BaseFont/Helvetica-Bold>>"], kids = [];
   const put = (s) => objs.push(s);
   for (const page of pages) {
-    const body = page.map((l) => `BT /F1 12 Tf ${l.x} ${800 - l.y} Td (${l.t.replace(/([()\\])/g, "\\$1")}) Tj ET`).join("\n");
+    const body = page.map((l) => `${l.box ? `q 1 1 0 rg ${l.x} ${797 - l.y} ${l.t.length * 7} 14 re f Q\n` : ""}BT /F${l.bold ? 2 : 1} 12 Tf ${l.x} ${800 - l.y} Td (${l.t.replace(/([()\\])/g, "\\$1")}) Tj ET`).join("\n");
     put(`<</Length ${body.length}>>\nstream\n${body}\nendstream`);
     const at = objs.length, notes = [];
     for (const l of page.filter((x) => x.lit)) {
@@ -25,7 +26,7 @@ function pdf(pages) {
       put(`<</Type/Annot/Subtype/Highlight/Rect[${a} ${lo} ${b} ${hi}]/QuadPoints[${a} ${hi} ${b} ${hi} ${a} ${lo} ${b} ${lo}]/C[1 1 0]/F 4>>`);
       notes.push(objs.length + " 0 R");
     }
-    put(`<</Type/Page/Parent 2 0 R/MediaBox[0 0 600 800]/Resources<</Font<</F1 3 0 R>>>>/Contents ${at} 0 R/Annots[${notes.join(" ")}]>>`);
+    put(`<</Type/Page/Parent 2 0 R/MediaBox[0 0 600 800]/Resources<</Font<</F1 3 0 R/F2 4 0 R>>>>/Contents ${at} 0 R/Annots[${notes.join(" ")}]>>`);
     kids.push(objs.length + " 0 R");
   }
   objs[1] = `<</Type/Pages/Count ${kids.length}/Kids[${kids.join(" ")}]>>`;
@@ -63,6 +64,12 @@ function enPdf(lit, list = EN) {
   [first, second].forEach((p, i) => p.push({ x: 300, y: 780, t: String(i + 1) }));
   return pdf([first, second]);
 }
+// Two columns with a title across them, the answers marked as `how` says: "lit", "box" or "bold". `all` highlights every line too.
+function enColumns(how, all) {
+  const at = [60, 330].map((x) => ({ x, y: 80 })), page = [{ x: 180, y: 40, t: "Weather and Climate, midterm 2022, first sitting" }];
+  EN.slice(0, 4).forEach(([t, o, right], i) => { const c = at[i >> 1]; [`${i + 1}. ${t.slice(0, 40)}`, ...o.map((x, n) => `${"ABCD"[n]}. ${x}`)].forEach((words, n) => page.push({ x: c.x, y: (c.y += 18), t: words, lit: !!all, ...(n === right + 1 ? { [how]: true } : {}) })); });
+  return pdf([page]);
+}
 const enKey = () => docx(["Answer key, 2024, first sitting", ...EN.map(([, , right], i) => ({ cells: [String(i + 1), "ABCD"[right]] }))]);
 const SYLLABUS = [
   ["The atmosphere", "Gases of the air, its layers, the troposphere"],
@@ -71,4 +78,4 @@ const SYLLABUS = [
 ];
 const syllabus = () => docx(SYLLABUS.flatMap(([t, words]) => [{ t, head: true }, words]));
 
-module.exports = { docx, pdf, heDoc, enPdf, enKey, syllabus, HE, EN, SYLLABUS };
+module.exports = { docx, pdf, heDoc, enPdf, enColumns, enKey, syllabus, HE, EN, SYLLABUS };

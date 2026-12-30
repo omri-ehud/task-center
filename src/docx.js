@@ -26,6 +26,11 @@
       for (const o of X.tagsIn(m[2] || "", "lvlOverride")) { const [s] = X.tagsIn(o[2] || "", "startOverride"); if (s) again[X.attr(o[1], "w:ilvl")] = Number(X.attr(s[1], "w:val")); }
       lists[X.attr(m[1], "w:numId")] = { kind: of ? X.attr(of[1], "w:val") : "", again };
     }
+    return counter(kinds, lists);
+  }
+  // The numbers as they come: kinds { <id>: { <level>: { start, fmt, text: "%1." } } }, lists { <id>: { kind, again: { <level>: start } } }.
+  // olddoc.js gives the same from an older file.
+  function counter(kinds, lists) {
     const at = {}, begun = new Set();
     const spelled = (n, fmt) => /hebrew/.test(fmt) ? HEB[n - 1] || String(n) : /letter/i.test(fmt) ? String.fromCharCode((/^upper/.test(fmt) ? 64 : 96) + ((n - 1) % 26) + 1) : String(n);
     // The number the next line of this list gets.
@@ -43,6 +48,25 @@
   }
 
   // ---- The words ----
+  const newLine = () => ({ text: "", marks: [], pics: [], head: false, sub: false });
+  // A row whose cells hold a line each is one line, so "1 | b" and "A | words" read as they look.
+  function lineOfCells(cells) {
+    const full = cells.filter((c) => c.length);
+    if (full.some((c) => c.length > 1)) return full.flat();
+    if (!full.length) return [];
+    const line = newLine();
+    for (const [l] of full) {
+      if (line.text) line.text += "\t";
+      const by = line.text.length;
+      line.text += l.text;
+      line.marks.push(...l.marks.map((m) => ({ ...m, from: m.from + by, to: m.to + by })));
+      if (l.links) line.links = [...(line.links || []), ...l.links.map((x) => ({ ...x, from: x.from + by, to: x.to + by }))];
+      if (l.names) line.names = [...(line.names || []), ...l.names];
+      line.pics.push(...l.pics);
+      line.sub = line.sub || l.sub;
+    }
+    return [line];
+  }
   const turnedOn = (attrs) => !/^(0|false|off|none)$/i.test(X.attr(attrs, "w:val"));
   const OUT = new Set(["w:del", "w:moveFrom", "mc:Fallback", "w:pPrChange", "w:rPrChange", "w:instrText"]);
   function readDocx(files) {
@@ -52,7 +76,6 @@
     const numberOf = numbering(files["word/numbering.xml"] || ""), out = [], rows = [];
     let para = null, run = null, link = null, names = [], skip = 0, inRun = false, inWords = false;
     const outer = [];
-    const newLine = () => ({ text: "", marks: [], pics: [], head: false, sub: false });
     const putWords = (words) => {
       if (!para) return;
       const l = para.lines[para.lines.length - 1], from = l.text.length;
@@ -76,23 +99,9 @@
       (cell || out).push(...lines.filter((l) => l.text.trim() || l.pics.length));
       para = outer.pop() || null;
     }
-    // A row whose cells hold a line each is one line, so "1 | b" and "A | words" read as they look.
     function endRow() {
-      const { cells } = rows.pop(), to = rows.length ? rows[rows.length - 1].cell || out : out, full = cells.filter((c) => c.length);
-      if (!full.length) return;
-      if (full.some((c) => c.length > 1)) return to.push(...full.flat());
-      const line = newLine();
-      for (const [l] of full) {
-        if (line.text) line.text += "\t";
-        const by = line.text.length;
-        line.text += l.text;
-        line.marks.push(...l.marks.map((m) => ({ ...m, from: m.from + by, to: m.to + by })));
-        if (l.links) line.links = [...(line.links || []), ...l.links.map((x) => ({ ...x, from: x.from + by, to: x.to + by }))];
-        if (l.names) line.names = [...(line.names || []), ...l.names];
-        line.pics.push(...l.pics);
-        line.sub = line.sub || l.sub;
-      }
-      to.push(line);
+      const { cells } = rows.pop();
+      (rows.length ? rows[rows.length - 1].cell || out : out).push(...lineOfCells(cells));
     }
     for (const m of xml.matchAll(/<(\/?)([\w:]+)((?:[^>"']|"[^"]*"|'[^']*')*?)(\/?)>|([^<]+)/g)) {
       const [, close, tag, attrs, alone, words] = m;
@@ -130,7 +139,7 @@
     return out;
   }
 
-  const api = { read: readDocx, wanted: isWanted, isPicture: (name) => PICS.test(name) };
+  const api = { read: readDocx, counter, lineOfCells, newLine, wanted: isWanted, isPicture: (name) => PICS.test(name) };
   if (typeof window !== "undefined") { window.TaskCenter = window.TaskCenter || {}; window.TaskCenter.docx = api; }
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })();

@@ -7,7 +7,7 @@
 //     thin        most of its pages have a picture and hardly any words, as a scan does
 //     picture     a promise of { type, bytes }: the part of the pages these lines are on, up to the next of `all`
 (function () {
-  const HERE = "src/vendor/pdfjs/", FEW = 40, WIDE = 1400, EDGE = 24;
+  const HERE = "src/vendor/pdfjs/", FEW = 40, SOME = 12, WIDE = 1400, EDGE = 24;
   let reader = null;
   function loadPdf() {
     if (!reader) {
@@ -26,18 +26,47 @@
     return out.length ? out : [{ x: note.rect[0], to: note.rect[2], y: high - note.rect[3], end: high - note.rect[1] }];
   };
 
+  // What Word makes of a highlight: a box in a strong color painted under the words. A line, a frame and a gray table cell aren't.
+  const isStrong = (hex) => { const c = [1, 3, 5].map((i) => parseInt(String(hex).slice(i, i + 2), 16)); return Math.max(...c) > 150 && Math.max(...c) - Math.min(...c) > 70; };
+  function paintedOn(ops, view, { OPS, Util }) {
+    const out = [], kept = [];
+    let at = [...view.transform], color = "";
+    ops.fnArray.forEach((fn, i) => {
+      const args = ops.argsArray[i];
+      if (fn === OPS.save) kept.push([at, color]);
+      else if (fn === OPS.restore) [at, color] = kept.pop() || [at, color];
+      else if (fn === OPS.transform) at = Util.transform(at, args);
+      else if (fn === OPS.setFillRGBColor) color = args[0];
+      else if (fn === OPS.constructPath && [OPS.fill, OPS.eoFill].includes(args[0]) && args[2] && isStrong(color)) {
+        const [a, b, c, d] = args[2], xs = [a, c].map((x) => x * at[0] + at[4]), ys = [b, d].map((y) => y * at[3] + at[5]);
+        out.push({ x: Math.min(...xs), to: Math.max(...xs), y: Math.min(...ys), end: Math.max(...ys) });
+      }
+    });
+    return out.filter((r) => r.to - r.x > 3 && r.end - r.y > 5);
+  }
+
+  // A page's fonts are there once what's drawn on it was read. Their names say which are bold, and only the extra properties have names.
+  const isBold = (page, name) => page.commonObjs.has(name) && /bold|black|heavy/i.test(page.commonObjs.get(name).name || "");
+
   async function openPdf(bytes) {
     const lib = await loadPdf(), { linesOf } = window.TaskCenter.examRead;
     // The bytes go to its worker, so it gets a copy.
-    const job = lib.getDocument({ data: bytes.slice(), useSystemFonts: true, verbosity: 0, useWasm: false, enableXfa: false }), doc = await job.promise, lines = [];
+    const job = lib.getDocument({ data: bytes.slice(), useSystemFonts: true, verbosity: 0, useWasm: false, enableXfa: false, fontExtraProperties: true }), doc = await job.promise, lines = [];
+    const flooded = [];
     let empty = 0;
     for (let n = 1; n <= doc.numPages; n++) {
-      const page = await doc.getPage(n), view = page.getViewport({ scale: 1 }), [words, notes] = await Promise.all([page.getTextContent(), page.getAnnotations()]);
-      const lit = notes.filter((x) => x.subtype === "Highlight").flatMap((x) => placesOf(x, view.height));
+      const page = await doc.getPage(n), view = page.getViewport({ scale: 1 }), [words, notes, ops] = await Promise.all([page.getTextContent(), page.getAnnotations(), page.getOperatorList({ annotationMode: lib.AnnotationMode.DISABLE })]);
       const items = words.items.filter((i) => i.str && i.str.trim()).map((i) => {
-        const [, , , , x, y] = lib.Util.transform(view.transform, i.transform), size = Math.hypot(i.transform[2], i.transform[3]) || i.height || 10, mid = y - size * 0.35;
-        return { str: i.str, x, y, w: i.width, size, lit: lit.some((h) => mid > h.y && mid < h.end && Math.min(h.to, x + i.width) - Math.max(h.x, x) > i.width / 2) };
+        const [, , , , x, y] = lib.Util.transform(view.transform, i.transform), size = Math.hypot(i.transform[2], i.transform[3]) || i.height || 10;
+        return { str: i.str, x, y, w: i.width, size, bold: isBold(page, i.fontName) };
       });
+      const isOver = (h, i) => { const mid = i.y - i.size * 0.35; return mid > h.y && mid < h.end && h.end - h.y < i.size * 2.5 && Math.min(h.to, i.x + i.w) - Math.max(h.x, i.x) > i.w / 2; };
+      // Highlighting on most of a page marks no answer, so then only the other kind counts. A page of a few words is no sign of that.
+      for (const [kind, places] of [notes.filter((x) => x.subtype === "Highlight").flatMap((x) => placesOf(x, view.height)), paintedOn(ops, view, lib)].entries()) {
+        const on = items.filter((i) => places.some((h) => isOver(h, i)));
+        if (items.length >= SOME && on.length * 2 >= items.length) flooded[kind] = true;
+        else if (items.length >= SOME || !flooded[kind]) for (const i of on) i.lit = true;
+      }
       if (items.reduce((k, i) => k + i.str.trim().length, 0) < FEW) empty++;
       lines.push(...linesOf(items).map((l) => ({ ...l, page: n })));
       page.cleanup();
@@ -53,13 +82,15 @@
     }
     async function cropOf(some, all) {
       const parts = [];
-      for (const n of new Set(some.map((l) => l.page))) {
-        const mine = some.filter((l) => l.page === n), last = mine[mine.length - 1], next = all.filter((l) => l.page === n && l.y > last.y + 1)[0], page = await doc.getPage(n), view = page.getViewport({ scale: 1 });
+      for (const { page: n, col } of some.filter((l, i) => !i || l.page !== some[i - 1].page || l.col !== some[i - 1].col)) {
+        const isBeside = (l) => l.page === n && l.col === col, mine = some.filter(isBeside), last = mine[mine.length - 1], next = all.filter((l) => isBeside(l) && l.y > last.y + 1)[0], page = await doc.getPage(n), view = page.getViewport({ scale: 1 });
         const from = Math.max(0, mine[0].y - mine[0].size * 1.05), to = Math.min(view.height, next ? next.y - next.size * 1.1 : last.y + last.size * 1.5);
         const scale = WIDE / view.width, canvas = document.createElement("canvas");
         canvas.width = WIDE;
         canvas.height = Math.max(1, Math.round((to - from) * scale));
         await page.render({ canvas, viewport: page.getViewport({ scale, offsetY: -from * scale }) }).promise;
+        // The other column's words aren't this question's.
+        if (col) { const pen = canvas.getContext("2d"), at = (col.x || col.to) * scale; pen.fillStyle = "white"; pen.fillRect(col.x ? 0 : at, 0, col.x ? at : WIDE, canvas.height); }
         parts.push(canvas);
         page.cleanup();
       }

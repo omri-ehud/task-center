@@ -20,38 +20,125 @@
   const letterAt = (c) => (HEB.includes(c) ? HEB.indexOf(c) : c.toLowerCase().charCodeAt(0) - 97);
   const isHebrew = (s) => /[א-ת]/.test(s);
   // Marks of direction and the like, which nobody sees and which would keep the same words from being the same.
-  const asRead = (s) => s.normalize("NFC").replace(/[\u200b-\u200f\u202a-\u202e\u2060-\u2069\ufeff\u00ad]/g, "").replace(/[\u00a0\u2000-\u200a]/g, " ");
+  const asRead = (s) => s.normalize("NFC").replace(/[\u200b-\u200f\u202a-\u202e\u2060-\u2069\ufeff\u00ad]/g, "").replace(/[\u00a0\u2000-\u200a]/g, " ")
+    // Word's arrow is a letter in a font of signs, and comes out as this one.
+    .replace(/(^|[A-Za-zא-ת)] ?)à(?= ?[A-Zא-ת(]| [a-z])/g, "$1→");
   const oneLine = (s) => s.replace(/\s+/g, " ").trim();
   const bareWords = (s) => oneLine(asRead(s).toLowerCase().replace(/[\u0591-\u05c7]/g, "").replace(/[^\p{L}\p{N}]+/gu, " "));
 
   // ---- The lines of a PDF page ----
-  // An item: { str, x, y, w, size, lit }, y from the top. A line in Hebrew runs from the right, and the English in it from the left.
+  // An item: { str, x, y, w, size, lit, bold }, y from the top. A line in Hebrew runs from the right, and what's in English or in
+  // numbers inside it from the left, so a PDF's pieces are put back in the order they're read.
+  const howMany = (s, of) => (s.match(of) || []).length, FLIP = { "(": ")", ")": "(", "[": "]", "]": "[" };
+  const isMostlyHebrew = (s) => isHebrew(s) && howMany(s, /[א-ת]/g) * 2 >= howMany(s, /[A-Za-z]/g), isNeutral = (i) => !/[\p{L}\p{N}]/u.test(i.str);
+  const isDigits = (i) => /^[\d.,:/%-]*\d[\d.,:/%-]*$/.test(i.str.trim()), gapOf = (a, b) => b.x - (a.x + a.w);
+  const isBracket = (i) => /^\s*[()[\]]/.test(i.str), opens = (i) => /^\s*[([]/.test(i.str);
+  // Pieces with no Hebrew among them, given from the left, as runs from the right: { its, ltr }, `ltr` for one read from the left.
+  function piecesOf(its, first, many) {
+    const run = [...its], right = [], left = [], one = (i) => ({ its: [i], ltr: false });
+    // A number or a letter and its dot, at the line's right edge, is the line's own number.
+    if (first) {
+      let n = run.length;
+      while (n && /^\s*[\dA-Za-z]{1,3}\s*$/.test(run[n - 1].str) && (n === run.length || gapOf(run[n - 1], run[n]) < run[n].size * 0.2)) n--;
+      const dot = run[n - 1], before = run[n - 2], mark = run.slice(n).map((i) => i.str.trim()).join("");
+      if (n < run.length && dot && /^\s*[.)]\s*$/.test(dot.str) && /^(?:\d{1,3}|[A-Za-z])$/.test(mark) && !(before && /\d$/.test(before.str) && gapOf(before, dot) < dot.size * 0.12)) { right.push({ its: run.splice(n), ltr: true }, one(dot)); run.pop(); }
+    }
+    // Numbers in brackets that begin the parts of an answer, "(1) dorsal, (2) ventral", stand between the parts and not in them.
+    if (many) for (let k = run.length - 3; k >= 0; k--) {
+      if (!/^\s*\($/.test(run[k].str) || !/^\d$/.test(run[k + 1].str.trim()) || !/^\)\s*$/.test(run[k + 2].str)) continue;
+      return [...right, ...piecesOf(run.slice(k + 3), false, false), one(run[k + 2]), { its: [run[k + 1]], ltr: true }, one(run[k]), ...piecesOf(run.slice(0, k), false, true)];
+    }
+    // Signs at the ends aren't part of the English. A bracket is, when its pair is somewhere in the middle.
+    const pairOf = (at) => { let deep = 0; const step = opens(run[at]) ? 1 : -1; for (let k = at; k >= 0 && k < run.length; k += step) if (isBracket(run[k])) { deep += opens(run[k]) ? step : -step; if (!deep) return k; } return -1; };
+    for (;;) {
+      const last = run.length - 1;
+      if (last < 0) break;
+      if (isNeutral(run[last]) && !isBracket(run[last])) right.push(one(run.pop()));
+      else if (isNeutral(run[0]) && !isBracket(run[0])) left.unshift(one(run.shift()));
+      else if (isBracket(run[last]) && pairOf(last) <= 0) right.push(one(run.pop()));
+      else if (isBracket(run[0]) && (pairOf(0) < 0 || pairOf(0) === last)) left.unshift(one(run.shift()));
+      else break;
+    }
+    // Numbers with room between them stand in the line's own direction, as in "1 - 2".
+    const parts = [];
+    if (run.every((i) => isNeutral(i) || isDigits(i))) for (const i of run) { const last = parts[parts.length - 1], was = last && last[last.length - 1]; if (was && gapOf(was, i) < i.size * 0.12) last.push(i); else parts.push([i]); }
+    else if (run.length) parts.push(run);
+    return [...right, ...parts.reverse().map((x) => ({ its: x, ltr: x.length > 1 || !isNeutral(x[0]) })), ...left];
+  }
+  function groupsOf(row, page) {
+    const its = row.its.sort((a, b) => a.x - b.x), words = its.map((i) => i.str).join(" ");
+    let rtl = isMostlyHebrew(words) || (page && isHebrew(words)), runs = [];
+    if (!rtl && !(page && !isHebrew(words))) return { rtl, runs: its.map((i) => ({ its: [i], ltr: true })) };
+    const many = howMany(its.map((i) => i.str).join("").replace(/\s/g, ""), /\(\d\)/g) > 1;
+    let near = [];
+    const flush = (first) => { if (near.length) runs.push(...piecesOf(near, first, many)); near = []; };
+    for (const i of [...its].reverse()) if (isHebrew(i.str)) { flush(!runs.length); runs.push({ its: [i], ltr: false }); } else near.unshift(i);
+    flush(!runs.length);
+    // With no Hebrew in it, it's a line of a Hebrew page when its number is on the right, or its end on the left.
+    if (!rtl) rtl = (!runs[0].ltr || (runs.length > 1 && /^\d{1,3}$|^[A-Za-z]$/.test(runs[0].its.map((i) => i.str.trim()).join("")) && !runs[1].ltr)) && !isNeutral(its[0]);
+    if (!rtl && isNeutral(its[0]) && !isNeutral(its[its.length - 1]) && /^[\s.?!:]+$/.test(its[0].str)) rtl = true;
+    return rtl ? { rtl, runs } : { rtl, runs: its.map((i) => ({ its: [i], ltr: true })) };
+  }
+  // A page in two columns, when a gap down its middle has a question and its first option on both sides. What runs across the
+  // gap, such as a title, stands between what's above it and below it. Each column's lines say where it is.
   function linesOf(items) {
+    const its = items.filter((x) => x.str.trim()), page = isMostlyHebrew(its.map((i) => i.str).join(" ")), whole = () => linesFrom(its, page);
+    if (its.length < 12) return whole();
+    const from = Math.min(...its.map((i) => i.x)), to = Math.max(...its.map((i) => i.x + i.w)), size = its.map((i) => i.size).sort((a, b) => a - b)[its.length >> 1], over = (x) => its.filter((i) => i.x < x && i.x + i.w > x);
+    let gap = null, now = null;
+    for (let x = from + (to - from) * 0.3; x < from + (to - from) * 0.7; x += 2) {
+      if (over(x).length > Math.max(1, its.length * 0.04)) { now = null; continue; }
+      now = now ? [now[0], x] : [x, x];
+      if (!gap || now[1] - now[0] > gap[1] - gap[0]) gap = now;
+    }
+    if (!gap || gap[1] - gap[0] < size * 0.8) return whole();
+    const mid = (gap[0] + gap[1]) / 2, across = over(mid).sort((a, b) => a.y - b.y), rest = its.filter((i) => !across.includes(i)), sides = [{ x: 0, to: mid }, { x: mid, to: Infinity }];
+    const linesIn = (some, col) => linesFrom(some.filter((i) => i.x >= col.x && i.x < col.to), page).map((l) => ({ ...l, col }));
+    const numberOf = (l) => Number((WORD_HEAD.exec(l.text) || HEAD.exec(l.text) || [0, 0])[1]), isFirst = (l) => { const m = OPTION.exec(l.text), d = DIGIT_OPTION.exec(l.text); return m ? letterAt(m[1]) === 0 : !!d && d[1] === "1"; };
+    const heads = sides.map((col) => { const ls = linesIn(rest, col); return ls.some((l, k) => k && isFirst(l)) ? ls.map(numberOf).filter(Boolean) : []; });
+    if (heads.some((ns) => !ns.length)) return whole();
+    // The numbers say which column is first, and where they start over, the language does.
+    const [a, b] = heads.map((ns) => Math.max(...ns));
+    if (a === b ? page : a > b) sides.reverse();
+    const out = [];
+    let top = -Infinity;
+    for (const y of [...new Set(across.map((i) => i.y)), Infinity]) {
+      const near = (i) => across.some((a) => Math.abs(a.y - i.y) < 2);
+      for (const col of sides) out.push(...linesIn(rest.filter((i) => i.y > top && i.y < y && !near(i)), col));
+      if (y < Infinity) out.push(...linesFrom(its.filter((i) => Math.abs(i.y - y) < 2), page));
+      top = y;
+    }
+    return out;
+  }
+  function linesFrom(items, page) {
     const rows = [];
-    for (const i of items.filter((x) => x.str.trim()).sort((a, b) => a.y - b.y)) {
+    for (const i of [...items].sort((a, b) => a.y - b.y)) {
       const row = rows[rows.length - 1];
       if (row && Math.abs(row.y - i.y) < Math.max(2, Math.min(row.size, i.size) * 0.45)) { row.its.push(i); row.size = Math.max(row.size, i.size); } else rows.push({ y: i.y, size: i.size, its: [i] });
     }
-    return rows.map((row) => {
-      const words = row.its.map((i) => i.str).join(" "), rtl = (words.match(/[א-ת]/g) || []).length * 2 >= (words.match(/[A-Za-z]/g) || []).length && isHebrew(words);
-      // The line in groups: English words in a Hebrew line are one, so it's read from its own left.
-      const its = row.its.sort((a, b) => a.x - b.x), groups = [];
-      for (const i of rtl ? its.reverse() : its) {
-        const en = rtl && !isHebrew(i.str) && /[A-Za-z]/.test(i.str), g = groups[groups.length - 1];
-        if (en && g && g.en) { g.its.unshift(i); g.x = i.x; } else groups.push({ en, its: [i], x: i.x, to: i.x + i.w });
+    const lines = rows.map((row) => {
+      const { runs } = groupsOf(row, page), line = { text: "", marks: [], pics: [], y: row.y, size: row.size, flips: [] };
+      let was = null;
+      for (const run of runs) {
+        const x = Math.min(...run.its.map((i) => i.x)), to = Math.max(...run.its.map((i) => i.x + i.w));
+        run.its.forEach((i, k) => {
+          const last = k ? run.its[k - 1] : was && was.last, gap = k ? gapOf(last, i) : was ? Math.max(x - was.to, was.x - to) : 0;
+          if (last) line.text += gap > row.size * 1.2 ? "   " : gap > row.size * 0.12 || /\s$/.test(last.str) || /^\s/.test(i.str) ? " " : "";
+          const from = line.text.length;
+          // Signs alone come as they look from the left, so in a line from the right they're turned.
+          line.text += run.ltr || isHebrew(i.str) || /[<>]/.test(i.str) ? i.str.trim() : [...i.str.trim()].reverse().join("");
+          if (!run.ltr) line.flips.push([from, line.text.length]);
+          for (const as of ["lit", "bold"]) if (i[as]) line.marks.push({ from, to: line.text.length, as });
+        });
+        was = { x, to, last: run.its[run.its.length - 1] };
       }
-      const line = { text: "", marks: [], pics: [], y: row.y, size: row.size };
-      const putFile = (i, gap, last) => {
-        if (last) line.text += gap > row.size * 1.6 ? "   " : gap > row.size * 0.12 || /\s$/.test(last.str) || /^\s/.test(i.str) ? " " : "";
-        const from = line.text.length;
-        line.text += i.str.trim();
-        if (i.lit) line.marks.push({ from, to: line.text.length, as: "lit" });
-      };
-      groups.forEach((g, n) => {
-        const was = groups[n - 1];
-        g.its.forEach((i, k) => { const last = k ? g.its[k - 1] : was && was.its[was.its.length - 1]; putFile(i, k ? i.x - (last.x + last.w) : was ? Math.max(g.x - was.to, was.x - g.to) : 0, last); });
-      });
       return line;
+    });
+    // Most PDFs keep a bracket in Hebrew as it looks, which is the other one of its pair. The page's own brackets say if this one does.
+    const seen = lines.map((l) => l.flips.map(([a, b]) => l.text.slice(a, b)).join("").replace(/[^()]/g, "")).join(""), isTurned = howMany(seen, /\)\(/g) > howMany(seen, /\(\)/g);
+    return lines.map(({ flips, ...l }) => {
+      if (isTurned) for (const [a, b] of flips) l.text = l.text.slice(0, a) + l.text.slice(a, b).replace(/[()[\]]/g, (c) => FLIP[c]) + l.text.slice(b);
+      return l;
     });
   }
   // Some PDFs keep Hebrew back to front. A final letter only ends a word, so they show it.
@@ -59,20 +146,23 @@
     const words = lines.flatMap((l) => l.text.split(/[^א-ת]+/)).filter((w) => w.length > 1), begins = words.filter((w) => /^[ךםןףץ]/.test(w)).length;
     return begins > 3 && begins > words.filter((w) => /[ךםןףץ]$/.test(w)).length;
   };
-  const PAIRS = { "(": ")", ")": "(", "[": "]", "]": "[" };
-  const forward = (l) => (isHebrew(l.text) ? { ...l, text: [...l.text].reverse().map((c) => PAIRS[c] || c).join("").replace(/[A-Za-z0-9][A-Za-z0-9 .,:%'-]*[A-Za-z0-9]/g, (s) => [...s].reverse().join("")), marks: l.marks.map((m) => ({ ...m, from: l.text.length - m.to, to: l.text.length - m.from })) } : l);
+  const forward = (l) => (isHebrew(l.text) ? { ...l, text: [...l.text].reverse().map((c) => FLIP[c] || c).join("").replace(/[A-Za-z0-9][A-Za-z0-9 .,:%'-]*[A-Za-z0-9]/g, (s) => [...s].reverse().join("")), marks: l.marks.map((m) => ({ ...m, from: l.text.length - m.to, to: l.text.length - m.from })) } : l);
 
   // ---- Splitting into questions ----
   const WORD_HEAD = /^\s*(?:שאלה|question)\s*(?:מספר|מס['׳]?|number|no\.?|#)?\s*(\d{1,3})(?!\d)\s*[.):\-–]?\s*(.*)$/i;
   const HEAD = /^\s*(?:(?:שאלה|question)\s*)?\(?(\d{1,3})\s*[.):](?!\d)\s*(.*)$/i, HEAD_BACK = /^\s*[.)]\s*(\d{1,3})(?![\d.])\s+(.*)$/;
   const OPTION = new RegExp(`^\\s*[([]?(${LETTER})['׳]?\\s*[.)\\]:]\\s*(.*)$`), OPTION_BACK = new RegExp(`^\\s*[.)]\\s*(${LETTER})['׳]?\\s+(.*)$`), DIGIT_OPTION = /^\s*\(?(\d)\s*[.):]\s*(.*)$/;
-  const ANSWER = new RegExp(`^\\s*(?:ה?תשובה(?:\\s+ה?נכונה)?(?:\\s+היא)?|(?:the\\s+)?(?:correct\\s+)?answer(?:\\s+is)?)\\s*[:\\-–]?\\s*[("]?(${LETTER})['׳]?[)".]*\\s*$`, "i");
+  const ANSWER = new RegExp(`^\\s*(?:ה?תשובה(?:\\s+ה?נכונה)?(?:\\s+היא)?|(?:the\\s+)?(?:correct\\s+)?answer(?:\\s+is)?)\\s*[:\\-–]?\\s*[("]?(${LETTER}|[1-9])['׳]?[)".]*\\s*$`, "i"), SAID_MORE = new RegExp(`^\\s*(?:ה?תשובה(?:\\s+ה?נכונה)?|(?:the\\s+)?(?:correct\\s+)?answer)\\s*:\\s*(${LETTER}|[1-9])['׳]?\\s*(?:[(–-]|[.,;)]\\s).{3,}$`, "i"), WHY = /^\s*(?:ה?הסבר|נימוק|explanation|rationale)\s*[:\-–]/i;
+  // A number with no dot after it, or with a slip of the hand there. It's a question only where that one is due.
+  const HEAD_BARE = /^\s*(\d{1,3})(?:\s+(?=\D{3})|[א-ת]\s*[.)]\s*)(.{8,})$/;
+  // "In the next three questions": the options that follow are for all of them.
+  const NEXT = /(?:(שתי|שלוש|ארבע|חמש|two|three|four|five|next|following|\d)\s+)?ה?שאלות\s+הבאות|(?:the\s+)?(?:next|following)\s+(?:(two|three|four|five|\d)\s+)?questions/i, HOW_MANY = { "שתי": 2, "שלוש": 3, "ארבע": 4, "חמש": 5, two: 2, three: 3, four: 4, five: 5 };
   const SHARED = /(?:שאלות|questions)\s*(\d{1,3})\s*(?:-|–|עד|to|and|ו-?)\s*(\d{1,3})/i, PART = /^\s*(?:חלק|פרק|part|section)\s+\S{1,12}\s*[:.\-–]?\s*\S{0,30}$/i;
   // What stands alone on many pages: a page's number, the course's name.
   function withoutEdges(lines) {
     const seen = {}, same = (l) => l.text.replace(/\d+/g, "#").trim();
     for (const l of lines) if (l.page) (seen[same(l)] = seen[same(l)] || new Set()).add(l.page);
-    return lines.filter((l) => !(l.page && (((seen[same(l)] || new Set()).size > 2 && !OPTION.test(l.text)) || /^\s*(?:(?:עמוד|page)\s*)?[-–]?\s*\d{1,3}\s*[-–]?(?:\s*(?:מתוך|of|\/)\s*\d{1,3})?\s*$/i.test(l.text))));
+    return lines.filter((l) => !(l.page && (((seen[same(l)] || new Set()).size > 2 && !OPTION.test(l.text) && !HEAD.test(l.text) && !SHARED.test(l.text) && !NEXT.test(l.text)) || /^\s*(?:(?:עמוד|page)\s*)?[-–]?\s*\d{1,3}\s*[-–]?(?:\s*(?:מתוך|of|\/)\s*\d{1,3})?\s*$/i.test(l.text))));
   }
   // The rest of a line whose options stand side by side: at each next letter after a wide gap it's cut.
   function cutLine(text, from, marks) {
@@ -88,6 +178,13 @@
       n++;
     }
   }
+  // A remark someone added after a star, such as "*every answer was accepted". It isn't part of the question.
+  const REMARK = /\s*(?:^|\s)\*{1,3}(?=[\p{L}])([^*]{6,})$/u, ALL_RIGHT = /התקבלו כל התשובות|כל התשובות התקבלו|all (?:the )?answers (?:were |are )?(?:accepted|correct)/i;
+  function takeRemarks(q) {
+    const cut = (s) => { const m = REMARK.exec(s); if (!m || !m.index) return s; if (ALL_RIGHT.test(m[1])) q.all = true; return s.slice(0, m.index).trim(); };
+    q.t = cut(q.t);
+    for (const o of q.o) o.text = cut(o.text);
+  }
   // How much of these words has each look.
   function looksOf(text, from, to, marks) {
     const size = text.slice(from, to).replace(/\s/g, "").length || 1, by = {};
@@ -97,75 +194,146 @@
     }
     return by;
   }
+  // In a file that explains its answers in another color, what was added after an option's own words isn't part of it.
+  function withoutNotes(lines) {
+    const inColor = (l) => looksOf(l.text, 0, l.text.length, l.marks).color || 0, said = lines.filter((l) => ANSWER.test(l.text));
+    if (said.length < 3 || said.some((l) => inColor(l) < 0.7)) return lines;
+    return lines.map((l) => {
+      const colored = l.marks.filter((m) => m.as === "color").sort((x, y) => y.to - x.to);
+      if (!colored.length || inColor(l) > 0.9) return l;
+      let end = l.text.trimEnd().length;
+      for (const m of colored) if (!/[\p{L}\p{N}]/u.test(l.text.slice(m.to, end))) end = Math.min(end, m.from);
+      return end < l.text.trimEnd().length && l.text.slice(0, end).trim().length > 3 ? { ...l, text: l.text.slice(0, end).trimEnd(), marks: l.marks.filter((m) => m.to <= end) } : l;
+    });
+  }
+  // A key at the end, under a line that says so, isn't part of the last question.
+  const KEY_HEAD = /^\s*(?:מפתח\s+)?(?:ה?תשובות|ה?פתרונות|answers?|answer\s+key|key|solutions?)(?![\p{L}]).{0,80}$/iu;
+  function cutKey(lines) {
+    for (let i = lines.length - 1; i > lines.length / 3; i--) if (KEY_HEAD.test(lines[i].text) && !OPTION.test(lines[i].text) && keyIn(lines.slice(i + 1))) return [lines.slice(0, i), lines.slice(i)];
+    return [lines, []];
+  }
+  // `most` is how many options a question has where they're numbered like the questions, so "2." can be told from question 2.
   function splitUp(all) {
-    const lines = withoutEdges(all), byWord = lines.filter((l) => WORD_HEAD.test(l.text)).length > 2;
-    const tryOut = (begin) => {
+    const [lines, ending] = cutKey(withoutNotes(withoutEdges(all))), byWord = lines.filter((l) => WORD_HEAD.test(l.text)).length > 2;
+    const tryOut = (begin, most, skip = 0) => {
       const qs = [], shared = [];
-      let q = null, want = begin, early = null, tail = [];
+      let q = null, want = begin, early = null, tail = [], after = false;
       const headOf = (l) => { const m = byWord ? WORD_HEAD.exec(l.text) : l.sub ? null : HEAD.exec(l.text) || HEAD_BACK.exec(l.text); return m && { n: Number(m[1]), rest: m[2], at: l.text.length - m[2].length }; };
-      const addOption = (l, at, first) => {
+      const bareHead = (l) => { const m = byWord || l.sub ? null : HEAD_BARE.exec(l.text); return m && Number(m[1]) === want ? { n: want, rest: m[2], at: l.text.length - m[2].length } : null; };
+      const optionOf = (l) => { const m = OPTION.exec(l.text) || OPTION_BACK.exec(l.text), d = !m && DIGIT_OPTION.exec(l.text); return m || d ? { n: m ? letterAt(m[1]) : Number(d[1]) - 1, at: l.text.length - (m || d)[2].length, digit: !m } : null; };
+      const addOption = (to, l, at, first) => {
         for (const [k, c] of cutLine(l.text.slice(at), first, l.marks.map((m) => ({ ...m, from: m.from - at, to: m.to - at }))).entries()) {
           const words = l.text.slice(at).slice(c.from, c.to);
-          q.o.push({ text: oneLine(words), looks: looksOf(l.text.slice(at), c.from, c.to, c.marks) });
-          if (k && !words.trim()) q.odd = true;
+          to.o.push({ text: oneLine(words), looks: looksOf(l.text.slice(at), c.from, c.to, c.marks) });
+          if (k && !words.trim()) to.odd = true;
         }
       };
-      for (const l of lines) {
-        const h = headOf(l), opts = q ? q.o.length : 0;
+      for (const l of lines.slice(skip)) {
+        const opts = q ? q.o.length : 0, op = optionOf(l), list = early ? early.o : q && !after ? q.o : null;
+        // A number is this question's next option when it's the next of those, and not the next question.
+        const isNumbered = op && op.digit && list && op.n === list.length && (l.sub || byWord || op.n + 1 !== want || op.n < most) && (l.sub || byWord || op.n > 0 || !list.length) && (l.sub || byWord || list.length < (most || 9));
+        const h = isNumbered ? null : headOf(l) || (!op && (opts > 1 || (!q && want === begin)) ? bareHead(l) : null);
         if (h && !q && h.n !== want) { tail.push(l); continue; }
         // A number in the middle of a question isn't the next question, unless it's the next number, or this one is whole and one was lost.
         if (h && (h.n === want || (q && opts > 1 && h.n > want && h.n <= want + 3))) {
           if (q) qs.push(q);
-          q = { n: h.n, t: "", o: [], lines: [], pics: [...l.pics], lead: early };
+          q = { n: h.n, t: "", o: [], lines: [], pics: [...l.pics], lost: !!l.lost };
           early = null;
+          after = false;
           want = h.n + 1;
           q.lines.push(l);
           const [stem, ...side] = cutLine(h.rest, -1, []);
           q.t = h.rest.slice(stem.from, stem.to);
-          if (side.length > 1) addOption(l, h.at + side[0].from, 0);
+          if (side.length > 1) addOption(q, l, h.at + side[0].from, 0);
           continue;
         }
         if (!q) { tail.push(l); continue; }
         // Numbers from 1 again, once there are questions: the key at the end, or something that isn't questions.
         if (h && h.n === 1 && qs.length > 1 && opts > 1) { q.end = true; qs.push(q); q = null; tail = [l]; want = Infinity; continue; }
-        const range = SHARED.exec(l.text);
-        if (range && opts > 1) { early = [l.text]; shared.push([Number(range[1]), Number(range[2]), early]); continue; }
-        if (early) { early.push(l.text); continue; }
-        const said = ANSWER.exec(l.text);
-        if (said) { q.said = letterAt(said[1]); continue; }
+        const range = SHARED.exec(l.text), next = !range && !op && NEXT.exec(l.text);
+        if ((range || next) && (opts > 1 || after)) {
+          const [from, to] = range ? [Number(range[1]), Number(range[2])].sort((x, y) => x - y) : [want, want + (HOW_MANY[(next[1] || next[2] || "").toLowerCase()] || Number(next[1] || next[2]) || 20) - 1];
+          shared.push(early = { from, to, first: l.text, text: [], o: [], open: !range });
+          continue;
+        }
+        if (early) { if (op && op.n === early.o.length) addOption(early, l, op.at, op.n); else early.text.push(l.text); continue; }
+        const said = ANSWER.exec(l.text) || SAID_MORE.exec(l.text);
+        if (said) { q.said = /\d/.test(said[1]) ? Number(said[1]) - 1 : letterAt(said[1]); after = true; continue; }
+        if (after || (opts > 1 && WHY.test(l.text))) { after = true; continue; }
         q.lines.push(l);
         q.pics.push(...l.pics);
-        const m = OPTION.exec(l.text) || OPTION_BACK.exec(l.text), d = !m && (byWord || l.sub) && DIGIT_OPTION.exec(l.text), n = m ? letterAt(m[1]) : d ? Number(d[1]) - 1 : -1;
-        if (n === opts) addOption(l, l.text.length - (m || d)[2].length, n);
+        if (l.lost) q.lost = true;
+        const n = op && (!op.digit || isNumbered) ? op.n : -1;
+        if (n === opts) addOption(q, l, op.at, n);
         else if (n === 0 && opts > 1) { q.odd = true; q.o[opts - 1].text = oneLine(q.o[opts - 1].text + " " + l.text); }
         else if (!opts) q.t += " " + l.text;
         else if (PART.test(l.text)) q.lines.pop();
         else q.o[opts - 1].text = oneLine(q.o[opts - 1].text + " " + l.text);
       }
       if (q) qs.push(q);
+      let run = null;
       for (const x of qs) {
+        const s = shared.find((y) => x.n >= y.from && x.n <= y.to);
+        x.lead = "";
+        // Options given once for some questions. Where nobody said how many, they're for the ones that have none of their own.
+        if (s && s.o.length > 1 && !x.o.length && !(s.open && run === "own")) {
+          x.o = s.o.map((o) => ({ ...o, looks: {} }));
+          x.inList = true;
+        }
+        run = !s ? null : x.inList ? "list" : "own";
+        if (s && (x.inList || !s.o.length)) x.lead = oneLine(s.text.join(" ")) || oneLine(s.first);
         x.t = oneLine(x.t);
-        const s = shared.find(([a, b]) => x.n >= a && x.n <= b);
-        x.lead = s ? oneLine(s[2].slice(1).join(" ")) || oneLine(s[2][0]) : "";
+        takeRemarks(x);
       }
-      return { qs, tail };
+      for (const s of shared) takeLetters(qs.filter((x) => x.inList && x.n >= s.from && x.n <= s.to));
+      return { qs, tail: [...tail, ...ending] };
     };
-    const got = tryOut(1);
-    if (got.qs.length) return got;
-    const lowest = Math.min(...lines.map((l) => HEAD.exec(l.text)).filter(Boolean).map((m) => Number(m[1])));
-    return Number.isFinite(lowest) ? tryOut(lowest) : got;
+    // Where the numbers start, and how many options they have, is what makes most of the questions whole.
+    const wholeCount = ({ qs }) => { const n = mostCommon(qs.map((x) => x.o.length).filter((k) => k > 1)); return qs.filter((x) => n && x.o.length === n && x.o.every((o) => o.text)).length - qs.filter((x) => x.o.length < 2).length * 0.5; };
+    const heads = lines.map((l, i) => { const m = byWord ? WORD_HEAD.exec(l.text) : HEAD.exec(l.text) || HEAD_BACK.exec(l.text) || HEAD_BARE.exec(l.text); return m && { n: Number(m[1]), i }; }).filter(Boolean);
+    let got = tryOut(1, 0);
+    if (!got.qs.length) return heads.length ? tryOut(Math.min(...heads.map((h) => h.n)), 0) : got;
+    let best = wholeCount(got);
+    if (best >= got.qs.length * 0.9) return got;
+    for (const { i } of [{ i: 0 }, ...heads.filter((h) => h.n === 1).slice(1, 8)]) for (const most of [0, 4, 5, 3, 6]) {
+      const other = tryOut(1, most, i), n = wholeCount(other);
+      if (n > best + 0.5) [got, best] = [other, n];
+    }
+    return got;
+  }
+  // Where some questions share a list of options and each ends in a letter alone, the letters are the answers someone wrote. They
+  // aren't part of the words, and with only some of them there it could be.
+  function takeLetters(qs) {
+    const ends = qs.map((q) => new RegExp(`\\s(${LETTER})['׳]?\\s*$`).exec(q.t)).map((m, i) => (m && letterAt(m[1]) < qs[i].o.length ? m : null));
+    if (qs.length < 2 || ends.includes(null)) return;
+    qs.forEach((q, i) => { q.t = q.t.slice(0, ends[i].index).trim(); q.o[letterAt(ends[i][1])].looks = { lit: 1 }; });
   }
 
   // ---- Answer keys ----
   const ONE = `(?:${LETTER})['׳]?`, KEYED = new RegExp(`(\\d{1,3})\\s*[.):\\-–=]?\\s*\\(?(${ONE}(?:\\s*(?:,|/|או|or)\\s*${ONE})*)\\)?(?![\\p{L}\\p{N}"״])`, "gu");
+  // The table a university's scanner prints, "correct answers in version A": a row has the question's number in each version, its
+  // weight, the right options as numbers, and its number again. A row that isn't used has no option, and shows how many versions there are.
+  function printedKey(lines) {
+    if (!lines.some((l) => /תשובות\s+נכונות|correct\s+answers/i.test(l.text))) return null;
+    const rows = lines.map((l) => l.text.trim().split(/[\s|]+/)).filter((c) => c.length > 4 && c.every((x) => /^\d+(?:\.\d+)?$/.test(x)) && c[0] === c[c.length - 1]).map((c) => c.map(Number));
+    if (rows.length < 3) return null;
+    const firstOther = (c) => c.findIndex((x) => x !== c[0]), wide = mostCommon(rows.filter((c) => c[0] > 9).map(firstOther).filter((n) => n > 1)) || Math.min(...rows.map((c) => c.length)) - 2, key = {};
+    for (const c of rows) {
+      const right = c.slice(wide + 1, -1);
+      if (c[wide] && right.length && right.every((x) => x >= 1 && x <= 9)) key[c[0]] = right.map((x) => x - 1);
+    }
+    return Object.keys(key).length > 2 ? key : null;
+  }
   // { <number>: [options] }, from lines like "1. b", "1-b 2-c", or a row of numbers above a row of letters.
   function keyIn(lines) {
     const key = {};
     let nums = null;
+    const table = printedKey(lines);
+    if (table) return table;
     for (const { text } of lines) {
       const cells = text.trim().split(/[\s|]+/).filter(Boolean);
       if (cells.length > 1 && cells.every((c) => /^\d{1,3}[.)]?$/.test(c))) { nums = cells.map((c) => parseInt(c, 10)); continue; }
-      if (nums && cells.length === nums.length && cells.every((c) => new RegExp(`^${ONE}$`).test(c))) { nums.forEach((n, i) => { key[n] = [letterAt(cells[i][0])]; }); nums = null; continue; }
+      if (nums && cells.length === nums.length && cells.every((c) => new RegExp(`^(?:${ONE}|[-–?])$`).test(c))) { nums.forEach((n, i) => { if (!/[-–?]/.test(cells[i])) key[n] = [letterAt(cells[i][0])]; }); nums = null; continue; }
       nums = null;
       const found = [...text.matchAll(KEYED)], rest = text.replace(KEYED, "").replace(/תשובה|שאלה|answer|question|[\s\d.,:;|()\-–]/gi, "");
       if (found.length && rest.length <= found.length * 3) for (const m of found) key[Number(m[1])] = [...m[2].matchAll(new RegExp(LETTER, "g"))].map((x) => letterAt(x[0]));
@@ -177,6 +345,8 @@
   const YEAR = /(?:^|\D)(20[0-4]\d)(?:\s*[-–/]\s*(?:20)?\d\d)?(?!\d)/, HEBREW_YEAR = /תש["״']?פ["״']?([א-ט])|תשפ["״']([א-ט])/;
   const MOED = /(?:מועד|moed|sitting|(?:^|[^a-z])session)(?:[^\S\n]|[_\-])*['"׳]?([אבגabc123])(?![א-תa-z\d])/i, NTH = /\b(first|second|third)[\s_-]+(?:sitting|session|exam|date)/i, SEM = /(?:סמסטר|semester|sem)[\s_\-]*['"׳]?([אבab12])(?![א-תa-z])/i;
   const TURN = { "א": 1, a: 1, 1: 1, first: 1, "ב": 2, b: 2, 2: 2, second: 2, "ג": 3, c: 3, 3: 3, third: 3 };
+  // Written down from memory after the exam, so its answers are a student's too.
+  const AGAIN = /reconstruct|שחזור|שוחזר/i;
   const STUDENT = /student|סטודנט|לא רשמי|unofficial/i, ANSWERED = /[\s_\-(]*(?:with[\s_-]+)?(?:answers?|answer[\s_-]*key|key|solutions?|solved|marked|highlighted|questions?|פתרון|פתרונות|פתור|תשובות|עם תשובות|מחוון|מסומן|שאלות|שאלון)[\s_)]*/gi;
   const KEY_NAME = /answer[\s_-]*key|(?:^|[\s_(-])key(?![a-z])|answers|solutions?|תשובות|פתרון|פתרונות|מחוון/i, KEY_TOP = /תשובות נכונות|correct answers|answer key/i;
   const saysKey = (name, lines) => KEY_NAME.test(asRead(name).replace(/^.*\//, "")) || KEY_TOP.test(lines.slice(0, 12).map((l) => l.text).join("\n"));
@@ -201,13 +371,13 @@
   // `thin`: a page of it has a picture and hardly any words, as a scan does. `date`: when the file itself doesn't say (splitExams).
   function readExam({ name, lines: given, thin = false, date }) {
     const clean = given.map((l) => ({ ...l, text: asRead(l.text) })), back = isBackward(clean), lines = back ? clean.map(forward) : clean;
-    const { qs, tail } = splitUp(lines), whole = qs.filter((q) => q.o.length > 1), names = date || dateOf(name, lines), student = STUDENT.test(name);
+    const { qs, tail } = splitUp(lines), whole = qs.filter((q) => q.o.length > 1), names = date || dateOf(name, lines), top = lines.slice(0, 12).map((l) => l.text).join("\n"), student = STUDENT.test(name) || AGAIN.test(name + "\n" + top);
     const base = { name, back, student, saysKey: saysKey(name, lines), ...names };
     const alone = keyIn(lines);
     // A key's own lines can look like questions, but they have no options.
     if (alone && whole.length < 2) return { ...base, kind: "key", key: alone, qs: [], lines };
     if (!qs.length || (thin && whole.length < 2)) return { ...base, kind: thin ? "scan" : "none", qs: [], lines };
-    const look = markedBy(qs), key = keyIn(tail), said = qs.some((q) => q.said != null);
+    const look = markedBy(qs), key = keyIn(tail), said = qs.some((q) => q.said != null || q.all);
     if (look) for (const q of qs) q.lit = look.picked(q, look.as);
     const says = /(?:^|\D)(\d{1,3})\s*(?:שאלות|questions)/i.exec(lines.slice(0, 40).map((l) => l.text).join("\n"));
     return { ...base, kind: look ? "marked" : key || said ? "both" : "questions", key: key || null, qs, says: says ? Number(says[1]) : 0, lines };
@@ -250,10 +420,21 @@
   }
 
   // ---- Files that are one exam ----
-  const sameQ = (a, b) => bareWords(a.t) === bareWords(b.t);
+  // A PDF and a Word file of one exam may order a line's words differently, or differ in a typo.
+  const eachWord = (s) => bareWords(s).split(" ").filter(Boolean), inPairs = (s) => { const w = eachWord(s); return [...w, ...w.slice(1).map((x, i) => w[i] + " " + x)]; }, sorted = (s) => eachWord(s).sort().join(" ");
+  const closeness = (a, b, of = eachWord) => { const x = of(a), y = of(b), rest = [...y]; let n = 0; for (const w of x) { const at = rest.indexOf(w); if (at >= 0) { rest.splice(at, 1); n++; } } return n / (Math.max(x.length, y.length) || 1); };
+  const sameQ = (a, b) => sorted(a.t) === sorted(b.t);
+  const findQ = (qs, q) => qs.find((x) => x.n === q.n && sameQ(x, q)) || qs.find((x) => sameQ(x, q)) || qs.find((x) => x.n === q.n && x.o.length === q.o.length && closeness(x.t + " " + x.o.map((o) => o.text).join(" "), q.t + " " + q.o.map((o) => o.text).join(" ")) >= 0.75);
+  // Where the options of one copy are in the other: the same words in the same order, or else the one that's closest by far. Where
+  // neither tells, an option keeps its place only if all the others kept theirs.
+  function spotsOf(from, to) {
+    const near = from.map((w) => { const same = to.map((x, i) => (bareWords(x) === bareWords(w) ? i : -1)).filter((i) => i >= 0); if (same.length === 1) return { at: same[0], by: [] }; const by = to.map((x) => closeness(x, w, inPairs)), order = by.map((_, i) => i).sort((a, b) => by[b] - by[a]); return { at: by[order[0]] >= 0.4 && by[order[0]] > (by[order[1]] || 0) + 0.15 ? order[0] : -1, by }; });
+    const taken = near.map((x) => x.at), inPlace = from.length === to.length && near.every((x, i) => x.at < 0 || x.at === i) && near.filter((x) => x.at >= 0).length >= from.length / 2;
+    return near.map((x, i) => (x.at >= 0 ? (taken.filter((n) => n === x.at).length === 1 ? x.at : -1) : inPlace ? i : -1));
+  }
   const alike = (a, b) => {
-    const has = new Set(b.qs.map((q) => bareWords(q.t)).filter(Boolean));
-    return a.qs.length && has.size ? a.qs.filter((q) => has.has(bareWords(q.t))).length / Math.min(a.qs.length, b.qs.length) : 0;
+    const has = new Set(b.qs.map((q) => sorted(q.t)).filter(Boolean));
+    return a.qs.length && has.size ? a.qs.filter((q) => has.has(sorted(q.t))).length / Math.min(a.qs.length, b.qs.length) : 0;
   };
   const isNamed = (f) => !!f.year, sameName = (a, b) => (isNamed(a) && isNamed(b) ? a.year === b.year && (a.moed || 0) === (b.moed || 0) && (a.sem || 0) === (b.sem || 0) : !isNamed(a) && !isNamed(b) && bareWords(a.stem) === bareWords(b.stem));
   // Another file of an exam often says less in its name: a key without the semester its exam gives. What only one of them says doesn't count.
@@ -306,8 +487,8 @@
       const o = q.o.map((x) => x.text), doubt = new Set(), given = [];
       if (most > 1 && !o.length) doubt.add("none");
       else if (o.length < most || o.some((x) => !x)) doubt.add("few");
-      if (q.odd || !q.t) doubt.add("odd");
-      if (PICTURE.test(q.t + q.lead) && !q.pics.length) doubt.add("picture");
+      if (q.odd || !q.t || [q.t, ...o].some((x) => /^[^(]*\)[^()]{0,3}\(/.test(x))) doubt.add("odd");
+      if (q.lost || (PICTURE.test(q.t + q.lead) && !q.pics.length)) doubt.add("picture");
       const addGiven = (from, picks) => {
         if (!picks.length || given.some((g) => g.from === from)) return;
         given.push({ from, pick: picks });
@@ -315,12 +496,13 @@
       };
       for (const { file, role } of has.filter((x) => x.role !== "out")) {
         // The same question in the other file: by its words, and by its number when that's all there is.
-        const there = file === base.file ? q : file.qs.find((x) => x.n === q.n && sameQ(x, q)) || file.qs.find((x) => sameQ(x, q));
+        const there = file === base.file ? q : findQ(file.qs, q);
         const guess = role === "student" || role === "guesses";
         if (there && there.lit && there.lit.length && (role === "marked" || role === "student")) {
           if (there.lit.length > 1) doubt.add("two");
-          addGiven(guess ? "student" : "marked", there === q ? there.lit : there.lit.map((n) => { const w = bareWords(there.o[n].text), at = o.findIndex((x) => bareWords(x) === w); return at; }));
+          addGiven(guess ? "student" : "marked", there === q ? there.lit : there.lit.map((n) => spotsOf(there.o.map((x) => x.text), o)[n]));
         }
+        if (there && there.all) addGiven(guess ? "student" : "official", o.map((_, n) => n));
         if (there && there.said != null) addGiven(guess ? "student" : "official", [there.said]);
         if (file.key && file.key[q.n] && role !== "marked") addGiven(guess ? "student" : "official", file.key[q.n]);
       }
