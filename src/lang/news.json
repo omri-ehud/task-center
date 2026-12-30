@@ -675,5 +675,21 @@
  },
  "It works with Claude too: only the exams that are new go to it, and what it makes joins your bank, sorted by the topics you have.": {
   "he": "זה עובד גם עם Claude: רק המבחנים החדשים עוברים אליו, ומה שהוא מכין מצטרף למאגר, ממוין לפי הנושאים שכבר יש לך."
+ },
+ "New bank reads old Word files (.doc) too, and the answer table the university's scanner prints. Pictures in an old file aren't read, so their questions wait in Check the questions.": {
+  "he": "מאגר חדש קורא גם קובצי Word ישנים (‎.doc) ואת טבלת התשובות של סורק האוניברסיטה. תמונות בקובץ ישן לא נקראות, והשאלות שלהן מחכות בבדיקת השאלות.",
+  "en": "New bank reads old Word files (.doc), and the answer table the university's scanner prints."
+ },
+ "PDFs are read right in New bank: options in English inside a Hebrew exam, two columns, brackets, and answers marked by highlighting or in bold.": {
+  "he": "קובצי PDF נקראים נכון במאגר חדש: תשובות באנגלית בתוך מבחן בעברית, שני טורים, סוגריים, ותשובות שמסומנות בצבע או בהדגשה."
+ },
+ "New bank finds more of the questions in an exam: options numbered 1 to 5, one list of options for several questions, numbers with no dot, and explanations after an answer.": {
+  "he": "מאגר חדש מוצא יותר משאלות המבחן: תשובות שממוספרות 1 עד 5, רשימת תשובות אחת לכמה שאלות, מספרים בלי נקודה והסברים אחרי התשובה."
+ },
+ "Answers marked in one copy of an exam reach the clean copy even when its options stand in another order or are worded a little differently.": {
+  "he": "תשובות שסומנו בעותק אחד של מבחן מגיעות לעותק הנקי, גם כשהאפשרויות בסדר אחר או מנוסחות קצת אחרת."
+ },
+ "A change to a question bank made at the very moment a sync ends is no longer lost.": {
+  "he": "שינוי במאגר שאלות שנעשה בדיוק כשהסנכרון מסתיים כבר לא הולך לאיבוד."
  }
 }

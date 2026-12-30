@@ -253,7 +253,10 @@
         });
       }
       const commit = files.length ? await repo.commit(files, "Update question banks", head) : head;
-      for (const f of done) await f();
+      // In line with the changes made here, or one that's half written is written over.
+      const ends = line.then(async () => { for (const f of done) await f(); });
+      line = ends.catch(() => { /* whoever syncs hears */ });
+      await ends;
       meta = { where: at, head: commit, seen: [...meta.seen, meta.head, head].filter((s) => s && s !== commit).slice(-20) };
       await shelf.put("meta", "sync", meta);
       return done.length > 0;

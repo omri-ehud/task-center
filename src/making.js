@@ -7,7 +7,7 @@
 //   #prep/<bank>/made      the report: how many questions, from where, and what was left out
 //   #prep/<bank>/check     the unsure questions, each gone from the page once it's done with
 //
-// docx.js and pdfread.js open the files and examread.js finds the questions. Each exam is saved in the bank as soon as it's
+// docx.js, olddoc.js and pdfread.js open the files and examread.js finds the questions. Each exam is saved in the bank as soon as it's
 // read, and until the last one is in, the files wait in banks.aside, so closing the app loses nothing. An unsure question
 // keeps `doubt` in the bank. The picture of its page, and an answer that fits none of its options, are in banks.aside
 // under "<bank>/<question>" until it's checked. No page here shows an answer unless it's asked for.
@@ -19,7 +19,7 @@
     const TC = window.TaskCenter, R = TC.examRead;
     const WHY = {
       few: t("Fewer options than the other questions"), none: t("No options were found"), two: t("Two options are marked"), key: t("Its answer couldn't be matched to an option"),
-      odd: t("Something in it is out of order"), picture: t("It speaks of a picture that isn't here"), words: t("Its words differ from the file's own text"),
+      odd: t("Something in it is out of order"), picture: t("A picture that belongs to it isn't here"), words: t("Its words differ from the file's own text"),
       marks: t("The exam file marks more than one option"), clash: t("The exam file gives two different answers"), fit: t("Its wording doesn't fit its options"),
     };
     const OUT = {
@@ -41,8 +41,11 @@
     async function openOne(f) {
       const kind = (/\.(\w+)$/.exec(f.name) || ["", ""])[1].toLowerCase(), out = (why) => ({ name: f.name, stem: f.name.split("/").pop(), kind: why, qs: [], lines: [] });
       try {
-        if (kind === "doc") return void (f.got = out("old"));
-        if (kind === "docx") {
+        if (kind === "doc") {
+          let lines;
+          try { lines = TC.oldDoc.read(f.bytes); } catch { return void (f.got = out("old")); }
+          f.got = R.readFile({ name: f.name, lines });
+        } else if (kind === "docx") {
           const parts = await TC.formats.unzip(f.bytes, { also: TC.docx.wanted, most: 1e8 }), words = {}, pics = {};
           for (const p of parts) if (TC.docx.isPicture(p.name)) pics[p.name] = p.bytes; else if (TC.docx.wanted(p.name)) words[p.name] = TC.formats.decode(p.bytes);
           f.view = { pic: (name) => pics[name] };

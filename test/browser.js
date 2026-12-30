@@ -3336,6 +3336,31 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
     await until("no offer", async () => (await page.isVisible("#nName")) && !(await page.locator("[data-prep=mstop]").count()));
     assert.ok(!(await waiting()));
   });
+  it("reads answers painted under the words or in bold, a page in two columns, and an old Word file, in the app's own reader", async () => {
+    const F = require("./fixtures/exam-files.js"), read = (bytes) => page.evaluate(async (list) => {
+      const { pdfRead, examRead } = window.TaskCenter, doc = await pdfRead.open(new Uint8Array(list)), got = examRead.readFile({ name: "x.pdf", lines: doc.lines, thin: doc.thin });
+      const { bytes, type } = await doc.picture(got.qs[2].lines, doc.lines);
+      doc.close();
+      return { kind: got.kind, qs: got.qs.map((q) => [q.n, q.o.map((o) => o.text), q.lit]), type, size: bytes.length };
+    }, [...bytes]);
+    const right = F.EN.slice(0, 4).map(([, o, r], i) => [i + 1, o, [r]]);
+    for (const [what, bytes] of [["laid over", F.enColumns("lit")], ["painted", F.enColumns("box")], ["bold", F.enColumns("bold")], ["painted, with the whole page highlighted over it", F.enColumns("box", true)]]) {
+      const { qs, type, size } = await read(bytes);
+      assert.deepStrictEqual(qs, right, what);
+      assert.ok(type === "jpg" && size > 2000, "no picture of a question in the second column");
+    }
+    assert.ok((await read(F.enColumns("lit", true))).qs.every(([, , lit]) => !lit || !lit.length), "a page that's all highlighted marks no answer");
+    await at("#prep/new");
+    await until("the form", () => page.isVisible("#nName"));
+    await page.fill("#nName", "Climate");
+    await page.setInputFiles("#mFiles", { name: "Climate 2025 first sitting.doc", mimeType: "application/msword", buffer: fs.readFileSync(path.join(__dirname, "fixtures/old-word.doc")) });
+    await until("its exam", () => page.isVisible("#makeForm"));
+    assert.strictEqual(await page.locator("#stats .stat b").nth(0).textContent(), "1");
+    assert.ok(/4 /.test(await page.locator(".mexam summary").textContent()));
+    await note(page);
+    await page.click("[data-prep=mother]");
+    await until("the form again", () => page.isVisible("#nName"));
+  });
   it("leaves unsure questions out until they're checked, and each goes from the page once it's done with", async () => {
     const left = () => page.locator("[data-check]").count(), rows = () => page.locator(".qrow").count();
     await at("#prep/" + made + "/list");
@@ -5545,8 +5570,11 @@ async function installed(browser, android) {
   await step("installs from Chrome's menu, and opens from its icon with no address bar", async () => {
     await tab.goto(url);
     await tab.waitForFunction(() => navigator.serviceWorker.controller);
-    await press(/menu_button$/);
-    await press(/^(Install app|Add to home screen)$/i);
+    // Chrome looks for a while whether the app can be installed, and a menu that opened before that never gets the line.
+    await until("Chrome's menu with Install in it", async () => {
+      await press(/menu_button$/);
+      try { return await press(/^(Install app|Add to home screen)$/i, 5); } catch (e) { adb("shell", "input", "keyevent", "BACK"); await wait(1000); return false; }
+    }, 90);
     await press(/^(Install|Add)$/);
     await press(/^Add to home screen$/i);
     await wait(2000);
