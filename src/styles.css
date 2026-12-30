@@ -4933,17 +4933,20 @@ div.prow {
   grid-column: 1 / -1;
 }
 #prep .xbar,
+.gprog .xbar,
 .xbank .xbar {
   margin: 0;
   background: var(--line);
 }
 #prep .xbar i,
+.gprog .xbar i,
 .xbank .xbar i {
   border-radius: 3px;
   background: var(--g);
 }
 /* What's right is solid and what's missed is striped, so they differ without the colours too. */
 #prep .tries,
+.gprog .tries,
 .xbank .tries {
   display: flex;
   gap: 2px;
@@ -4951,14 +4954,17 @@ div.prow {
   border-radius: 4px;
 }
 #prep .tries i,
+.gprog .tries i,
 .xbank .tries i {
   min-width: 8px;
 }
 #prep .tries .yes,
+.gprog .tries .yes,
 .xbank .tries .yes {
   background: var(--ok);
 }
 #prep .tries .no,
+.gprog .tries .no,
 .xbank .tries .no {
   background: repeating-linear-gradient(135deg, var(--late) 0 3px, var(--line) 3px 5px);
 }
@@ -6729,5 +6735,186 @@ button.prow {
     display: grid;
     grid-template-columns: 1fr 1fr;
     gap: 14px;
+  }
+}
+
+/* Four parts fit in one line on the narrowest phones too */
+@media (max-width: 380px) {
+  #exParts button {
+    padding: 0 4px;
+    font-size: 13px;
+  }
+}
+/* Progress of an exam (progpages.js): on its page, and in the question bank */
+.gprog {
+  margin-top: 18px;
+}
+#prep .gprog {
+  margin-top: 6px;
+}
+.gprog section {
+  margin-top: 26px;
+}
+.gprog h2,
+#prep .gprog h2 {
+  display: block;
+  margin: 0 0 4px;
+  font:
+    700 18px/1.25 "Inter Tight",
+    Rubik,
+    sans-serif;
+}
+.gprog .gbank {
+  margin-top: 26px;
+}
+.gprog h3 {
+  margin: 16px 0 0;
+  color: var(--mut);
+  font-size: 15px;
+  font-weight: 600;
+}
+.gprog .big {
+  margin: 0 0 8px;
+  font:
+    600 16px Inter,
+    Rubik,
+    sans-serif;
+}
+.gprog .hint {
+  margin: 10px 0 0;
+  color: var(--mut);
+  font-size: 14px;
+}
+.gprog .eq {
+  margin-top: 12px;
+}
+.gday > small {
+  font-size: 14px;
+  font-weight: 600;
+}
+.gday > span {
+  max-width: 60ch;
+  line-height: 1.4;
+}
+.gday .act:not(.go) {
+  border-color: var(--on-lime);
+  background: none;
+  color: var(--on-lime);
+}
+.gday .ghave {
+  align-self: center;
+  font-size: 14px;
+}
+.gsteps {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: step 1;
+}
+.gstep {
+  position: relative;
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr) auto;
+  gap: 0 12px;
+  align-items: center;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--line);
+  counter-increment: step;
+}
+.gstep::before {
+  content: counter(step);
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  box-sizing: border-box;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background: var(--card);
+  font-weight: 600;
+  font-size: 14px;
+}
+.gstep a {
+  color: inherit;
+  text-decoration: none;
+}
+/* The whole step can be pressed, and its button lies over that. */
+.gstep a::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+.gstep b {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.gstep small {
+  display: block;
+  margin-top: 2px;
+  color: var(--mut);
+  font-size: 14px;
+  line-height: 1.4;
+}
+.gstep .ic {
+  grid-area: 1 / 3;
+  color: var(--mut);
+}
+.gstep .lk,
+.gstep .ghave {
+  grid-column: 2;
+  justify-self: start;
+}
+.gprog .gstep .lk {
+  position: relative;
+  z-index: 1;
+  min-height: 44px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.gall {
+  margin-top: 26px;
+  border-top: 1px solid var(--line);
+}
+.gall > .gtwo {
+  padding-bottom: 20px;
+}
+.gall summary {
+  min-height: 44px;
+  box-sizing: border-box;
+}
+.gall summary b {
+  font-weight: 600;
+}
+.gslip {
+  margin-top: 14px;
+}
+.gslip small {
+  color: var(--mut);
+  font-size: 14px;
+}
+.gslip .eq {
+  margin-top: 6px;
+}
+.gslip [aria-pressed="true"] {
+  border-color: var(--brand);
+  background: var(--lime);
+  color: var(--on-lime);
+}
+@media (min-width: 900px) {
+  .gtwo {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0 44px;
+    align-items: start;
+  }
+  .gtwo > div > section:first-child {
+    margin-top: 0;
+  }
+  .gall .gtwo > div > section:first-child {
+    margin-top: 12px;
   }
 }

@@ -43,6 +43,8 @@ src/practice.js      Exam prep, the pages at #prep: a bank, practising, a questi
 src/mock.js          its mock exams, and the pages for taking, checking and printing one
 src/pastexams.js     its past exams: the list, a page for each, and the same exam on the course's exam page
 src/bankpages.js     its list, statistics, answer sheet and settings, adding a question, and opening a bank from its files
+src/progress.js      how far someone is: each topic and kind of question, the last 7 days, why questions were missed, the next steps. Draws and saves nothing
+src/progpages.js     its page in the bank and on the exam's page, and the four reasons under a missed question
 src/material.js      what a course's documents, their terms, explanations and proposed answers are: reading and checking them, and finding the terms in a text. Draws and saves nothing
 src/explain.js       the box with a term's definition beside it in the question being practised
 src/practset.js      the settings of practising, in Settings and in a window over the question
@@ -314,6 +316,20 @@ the store's `practice` and syncs with the tasks; practice.js lists its keys.
   and in mocks, but in no past exam. `maybe` is a guess with its reason, and
   only a person makes it certain. An app from before them refuses a bank file
   with these two fields.
+
+- **Progress** (`#prep/<bank>/progress`, and a part of the exam's page) reads
+  only results and only what practice may show, never an answer. The first step
+  is the topic with the most to gain: its share of a recent exam, times what
+  isn't right in it yet. In the last 10 days a whole exam comes first. Nothing
+  is said about a topic or a kind of question under 5 answers, and no grade is
+  predicted: this little data would make it a guess that looks exact.
+- A question keeps only its last result, so each day has a record too,
+  `l:<bank>:<day>`, with how each question tried that day went. It's by question
+  and not a count, so two devices used on one day add up (merge.js). Trade-off:
+  the private repo now also tells on which days someone practised what. It
+  stays there and on the devices.
+- `slip` on a missed question is why it was missed, if the person said. It goes
+  once the question is right. `prefs.prep.slips` false stops asking.
 
 ### Course material and proposed answers
 

@@ -660,7 +660,7 @@
     // Exam prep's pages (practice.js) are at #prep. `prepAt` is the one that shows, also with Settings over it, and closing
     // Settings gives it back. `beforePrep` is the tab that Back returns to.
     const OVER = /^#(settings|hints|history|report)(\/|$)/;
-    let prepAt = null, beforePrep = "today", cameFrom = "", prep = { show() {}, count: () => 0, forExam: () => "", progress: () => null, sameForm: () => "", pastLink: () => "" };
+    let prepAt = null, beforePrep = "today", cameFrom = "", prep = { show() {}, count: () => 0, forExam: () => "", progress: () => null, drawProgress() {}, sameForm: () => "", pastLink: () => "" };
     let barAt = "",
       courseWords; // the open board says courses, not categories
     function boardCount(k) {
@@ -1066,8 +1066,8 @@
       afterDraw();
     }
     const exMet = (lbl, done, tot) => `<div class="xm"><span>${esc(lbl)}</span><b><bdi dir="ltr">${done} / ${tot}</bdi></b><div class="xbar"><i data-w="${Math.round((done / tot) * 100)}"></i></div></div>`;
-    // The page's three parts, by the ids of what they hold. Opening an exam starts on the first.
-    const EXPARTS = ["exPrepare", "exPast", "exAbout"];
+    // The page's four parts, by the ids of what they hold. Opening an exam starts on the first.
+    const EXPARTS = ["exPrepare", "exProgress", "exPast", "exAbout"];
     let exPart = EXPARTS[0];
     function showPart() {
       for (const b of $("exParts").children) {
@@ -1075,6 +1075,7 @@
         b.setAttribute("aria-pressed", on);
         $(b.dataset.xpart).hidden = !on;
       }
+      if (exPart === "exProgress") prep.drawProgress($(exPart), curExam);
     }
     $("exParts").addEventListener("click", (e) => {
       const b = e.target.closest("[data-xpart]");
@@ -1116,7 +1117,7 @@
         $("exPen").hidden = true;
         $("exSub").textContent = items.length ? i18n.t("This exam card isn't on the page any more.") : i18n.t("Loading…");
         $("exMet").innerHTML = "";
-        for (const id of ["exBank", "exPrep", "exStudy", "exPast", "exAbout"]) $(id).innerHTML = "";
+        for (const id of ["exBank", "exProgress", "exPrep", "exStudy", "exPast", "exAbout"]) $(id).innerHTML = "";
         return;
       }
       const ss = sits(x),
@@ -1191,6 +1192,8 @@ ${infRows.length || usesSkills() ? `<div class="xinfo">${infRows.length ? `<dl>$
       // Only the skills find past exams, so without them there's no such part.
       $("exParts").querySelector("[data-xpart=exPast]").hidden = !hasPast;
       if (!hasPast && exPart === "exPast") exPart = EXPARTS[0];
+      $("exParts").querySelector("[data-xpart=exProgress]").hidden = !asked;
+      if (!asked && exPart === "exProgress") exPart = EXPARTS[0];
       $("exPrepare").classList.toggle("alone", !$("exBank").innerHTML && !$("exStudy").innerHTML);
       showPart();
       drawBars($("exampage"));
