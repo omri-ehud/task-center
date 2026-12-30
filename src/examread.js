@@ -6,6 +6,7 @@
 //   readExam({ name, lines, thin })   what one file is: { kind, qs, key, year, moed, sem, says, ... }
 //   splitExams(file)          a file that names several exams, as one file for each; any other file as it is
 //   pairPast(sittings, past)  which of a course's past exams is which sitting, by their dates: [[sitting, past exam]]
+//   examDates(name, year), sameDate(a, b)   when an exam was, by its name, and whether two were at the same time
 //   pairUp(files)             the exams: files that are the same exam go together, each with its role
 //   putTogether(exam, files)  an exam's questions, their answers apart, and why some are unsure
 //   topicsIn(lines), topicsFrom(text)   a list of topics from a syllabus, or as Claude wrote it
@@ -238,13 +239,14 @@
     }
     return parts.map((p) => ({ ...readExam({ name, lines: p.lines, date: { ...p.date, stem: own.stem } }), back: file.back, ...(p.id ? {} : { loose: true }) })).filter((f) => f.qs.length || f.key);
   }
-  // A course's page may say 2025 where a bank says 2024-25, so either year of a pair fits. Only a pair with no other candidate counts.
+  // When an exam was, by its name: { moed, sem, years }. A course's page may say 2025 where a bank says 2024-25, so either year of a pair fits.
+  function examDates(name, year) {
+    const s = asRead(name), { moed, sem } = dateOf(s, []), h = HEBREW_YEAR.exec(s), y = /(20[0-4]\d)(?:\s*[-–/]\s*(?:20)?(\d\d)(?!\d))?/.exec(s + " " + (year || "")), end = h && 2020 + HEB.indexOf(h[1] || h[2]) + 1;
+    return { moed, sem, years: end ? [end - 1, end] : y ? [Number(y[1]), ...(y[2] ? [2000 + Number(y[2])] : [])] : [] };
+  }
+  const sameDate = (a, b) => !!a.moed && a.moed === b.moed && !(a.sem && b.sem && a.sem !== b.sem) && a.years.some((y) => b.years.includes(y));
+  // Only a pair with no other candidate counts.
   function pairPast(sittings, past) {
-    const examDates = (name, year) => {
-      const s = asRead(name), { moed, sem } = dateOf(s, []), h = HEBREW_YEAR.exec(s), y = /(20[0-4]\d)(?:\s*[-–/]\s*(?:20)?(\d\d)(?!\d))?/.exec(s + " " + (year || "")), end = h && 2020 + HEB.indexOf(h[1] || h[2]) + 1;
-      return { moed, sem, years: end ? [end - 1, end] : y ? [Number(y[1]), ...(y[2] ? [2000 + Number(y[2])] : [])] : [] };
-    };
-    const sameDate = (a, b) => a.moed && a.moed === b.moed && !(a.sem && b.sem && a.sem !== b.sem) && a.years.some((y) => b.years.includes(y));
     const here = sittings.map((x) => [x, examDates(x.name, x.year)]), there = past.map((p) => [p, examDates(p.title, p.year)]);
     return here.flatMap(([x, d]) => { const own = there.filter(([, e]) => sameDate(d, e)); return own.length === 1 && here.filter(([, e]) => sameDate(e, own[0][1])).length === 1 ? [[x, own[0][0]]] : []; });
   }
@@ -387,7 +389,7 @@
     return out;
   }
 
-  const api = { linesOf, readFile: readExam, splitExams, pairPast, pairUp, putTogether, joinSame, topicsIn, topicsFrom, sortBy, bareWords };
+  const api = { linesOf, readFile: readExam, splitExams, examDates, sameDate, pairPast, pairUp, putTogether, joinSame, topicsIn, topicsFrom, sortBy, bareWords };
   if (typeof window !== "undefined") { window.TaskCenter = window.TaskCenter || {}; window.TaskCenter.examRead = api; }
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })();

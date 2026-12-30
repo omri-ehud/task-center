@@ -59,6 +59,8 @@ src/byclaude.js      the two ways to let Claude make a bank: through the private
 src/making.js        making a bank from exam files: the exams found, the topics to approve, the report, checking the unsure questions
 src/docx.js          opens a Word file: its lines, what's marked in them, and pictures. No library
 src/pdfread.js       opens a PDF with pdf.js: its lines, what's highlighted, and pictures of parts of its pages
+src/bankadd.js       works out what exam files add to a bank that's there: which exam each is, what's new, what stays. Draws and saves nothing
+src/adding.js        puts that into the bank in one save, with its pictures, and takes it out again on Undo
 src/examread.js      finds the questions, options and answers in those lines, pairs up an exam's files, sorts by topic; knows nothing of the page
 src/hints.js         the hints: when each shows and where, their look, and the list in Settings
 src/guide.js         what a hint's Proceed starts: dims all but the next thing to press
@@ -101,6 +103,7 @@ test/run-all.js      runs every test/*.test.js (browser.js runs on its own: it n
 test/sync.test.js    two devices on one repo, against a stand-in for GitHub
 test/groups.test.js  people sharing boards: joining, changing, leaving, offline, against a stand-in for GitHub
 test/bank.test.js    reading a bank, repeats, mocks and scores; test/bankstore.test.js  two devices with the same bank
+test/bankadd.test.js adding exam files to a bank: which exam they are, what goes in, what stays, undo
 test/skills.test.js  what answering a skill's suggestion writes
 test/tasks-tool.test.js  tools/tasks.js beside the app's own sync, on one repo
 test/browser.js      uses the whole app in a browser, in both languages, and names any control no step used (BROWSER=webkit or android runs it there)
@@ -478,6 +481,24 @@ and marks.
   - Claude also answers each question it marks as unsure itself, under `claude`
     in the answers file. That goes in as its proposal (`takeBack`), never among
     the supplied answers.
+- **Files for a bank that's there** (`#prep/<bank>/addfiles`) are read the same
+  way, then shown in three groups: new exams, what's for exams the bank has, and
+  what adds nothing. Nothing goes in before it's pressed (bankadd.js, adding.js).
+  - An exam is one the bank has if most of its questions are the same and the
+    dates don't say otherwise, or if the dates agree and some of the questions
+    do. A key alone goes by its date, and with none it waits for the person to
+    say. The person can change any of it.
+  - Nothing there is written over. A question or an answer goes in only where
+    the bank has none, one that says otherwise is only counted, and old ids and
+    topics stay, so what was practised still fits. The one thing replaced is an
+    unsure question that a better copy has read well.
+  - A new exam's id comes from its name and a new question's from its exam and
+    words, so two people who add the same file to a shared bank get one.
+    An answer to a question someone else added is left to them or the owner.
+  - With Claude chosen, only the exams that are new to the bank, and files the app
+    can't read, are handed over. The rest goes in on the device. In the repo they have a
+    `b:<id>.hand` of their own with `into`, and what comes back joins the bank
+    the same way. Claude is given the bank's topics, and none it makes up go in.
 - pdf.js is 1.9 MB, so it's in sw.js's `LATER`: kept for offline the first time
   it's used, not when the app is installed.
 

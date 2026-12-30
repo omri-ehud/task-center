@@ -64,6 +64,9 @@ function enPdf(lit, list = EN) {
   return pdf([first, second]);
 }
 const enKey = () => docx(["Answer key, 2024, first sitting", ...EN.map(([, , right], i) => ({ cells: [String(i + 1), "ABCD"[right]] }))]);
+// An exam of [words, options, the marked one], and a key alone. `title` says which exam it is.
+const examDoc = (title, list, lit) => docx([title, ...list.flatMap(([t, o, right]) => [{ t, num: [1, 0] }, ...o.map((x, n) => ({ t: x, num: [1, 1], lit: lit && n === right }))])]);
+const keyDoc = (title, picks) => docx([title, ...picks.map((x, i) => ({ cells: [String(i + 1), "ABCD"[x]] }))]);
 const SYLLABUS = [
   ["The atmosphere", "Gases of the air, its layers, the troposphere"],
   ["Clouds and rain", "Cirrus, stratus and cumulonimbus clouds, thunder, snow and hail"],
@@ -71,4 +74,4 @@ const SYLLABUS = [
 ];
 const syllabus = () => docx(SYLLABUS.flatMap(([t, words]) => [{ t, head: true }, words]));
 
-module.exports = { docx, pdf, heDoc, enPdf, enKey, syllabus, HE, EN, SYLLABUS };
+module.exports = { docx, pdf, heDoc, enPdf, enKey, syllabus, examDoc, keyDoc, HE, EN, SYLLABUS };
