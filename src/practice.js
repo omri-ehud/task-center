@@ -217,7 +217,7 @@
       return {
         title: file.info.bank.name, sub, stats: statsHead(n), up: banks.list().length > 1 ? ["#prep/banks", t("All banks")] : null,
         html: !Object.keys(file.questions).length
-          ? `${faces.bankInvites()}${together.row(id)}<p class="empty">${t("No questions yet.")}</p>${making.claude.noteRow(id)}<div class="eq">${bankLink(id, "/add", t("Add a question"), "act go")}${bankLink(id, "/set", t("Bank settings"))}${itsExam ? `<a class="act" href="${esc(toExam(itsExam))}">${t("Exam page")}</a>` : ""}</div>`
+          ? `${faces.bankInvites()}${together.row(id)}<p class="empty">${t("No questions yet.")}</p>${making.claude.noteRow(id)}<div class="eq">${bankLink(id, "/addfiles", t("Add exam files"), "act go")}${bankLink(id, "/add", t("Add a question"))}${bankLink(id, "/set", t("Bank settings"))}${itsExam ? `<a class="act" href="${esc(toExam(itsExam))}">${t("Exam page")}</a>` : ""}</div>`
           : `${faces.bankInvites()}${together.row(id)}<div class="go3">${bankLink(id, "/go", t("Practise"), "act go")}${bankLink(id, "/exams", t("Past exams"))}${bankLink(id, "/mock", t("Mock exam"))}${bankLink(id, "/list", t("All questions"))}</div>
 <div class="pcols"><div><section>${heading(t("Practise next"))}${(await cards.row(id)) + next || `<p class="empty">${units.length ? t("You got every question right. One you miss comes back here after a few days.") : t("Every exam is saved for later or switched off.")}</p>`}</section>
 <section>${heading(t("More"))}${itsExam ? rowLink(toExam(itsExam), itsExam.title, t("Exam page")) : ""}${rowLink("#prep/" + id + "/stats", t("Statistics"), t("Repeats and topics by year"))}${rowLink("#prep/" + id + "/answers", t("Answer sheet"), t("Every supplied answer"))}${await ask.row(id)}${await mistakes.row(id)}${mocked.length ? rowLink("#prep/" + id + "/mock", t("Your mock exams"), String(mocked.length)) : ""}${together.shareRow(id)}${together.mineRow(id)}${rowLink("#prep/" + id + "/set", t("Bank settings"), t("Exam, topics and files"))}${banks.list().length === 1 ? rowLink("#prep/banks", t("Your banks"), t("Add another")) : ""}</section>${await mat.rows(id)}</div>
@@ -583,7 +583,7 @@ ${q.was ? `<section><details><summary>${t("As it was before the fix")}</summary>
     store.doc("meta/prefs").onSnapshot(() => { drawPrefs(); drawAgain(); });
     // Drawn again because something synced, not because of a press. A page with a form waits for the person: what's
     // typed there would be lost, and a file being chosen would come back to a box that's gone.
-    const drawAgain = () => { const [, id, page, more] = at.split("/"); if (!["new", "open"].includes(id) && !(["add", "topics", "chat", "addmat", "propose", "share", "file", "report", "deck"].includes(page) && banks.get(id)) && !(page === "mock" && !more && $("mockForm")) && !$("dkDef") && !$("dkFind")) drawPrep(0, true); };
+    const drawAgain = () => { const [, id, page, more] = at.split("/"); if (!["new", "open"].includes(id) && !(["add", "addfiles", "topics", "chat", "addmat", "propose", "share", "file", "report", "deck"].includes(page) && banks.get(id)) && !(page === "mock" && !more && $("mockForm")) && !$("dkDef") && !$("dkFind")) drawPrep(0, true); };
     // An answer pressed here draws its own page; what another device did shows on the pages that only count.
     store.collection("practice").onSnapshot(() => { if (!/\/(go|mock|q|set|add|terms)\b|\/(exam\/[^/]+|cards|decks)\/./.test(at)) drawAgain(); });
     banks.onChange(() => { if (!making.isStill()) drawAgain(); });

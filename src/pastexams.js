@@ -46,7 +46,7 @@
       const loose = B.listQuestions(file).filter((q) => q.loose).length;
       return {
         title: t("Past exams"), sub: file.info.bank.name, up: upTo(id), stats: exams.length ? [[exams.length, t("exams")], [done, t("taken", { _: "exams" })]] : [],
-        html: `<p class="hint">${t("The real exams your questions came from. Press one to take it.")}</p><section>${exams.map((x) => examLine(id, x)).join("") || `<p class="empty">${t("No exams yet.")}</p>`}</section>${loose ? `<section>${heading(t("Exam not certain"))}<p class="hint">${tn(loose, "Nobody knows for sure which exam {n} question is from. It's in practice and mock exams, and in no past exam.", "Nobody knows for sure which exam {n} questions are from. They're in practice and mock exams, and in no past exam.")}</p>${kit.making.toPlace(id).length ? `<div class="eq">${bankLink(id, "/check", t("Check the guesses"))}</div>` : ""}</section>` : ""}`,
+        html: `<p class="hint">${t("The real exams your questions came from. Press one to take it.")}</p><section>${exams.map((x) => examLine(id, x)).join("") || `<p class="empty">${t("No exams yet.")}</p>`}<div class="eq">${bankLink(id, "/addfiles", t("Add exam files"))}</div></section>${loose ? `<section>${heading(t("Exam not certain"))}<p class="hint">${tn(loose, "Nobody knows for sure which exam {n} question is from. It's in practice and mock exams, and in no past exam.", "Nobody knows for sure which exam {n} questions are from. They're in practice and mock exams, and in no past exam.")}</p>${kit.making.toPlace(id).length ? `<div class="eq">${bankLink(id, "/check", t("Check the guesses"))}</div>` : ""}</section>` : ""}`,
       };
     }
 

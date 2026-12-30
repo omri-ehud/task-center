@@ -3336,6 +3336,31 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
     await until("no offer", async () => (await page.isVisible("#nName")) && !(await page.locator("[data-prep=mstop]").count()));
     assert.ok(!(await waiting()));
   });
+  it("reads answers painted under the words or in bold, a page in two columns, and an old Word file, in the app's own reader", async () => {
+    const F = require("./fixtures/exam-files.js"), read = (bytes) => page.evaluate(async (list) => {
+      const { pdfRead, examRead } = window.TaskCenter, doc = await pdfRead.open(new Uint8Array(list)), got = examRead.readFile({ name: "x.pdf", lines: doc.lines, thin: doc.thin });
+      const { bytes, type } = await doc.picture(got.qs[2].lines, doc.lines);
+      doc.close();
+      return { kind: got.kind, qs: got.qs.map((q) => [q.n, q.o.map((o) => o.text), q.lit]), type, size: bytes.length };
+    }, [...bytes]);
+    const right = F.EN.slice(0, 4).map(([, o, r], i) => [i + 1, o, [r]]);
+    for (const [what, bytes] of [["laid over", F.enColumns("lit")], ["painted", F.enColumns("box")], ["bold", F.enColumns("bold")], ["painted, with the whole page highlighted over it", F.enColumns("box", true)]]) {
+      const { qs, type, size } = await read(bytes);
+      assert.deepStrictEqual(qs, right, what);
+      assert.ok(type === "jpg" && size > 2000, "no picture of a question in the second column");
+    }
+    assert.ok((await read(F.enColumns("lit", true))).qs.every(([, , lit]) => !lit || !lit.length), "a page that's all highlighted marks no answer");
+    await at("#prep/new");
+    await until("the form", () => page.isVisible("#nName"));
+    await page.fill("#nName", "Climate");
+    await page.setInputFiles("#mFiles", { name: "Climate 2025 first sitting.doc", mimeType: "application/msword", buffer: fs.readFileSync(path.join(__dirname, "fixtures/old-word.doc")) });
+    await until("its exam", () => page.isVisible("#makeForm"));
+    assert.strictEqual(await page.locator("#stats .stat b").nth(0).textContent(), "1");
+    assert.ok(/4 /.test(await page.locator(".mexam summary").textContent()));
+    await note(page);
+    await page.click("[data-prep=mother]");
+    await until("the form again", () => page.isVisible("#nName"));
+  });
   it("leaves unsure questions out until they're checked, and each goes from the page once it's done with", async () => {
     const left = () => page.locator("[data-check]").count(), rows = () => page.locator(".qrow").count();
     await at("#prep/" + made + "/list");
@@ -3381,6 +3406,92 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
     await page.click("[data-prep=bdrop]");
     await sure(page, true);
     await until("one bank", async () => (await page.evaluate(() => location.hash)) === "#prep/banks" && (await page.locator("#prep .prow").count()) === 1);
+    await at("#prep/" + bank + "/go");
+    await until("practice", () => page.locator(".opts, .pend").first().isVisible());
+  });
+  // A copy of the bank, and files for it in its own language: an exam it has, another copy of one, keys and a new exam.
+  const F2 = require("./fixtures/exam-files.js"), words2 = lang === "he" ? { first: "מועד א", key: "מפתח תשובות", exam: "מזג אוויר" } : { first: "first session", key: "answer key", exam: "Weather" };
+  const NEW2 = lang === "he" ? [["איזה מכשיר מראה כמה האוויר לח?", ["מד לחות", "ברומטר", "מצפן", "מד גובה"], 0], ["איך נקראת תקופה ארוכה מאוד בלי גשם?", ["שיטפון", "בצורת", "מונסון", "הפשרה"], 1], ["איך נקרא גשם קפוא שיורד בכדורים?", ["טל", "ערפל", "ברד", "אובך"], 2]] : [["Which tool shows how damp the air is?", ["Hygrometer", "Barometer", "Compass", "Altimeter"], 0], ["What is a very long time with no rain called?", ["Flood", "Drought", "Monsoon", "Thaw"], 1], ["What do we call frozen rain that falls in balls?", ["Dew", "Fog", "Hail", "Mist"], 2]];
+  const examFile = (name, bytes) => ({ name: name + ".docx", mimeType: "application/octet-stream", buffer: Buffer.from(bytes) }), titled = (year, more = "") => [words2.exam, year, words2.first, more].filter(Boolean).join(" ");
+  const examOfBank = (s) => Object.values(BANK.questions.questions).filter((q) => q.s === s).sort((a, b) => a.n - b.n).map((q) => [q.t, q.o, 0]);
+  const newExam = () => examFile(titled(2026), F2.examDoc(titled(2026), NEW2)), keyFor = (year, n) => examFile(titled(year, words2.key), F2.keyDoc(titled(year, words2.key), Array(n).fill(0)));
+  const kept2 = async (id) => JSON.parse(await page.evaluate(async (id) => { const db = await new Promise((r) => { const a = indexedDB.open("task-center"); a.onsuccess = () => r(a.result); }), get = (s, k) => new Promise((r) => { const a = db.transaction(s).objectStore(s).get(k); a.onsuccess = () => r(a.result); }), q = (await get("banks", id)).q, a = (await get("answers", id)).a; db.close(); return JSON.stringify({ q, a: a.answers || a }); }, id));
+  const copyBank = async (more) => {
+    const file = structuredClone(BANK.questions);
+    file.info.bank.name += more;
+    await at("#prep/open");
+    await until("the files", () => page.locator("#bFiles").count());
+    await page.setInputFiles("#bFiles", [jsonFile("q.json", file), jsonFile("a.json", BANK.answers)]);
+    await until("the bank", async () => (await page.isVisible(".go3")) && (await title()) === file.info.bank.name);
+    return page.evaluate(() => location.hash.split("/")[1]);
+  };
+  const dropBank = async (id) => {
+    await at("#prep/" + id + "/set");
+    await until("its settings", () => page.isVisible(`[data-prep=bdrop][data-v="${id}"]`));
+    await page.click("[data-prep=bdrop]");
+    await sure(page, true);
+    await until("it's gone", async () => (await page.evaluate(() => location.hash)) === "#prep/banks");
+  };
+  const statsNow = () => page.locator("#stats .stat b").allTextContents();
+  it("adds exam files to a bank that's there: shows what's new first, keeps what was there, and can be undone", async () => {
+    const mine = await copyBank(" 4"), was = await kept2(mine), done = JSON.stringify(await practised()), rows = page.locator(".mexam");
+    await at("#prep/" + mine + "/set");
+    await until("its settings", () => page.isVisible("#prep a[href$='/addfiles']"));
+    await at("#prep/" + mine + "/exams");
+    await until("the exams", () => page.isVisible("#prep a[href$='/addfiles']"));
+    await page.click("#prep a[href$='/addfiles']");
+    await until("the files", () => page.locator("#mFiles").count());
+    await note(page);
+    await page.setInputFiles("#mFiles", [examFile("photo", "x")]);
+    await until("nothing to add", async () => (await page.isVisible("#addFilesForm")) && !(await page.locator("#addFilesForm [type=submit]").count()));
+    await page.click("[data-prep=mother]");
+    await until("the files again", () => page.locator("#mFiles").count());
+    const all = [newExam(), keyFor(2026, 3), keyFor(2025, 7), examFile(titled(2023), F2.examDoc(titled(2023), [...examOfBank("s2"), NEW2[0]])), examFile(titled(2024), F2.examDoc(titled(2024), examOfBank("s3"))), examFile(words2.key, F2.keyDoc(words2.key, Array(5).fill(0)))];
+    await page.setInputFiles("#mFiles", all);
+    await until("three groups", async () => (await page.isVisible("#addFilesForm")) && (await page.locator("#prep section").count()) === 3);
+    assert.deepStrictEqual(await statsNow(), ["1", "4", "7"]);
+    assert.strictEqual(await rows.count(), 5);
+    assert.deepStrictEqual(await kept2(mine), was, "something went in before it was pressed");
+    await note(page);
+    // The key that names no exam is for the one the person says, and an exam can be taken off and be told to be another.
+    const loose = page.locator('.mexam:has(select[data-mto] > option[value=""])');
+    await loose.locator("summary").click();
+    await loose.locator("[data-mto]").selectOption("s3");
+    await until("nothing new in the key", async () => (await page.locator('.mexam:has(select[data-mto] > option[value=""])').count()) === 0);
+    // A menu shows what was picked before the page is drawn again. Once it is, its option is marked and only its exam is open.
+    const drawnAs = async (v) => (await page.locator(".mexam[open]").count()) === 1 && (await page.locator(`.mexam[open] [data-mto] option[value="${v}"][selected]`).count()) === 1;
+    await rows.first().locator("summary").click();
+    await rows.first().locator("[data-mto]").selectOption("mixed");
+    await until("of no known exam", () => drawnAs("mixed"));
+    await page.locator(".mexam[open] [data-mto]").selectOption("new");
+    await until("a new exam again", () => drawnAs("new"));
+    await page.locator(".mexam[open] [data-mout]").check();
+    await until("left out", async () => (await statsNow())[0] === "0");
+    await page.locator(".mexam[open] [data-mout]").uncheck();
+    await until("in again", async () => (await statsNow())[0] === "1");
+    const add = async () => { await page.click("#addFilesForm [type=submit]"); await until("the report", async () => (await page.evaluate(() => location.hash)) === "#prep/" + mine + "/made" && (await page.locator("#stats .stat").count()) === 3); };
+    await add();
+    await note(page);
+    const now = await kept2(mine), old = Object.keys(was.q.questions), plain = ({ has, g, ...q }) => q;
+    assert.strictEqual(Object.keys(now.q.questions).length, old.length + 4);
+    for (const k of old) assert.deepStrictEqual(plain(now.q.questions[k]), plain(was.q.questions[k]));
+    for (const [k, a] of Object.entries(was.a)) assert.deepStrictEqual(now.a[k], a);
+    assert.strictEqual(Object.keys(now.a).length, Object.keys(was.a).length + 7 + 3);
+    assert.deepStrictEqual(now.q.topics, was.q.topics);
+    assert.strictEqual(JSON.stringify(await practised()), done, "what was practised changed");
+    await undo();
+    await until("as it was", async () => isDeepStrictEqual(await kept2(mine), was));
+    // The same files again add the same, and once more nothing.
+    for (const again of [false, true]) {
+      await at("#prep/" + mine + "/addfiles");
+      await until("the files once more", () => page.locator("#mFiles").count());
+      await page.setInputFiles("#mFiles", all.slice(0, 5));
+      await until("what's in them", () => page.isVisible("#addFilesForm"));
+      if (!again) await add();
+      else assert.deepStrictEqual([await statsNow(), await page.locator("#addFilesForm [type=submit]").count()], [["0", "0", "0"], 0]);
+    }
+    assert.deepStrictEqual(await kept2(mine), now);
+    await dropBank(mine);
     await at("#prep/" + bank + "/go");
     await until("practice", () => page.locator(".opts, .pend").first().isVisible());
   });
@@ -3746,6 +3857,65 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
       await sure(page, true);
       await until("the list", async () => (await hashNow()) === "#prep/banks");
     }
+  });
+  // What Claude pushes for the new exam: its questions, a key, and topics by the names it was given and one of its own.
+  const claudeAdds = (topicName) => ({
+    questions: { info: { bank: { name: "x", format: 1 } }, sittings: { s1: { name: "x" } }, topics: { t1: { name: topicName, n: 1 }, t2: { name: "Tools", n: 2 } }, questions: Object.fromEntries(NEW2.map(([t, o], i) => ["s1-" + (i + 1), { s: "s1", n: i + 1, t, o, topic: i ? "t1" : "t2" }])) },
+    answers: { answers: { "s1-1": { given: [{ from: "official", pick: [0] }] } } },
+  });
+  const askToAdd = async (mine) => {
+    await at("#prep/" + mine + "/addfiles");
+    await until("the files", () => page.locator("#mFiles").count());
+    await page.setInputFiles("#mFiles", [newExam(), keyFor(2025, 7)]);
+    await until("what's in them", () => page.isVisible("#addFilesForm"));
+  };
+  it("gives only the new exams to Claude for a bank that's there, and what it makes joins the bank", async () => {
+    const mine = await copyBank(" 5"), was = await kept2(mine), first = Object.values(was.q.topics)[0].name;
+    await askToAdd(mine);
+    await note(page);
+    await page.click("#addFilesForm [type=submit]");
+    await until("the wait", async () => /\/wait$/.test(await hashNow()));
+    const id = (await hashNow()).split("/")[1], branch = sentBranch(), sent = github.on(branch);
+    assert.notStrictEqual(id, mine);
+    assert.deepStrictEqual(Object.keys(sent).filter((f) => f.startsWith("files/")), ["files/01.docx"], "a file that has nothing for Claude went out");
+    assert.ok(sent["INSTRUCTIONS.md"].includes(first), "it isn't told the topics");
+    // The key was for an exam that's there, so its answers are in at once.
+    const mid = await kept2(mine);
+    assert.strictEqual(Object.keys(mid.a).length, Object.keys(was.a).length + 7);
+    await at("#prep/" + mine);
+    await until("on their way", () => page.isVisible(`#prep a[href="#prep/${id}/wait"]`));
+    await note(page);
+    await page.click(`#prep a[href="#prep/${id}/wait"]`);
+    const b = claudeAdds(first), dir = "banks/" + id + "/";
+    github.pushTo(branch, "claude/some-name", { [dir + "questions.json"]: JSON.stringify(b.questions), [dir + "answers.json"]: JSON.stringify(b.answers), [dir + "report.json"]: '{"done":true}' });
+    await page.click("[data-prep=clook]");
+    await until("the report", async () => (await hashNow()) === "#prep/" + mine + "/made");
+    await note(page);
+    const now = await kept2(mine), added = Object.entries(now.q.questions).filter(([k]) => !was.q.questions[k]);
+    assert.strictEqual(added.length, 3);
+    for (const k of Object.keys(was.q.questions)) assert.strictEqual(now.q.questions[k].t, was.q.questions[k].t);
+    // It goes by the bank's own topics, and one Claude made up isn't added.
+    assert.deepStrictEqual(now.q.topics, was.q.topics);
+    assert.ok(added.filter(([, q]) => q.topic && now.q.topics[q.topic].name === first).length >= 2, "its topics were lost");
+    assert.strictEqual(now.q.info.bank.name, was.q.info.bank.name);
+    await at("#prep/" + mine);
+    await page.click(`#prep a[href="#prep/${id}/files"]`);
+    await page.click("[data-prep=cdel]");
+    await until("the branches gone", () => !Object.keys(github.branches).length);
+    // Sent and then stopped, the bank stays as it is.
+    await at("#prep/" + mine + "/addfiles");
+    await until("the files", () => page.locator("#mFiles").count());
+    await page.setInputFiles("#mFiles", [examFile(titled(2021), F2.examDoc(titled(2021), NEW2))]);
+    await until("what's in it", () => page.isVisible("#addFilesForm"));
+    const before = await kept2(mine);
+    await page.click("#addFilesForm [type=submit]");
+    await until("the wait again", async () => /\/wait$/.test(await hashNow()));
+    await page.click("[data-prep=cstop]");
+    await sure(page, true);
+    await until("back at the bank", async () => (await hashNow()) === "#prep/" + mine);
+    assert.deepStrictEqual(await kept2(mine), before);
+    assert.ok(!(await page.locator("#prep a[href$='/wait']").count()));
+    await dropBank(mine);
   });
   it("asks Claude for proposed answers through the private repo, without the supplied ones, and takes them in", async () => {
     const page1 = "#prep/" + bank + "/claude", askBranch = () => Object.keys(github.branches).find((b) => b.startsWith("proposals-")), props = async () => JSON.parse(await page.evaluate(async (k) => { const db = await new Promise((r) => { const a = indexedDB.open("task-center"); a.onsuccess = () => r(a.result); }); return JSON.stringify(await new Promise((r) => { const a = db.transaction("answers").objectStore("answers").get(k); a.onsuccess = () => r((a.result || { a: { claude: {} } }).a.claude); })); }, bank + "/proposals"));
@@ -4162,6 +4332,20 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
     await page.click("[data-prep=bdrop]");
     await sure(page, true);
     await until("the list", async () => (await hashNow()) === "#prep/banks");
+    // For a bank that's there, what comes back joins it, and the exam's page says it's waiting until then.
+    const mine = await copyBank(" 6"), was = await kept2(mine);
+    await askToAdd(mine);
+    await page.click("#addFilesForm [type=submit]");
+    await until("its chat", async () => (await hashNow()) === "#prep/" + mine + "/chat" && (await page.locator("[data-chat]").count()) === 1);
+    const turn = await page.locator("[data-chat]").getAttribute("data-chat"), d = claudeAdds("x"), own = (v) => JSON.stringify(v).replace(/"s1(?=["-])/g, '"' + turn);
+    d.questions.topics = {};
+    for (const q of Object.values(d.questions.questions)) delete q.topic;
+    await page.locator("[data-cback]").setInputFiles([asFile("q.json", own(d.questions)), asFile("a.json", own(d.answers))]);
+    await until("what was added", async () => (await hashNow()) === "#prep/" + mine + "/made");
+    const now = await kept2(mine);
+    assert.deepStrictEqual([Object.keys(now.q.questions).length - Object.keys(was.q.questions).length, Object.keys(now.a).length - Object.keys(was.a).length], [3, 8]);
+    assert.ok(Object.values(was.q.sittings).every((x) => Object.values(now.q.sittings).some((y) => y.name === x.name)));
+    await dropBank(mine);
     await at("#settings/prep");
     await note(page);
     await page.click("#byDevice");
@@ -5386,8 +5570,11 @@ async function installed(browser, android) {
   await step("installs from Chrome's menu, and opens from its icon with no address bar", async () => {
     await tab.goto(url);
     await tab.waitForFunction(() => navigator.serviceWorker.controller);
-    await press(/menu_button$/);
-    await press(/^(Install app|Add to home screen)$/i);
+    // Chrome looks for a while whether the app can be installed, and a menu that opened before that never gets the line.
+    await until("Chrome's menu with Install in it", async () => {
+      await press(/menu_button$/);
+      try { return await press(/^(Install app|Add to home screen)$/i, 5); } catch (e) { adb("shell", "input", "keyevent", "BACK"); await wait(1000); return false; }
+    }, 90);
     await press(/^(Install|Add)$/);
     await press(/^Add to home screen$/i);
     await wait(2000);

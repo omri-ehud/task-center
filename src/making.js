@@ -2,11 +2,12 @@
 // anywhere, on window.TaskCenter.createMaking. practice.js shows its pages:
 //
 //   #prep/new              the name and the files, then the exams found in them
+//   #prep/<bank>/addfiles  more files for a bank that's there: what they'd add, in three groups, and nothing goes in before it's pressed
 //   #prep/<bank>/topics    the list of topics, which waits to be approved
 //   #prep/<bank>/made      the report: how many questions, from where, and what was left out
 //   #prep/<bank>/check     the unsure questions, each gone from the page once it's done with
 //
-// docx.js and pdfread.js open the files and examread.js finds the questions. Each exam is saved in the bank as soon as it's
+// docx.js, olddoc.js and pdfread.js open the files and examread.js finds the questions. Each exam is saved in the bank as soon as it's
 // read, and until the last one is in, the files wait in banks.aside, so closing the app loses nothing. An unsure question
 // keeps `doubt` in the bank. The picture of its page, and an answer that fits none of its options, are in banks.aside
 // under "<bank>/<question>" until it's checked. No page here shows an answer unless it's asked for.
@@ -14,11 +15,11 @@
   const MOST = 3e8, SHOW = 20, LOOSE = "s0"; // the sitting of the questions whose exam nobody knows
 
   function createMaking(kit) {
-    const { t, tn, esc, $, banks, B, FROM, trySave, tasks, doButton, bankLink, rowLink, barLine, heading, way, sitLine, questionHtml, plainOption, givenHtml, isUnsure, isHeld, slug, upTo, upFrom, examNamed, setAbout, motion, moves, root, drawPrep, goTo } = kit;
+    const { t, tn, esc, $, banks, raw, B, FROM, trySave, tasks, doButton, bankLink, rowLink, barLine, heading, way, sitLine, questionHtml, plainOption, givenHtml, isUnsure, isHeld, slug, upTo, upFrom, examNamed, setAbout, motion, moves, root, drawPrep, goTo } = kit;
     const TC = window.TaskCenter, R = TC.examRead;
     const WHY = {
       few: t("Fewer options than the other questions"), none: t("No options were found"), two: t("Two options are marked"), key: t("Its answer couldn't be matched to an option"),
-      odd: t("Something in it is out of order"), picture: t("It speaks of a picture that isn't here"), words: t("Its words differ from the file's own text"),
+      odd: t("Something in it is out of order"), picture: t("A picture that belongs to it isn't here"), words: t("Its words differ from the file's own text"),
       marks: t("The exam file marks more than one option"), clash: t("The exam file gives two different answers"), fit: t("Its wording doesn't fit its options"),
     };
     const OUT = {
@@ -29,9 +30,9 @@
     const NTH = ["", t("first session"), t("second session"), t("third session")];
 
     const picName = (type) => "p-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 8) + "." + type;
-    const claude = TC.createByClaude({ ...kit, picName });
+    const adding = TC.createAdding({ ...kit, picName }), claude = TC.createByClaude({ ...kit, picName, adding });
 
-    // What's being made: { name, id, stage: "read", "found", "save" or "send", at, of, files: [{ name, bytes, got, view }], exams, done: [places] }.
+    // What's being made: { into: the bank they're added to, or nothing for a new one, name, id, stage: "read", "found", "save" or "send", at, of, files: [{ name, bytes, got, view }], exams, done: [places] }.
     // `got` is what examread.js made of the file, `view` how to get its pictures.
     let job = null, unfinished = null, looked = null;
     const isGoing = () => !!job && job.stage !== "found";
@@ -40,8 +41,11 @@
     async function openOne(f) {
       const kind = (/\.(\w+)$/.exec(f.name) || ["", ""])[1].toLowerCase(), out = (why) => ({ name: f.name, stem: f.name.split("/").pop(), kind: why, qs: [], lines: [] });
       try {
-        if (kind === "doc") return void (f.got = out("old"));
-        if (kind === "docx") {
+        if (kind === "doc") {
+          let lines;
+          try { lines = TC.oldDoc.read(f.bytes); } catch { return void (f.got = out("old")); }
+          f.got = R.readFile({ name: f.name, lines });
+        } else if (kind === "docx") {
           const parts = await TC.formats.unzip(f.bytes, { also: TC.docx.wanted, most: 1e8 }), words = {}, pics = {};
           for (const p of parts) if (TC.docx.isPicture(p.name)) pics[p.name] = p.bytes; else if (TC.docx.wanted(p.name)) words[p.name] = TC.formats.decode(p.bytes);
           f.view = { pic: (name) => pics[name] };
@@ -68,14 +72,14 @@
         await openOne(job.files[job.at]);
       }
     }
-    const isHere = () => /^#prep\/new(?:\/|$)/.test(location.hash), drawIfHere = () => { if (isHere()) drawPrep(); };
+    const isHere = () => (job && job.into ? location.hash === "#prep/" + job.into + "/addfiles" : /^#prep\/new(?:\/|$)/.test(location.hash)), drawIfHere = () => { if (isHere()) drawPrep(); };
     async function takeFiles(list) {
-      const name = $("nName").value.trim(), all = [...list], files = all.filter((f) => /\.(pdf|docx?|txt)$/i.test(f.name) && !/^[~.]/.test(f.name)), msg = (words) => { $("nMsg").textContent = words; $("nMsg").classList.add("bad"); };
+      const { exam, into = "" } = $("newForm").dataset, name = into ? raw.get(into).info.bank.name : $("nName").value.trim(), all = [...list], files = all.filter((f) => /\.(pdf|docx?|txt)$/i.test(f.name) && !/^[~.]/.test(f.name)), msg = (words) => { $("nMsg").textContent = words; $("nMsg").classList.add("bad"); };
       if (!files.length) return msg(all.length ? t("There's no PDF or Word file here.") : "");
       if (files.reduce((n, f) => n + f.size, 0) > MOST) return msg(t("That's more than {n} MB. Choose fewer files at a time.", { n: MOST / 1e6 }));
-      if (unfinished) await dropUnfinished();
+      if (unfinished && !into) await dropUnfinished();
       const inFolder = (files[0].webkitRelativePath || "").split("/");
-      job = { name: name || (inFolder.length > 1 ? inFolder[0] : ""), exam: $("newForm").dataset.exam, stage: "read", at: 0, files: [], exams: [], done: [], skipped: all.length - files.length };
+      job = { name: name || (inFolder.length > 1 ? inFolder[0] : ""), into, exam, stage: "read", at: 0, files: [], exams: [], done: [], skipped: all.length - files.length };
       try {
         for (const f of files) job.files.push({ name: f.webkitRelativePath || f.name, bytes: new Uint8Array(await f.arrayBuffer()) });
       } catch (e) { job = null; return msg(t("These files can't be read. Choose them again.")); }
@@ -84,6 +88,7 @@
       job.exams = R.pairUp(job.files.map((f) => f.got)).map((e) => ({ ...e, name: examName(e) }));
       // The app can't read these, but Claude may: a scan goes to it unless it's taken off, and what holds no questions only if it's put on.
       for (const e of job.exams) if (forClaude(e.files[0])) { e.files[0].role = "questions"; e.toRead = true; }
+      if (job.into) for (const e of job.exams) if (keyOnly(e)) e.out = false; // a key alone is for an exam of the bank
       job.stage = "found";
       drawIfHere();
     }
@@ -98,9 +103,18 @@
     // ---- The exams found ----
     const canUse = (e) => hasQs(e) || (e.toRead && byWay() !== "device");
     const hasQs = (e) => e.files.some((x) => x.role !== "out" && job.files[x.at].got.qs.length);
+    const rolesOf = (e) => [...new Set(e.files.filter((x) => x.role !== "out").map((x) => ROLE[x.role]))].join(" + ");
     function examRow(e, i) {
-      const jobFile = (x) => job.files[x.at], short = (n) => n.split("/").pop(), left = e.out || !canUse(e), { qs, missing, told } = left ? { qs: [], missing: [], told: 0 } : R.putTogether(e, gotOf());
-      const roles = [...new Set(e.files.filter((x) => x.role !== "out").map((x) => ROLE[x.role]))].join(" + "), sure = qs.filter((q) => q.doubt.length).length;
+      const left = e.out || !canUse(e), { qs, missing, told } = left ? { qs: [], missing: [], told: 0 } : R.putTogether(e, gotOf());
+      const roles = rolesOf(e), sure = qs.filter((q) => q.doubt.length).length;
+      const { notes, files } = insideOf(e, i, { missing, told, sure });
+      return `<details class="sheet mexam" data-mexam="${i}"${job.open === i ? " open" : ""}><summary><b dir="auto">${esc(e.name)}</b><small>${left ? whyOut(e) : !hasQs(e) ? t("Claude reads it from the page") : `${e.mixed ? t("Exam unknown") : intoOf(e) ? t("Part of {e}", { e: `<bdi>${esc(intoOf(e).name)}</bdi>` }) : roles}, ${tn(qs.length, "{n} question", "{n} questions")}`}</small>${notes.map((n) => `<small class="mnote">${n}</small>`).join("")}</summary><div class="stack">${canUse(e) ? nameField(e, i) : ""}${files}${canUse(e) ? outBox(e, i) : ""}</div></details>`;
+    }
+    const nameField = (e, i) => `<label><span>${t("Exam and session")}</span><input type="text" data-mname="${i}" dir="auto" maxlength="80" value="${esc(e.name)}"></label>`;
+    const outBox = (e, i) => `<label class="pref"><input type="checkbox" data-mout="${i}"${e.out ? " checked" : ""}><span>${t("Leave this exam out")}</span></label>`;
+    // What there is to say about an exam that was found, and its files, each with what it is and which exam it's from.
+    function insideOf(e, i, { missing, told, sure }) {
+      const jobFile = (x) => job.files[x.at], short = (n) => n.split("/").pop();
       const others = job.exams.map((x, n) => [n, x]).filter(([n, x]) => n !== i && !x.gone && !(x.out && !canUse(x)));
       const fileRow = (x, n) => {
         const { got } = jobFile(x), scan = forClaude(x), can = scan ? ["questions", "both", "marked", "student", "key", "out"] : got.kind === "key" ? ["key", "guesses", "out"] : got.key || got.qs.some((q) => q.said != null) ? ["both", "marked", "student", "out"] : ["questions", "marked", "student", "out"];
@@ -113,7 +127,7 @@
         byWay() === "device" && e.files.some((x) => x.role === "key" && forClaude(x)) ? t("Its answer key can't be read here, so its answers are left out") : "",
         sure ? tn(sure, "{n} unsure question", "{n} unsure questions") : "",
       ].filter(Boolean);
-      return `<details class="sheet mexam" data-mexam="${i}"${job.open === i ? " open" : ""}><summary><b dir="auto">${esc(e.name)}</b><small>${left ? whyOut(e) : !hasQs(e) ? t("Claude reads it from the page") : `${e.mixed ? t("Exam unknown") : intoOf(e) ? t("Part of {e}", { e: `<bdi>${esc(intoOf(e).name)}</bdi>` }) : roles}, ${tn(qs.length, "{n} question", "{n} questions")}`}</small>${notes.map((n) => `<small class="mnote">${n}</small>`).join("")}</summary><div class="stack">${canUse(e) ? `<label><span>${t("Exam and session")}</span><input type="text" data-mname="${i}" dir="auto" maxlength="80" value="${esc(e.name)}"></label>` : ""}${e.files.map(fileRow).join("")}${canUse(e) ? `<label class="pref"><input type="checkbox" data-mout="${i}"${e.out ? " checked" : ""}><span>${t("Leave this exam out")}</span></label>` : ""}</div></details>`;
+      return { notes, files: e.files.map(fileRow).join("") };
     }
     // What leaves the device, said before it does.
     function wayHtml(way) {
@@ -137,6 +151,60 @@ ${off.length ? `<section>${heading(t("Left out"))}${off.map(({ e, i }) => examRo
       };
     }
 
+    // ---- The exams found, for a bank that's there ----
+    const keyOnly = (e) => !hasQs(e) && e.files.some((x) => ["key", "guesses"].includes(x.role) && job.files[x.at].got.key);
+    // An exam as bankadd.js takes it. What a question has besides, its pictures and its place on the page, is made ready only once it goes in.
+    function whichExam(e) {
+      const base = { name: e.mixed ? t("Exam unknown") : e.name, year: e.year, ...(e.mixed ? { mixed: true } : {}), to: e.to };
+      if (keyOnly(e)) {
+        const its = e.files.filter((x) => job.files[x.at].got.key);
+        return { ...base, qs: [], key: Object.assign({}, ...its.map((x) => job.files[x.at].got.key)), keyFrom: its.some((x) => x.role === "guesses") ? "student" : "official" };
+      }
+      const { qs, missing, told } = R.putTogether(e, gotOf());
+      return { ...base, missing, told, qs: qs.map((q) => ({ ...q, ready: () => readyQ(job.into, q), aside: () => asideOf(q) })) };
+    }
+    // What goes to Claude: the exams that would be new, and what only it can read. The rest is for exams that are there, which the app adds itself.
+    const goesOut = (e, plan) => byWay() !== "device" && (!hasQs(e) ? !keyOnly(e) : !!plan && plan.isNew);
+    const canAdd = (e) => canUse(e) || keyOnly(e);
+    async function foundToAdd() {
+      const list = openExams(), on = list.filter(({ e }) => !e.out && canAdd(e)), read = on.filter(({ e }) => hasQs(e) || keyOnly(e)).map((x) => ({ ...x, exam: whichExam(x.e) }));
+      const { plans } = await adding.planFor(job.into, read.map((x) => x.exam)), all = read.map((x, n) => ({ ...x, plan: plans[n] }));
+      return { all, blind: on.filter((x) => !all.some((y) => y.e === x.e)), off: list.filter(({ e }) => e.out || !canAdd(e)) };
+    }
+    const addsAny = (p) => p.add.length + p.give.length + p.mend.length > 0;
+    function additionRow({ e, i, exam, plan }) {
+      const bank = raw.get(job.into), isKey = !!exam.key, { notes, files } = insideOf(e, i, { missing: plan.isNew && !e.mixed ? exam.missing : [], told: exam.told || 0, sure: plan.add.filter((x) => (x.q.doubt || []).length).length });
+      const name = plan.isNew || !plan.to || e.mixed ? exam.name : bank.sittings[plan.to].name, line = plan.isNew ? `${rolesOf(e)}, ${tn(plan.add.length, "{n} question", "{n} questions")}` : !plan.to ? t("An answer key. Say which exam it's for.") : adding.saidOf(plan) || (isKey ? t("Its answers aren't new") : t("The same questions are in the bank"));
+      const chooser = `<label><span>${t("Exam in your bank")}</span><select data-mto="${i}">${plan.to || !isKey ? "" : `<option value="">${t("Choose the exam")}</option>`}${isKey ? "" : `<option value="new"${plan.isNew && !e.mixed ? " selected" : ""}>${t("None, it's a new exam")}</option>`}${B.examsOf(bank).map((x) => `<option value="${esc(x.id)}"${plan.to === x.id ? " selected" : ""}>${esc(x.name)}</option>`).join("")}${isKey ? "" : `<option value="mixed"${e.mixed ? " selected" : ""}>${t("Several exams, or I don't know")}</option>`}</select></label>`;
+      return `<details class="sheet mexam" data-mexam="${i}"${job.open === i ? " open" : ""}><summary><b dir="auto">${esc(name)}</b><small>${line}</small>${[...adding.keptOf(plan), ...notes].map((n) => `<small class="mnote">${n}</small>`).join("")}</summary><div class="stack">${chooser}${plan.isNew && !e.mixed ? nameField(e, i) : ""}${files}${outBox(e, i)}</div></details>`;
+    }
+    async function addFoundPage() {
+      const { all, blind, off } = await foundToAdd(), way = byWay(), id = job.into, whole = new Set(job.files.map((f) => f.bytes)).size;
+      const fresh = all.filter((x) => x.plan.isNew && x.plan.add.length), open = all.filter((x) => !x.plan.isNew && (addsAny(x.plan) || !x.plan.to)), none = all.filter((x) => !fresh.includes(x) && !open.includes(x)), sum = (what) => all.reduce((n, x) => n + x.plan[what].length, 0);
+      const out = [...all.filter((x) => goesOut(x.e, x.plan) && fresh.includes(x)), ...blind], here = all.filter((x) => !out.includes(x) && addsAny(x.plan));
+      const rowsUnder = (words, rows) => (rows.length ? `<section>${heading(words)}${rows.join("")}</section>` : "");
+      const send = out.length && way !== "device";
+      return {
+        title: t("Exams found"), sub: t("To add to {b}, {f}", { b: job.name, f: tn(whole, "{n} file", "{n} files") }), up: upTo(id), stats: [[fresh.length + blind.length, t("new exams")], [sum("add"), t("new questions")], [sum("give"), t("new answers")]],
+        html: `${rowsUnder(t("New exams"), [...fresh.map(additionRow), ...blind.map(({ e, i }) => examRow(e, i))])}${rowsUnder(t("For exams you already have"), open.map(additionRow))}${rowsUnder(t("Nothing new in them"), none.map(additionRow))}${rowsUnder(t("Left out"), off.map(({ e, i }) => examRow(e, i)))}${job.skipped ? `<p class="hint">${tn(job.skipped, "{n} file of another kind was skipped.", "{n} files of other kinds were skipped.")}</p>` : ""}
+<form id="addFilesForm" class="stack pform"><p class="hint">${out.length || here.length ? t("What you practised, your topics and what you fixed stay as they are.") : open.length ? t("Say which exam the answer key is for, and its answers go in.") : t("There's nothing here the bank doesn't have.")}</p>${send ? wayHtml(way) : ""}${send && here.length ? `<p class="hint">${t("What's for exams you already have is added on this device, right away.")}</p>` : ""}<div class="eq">${send ? `<button type="submit" class="act go">${tn(out.length, "Give Claude {n} exam", "Give Claude {n} exams")}</button>` : here.length ? `<button type="submit" class="act go">${t("Add to the bank")}</button>` : ""}${send ? doButton("mhere", t("Add it on this device instead")) : ""}${doButton("mother", t("Choose other files"))}</div></form>`,
+      };
+    }
+    async function addAll() {
+      const { all, blind } = await foundToAdd(), id = job.into, out = [...all.filter((x) => goesOut(x.e, x.plan) && x.plan.add.length), ...blind], here = all.filter((x) => !out.includes(x) && addsAny(x.plan));
+      if (out.length && !(await giveClaude(byWay(), out, () => here.length === 0 || adding.bringIn(id, here.map((x) => x.exam))))) return;
+      if (!out.length) {
+        Object.assign(job, { stage: "save", at: 0, of: here.length });
+        drawIfHere();
+        const ok = await trySave(() => adding.bringIn(id, here.map((x) => x.exam)));
+        if (!ok) { job.stage = "found"; return drawIfHere(); }
+        const wasHere = isHere();
+        closeFiles();
+        job = null;
+        if (wasHere) goTo("#prep/" + id + "/made");
+      }
+    }
+
     // ---- Into the bank, an exam at a time ----
     // Where a question stands in its file, for the check page: a picture of the page, or a Word file's own lines.
     async function sourceOf(q, file) {
@@ -145,18 +213,23 @@ ${off.length ? `<section>${heading(t("Left out"))}${off.map(({ e, i }) => examRo
       }
       return { type: "", lines: q.lines.map((l) => l.text) };
     }
+    async function readyQ(id, q) {
+      const { view } = job.files[q.from], pic = [];
+      for (const at of q.pics) {
+        const bytes = view && view.pic && view.pic(at), type = at.split(".").pop().toLowerCase().replace("jpeg", "jpg");
+        if (bytes) { const name = picName(type); await banks.keepPicture(id, name, bytes); pic.push(name); }
+      }
+      return { pic };
+    }
+    const asideOf = async (q) => ({ ...(await sourceOf(q, job.files[q.from])), held: q.held, covered: q.covered });
     const recordOf = (e) => ({ name: e.name, ...(e.year ? { year: e.year } : {}), ...(e.n ? { n: e.n } : {}) });
     // Every exam has a sitting of its own, by its turn. What's from no known exam shares one, and a part goes with its exam.
     async function saveExam(e, on) {
       const turnOf = (x) => "s" + (on.findIndex((o) => o.e === x) + 1), into = intoOf(e), home = into || e;
       const { qs, missing } = R.putTogether(e, gotOf()), own = turnOf(e), s = e.mixed ? LOOSE : turnOf(home), add = {}, answers = {};
       for (const q of qs) {
-        const k = own + "-" + (q.i + 1), file = job.files[q.from], pic = [];
-        for (const at of q.pics) {
-          const bytes = file.view && file.view.pic && file.view.pic(at), type = at.split(".").pop().toLowerCase().replace("jpeg", "jpg");
-          if (bytes) { const name = picName(type); await banks.keepPicture(job.id, name, bytes); pic.push(name); }
-        }
-        if (q.doubt.length) await banks.aside.put(job.id + "/" + k, { ...(await sourceOf(q, file)), held: q.held, covered: q.covered });
+        const k = own + "-" + (q.i + 1), { pic } = await readyQ(job.id, q);
+        if (q.doubt.length) await banks.aside.put(job.id + "/" + k, await asideOf(q));
         add[k] = { s, n: q.n, t: q.t, o: q.o, ...(q.lead ? { lead: q.lead } : {}), ...(pic.length ? { pic } : {}), ...(q.neg ? { neg: true } : {}), ...(q.clin ? { clin: true } : {}), ...(q.doubt.length ? { doubt: q.doubt } : {}) };
         if (q.given.length) { answers[k] = { given: q.given }; add[k].has = B.kindsOf(answers[k]); }
       }
@@ -179,8 +252,8 @@ ${off.length ? `<section>${heading(t("Left out"))}${off.map(({ e, i }) => examRo
     const leftOut = () => openExams().filter(({ e }) => e.out || !canUse(e)).flatMap(({ e }) => e.files.map((x) => ({ name: job.files[x.at].name.split("/").pop(), why: e.out && canUse(e) ? "" : job.files[x.at].got.kind })));
     const closeFiles = () => { for (const v of new Set(job.files.map((f) => f.view))) if (v && v.close) v.close(); };
     // What Claude is asked for: the parts with the exam they're from, and all that's from no known exam as one.
-    function askedOf() {
-      const out = [], on = chosenExams();
+    function askedOf(on) {
+      const out = [];
       on.forEach(({ e }, i) => {
         if (intoOf(e)) return;
         const files = [e, ...on.map((x) => x.e).filter((x) => intoOf(x) === e)].flatMap((x) => x.files), loose = e.mixed && out.find((x) => x.mixed);
@@ -189,14 +262,17 @@ ${off.length ? `<section>${heading(t("Left out"))}${off.map(({ e, i }) => examRo
       });
       return out;
     }
-    async function giveClaude(way) {
+    // `on`: the exams that go. `also` is what's saved beside them, for a bank that's there. Gives back whether it went.
+    async function giveClaude(way, on, also = () => true) {
       const big = claude.tooBig(job.files);
-      if (way === "repo" && !kit.sync.where) return;
-      if (way === "repo" && big) return tasks.toast(t("{f} is over 40 MB, too big to send.", { f: big.name.split("/").pop() }));
-      const p = { name: job.name, exam: job.exam, files: job.files, syllabus: job.syllabus, left: leftOut(), exams: askedOf() };
-      Object.assign(job, { stage: "send", at: 0, of: job.files.length });
+      if (way === "repo" && !kit.sync.where) return false;
+      if (way === "repo" && big) return void tasks.toast(t("{f} is over 40 MB, too big to send.", { f: big.name.split("/").pop() }));
+      const p = { name: job.name, into: job.into, exam: job.exam, files: job.files, syllabus: job.syllabus, left: leftOut(), exams: askedOf(on) };
+      Object.assign(job, { stage: "send", at: 0, of: p.exams.flatMap((e) => e.files).length });
       drawIfHere();
-      if (await trySave(() => (way === "chat" ? claude.toChat(p) : claude.handOver(p, (at, of) => { Object.assign(job, { at, of }); drawIfHere(); })))) { closeFiles(); job = null; } else { job.stage = "found"; drawIfHere(); }
+      const went = await trySave(async () => { await also(); await (way === "chat" ? claude.toChat(p) : claude.handOver(p, (at, of) => { Object.assign(job, { at, of }); drawIfHere(); })); });
+      if (went) { closeFiles(); job = null; } else { job.stage = "found"; drawIfHere(); }
+      return went;
     }
     async function saveAll() {
       const on = chosenExams();
@@ -232,19 +308,29 @@ ${off.length ? `<section>${heading(t("Left out"))}${off.map(({ e, i }) => examRo
     }
 
     // ---- The first page ----
+    const dropJob = () => { closeFiles(); job = null; };
+    function goingPage() {
+      const saving = job.stage === "save", sends = job.stage === "send", of = saving || sends ? job.of : job.files.length;
+      return { sub: job.name, html: `<section class="pend" role="status"><p class="big">${saving ? t("Saving exam {a} of {b}", { a: job.at + 1, b: of }) : sends ? t("Sending file {a} of {b}", { a: job.at + 1, b: of }) : t("Reading file {a} of {b}", { a: Math.min(job.at + 1, of), b: of })}</p>${barLine(job.at, of)}<p class="hint">${saving ? t("Each exam is kept as soon as it's in. If you close the app, it goes on from there.") : sends ? t("Keep the app open until they're all sent.") : claude.way() === "device" ? t("Nothing leaves this device.") : t("Nothing leaves this device yet.")}</p></section>` };
+    }
+    const filesBox = (words) => { const folder = "webkitdirectory" in document.createElement("input"); return `<div class="drop"><b>${t("Your exam files")}</b><p class="hint">${words}</p><div class="eq">${folder ? `<label class="act go file">${t("Choose a folder")}<input type="file" id="mFolder" webkitdirectory multiple></label>` : ""}<label class="act file${folder ? "" : " go"}">${t("Choose files")}<input type="file" id="mFiles" multiple accept=".pdf,.docx,.doc,.txt"></label></div><p class="msg" id="nMsg" role="status"></p></div>`; };
+    async function addFilesPage(id) {
+      const base = { title: t("Add exam files"), sub: raw.get(id).info.bank.name, up: upTo(id) };
+      if (isGoing()) return { ...base, ...goingPage() };
+      if (job && job.into !== id) dropJob();
+      if (job) return addFoundPage();
+      return { ...base, html: `<form id="newForm" class="stack pform" data-into="${esc(id)}">${filesBox(claude.way() === "device" ? t("PDF and Word: new exams, answer keys, or better copies of exams you have. They're read on this device and sent nowhere.") : t("PDF and Word: new exams, answer keys, or better copies of exams you have. The app reads them first, and you choose what Claude gets."))}<p class="hint">${t("What you practised, your topics and what you fixed stay as they are.")}</p></form>` };
+    }
     async function newPage(examId) {
       const exam = examNamed(examId), base = { title: t("New bank"), up: upFrom(exam) };
-      if (isGoing()) {
-        const saving = job.stage === "save", sends = job.stage === "send", of = saving || sends ? job.of : job.files.length;
-        return { ...base, sub: job.name, html: `<section class="pend" role="status"><p class="big">${saving ? t("Saving exam {a} of {b}", { a: job.at + 1, b: of }) : sends ? t("Sending file {a} of {b}", { a: job.at + 1, b: of }) : t("Reading file {a} of {b}", { a: Math.min(job.at + 1, of), b: of })}</p>${barLine(job.at, of)}<p class="hint">${saving ? t("Each exam is kept as soon as it's in. If you close the app, it goes on from there.") : sends ? t("Keep the app open until they're all sent.") : claude.way() === "device" ? t("Nothing leaves this device.") : t("Nothing leaves this device yet.")}</p></section>` };
-      }
+      if (isGoing()) return { ...base, ...goingPage() };
+      if (job && job.into) dropJob();
       if (job) return foundPage();
       await (looked = looked || banks.aside.get("making").then((was) => { unfinished = was || null; }, () => { /* a private window can refuse to keep anything */ }));
       const goOn = unfinished ? `<div class="card"><p dir="auto">${t("{b} isn't finished: {a} of its exams are in.", { b: `<bdi>${esc(unfinished.name)}</bdi>`, a: unfinished.done.length })}</p><div class="eq">${doButton("mgoon", t("Go on"), { cls: "act go" })}${doButton("mstop", t("Leave it as it is"))}</div></div>` : "";
-      const folder = "webkitdirectory" in document.createElement("input");
       return {
         ...base,
-        html: `${goOn}<form id="newForm" class="stack pform" data-exam="${esc((exam || {}).id || "")}"><label><span>${t("What is it about?")}</span><input type="text" id="nName" dir="auto" autocomplete="off" maxlength="80" placeholder="${t("Such as Statistics")}"></label><div class="drop"><b>${t("Your exam files")}</b><p class="hint">${claude.way() === "device" ? t("PDF and Word, questions and answer keys together. They're read on this device and sent nowhere.") : t("PDF and Word, questions and answer keys together. The app reads them first, and you choose what Claude gets.")}</p><div class="eq">${folder ? `<label class="act go file">${t("Choose a folder")}<input type="file" id="mFolder" webkitdirectory multiple></label>` : ""}<label class="act file${folder ? "" : " go"}">${t("Choose files")}<input type="file" id="mFiles" multiple accept=".pdf,.docx,.doc,.txt"></label></div><p class="msg" id="nMsg" role="status"></p></div><div class="eq"><button type="submit" class="act">${t("Start an empty bank")}</button></div></form>`,
+        html: `${goOn}<form id="newForm" class="stack pform" data-exam="${esc((exam || {}).id || "")}"><label><span>${t("What is it about?")}</span><input type="text" id="nName" dir="auto" autocomplete="off" maxlength="80" placeholder="${t("Such as Statistics")}"></label>${filesBox(claude.way() === "device" ? t("PDF and Word, questions and answer keys together. They're read on this device and sent nowhere.") : t("PDF and Word, questions and answer keys together. The app reads them first, and you choose what Claude gets."))}<div class="eq"><button type="submit" class="act">${t("Start an empty bank")}</button></div></form>`,
       };
     }
 
@@ -316,8 +402,8 @@ ${plan.asks ? `<div class="card stack"><p>${t("Copy the questions, paste them in
       });
       const agreedOf = ([a, b]) => t("{a} of {b}", { a, b });
       return {
-        title: t("Your bank is ready"), sub: file.info.bank.name, up: upTo(id), stats: [[qs.length, t("questions")], [sits.length, t("exams")], [unsure, t("unsure", { _: "questions" })]],
-        html: `<div class="eq">${bankLink(id, "", t("Open the bank"), "act go")}${unsure ? bankLink(id, "/check", tn(unsure, "Check {n} unsure question", "Check {n} unsure questions")) : ""}</div>${await unsureRow(id)}${claude.filesHtml(id)}<section>${heading(t("From each exam"))}${sits.join("")}</section>
+        title: adding.justAdded(id) ? t("Added to your bank") : t("Your bank is ready"), sub: file.info.bank.name, up: upTo(id), stats: [[qs.length, t("questions")], [sits.length, t("exams")], [unsure, t("unsure", { _: "questions" })]],
+        html: `<div class="eq">${bankLink(id, "", t("Open the bank"), "act go")}${unsure ? bankLink(id, "/check", tn(unsure, "Check {n} unsure question", "Check {n} unsure questions")) : ""}</div>${await unsureRow(id)}${claude.filesHtml(id)}${adding.justAdded(id) ? `<section>${heading(t("What was added"))}${adding.justAdded(id).map((x) => countRow(x.name, x.said, "")).join("")}</section>` : ""}<section>${heading(t("From each exam"))}${sits.join("")}</section>
 ${loose.length ? `<section>${heading(t("Which exam they're from"))}${countRow(t("Known"), "", qs.length - loose.length)}${countRow(t("Probably known"), t("Only you can confirm it, in Check the questions"), loose.filter((q) => q.maybe).length)}${countRow(t("Exam unknown"), t("In practice and mock exams, and in no past exam"), loose.filter((q) => !q.maybe).length)}</section>` : ""}
 <section>${heading(t("All together"))}${countRow(t("Came back in another exam"), "", back)}${bare ? countRow(t("No topic yet"), t("Give one on the question's page, or change the topics"), bare) : ""}${(made.agreed || {}).topics ? countRow(t("Claude gave the same topic twice"), t("It sorted the questions two times, apart"), agreedOf(made.agreed.topics)) : ""}${(made.agreed || {}).repeats ? countRow(t("Claude found the same repeats twice"), "", agreedOf(made.agreed.repeats)) : ""}</section>
 ${made.left.length ? `<section>${heading(t("Files left out"))}${made.left.map((x) => countRow(x.name, OUT[x.why] || "", "")).join("")}</section>` : ""}<section>${rowLink("#prep/" + id + "/topics", t("Topics"), tn(Object.keys(file.topics).length, "{n} topic", "{n} topics"))}</section>
@@ -424,7 +510,7 @@ ${made.left.length ? `<section>${heading(t("Files left out"))}${made.left.map((x
     const does = {
       ...claude.does,
       mhere: () => { job.here = true; drawPrep(); },
-      mother: () => { closeFiles(); job = null; looked = null; drawPrep(); },
+      mother: () => { dropJob(); looked = null; drawPrep(); },
       mgoon: async () => {
         const u = unfinished;
         unfinished = null;
@@ -465,7 +551,7 @@ ${made.left.length ? `<section>${heading(t("Files left out"))}${made.left.map((x
       cmore: () => { most += SHOW; drawPrep(); },
     };
     function makingChanged(x) {
-      const { mrole, mmove, mname, mout, mfrom } = x.dataset, exam = (v) => { const [i, n] = v.split(".").map(Number); return { i, n, e: job.exams[i] }; };
+      const { mrole, mmove, mname, mout, mfrom, mto } = x.dataset, exam = (v) => { const [i, n] = v.split(".").map(Number); return { i, n, e: job.exams[i] }; };
       if (claude.changed(x)) return true;
       if (x.id === "cTopic") { seen.topic = kit.topicPicks(x); redrawChecks(); return true; }
       if (x.id === "cSort") { seen.sort = x.dataset.picks.split(" "); redrawChecks(); return true; }
@@ -474,6 +560,7 @@ ${made.left.length ? `<section>${heading(t("Files left out"))}${made.left.map((x
       else if (x.id === "tFile") { if (x.files[0]) readSyllabus(x.files[0]); }
       else if (mname) { const e = job.exams[Number(mname)]; job.open = Number(mname); if (x.value.trim()) e.name = x.value.trim(); drawPrep(); }
       else if (mfrom) { const e = job.exams[Number(mfrom)]; e.mixed = x.value === "mixed"; e.into = /^\d/.test(x.value) ? Number(x.value) : null; drawPrep(); }
+      else if (mto) { const e = job.exams[Number(mto)]; e.mixed = x.value === "mixed"; e.to = e.mixed ? "" : x.value; job.open = Number(mto); drawPrep(); }
       else if (mout) { job.exams[Number(mout)].out = x.checked; job.open = Number(mout); drawPrep(); }
       else if (mrole) { const { i, n, e } = exam(mrole); e.files[n].role = x.value; job.open = i; drawPrep(); }
       else if (mmove) {
@@ -501,7 +588,7 @@ ${made.left.length ? `<section>${heading(t("Files left out"))}${made.left.map((x
       }, lost ? t("Saved. Its answer didn't fit the options, so it was left out.") : t("Saved"));
       if (ok) goTo("#prep/" + id + "/check");
     }
-    const FORMS = { newForm: startEmpty, makeForm: () => { const name = $("mName").value.trim(); if (!name) return; job.name = name; if (byWay() === "device") saveAll(); else giveClaude(byWay()); }, topicForm: () => { const name = $("tName").value.trim(); keepPlan({ list: name ? plan.list.map((x, i) => (i === plan.edit ? { ...x, name } : x)) : plan.list.filter((_, i) => i !== plan.edit), edit: -1 }); } };
+    const FORMS = { newForm: startEmpty, makeForm: () => { const name = $("mName").value.trim(); if (!name) return; job.name = name; if (byWay() === "device") saveAll(); else giveClaude(byWay(), chosenExams()); }, addFilesForm: addAll, topicForm: () => { const name = $("tName").value.trim(); keepPlan({ list: name ? plan.list.map((x, i) => (i === plan.edit ? { ...x, name } : x)) : plan.list.filter((_, i) => i !== plan.edit), edit: -1 }); } };
     const makingSent = (form) => { const f = FORMS[form.id]; if (f) f(form); return !!f; };
     async function startEmpty(form) {
       const name = $("nName").value.trim(), id = slug(name), { exam } = form.dataset;
@@ -512,7 +599,7 @@ ${made.left.length ? `<section>${heading(t("Files left out"))}${made.left.map((x
       });
       if (ok) goTo("#prep/" + id + "/add");
     }
-    return { pages: { new: newPage, topics: topicsPage, made: madePage, check: checkPage, ...claude.pages }, claude, does, changed: makingChanged, sent: makingSent, sourceHtml, fixed, toPlace, unsure: (id) => unsureOf(id).length, waiting: waitingFor, isStill: () => still };
+    return { pages: { new: newPage, addfiles: addFilesPage, topics: topicsPage, made: madePage, check: checkPage, ...claude.pages }, claude, does, changed: makingChanged, sent: makingSent, sourceHtml, fixed, toPlace, unsure: (id) => unsureOf(id).length, waiting: waitingFor, isStill: () => still };
   }
 
   window.TaskCenter = window.TaskCenter || {};

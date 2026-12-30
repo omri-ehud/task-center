@@ -4,7 +4,7 @@
 //
 //   nameFiles(exams, files)       the exams with a safe name for each file, as Claude gets them
 //   markedText(lines, pics)           a file's own words, with what was marked in it as [[lit|words]]
-//   repoRules({ id, name, lang, syllabus }), chatRules({ exam, lang })   what Claude is told
+//   repoRules({ id, name, lang, syllabus, topics }), chatRules({ exam, lang })   what Claude is told
 //   blocksIn(text)                the JSON in a file, or in an answer that was pasted
 //   takeBack({ questions, answers }, { sits, name })   what came back, ready for the bank: { questions, answers, claude, bad }.
 //                                 claude is its own answers to the unsure questions, as proposals (material.js)
@@ -99,7 +99,7 @@ ${e.s} isn't an exam. Its files don't say which exam their questions are from.
 ` : "");
   const speak = (lang) => `Write to the person in ${lang === "he" ? "Hebrew" : "English"}, in short plain sentences.`;
 
-  function repoRules({ id, name, exams, lang, syllabus }) {
+  function repoRules({ id, name, exams, lang, syllabus, topics = [] }) {
     const at = `banks/${id}/`;
     return `# Make a question bank from these exams
 
@@ -120,8 +120,8 @@ ${looseRules(exams.find((e) => e.mixed))}
 1. Take the exams one at a time. Look at every page as a picture. For Word files, open the pictures inside them too.
 2. Copy its questions, then compare each one with its page again. Count them against the numbering and the cover.
 3. After each exam run \`node check.js\`, fix what it says, commit and push. The app then has it even if you stop later.
-4. When all the exams are in, ${syllabus ? "take the topics from the summary or syllabus" : "suggest 6 to 15 topics that cover the questions, in the order a course would teach them"}. Show the person the list and wait until they approve it or change it. Don't give any question a topic before that.
-5. Give every question a topic. Then do it a second time without looking at the first. Where the two differ, look a third time.
+4. ${topics.length ? "These questions join a bank that has its topics already. Write exactly these in \"topics\", with these ids and names, add no other, and leave a question that fits none without one:\n" + topics.map((x) => `   - ${x.id}: ${JSON.stringify(x.name)}, n ${x.n}`).join("\n") : `When all the exams are in, ${syllabus ? "take the topics from the summary or syllabus" : "suggest 6 to 15 topics that cover the questions, in the order a course would teach them"}. Show the person the list and wait until they approve it or change it. Don't give any question a topic before that.`}
+5. Give every question a topic${topics.length ? " from the list" : ""}. Then do it a second time without looking at the first. Where the two differ, look a third time.
 6. Find questions that came back in other exams, also in other words. The same question gets the same "g" (any short id) in each, and "w": "reworded" where the words differ. Do this twice too. Questions that are only close get "rel": [ids] instead.
 7. Look for leaks: no question, option, picture or file name may show which option is right.
 8. Give each question with a "doubt" your own answer, and say why it's unsure, as the last section says.
@@ -134,7 +134,7 @@ ${looseRules(exams.find((e) => e.mixed))}
 - pages/<question id>.jpg: for each question with a "doubt", a picture of it on its page, up to 1200 pixels wide.
 - ${at}report.json:
   { "done": true, "agreed": { "topics": [same in both rounds, all], "repeats": [same in both rounds, all] }, "missing": { "s1": [numbers you couldn't find] }, "covered": [ids whose picture in pages/ shows an answer] }
-  Write "done": true only when every exam is in and the topics are approved.
+  Write "done": true only when every exam is in${topics.length ? "" : " and the topics are approved"}.
 
 Push to the branch you're on. If you may only push to another one, that's fine, the app looks at all of them. Never merge into the main branch, and don't open a pull request: this branch is only for handing files over.
 
