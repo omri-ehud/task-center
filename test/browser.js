@@ -5411,8 +5411,11 @@ async function installed(browser, android) {
   await step("installs from Chrome's menu, and opens from its icon with no address bar", async () => {
     await tab.goto(url);
     await tab.waitForFunction(() => navigator.serviceWorker.controller);
-    await press(/menu_button$/);
-    await press(/^(Install app|Add to home screen)$/i);
+    // Chrome looks for a while whether the app can be installed, and a menu that opened before that never gets the line.
+    await until("Chrome's menu with Install in it", async () => {
+      await press(/menu_button$/);
+      try { return await press(/^(Install app|Add to home screen)$/i, 5); } catch (e) { adb("shell", "input", "keyevent", "BACK"); await wait(1000); return false; }
+    }, 90);
     await press(/^(Install|Add)$/);
     await press(/^Add to home screen$/i);
     await wait(2000);
