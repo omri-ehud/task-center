@@ -3949,7 +3949,7 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
   it("adds an Anki deck of pictures, checks which term each is of, has Claude match them, studies them, and takes it out again", async () => {
     const home = "#prep/" + bank, deckFile = (kind) => path.join(__dirname, "fixtures", `anki-${kind}.apkg`), state = async () => (await page.evaluate(async (b) => { const db = await new Promise((r) => { const a = indexedDB.open("task-center"); a.onsuccess = () => r(a.result); }), get = (store, k) => new Promise((r) => { const a = db.transaction(store).objectStore(store).get(k); a.onsuccess = () => r(a.result); }); const out = { draft: await get("meta", "aside:" + b + "/anki-deck"), ...((await get("answers", b + "/decks")) || { a: {} }).a, pics: await new Promise((r) => { const a = db.transaction("pictures").objectStore("pictures").getAllKeys(); a.onsuccess = () => r(a.result.filter((x) => x.includes("/deck-"))); }) }; db.close(); return out; }, bank));
     const cardNamed = (its, name) => Object.values(its || {}).find((c) => c.name.startsWith(name)) || {}, repoPics = () => Object.keys(github.files()).filter((f) => f.startsWith("banks/" + bank + "/pictures/deck-"));
-    const drawn = (sel) => page.evaluate((x) => { const all = [...document.querySelectorAll(x)]; return all.length > 0 && all.every((i) => i.naturalWidth > 0); }, sel);
+    const drawn = (sel) => page.locator(sel).evaluateAll((all) => all.length > 0 && all.every((i) => i.naturalWidth > 0));
     // Something that isn't a deck first.
     await at(home + "/terms");
     await page.click("#prep a[href$='/deck']");
