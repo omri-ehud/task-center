@@ -97,7 +97,9 @@ async function finger(thing) {
         // The tap counts by where its click lands: a form still settling can move the thing away, and Chrome can take a tap for the start of a scroll.
         await thing.evaluate((el) => {
           window.tapped = "";
-          window.addEventListener("click", (e) => { window.tapped = el.contains(e.target) || (e.target.closest("label") || {}).control === el ? "it" : e.target.outerHTML.slice(0, 90); }, { capture: true, once: true });
+          // A sync can draw the page again under the finger: then the tap lands on the same button, made anew.
+          const same = (x) => !el.isConnected && !!x && x.outerHTML === el.outerHTML;
+          window.addEventListener("click", (e) => { window.tapped = el.contains(e.target) || (e.target.closest("label") || {}).control === el || same(e.target.closest(el.tagName)) ? "it" : e.target.outerHTML.slice(0, 90); }, { capture: true, once: true });
         });
         await page.touchscreen.tap(at.x, at.y);
         // A page that never heard of the tap is a new one, which the click opened.
