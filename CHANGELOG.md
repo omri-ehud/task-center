@@ -4,6 +4,17 @@ Every release of Task Center, newest first, in words a person using it would
 use. Written only by `node tools/release.js x.y.z`, from the notes in
 `changes/`.
 
+## [0.51.0] - 2026-12-31
+
+### Added
+- Claude can write new questions for a question bank. Under More, Claude's questions, you pick the topics and how many, and a second Claude solves them without seeing the answers. Only the ones where both agree come in.
+- Every question Claude wrote says Written by Claude and Not from an exam, before you answer and after. They have counts and a mock score of their own, and join normal practice, mocks or a shared bank only if you say so.
+- A mistake in a question Claude wrote can be reported, and it isn't asked again until that's settled.
+- Progress, a new part of an exam's page and of each question bank: what to do next and why, where you stand, what you do well, and every topic, kind of question and term with how it's going.
+- Every step Progress suggests opens the right practice, and can be added to your tasks, where it ticks itself.
+- Why did you miss it? Under a question you missed you can say whether you didn't know, mixed things up, misread or guessed, and Progress says what to change. It can be turned off in Settings, Exam prep.
+- From now on the app keeps how each day's questions went, so Progress can compare the last 7 days with the 7 before. It's kept with your tasks, on this device and in your private repo.
+
 ## [0.50.0] - 2026-12-30
 
 ### Added
