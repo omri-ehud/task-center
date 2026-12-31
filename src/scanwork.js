@@ -2,7 +2,8 @@
 // that were trained on printed letters do it (vendor/scanread), run by ONNX Runtime (vendor/ort). They only say which
 // letters they see. They need WebAssembly, which the page's own policy doesn't allow, so they run here and nowhere else.
 //
-//   in   { pixels, width, height }   RGBA, one page the right way up
+//   in   { files }                   first: the readers and the runtime, as bytes
+//        { pixels, width, height }   RGBA, one page the right way up
 //   out  { step } while it reads, then { words: [{ text, x, y, to, end, sure, lit }], gaps: [{ x, y, to, end }], height: of a word }
 //        gaps   a mark on the page that no word was found in, such as a small option letter
 //        places are in the picture that came in
@@ -13,9 +14,13 @@ const at = (f) => new URL("vendor/" + f, import.meta.url).href;
 const LONG = 1920, TALL = 48, HEB = /[א-ת]/;
 ort.env.wasm.numThreads = 1; // more would need headers GitHub Pages doesn't send, so scanread.js runs several of these
 ort.env.logLevel = "error";
-ort.env.wasm.wasmPaths = { mjs: at("ort/glue.js"), wasm: at("ort/ort.wasm") };
+ort.env.wasm.wasmPaths = { mjs: at("ort/glue.js") };
 let readers = null;
-const load = () => (readers = readers || Promise.all(["find", "hebrew-look", "hebrew-step", "latin"].map((f) => ort.InferenceSession.create(at("scanread/" + f + ".onnx"), { executionProviders: ["wasm"], logSeverityLevel: 3 }))));
+function load({ wasm, ...files }) {
+  ort.env.wasm.wasmBinary = wasm;
+  readers = Promise.all(["find", "look", "step", "latin"].map((f) => ort.InferenceSession.create(new Uint8Array(files[f]), { executionProviders: ["wasm"], logSeverityLevel: 3 })));
+  readers.catch(() => { /* the first page says so */ });
+}
 const run = async (reader, ...given) => { const out = await reader.run(Object.fromEntries(reader.inputNames.map((n, i) => [n, given[i]]))); return out[reader.outputNames[0]]; };
 
 // ---- The page made plain: its shade taken off, a color laid over the words turned white, and its lines made level ----
@@ -143,7 +148,7 @@ function joined(heb, lat) {
 }
 
 async function readPage({ pixels, width: w, height: h }) {
-  const [find, look, step, latin] = await load(), flat = plainOf(pixels, w, h), slope = slopeOf(flat, w, h), gray = levelled(flat, w, h, slope);
+  const [find, look, step, latin] = await readers, flat = plainOf(pixels, w, h), slope = slopeOf(flat, w, h), gray = levelled(flat, w, h, slope);
   const boxes = (await findWords(find, gray, w, h)).sort((a, b) => a.x - b.x), tall = boxes.map((b) => b.end - b.y).sort((a, b) => a - b)[boxes.length >> 1] || 30;
   const inLine = (a, b) => Math.abs(a.y + a.end - b.y - b.end) < Math.min(a.end - a.y, b.end - b.y) * 0.9;
   // Room on each side for a letter that was cut, up to the next word.
@@ -185,5 +190,6 @@ async function readPage({ pixels, width: w, height: h }) {
 }
 
 self.addEventListener("message", (e) => {
+  if (e.data.files) return load(e.data.files);
   readPage(e.data).then((page) => postMessage({ page }), (err) => postMessage({ failed: String((err && err.message) || err) }));
 });

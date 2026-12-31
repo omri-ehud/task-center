@@ -9,7 +9,7 @@
 // A small letter or number that stands alone at the side is what's read worst and matters most, so it isn't believed as it is:
 // the ones that stand under each other are one list, and their order says what each is.
 (function () {
-  const HEB = /[א-ת]/, LETTERS = "אבגדהוזחטי", FAINT = 0.6;
+  const HEB = /[א-ת]/, LETTERS = "אבגדהוזחטי", FAINT = 0.5;
   const mid = (list) => [...list].sort((a, b) => a - b)[list.length >> 1] || 0;
   const middle = (w) => (w.y + w.end) / 2;
 
@@ -65,7 +65,9 @@
     const out = [], of = (list, marks, as, kind) => { if (marks.length) out.push({ at: list.at, marks, as, kind }); };
     const isLetter = (m) => letterIn(m.w) >= 0 && !/\d/.test(m.w.text), letters = lists.flatMap((l) => l.marks).filter(isLetter).length;
     const cut = lists.map((l) => {
-      const runs = [], rest = [], marks = l.marks.filter((m) => !isLetter(m) && (l.kind === "numbers" || numberIn(m.w)));
+      // Among letters, with the questions' numbers further out, a digit is a letter that was read wrong.
+      const isMisread = l.kind === "letters" && lists.some((o) => o.kind === "numbers" && o.marks.length > 1 && o.at > l.at + tall * 0.6);
+      const runs = [], rest = [], marks = isMisread ? [] : l.marks.filter((m) => !isLetter(m) && (l.kind === "numbers" || numberIn(m.w)));
       // How well a mark fits a number: a dot read as a nought still leaves its digit.
       const fit = (m, v) => { const n = numberIn(m.w); return n === v ? 1 : !n ? -0.1 : String(n).includes(v) ? 0.4 : -0.7; };
       for (let i = 0; i < marks.length; i++) {
@@ -212,8 +214,23 @@
         }
       }
     }
-    return out;
+    return withoutEdges(out);
   }
+  // What stands at the top or the bottom of page after page isn't a question's. It's never read twice the same, so near is enough.
+  function withoutEdges(lines) {
+    const pages = [];
+    for (const l of lines) { const p = pages[pages.length - 1]; if (p && p[0].page === l.page && p[0].col === l.col) p.push(l); else pages.push([l]); }
+    if (pages.length < 3) return lines;
+    // Two letters at a time, and how many of them two lines share.
+    const pairs = (l) => { const w = l.text.replace(/[^\p{L}\d]/gu, ""), out = new Map(); for (let i = 1; i < w.length; i++) out.set(w.slice(i - 1, i + 1), (out.get(w.slice(i - 1, i + 1)) || 0) + 1); return out; };
+    const total = (m) => [...m.values()].reduce((a, b) => a + b, 0), isNear = (a, b) => { let n = 0; for (const [k, v] of a) n += Math.min(v, b.get(k) || 0); return n * 2 > (total(a) + total(b)) * 0.65; };
+    const ends = pages.map((p) => [p.slice(0, 3), p.slice(-4)].map((some) => some.map((l) => [l, pairs(l)]))), off = new Set();
+    ends.forEach((mine, i) => mine.forEach((some, side) => {
+      for (const [l, a] of some) if (a.size > 3 && ends.filter((o, k) => k !== i && o[side].some(([, b]) => isNear(a, b))).length >= Math.max(1, (pages.length - 1) / 3)) off.add(l);
+    }));
+    return lines.filter((l) => !off.has(l) || MARKED.test(l.text));
+  }
+  const MARKED = /^\s*(?:\d{1,3}|[א-י])\.\s/;
 
   const api = { linesOf, alike };
   if (typeof window !== "undefined") { window.TaskCenter = window.TaskCenter || {}; window.TaskCenter.scanLines = api; }
