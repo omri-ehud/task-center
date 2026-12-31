@@ -261,6 +261,12 @@
                         ><small data-t>Yours and Claude's, once a question's answer is shown, or that it has none. They never count in a score.</small></span
                       ><input type="checkbox" class="sw" id="prepProposed"
                     /></label>
+                    <label class="swl"
+                      ><span
+                        ><b data-t>Ask why I missed a question</b
+                        ><small data-t>Four reasons to choose from under a question you missed. Progress counts them, and says what to change.</small></span
+                      ><input type="checkbox" class="sw" id="prepSlips"
+                    /></label>
                   </div>
                 </div>
                 <p class="hint" data-t>In a past exam or a mock exam, answers wait until you end it and press Check my answers. Terms aren't explained there.</p>
@@ -779,6 +785,7 @@
       <div class="wrap">
         <div class="seg" id="exParts" role="group" aria-label="Parts of the page" data-t-attr="aria-label">
           <button type="button" data-xpart="exPrepare" aria-pressed="true" data-t>Prepare</button>
+          <button type="button" data-xpart="exProgress" aria-pressed="false" data-t>Progress</button>
           <button type="button" data-xpart="exPast" aria-pressed="false" data-t>Past exams</button>
           <button type="button" data-xpart="exAbout" aria-pressed="false" data-t>About the exam</button>
         </div>
@@ -804,6 +811,7 @@
           </div>
           <div id="exStudy"></div>
         </div>
+        <div id="exProgress" class="gprog" hidden></div>
         <div id="exPast" hidden></div>
         <div id="exAbout" hidden></div>
       </div>
@@ -868,6 +876,8 @@
     <script src="src/deckpages.js?v=0.50.0"></script>
     <script src="src/byclaude.js?v=0.50.0"></script>
     <script src="src/askprops.js?v=0.50.0"></script>
+    <script src="src/progress.js?v=0.50.0"></script>
+    <script src="src/progpages.js?v=0.50.0"></script>
     <script src="src/mistakes.js?v=0.50.0"></script>
     <script src="src/making.js?v=0.50.0"></script>
     <script src="src/practice.js?v=0.50.0"></script>

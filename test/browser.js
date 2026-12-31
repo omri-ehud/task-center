@@ -2238,6 +2238,14 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
     await until("done kept", async () => Object.values(await practised()).some((d) => d.s === "done"));
     await page.click("[data-prep=mark][data-v=missed]");
     await until("missed kept", async () => Object.values(await practised()).some((d) => d.s === "missed"));
+    // Why it was missed: said, said otherwise, and taken back. The day has the question's last result.
+    const slipNow = async () => (Object.values(await practised()).find((d) => d.s === "missed") || {}).slip, reason = (k) => page.click(`[data-prep=slip][data-v=${k}]`);
+    for (const k of ["know", "mix", "read", "guess"]) { await reason(k); await until("the reason kept", async () => (await slipNow()) === k); }
+    await until("the reason marked", () => page.isVisible("[data-prep=slip][data-v=guess][aria-pressed=true]"));
+    await note(page);
+    await reason("guess");
+    await until("the reason taken back", async () => (await slipNow()) === undefined);
+    await until("the day kept", async () => Object.entries(await practised()).some(([k, d]) => k.startsWith("l:" + bank + ":") && isDeepStrictEqual(Object.values(d), [0])));
     // One missed question counts as tried, in its topic, in the bank's numbers and under what's next.
     const asking = await page.evaluate(() => location.hash);
     await at("#prep/" + bank);
@@ -3064,6 +3072,54 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
     await at("#prep/" + bank);
     await page.click("#prep .prow[href='#exam/exam-la']");
     await until("back on the exam's page", () => page.isVisible("#exampage"));
+    await at("#prep/" + bank);
+    await until("back in the bank", () => page.isVisible(".go3"));
+  });
+  it("says what to do next in Progress, on the exam's page and in the bank, and makes a task of it", async () => {
+    const made = async () => Object.values((await data()).items).filter((i) => i.prac), before = (await made()).length, box = page.locator("#exProgress");
+    // As after some practice, and as it was again at the end.
+    const setKept = (docs) => page.evaluate((d) => { const all = JSON.parse(localStorage.getItem("task-center.data")), was = {}; for (const [k, v] of Object.entries(d)) { was[k] = all.practice[k] || null; if (v) all.practice[k] = v; else delete all.practice[k]; } localStorage.setItem("task-center.data", JSON.stringify(all)); return was; }, docs);
+    const ago = (n) => new Date(Date.now() - n * 864e5).toISOString(), had = await setKept(Object.fromEntries(["s5-1", "s5-2", "s5-3", "s5-4", "s5-5", "s5-6"].map((q, n) => ["q:" + bank + ":" + q, n % 2 ? { s: "missed", at: ago(3), due: ago(1), r: 0, slip: "read" } : { s: "done", at: ago(3) }])));
+    await page.reload();
+    await at("#exam/exam-la");
+    await page.click("[data-xpart=exProgress]");
+    await until("the next step", () => box.locator(".gday .act.go").isVisible());
+    assert.ok(await page.isHidden("#exPrepare"));
+    assert.strictEqual(await box.locator(".given, .opt, .qt").count(), 0, "a question or an answer is in Progress");
+    await note(page);
+    // Each step leads somewhere, and its own button makes a task of it, once.
+    const add = box.locator("[data-prep=padd]"), n = await add.count();
+    assert.ok(n > 0, "no step can be added");
+    await add.first().click();
+    await until("the task", async () => (await made()).length === before + 1);
+    await until("that it's in the tasks", async () => (await box.locator(".ghave").count()) > 0 && (await add.count()) === n - 1);
+    await undo();
+    await until("the task gone", async () => (await made()).length === before && (await add.count()) === n);
+    await box.locator(".gall summary").click();
+    await until("the full lists", () => box.locator(".gall .tries").first().isVisible());
+    assert.ok(await box.locator(".gall .tries i").evaluateAll((is) => is.length > 0 && is.every((i) => i.getBoundingClientRect().width > 0)), "a bar isn't drawn");
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "the page scrolls sideways");
+    await note(page);
+    await box.locator(".gday .act.go").click();
+    await until("the practice it leads to", () => page.isVisible("#prep .opts, #prep .pend"));
+    // The same page in the bank, with a kind of question to practise.
+    await at("#prep/" + bank);
+    await page.click(`#prep .prow[href='#prep/${bank}/progress']`);
+    await until("it in the bank", () => page.isVisible("#prep .gday"));
+    if (!(await page.locator("#prep .gall[open]").count())) await page.click("#prep .gall summary");
+    await page.click("#prep .gall a[href$='/go/kind-neg']");
+    await until("its questions", () => page.isVisible("#prep .opts, #prep .pend"));
+    await at("#exam/exam-la");
+    await page.click("[data-xpart=exPrepare]");
+    await until("back on the first part", () => page.isVisible("#exBank .xbar"));
+    // Without the question about why.
+    await at("#settings/prep");
+    await page.uncheck("#prepSlips");
+    await until("kept", async () => (await data()).meta.prefs.prep.slips === false);
+    await page.check("#prepSlips");
+    await until("kept on", async () => (await data()).meta.prefs.prep.slips === true);
+    await setKept(had);
+    await page.reload();
     await at("#prep/" + bank);
     await until("back in the bank", () => page.isVisible(".go3"));
   });
@@ -4225,6 +4281,11 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
     await shot("fresh-scores");
     const run = Object.values((await data()).practice).find((m) => m.checked?.own);
     assert.deepStrictEqual(run.checked.own, { right: 0, wrong: 2 });
+    // Progress goes by the real ones only: these are in no day's record, and aren't asked why they were missed.
+    const days = Object.entries((await data()).practice).filter(([k]) => k.startsWith("l:" + bank + ":")).flatMap(([, d]) => Object.keys(d));
+    assert.ok(days.length && !days.some((q) => q.startsWith("new-")), "a question of Claude's is in Progress");
+    const asksWhy = (of) => page.locator(".qcard").filter(of).locator("[data-prep=slip]").count();
+    assert.ok((await asksWhy({ hasNot: page.locator(".srctag") })) && !(await asksWhy({ has: page.locator(".srctag") })), "asked why one of Claude's was missed");
     await page.click("[data-prep=mdrop]");
     // Reported, it leaves the round that was going on, and comes back when that's taken back.
     await at(before);
