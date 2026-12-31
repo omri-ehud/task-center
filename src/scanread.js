@@ -16,22 +16,22 @@
   const SIZE = Object.values(FILES).reduce((n, [, size]) => n + size, 0);
   // A sheet of A4 at 200 dots an inch is what they were tried on. Under TINY dots across, letters are 10 dots high.
   const WIDE = 1654, MOST = 2600, TINY = 1000, FEW_KNOWN = 300;
-  const at = (f) => new URL(HERE + f, document.baseURI).href;
+  const urlOf = (f) => new URL(HERE + f, document.baseURI).href;
   // A private window can refuse a cache. Then the files are brought again each time.
   const shelf = () => (window.caches ? caches.open(KEPT).catch(() => null) : Promise.resolve(null));
 
-  async function isHere() {
+  async function onDevice() {
     const kept = await shelf();
-    return !!kept && (await Promise.all(Object.values(FILES).map(([f]) => kept.match(at(f))))).every(Boolean);
+    return !!kept && (await Promise.all(Object.values(FILES).map(([f]) => kept.match(urlOf(f))))).every(Boolean);
   }
   let bytes = null;
   async function bring(onStep) {
     const kept = await shelf(), got = {};
     let done = 0;
     for (const [name, [f, size]] of Object.entries(FILES)) {
-      const had = kept && (await kept.match(at(f)));
+      const had = kept && (await kept.match(urlOf(f)));
       if (had) { got[name] = await had.arrayBuffer(); done += size; onStep(done / SIZE); continue; }
-      const res = await fetch(at(f)), whole = new Uint8Array(size);
+      const res = await fetch(urlOf(f)), whole = new Uint8Array(size);
       if (!res.ok || !res.body) throw new Error("reader " + res.status);
       const from = res.body.getReader();
       let n = 0;
@@ -44,11 +44,11 @@
       if (n !== size) throw new Error("reader size");
       done += size;
       got[name] = whole.buffer;
-      if (kept) await kept.put(at(f), new Response(whole)).catch(() => { /* no room: it's brought again next time */ });
+      if (kept) await kept.put(urlOf(f), new Response(whole)).catch(() => { /* no room: it's brought again next time */ });
     }
     return got;
   }
-  function ready(onStep = () => {}) {
+  function haveReaders(onStep = () => {}) {
     if (!bytes) { bytes = bring(onStep); bytes.catch(() => { bytes = null; }); }
     return bytes;
   }
@@ -56,18 +56,18 @@
   // ---- The workers ----
   // Each keeps readers of its own, so a phone gets two.
   let team = [];
-  const howMany = () => Math.max(1, Math.min(matchMedia("(pointer: coarse)").matches ? 2 : 4, (navigator.hardwareConcurrency || 2) - 1));
+  const teamSize = () => Math.max(1, Math.min(matchMedia("(pointer: coarse)").matches ? 2 : 4, (navigator.hardwareConcurrency || 2) - 1));
   function hire(files) {
     const worker = new Worker(new URL("src/scanwork.js", document.baseURI), { type: "module" });
     worker.postMessage({ files });
     return worker;
   }
-  const ask = (worker, picture, onStep) => new Promise((done, fail) => {
+  const givePage = (worker, picture, onStep) => new Promise((done, fail) => {
     worker.onmessage = ({ data }) => { if (data.page) done(data.page); else if (data.failed) fail(new Error(data.failed)); else onStep(data.step); };
     worker.onerror = (e) => fail(new Error(e.message || "worker"));
     worker.postMessage(picture, [picture.pixels.buffer]);
   });
-  function stop() { for (const w of team) w.terminate(); team = []; bytes = null; }
+  function endWork() { for (const w of team) w.terminate(); team = []; bytes = null; }
 
   // ---- The sheets of a page ----
   // The longest stretch where `is` holds, small breaks let through.
@@ -86,8 +86,8 @@
     for (let i = 0; i < lum.length; i++) lum[i] = Math.max(data[i * 4], data[i * 4 + 1]);
     const across = new Float32Array(h), down = new Float32Array(w);
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (lum[y * w + x] > 150) { across[y] += 1 / w; down[x] += 1 / h; }
-    const half = (list) => [...list].sort((a, b) => b - a)[Math.floor(list.length * 0.2)] * 0.5;
-    let [top, end] = stretch(h, (y) => across[y] > half(across), h * 0.03), [left, right] = stretch(w, (x) => down[x] > half(down), w * 0.03);
+    const halfTop = (list) => [...list].sort((a, b) => b - a)[Math.floor(list.length * 0.2)] * 0.5;
+    let [top, end] = stretch(h, (y) => across[y] > halfTop(across), h * 0.03), [left, right] = stretch(w, (x) => down[x] > halfTop(down), w * 0.03);
     if (end - top < h * 0.3 || right - left < w * 0.3) [top, end, left, right] = [0, h, 0, w];
     const trim = (a, b, n) => (a > n * 0.02 ? [a + 2, b] : [0, b]), whole = { x: trim(left, right, w)[0] / w, to: (w - right > w * 0.02 ? right - 2 : w) / w, y: trim(top, end, h)[0] / h, end: (h - end > h * 0.02 ? end - 2 : h) / h };
     const pw = (whole.to - whole.x) * w, ph = (whole.end - whole.y) * h;
@@ -108,7 +108,7 @@
     });
     const xs = ways(W, box.x, w), rows = new Map();
     // Each row of the picture is stretched once, then blended with the ones around it.
-    const rowOf = (y) => {
+    const stretched = (y) => {
       if (!rows.has(y)) {
         const row = new Float32Array(W * 3);
         for (let x = 0; x < W; x++) for (let c = 0; c < 3; c++) { let v = 0; for (let k = 0; k < 4; k++) v += data[(y * w + xs[x].at[k]) * 4 + c] * xs[x].by[k]; row[x * 3 + c] = v; }
@@ -118,24 +118,24 @@
       return rows.get(y);
     };
     ways(H, box.y, h).forEach((r, y) => {
-      const from = r.at.map(rowOf);
+      const from = r.at.map(stretched);
       for (let x = 0; x < W; x++) for (let c = 0; c < 3; c++) out[(y * W + x) * 4 + c] = from[0][x * 3 + c] * r.by[0] + from[1][x * 3 + c] * r.by[1] + from[2][x * 3 + c] * r.by[2] + from[3][x * 3 + c] * r.by[3];
     });
     return { data: out, width: W, height: H };
   }
   // Drawn as big as the readers like it. What has fewer dots than that is drawn as it is and then made bigger.
-  async function pictureOf(doc, n, box, scale, dots) {
+  async function sheetPicture(doc, n, box, scale, dots) {
     if (!dots || dots >= scale * 0.95) return doc.draw(n, scale, box);
     const whole = await doc.draw(n, dots);
     return enlarged(whole, { x: box.x * dots, y: box.y * dots, w: box.w * dots, h: box.h * dots }, scale / dots);
   }
 
-  async function read(doc, { pages, known, onStep = () => {} }) {
-    const files = await ready(), jobs = [], { linesOf } = window.TaskCenter.scanLines, { isMostlyHebrew } = window.TaskCenter.examRead;
+  async function readPages(doc, { pages, known, onStep = () => {} }) {
+    const files = await haveReaders(), jobs = [], { linesOf } = window.TaskCenter.scanLines, { isMostlyHebrew } = window.TaskCenter.examRead;
     for (const n of pages) jobs.push({ n });
     const share = jobs.map(() => 0), got = [];
     let next = 0;
-    const tell = (i, v) => { share[i] = v; onStep(share.reduce((a, b) => a + b, 0) / jobs.length); };
+    const report = (i, v) => { share[i] = v; onStep(share.reduce((a, b) => a + b, 0) / jobs.length); };
     const work = async (k) => {
       const worker = (team[k] = team[k] || hire(files));
       while (next < jobs.length) {
@@ -143,15 +143,15 @@
         got[i] = [];
         for (const [j, s] of sheets.entries()) {
           const box = { x: s.x * width, y: s.y * height, w: (s.to - s.x) * width, h: (s.end - s.y) * height }, scale = Math.min(WIDE / Math.min(box.w, box.h), MOST / Math.max(box.w, box.h));
-          const picture = await pictureOf(doc, n, box, scale, dots), page = await ask(worker, { pixels: picture.data, width: picture.width, height: picture.height }, (v) => tell(i, (j + v) / sheets.length));
+          const picture = await sheetPicture(doc, n, box, scale, dots), page = await givePage(worker, { pixels: picture.data, width: picture.width, height: picture.height }, (v) => report(i, (j + v) / sheets.length));
           // A sheet that's part of its page says where it is, so its pictures have nothing else in them.
           const isPart = s.x > 0 || s.to < 1;
           got[i].push({ ...page, page: n, per: scale, left: box.x, top: box.y, width: picture.width, tiny: dots > 0 && dots * Math.min(box.w, box.h) < TINY, ...(isPart ? { side: { x: box.x, to: s.to < 1 ? box.x + box.w : Infinity } } : {}) });
         }
-        tell(i, 1);
+        report(i, 1);
       }
     };
-    try { await Promise.all(Array.from({ length: Math.min(howMany(), jobs.length) }, (_, k) => work(k))); } finally { stop(); }
+    try { await Promise.all(Array.from({ length: Math.min(teamSize(), jobs.length) }, (_, k) => work(k))); } finally { endWork(); }
     // Of two sheets side by side, Hebrew starts with the right one.
     const all = got.flatMap((sheets) => (sheets.length > 1 && !isMostlyHebrew(sheets.flatMap((s) => s.words.map((w) => w.text)).join(" ")) ? [...sheets].reverse() : sheets));
     const tiny = all.filter((s) => s.tiny).length * 2 > all.length;
@@ -159,5 +159,5 @@
   }
 
   window.TaskCenter = window.TaskCenter || {};
-  window.TaskCenter.scanRead = { SIZE, KEPT, isHere, ready, read, stop, sheetsOf };
+  window.TaskCenter.scanRead = { SIZE, KEPT, isHere: onDevice, ready: haveReaders, read: readPages, stop: endWork, sheetsOf };
 })();

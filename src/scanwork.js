@@ -10,22 +10,22 @@
 import * as ort from "./vendor/ort/ort.js";
 import { HEBREW, LATIN } from "./vendor/scanread/letters.js";
 
-const at = (f) => new URL("vendor/" + f, import.meta.url).href;
+const vendored = (f) => new URL("vendor/" + f, import.meta.url).href;
 const LONG = 1920, TALL = 48, HEB = /[א-ת]/;
 ort.env.wasm.numThreads = 1; // more would need headers GitHub Pages doesn't send, so scanread.js runs several of these
 ort.env.logLevel = "error";
-ort.env.wasm.wasmPaths = { mjs: at("ort/glue.js") };
+ort.env.wasm.wasmPaths = { mjs: vendored("ort/glue.js") };
 let readers = null;
-function load({ wasm, ...files }) {
+function takeReaders({ wasm, ...files }) {
   ort.env.wasm.wasmBinary = wasm;
   readers = Promise.all(["find", "look", "step", "latin"].map((f) => ort.InferenceSession.create(new Uint8Array(files[f]), { executionProviders: ["wasm"], logSeverityLevel: 3 })));
   readers.catch(() => { /* the first page says so */ });
 }
-const run = async (reader, ...given) => { const out = await reader.run(Object.fromEntries(reader.inputNames.map((n, i) => [n, given[i]]))); return out[reader.outputNames[0]]; };
+const infer = async (reader, ...given) => { const out = await reader.run(Object.fromEntries(reader.inputNames.map((n, i) => [n, given[i]]))); return out[reader.outputNames[0]]; };
 
 // ---- The page made plain: its shade taken off, a color laid over the words turned white, and its lines made level ----
 // One number a pixel, the brighter of red and green: yellow is white in it, and black stays black.
-function plainOf(rgba, w, h) {
+function grayOf(rgba, w, h) {
   const gray = new Uint8ClampedArray(w * h), S = 8, sw = Math.ceil(w / S), sh = Math.ceil(h / S), back = new Float32Array(sw * sh);
   for (let i = 0, j = 0; i < gray.length; i++, j += 4) gray[i] = Math.max(rgba[j], rgba[j + 1]);
   // The paper around each spot: the brightest there is near it, smoothed.
@@ -102,7 +102,7 @@ async function findWords(find, gray, w, h) {
   const mean = [0.485, 0.456, 0.406], dev = [0.229, 0.224, 0.225];
   for (let c = 0; c < 3; c++) data.fill(-mean[c] / dev[c], c * size, (c + 1) * size);
   partOf(gray, w, h, [0, 0, w, h], iw, ih, (x, y, v) => { for (let c = 0; c < 3; c++) data[c * size + y * W + x] = (v / 255 - mean[c]) / dev[c]; });
-  const map = (await run(find, new ort.Tensor("float32", data, [1, 3, H, W]))).data;
+  const map = (await infer(find, new ort.Tensor("float32", data, [1, 3, H, W]))).data;
   // The map marks the middle of each word, so a box is that much bigger all round.
   return spotsIn((i) => map[i] > 0.4 && i % W < iw && i < ih * W, W, H).filter((b) => b.n > 3).map((b) => {
     const bw = b.to - b.x - 1, bh = b.end - b.y - 1, more = (Math.min(b.n, bw * bh) * 1.3) / (2 * (bw + bh) || 1);
@@ -112,24 +112,24 @@ async function findWords(find, gray, w, h) {
 
 // ---- What each says ----
 const best = (row, from, n) => { let k = 0; for (let i = 1; i < n; i++) if (row[from + i] > row[from + k]) k = i; return k; };
-function cropOf(gray, w, h, b, round) {
+function tensorOf(gray, w, h, b, round) {
   const cw = Math.max(32, Math.min(1280, Math.round((TALL * (b.to - b.x)) / Math.max(1, b.end - b.y)))), W = round ? Math.ceil(cw / 16) * 16 : Math.max(48, cw), data = new Float32Array(3 * TALL * W).fill(1);
   partOf(gray, w, h, [b.x, b.y, b.to, b.end], round ? cw : W, TALL, (x, y, v) => { const z = v / 127.5 - 1; for (let c = 0; c < 3; c++) data[(c * TALL + y) * W + x] = z; });
   return new ort.Tensor("float32", data, [1, 3, TALL, W]);
 }
 // The English reader gives a letter for every narrow strip of the word.
 async function sayLatin(latin, picture) {
-  const { data, dims } = await run(latin, picture), n = dims[2];
+  const { data, dims } = await infer(latin, picture), n = dims[2];
   let text = "", sure = 1, was = 0;
   for (let i = 0; i < dims[1]; i++) { const k = best(data, i * n, n); if (k !== was && k) { text += k <= LATIN.length ? LATIN[k - 1] : " "; sure = Math.min(sure, data[i * n + k]); } was = k; }
   return { text: text.trim(), sure: text ? sure : 0 };
 }
 // The Hebrew reader looks once, then says one letter after another.
 async function sayHebrew(look, step, picture) {
-  const seen = await run(look, picture), said = [2n];
+  const seen = await infer(look, picture), said = [2n];
   let text = "", sure = 1;
   while (said.length < 100) {
-    const { data, dims } = await run(step, seen, new ort.Tensor("int64", BigInt64Array.from(said), [1, said.length])), k = best(data, 0, dims[1]);
+    const { data, dims } = await infer(step, seen, new ort.Tensor("int64", BigInt64Array.from(said), [1, said.length])), k = best(data, 0, dims[1]);
     sure = Math.min(sure, data[k]);
     if (k === 3) break;
     said.push(BigInt(k));
@@ -147,8 +147,8 @@ function joined(heb, lat) {
   return !HEB.test(heb.text) && lat.sure > 0.8 ? lat : heb;
 }
 
-async function readPage({ pixels, width: w, height: h }) {
-  const [find, look, step, latin] = await readers, flat = plainOf(pixels, w, h), slope = slopeOf(flat, w, h), gray = levelled(flat, w, h, slope);
+async function wordsOn({ pixels, width: w, height: h }) {
+  const [find, look, step, latin] = await readers, flat = grayOf(pixels, w, h), slope = slopeOf(flat, w, h), gray = levelled(flat, w, h, slope);
   const boxes = (await findWords(find, gray, w, h)).sort((a, b) => a.x - b.x), tall = boxes.map((b) => b.end - b.y).sort((a, b) => a - b)[boxes.length >> 1] || 30;
   const inLine = (a, b) => Math.abs(a.y + a.end - b.y - b.end) < Math.min(a.end - a.y, b.end - b.y) * 0.9;
   // Room on each side for a letter that was cut, up to the next word.
@@ -156,11 +156,11 @@ async function readPage({ pixels, width: w, height: h }) {
   const words = [];
   let done = 0;
   for (const b of boxes) {
-    const room = wide(b, Math.round(tall * 0.4)), lat = await sayLatin(latin, cropOf(gray, w, h, { ...room, y: Math.max(0, b.y - 2), end: Math.min(h, b.end + 2) }));
+    const room = wide(b, Math.round(tall * 0.4)), lat = await sayLatin(latin, tensorOf(gray, w, h, { ...room, y: Math.max(0, b.y - 2), end: Math.min(h, b.end + 2) }));
     // A word it's sure of has no Hebrew in it, and the other reader is the slow one.
     if (lat.sure > 0.9 && /^[^\w]*[A-Za-z]{4,}[^\w-]*$/.test(lat.text)) words.push({ ...b, ...lat });
     else {
-      const near = wide(b, 3), heb = await sayHebrew(look, step, cropOf(gray, w, h, near, true));
+      const near = wide(b, 3), heb = await sayHebrew(look, step, tensorOf(gray, w, h, near, true));
       // What it says of a speck is far longer than the speck.
       const fits = heb.text.length < 3 || heb.text.length * (b.end - b.y) * 0.17 < b.to - b.x;
       words.push({ ...b, ...(fits ? joined(heb, lat) : { text: "", sure: 0 }) });
@@ -172,7 +172,7 @@ async function readPage({ pixels, width: w, height: h }) {
   for (const b of words) {
     const a = whole.findLast((x) => inLine(x, b)), touch = a && b.x - a.to <= tall * 0.02 && b.x - a.to > -tall;
     if (touch && !HEB.test(a.text + b.text) && /[A-Za-z]{2}/.test(a.text)) {
-      const both = { x: a.x, y: Math.min(a.y, b.y), to: Math.max(a.to, b.to), end: Math.max(a.end, b.end) }, lat = await sayLatin(latin, cropOf(gray, w, h, both));
+      const both = { x: a.x, y: Math.min(a.y, b.y), to: Math.max(a.to, b.to), end: Math.max(a.end, b.end) }, lat = await sayLatin(latin, tensorOf(gray, w, h, both));
       if (lat.sure > 0.6) { Object.assign(a, both, lat); continue; }
     }
     whole.push(b);
@@ -184,12 +184,12 @@ async function readPage({ pixels, width: w, height: h }) {
   const gaps = spotsIn((i) => ink[i] === 1, w, h).filter((g) => g.end - g.y >= tall * 0.35 && g.end - g.y <= tall * 1.5 && g.to - g.x >= 8 && g.to - g.x <= tall * 3 && g.n > 60);
   // Back to where it was before the page was levelled, with what's under it: a strong color is a highlight.
   const len = Math.hypot(1, slope), c = 1 / len, s = slope / len;
-  const back = (b) => { const x = (b.x + b.to) / 2 - w / 2, y = (b.y + b.end) / 2 - h / 2, dx = w / 2 + x * c - y * s - (b.x + b.to) / 2, dy = h / 2 + x * s + y * c - (b.y + b.end) / 2; return { dx, dy }; };
-  const litOf = (b) => { const { dx, dy } = back(b); let n = 0, on = 0; for (let y = b.y; y < b.end; y += 3) for (let x = b.x; x < b.to; x += 3) { const i = (Math.max(0, Math.min(h - 1, Math.round(y + dy))) * w + Math.max(0, Math.min(w - 1, Math.round(x + dx)))) * 4, r = pixels[i], g = pixels[i + 1], z = pixels[i + 2], top = Math.max(r, g, z); n++; if (top > 130 && top - Math.min(r, g, z) > 60) on++; } return on > n * 0.35; };
-  return { words: whole.filter((b) => b.text).map((b) => ({ text: b.text, x: b.x, y: b.y, to: b.to, end: b.end, sure: b.sure, lit: litOf(b), dy: back(b).dy })), gaps: [...gaps, ...whole.filter((b) => !b.text)].map(({ x, y, to, end }) => ({ x, y, to, end })), tall };
+  const unlevel = (b) => { const x = (b.x + b.to) / 2 - w / 2, y = (b.y + b.end) / 2 - h / 2, dx = w / 2 + x * c - y * s - (b.x + b.to) / 2, dy = h / 2 + x * s + y * c - (b.y + b.end) / 2; return { dx, dy }; };
+  const litShare = (b) => { const { dx, dy } = unlevel(b); let n = 0, on = 0; for (let y = b.y; y < b.end; y += 3) for (let x = b.x; x < b.to; x += 3) { const i = (Math.max(0, Math.min(h - 1, Math.round(y + dy))) * w + Math.max(0, Math.min(w - 1, Math.round(x + dx)))) * 4, r = pixels[i], g = pixels[i + 1], z = pixels[i + 2], top = Math.max(r, g, z); n++; if (top > 130 && top - Math.min(r, g, z) > 60) on++; } return on > n * 0.35; };
+  return { words: whole.filter((b) => b.text).map((b) => ({ text: b.text, x: b.x, y: b.y, to: b.to, end: b.end, sure: b.sure, lit: litShare(b), dy: unlevel(b).dy })), gaps: [...gaps, ...whole.filter((b) => !b.text)].map(({ x, y, to, end }) => ({ x, y, to, end })), tall };
 }
 
 self.addEventListener("message", (e) => {
-  if (e.data.files) return load(e.data.files);
-  readPage(e.data).then((page) => postMessage({ page }), (err) => postMessage({ failed: String((err && err.message) || err) }));
+  if (e.data.files) return takeReaders(e.data.files);
+  wordsOn(e.data).then((page) => postMessage({ page }), (err) => postMessage({ failed: String((err && err.message) || err) }));
 });

@@ -129,7 +129,7 @@
       return { type: "jpg", bytes: new Uint8Array(await blob.arrayBuffer()) };
     }
     // A page, or a box of it, as dots.
-    async function draw(n, scale, box) {
+    async function pictureAt(n, scale, box) {
       const page = await doc.getPage(n), view = page.getViewport({ scale: 1 }), { x, y, w, h } = box || { x: 0, y: 0, w: view.width, h: view.height }, canvas = document.createElement("canvas");
       canvas.width = Math.round(w * scale);
       canvas.height = Math.round(h * scale);
@@ -138,7 +138,7 @@
       return canvas.getContext("2d").getImageData(0, 0, canvas.width, canvas.height);
     }
     const size = async (n) => { const { width, height } = (await doc.getPage(n)).getViewport({ scale: 1 }); return { width, height }; };
-    return { lines, thin: empty * 2 > doc.numPages, bare, size, dots: (n) => dotsOf[n] || 0, draw, picture: cropOf, close: () => job.destroy() };
+    return { lines, thin: empty * 2 > doc.numPages, bare, size, dots: (n) => dotsOf[n] || 0, draw: pictureAt, picture: cropOf, close: () => job.destroy() };
   }
 
   window.TaskCenter = window.TaskCenter || {};

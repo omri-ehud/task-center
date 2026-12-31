@@ -14,7 +14,7 @@
   const middle = (w) => (w.y + w.end) / 2;
 
   // ---- Rows ----
-  function rowsOf(words, tall) {
+  function lineUp(words, tall) {
     const rows = [];
     for (const w of [...words].sort((a, b) => middle(a) - middle(b))) {
       const row = rows.findLast((r) => Math.abs(r.at - middle(w)) < tall * 0.55 && !r.words.some((v) => Math.min(v.to, w.to) - Math.max(v.x, w.x) > tall * 0.5));
@@ -28,7 +28,7 @@
   const looksSmall = (w, tall) => { const said = w.text.replace(HEB.test(w.text) ? /[^א-ת]/g : /[^A-Za-z\d]/g, ""); return w.to - w.x < tall * 1.9 && (said.length < 3 || /^\d+$/.test(said)) && (!HEB.test(said) || said.length < 2 || said[0] === said[1]); };
   const numberIn = (w) => Number((/\d+/.exec(w.text) || [0])[0]), letterIn = (w) => LETTERS.indexOf((/^[^א-ת]*([א-י])\1?[^א-ת]*$/.exec(w.text) || [])[1]);
   // Of a Hebrew page, the small marks with nothing to their right and words to their left, as lists that share a right edge.
-  function listsIn(rows, gaps, tall) {
+  function markLists(rows, gaps, tall) {
     const marks = [], lists = [];
     for (const r of rows) {
       r.words.sort((a, b) => b.x - a.x);
@@ -56,8 +56,8 @@
       l.kind = letters >= numbers && letters ? "letters" : numbers ? "numbers" : "";
     }
     // Small numbers next to a list's own marks are what it says.
-    const isBeside = (l, o) => o !== l && o.at > l.at && o.marks.length > 2 && l.marks.filter((m) => o.marks.some((x) => x.r === m.r)).length * 2 > l.marks.length;
-    return real.filter((l) => l.kind && !real.some((o) => o.kind && isBeside(l, o)));
+    const isNextTo = (l, o) => o !== l && o.at > l.at && o.marks.length > 2 && l.marks.filter((m) => o.marks.some((x) => x.r === m.r)).length * 2 > l.marks.length;
+    return real.filter((l) => l.kind && !real.some((o) => o.kind && isNextTo(l, o)));
   }
   // What a list is of. Letters are options. So are numbers that start over from 1, though a question's own number can stand
   // right among them, and then each run of them is a list. Where the options are letters, all the numbers are questions'.
@@ -100,7 +100,7 @@
   }
   // What each number is. The most of them that go up together, as they were read, are right, and the rest are counted from those.
   // Going on from the last page counts as one more that fits, so a page starts over only where two of its numbers say so.
-  function count(marks, last) {
+  function countUp(marks, last) {
     const said = marks.map((m) => numberIn(m.w)), best = [];
     said.forEach((v, i) => {
       if (!v || v > 150) return;
@@ -122,10 +122,10 @@
   // ---- Words that look alike ----
   // In tiny print one letter passes for another. A word none of the known ones is, one such letter away from a known one, is that one.
   const TWINS = { "ח": "ה", "ה": "ח", "ו": "ר", "ר": "ו" };
-  function alike(word, known) {
+  function lookAlike(word, known) {
     if (known.has(word) || word.length < 2) return word;
     for (let i = 0; i < word.length; i++) if (TWINS[word[i]]) { const w = word.slice(0, i) + TWINS[word[i]] + word.slice(i + 1); if (known.has(w)) return w; }
-    const start = /^([והבלמשכ])(.{4,})$/.exec(word), rest = start && !known.has(start[2]) ? alike(start[2], known) : "";
+    const start = /^([והבלמשכ])(.{4,})$/.exec(word), rest = start && !known.has(start[2]) ? lookAlike(start[2], known) : "";
     return rest && rest !== start[2] ? start[1] + rest : word;
   }
 
@@ -133,33 +133,33 @@
   // A Hebrew letter or two joined to an English word are two pieces, since each is read its own way, and so are the signs around
   // one. A bracket is kept as it's meant, not as it looks.
   const MEANT = { "(": ")", ")": "(", "[": "]", "]": "[" };
-  function piecesOf(w) {
+  function bitsOf(w) {
     const long = w.text.length || 1, piece = (text, from, upTo) => ({ ...w, text, x: w.x + ((w.to - w.x) * from) / long, to: w.x + ((w.to - w.x) * upTo) / long });
     const m = /^([^A-Za-z]*[א-ת][-–"'\s]*)([A-Za-z].*)$/.exec(w.text);
-    if (m) return [piece(m[1].trim(), long - m[1].length, long), ...piecesOf(piece(m[2], 0, long - m[1].length))];
+    if (m) return [piece(m[1].trim(), long - m[1].length, long), ...bitsOf(piece(m[2], 0, long - m[1].length))];
     const signs = /^([^\p{L}\d]*)(.*?)([^\p{L}\d]*)$/u.exec(w.text);
     if (HEB.test(w.text) || !/[A-Za-z\d]/.test(w.text) || !(signs[1] + signs[3])) return [w];
-    const turn = (x) => [...x.trim()].reverse().map((c) => MEANT[c] || c).reverse().join(""), a = signs[1].length, b = a + signs[2].length;
-    return [a ? piece(turn(signs[1]), 0, a) : null, piece(signs[2], a, b), b < long ? piece(turn(signs[3]), b, long) : null].filter((x) => x && x.text);
+    const mirrored = (x) => [...x.trim()].reverse().map((c) => MEANT[c] || c).reverse().join(""), a = signs[1].length, b = a + signs[2].length;
+    return [a ? piece(mirrored(signs[1]), 0, a) : null, piece(signs[2], a, b), b < long ? piece(mirrored(signs[3]), b, long) : null].filter((x) => x && x.text);
   }
-  function apart(rows, cut) {
+  function isGap(rows, cut) {
     const all = rows.flatMap((r) => r.words), right = all.filter((w) => w.x > cut).length;
     return Math.min(right, all.length - right) > all.length * 0.15 && rows.filter((r) => r.words.some((w) => w.x < cut && w.to > cut)).length < rows.length * 0.08;
   }
-  const sideOf = (at, cuts) => cuts.filter((c) => at < c).length;
-  function linesOf(pages, known) {
+  const colOf = (at, cuts) => cuts.filter((c) => at < c).length;
+  function scanned(pages, known) {
     const { linesOf: inOrder, isMostlyHebrew } = typeof window === "undefined" ? require("./examread.js") : window.TaskCenter.examRead, out = [];
     let last = 0;
     for (const p of pages) {
       const words = p.words.map((w) => ({ ...w, text: w.text.replace(/([ןםךףץ])ז$/, "$1?") })), tall = p.tall, isHeb = isMostlyHebrew(words.map((w) => w.text).join(" "));
-      let rows = rowsOf(words, tall), cuts = [];
+      let rows = lineUp(words, tall), cuts = [];
       if (isHeb) {
-        const lists = sortOut(listsIn(rows, p.gaps, tall), last, tall);
+        const lists = sortOut(markLists(rows, p.gaps, tall), last, tall);
         // The columns of a page, from the right. Each has its own questions, and nothing written crosses from one to the next.
         // A number further in than those is one a question talks about, and stays as it was read.
-        const near = (l, c) => Math.abs(l.at - c[0].at) < tall * 3, cols = [];
+        const sameEdge = (l, c) => Math.abs(l.at - c[0].at) < tall * 3, cols = [];
         for (const l of lists.filter((x) => x.as === "questions").sort((a, b) => b.marks.length - a.marks.length)) {
-          const col = cols.find((c) => near(l, c)), gap = (c) => Math.max(l.at, c[0].at) - p.width * 0.25 > Math.min(l.at, c[0].at) && apart(rows, Math.min(l.at, c[0].at) + tall * 0.6);
+          const col = cols.find((c) => sameEdge(l, c)), gap = (c) => Math.max(l.at, c[0].at) - p.width * 0.25 > Math.min(l.at, c[0].at) && isGap(rows, Math.min(l.at, c[0].at) + tall * 0.6);
           if (col) col.push(l); else if (cols.every(gap)) cols.push([l]);
         }
         cols.sort((a, b) => b[0].at - a[0].at);
@@ -167,7 +167,7 @@
         const before = last;
         for (const col of cols) {
           const marks = col.flatMap((l) => l.marks).sort((a, b) => a.r.at - b.r.at);
-          last = count(marks, last);
+          last = countUp(marks, last);
         }
         cuts = cols.slice(1).map((c) => Math.max(...c.map((l) => l.at)) + tall * 0.6);
         for (const l of lists.filter((x) => x.as === "options")) {
@@ -179,8 +179,8 @@
           const sets = [];
           for (const [n, ms] of under) {
             let from = 0;
-            const fits = (i, v) => [0, 1, 2].reduce((sum, k) => sum + (ms[i + k] && said(ms[i + k]) === v + k ? 1 : 0), 0);
-            for (let i = 2; i < ms.length; i++) if (i - from > 1 && fits(i, 0) > fits(i, i - from) && (said(ms[i]) === 0 || fits(i, 0) > 1)) { sets.push([n, ms.slice(from, i)]); from = i; }
+            const upFromHere = (i, v) => [0, 1, 2].reduce((sum, k) => sum + (ms[i + k] && said(ms[i + k]) === v + k ? 1 : 0), 0);
+            for (let i = 2; i < ms.length; i++) if (i - from > 1 && upFromHere(i, 0) > upFromHere(i, i - from) && (said(ms[i]) === 0 || upFromHere(i, 0) > 1)) { sets.push([n, ms.slice(from, i)]); from = i; }
             sets.push([n, ms.slice(from)]);
           }
           for (const [n, ms] of sets) {
@@ -190,7 +190,7 @@
           }
         }
         for (const m of [...heads, ...lists.filter((l) => l.as === "options")].flatMap((l) => l.marks)) { m.w.mark = true; if (m.w.gap) m.r.words.push(m.w); }
-        if (cuts.length) rows = rows.flatMap((r) => Array.from({ length: cuts.length + 1 }, (_, n) => ({ at: r.at, side: n, words: r.words.filter((w) => sideOf((w.x + w.to) / 2, cuts) === n) })).filter((x) => x.words.length));
+        if (cuts.length) rows = rows.flatMap((r) => Array.from({ length: cuts.length + 1 }, (_, n) => ({ at: r.at, side: n, words: r.words.filter((w) => colOf((w.x + w.to) / 2, cuts) === n) })).filter((x) => x.words.length));
       }
       const size = tall / p.per, edge = (x) => p.left + x / p.per;
       for (let n = 0; n <= cuts.length; n++) {
@@ -198,11 +198,11 @@
         for (const r of mine) {
           const y = p.top + (r.at + mid(r.words.map((w) => w.dy || 0)) + tall * 0.3) / p.per, faint = [];
           for (const w of r.words.filter((x) => x.text && !x.mark)) {
-            if (known) w.text = w.text.replace(/[א-ת]+(?!["'״׳])/g, (x) => alike(x, known));
+            if (known) w.text = w.text.replace(/[א-ת]+(?!["'״׳])/g, (x) => lookAlike(x, known));
             if (w.sure < FAINT) faint.push(w.text);
             // A word ends where its box does, however close the next one is.
             const room = Math.min(tall * 0.22, (w.to - w.x) * 0.2);
-            for (const x of piecesOf({ ...w, x: w.x + room, to: w.to - room })) items.push({ str: x.text, x: edge(x.x), y, w: (x.to - x.x) / p.per, size, lit: w.lit });
+            for (const x of bitsOf({ ...w, x: w.x + room, to: w.to - room })) items.push({ str: x.text, x: edge(x.x), y, w: (x.to - x.x) / p.per, size, lit: w.lit });
           }
           about.set(y, { head: r.words.filter((x) => x.mark).sort((a, b) => b.x - a.x).map((x) => x.text + " ").join(""), sub: r.words.some((x) => x.sub), faint });
         }
@@ -214,10 +214,10 @@
         }
       }
     }
-    return withoutEdges(out);
+    return withoutTops(out);
   }
   // What stands at the top or the bottom of page after page isn't a question's. It's never read twice the same, so near is enough.
-  function withoutEdges(lines) {
+  function withoutTops(lines) {
     const pages = [];
     for (const l of lines) { const p = pages[pages.length - 1]; if (p && p[0].page === l.page && p[0].col === l.col) p.push(l); else pages.push([l]); }
     if (pages.length < 3) return lines;
@@ -232,7 +232,7 @@
   }
   const MARKED = /^\s*(?:\d{1,3}|[א-י])\.\s/;
 
-  const api = { linesOf, alike };
+  const api = { linesOf: scanned, alike: lookAlike };
   if (typeof window !== "undefined") { window.TaskCenter = window.TaskCenter || {}; window.TaskCenter.scanLines = api; }
   if (typeof module !== "undefined") module.exports = api;
 })();
