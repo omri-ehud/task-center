@@ -2,7 +2,7 @@
 // shows the pages:
 //
 //   #prep/<bank>/cards          today's cards, other ways to study, and how far each chapter is
-//   #prep/<bank>/cards/<what>   going through them: today, hard, missed, ch-<a chapter's part>, deck-<an Anki deck>, or mix, a list picked on the Terms page
+//   #prep/<bank>/cards/<what>   going through them: today, hard, missed, weak, ch-<a chapter's part>, deck-<an Anki deck>, or mix, a list picked on the Terms page
 //
 // And wherever a term's definition shows (a summary, an explanation, a question, the Terms page), testHtml() asks for it
 // first and then takes the rating, on the same card as the one in the daily review. A picture from an Anki deck (deckpages.js)
@@ -51,6 +51,11 @@
       for (let n = 0; n < qs.length && pageHere() === here; n += 5) { M.termsAsked(qs.slice(n, n + 5), m); await new Promise((done) => setTimeout(done, 20)); }
     }
     function cardFor(id, m, k, { all, names } = bookOf(id, m)) { const name = names.get(k) || m.terms[k].w[0]; return { name, card: all[name] }; }
+    // The terms that hold someone back: not known yet, and in questions they missed or missed as cards. The most telling first.
+    async function weakTerms(id) {
+      const m = await banks.material(id), asked = askedBy(id, m, true);
+      return deckFor(id, m).filter((c) => !c.pic && c.state !== "known").map((c) => ({ id: c.id, name: c.x.w[0], card: c.name, asked: (asked.get(c.id) || []).length, missed: (c.card && c.card.x) || 0 })).filter((x) => x.asked || x.missed).sort((a, b) => b.asked + b.missed - a.asked - a.missed);
+    }
     const learned = async (id) => C.isLearned(deckFor(id, await banks.material(id)));
     // What there is for today, or nothing while it's paused or waits to hear whether to go on after the exam.
     function dueToday(id, deck) {
@@ -154,6 +159,7 @@
         its = D.apart([...due, ...fresh], (c) => c.id);
       } else if (what === "hard") its = deck.filter((c) => C.isHardCard(c.card)).sort((a, b) => b.card.d - a.card.d);
       else if (what === "missed") { const asked = askedBy(id, m, true); its = deck.filter((c) => asked.has(c.id)).sort(soonest); }
+      else if (what === "weak") its = (await weakTerms(id)).map((x) => deck.find((c) => c.name === x.card));
       else if (what.startsWith("ch-")) its = deck.filter((c) => (c.x.chapter ? c.x.chapter.id : "-") === what.slice(3)).sort(soonest);
       else if (what.startsWith("deck-")) its = D.apart(deck.filter((c) => c.pic && c.pic.d === what.slice(5)).sort(soonest), (c) => c.id);
       ses = { id, what, left: its.map((c) => c.name), total: its.length, past: [], open: false };
@@ -165,7 +171,7 @@
       ses = { id, what: "mix", left: names, total: names.length, past: [], open: false };
       goTo(cardsLink(id, "mix"));
     }
-    const nameOfRun = (id, m, what) => (what.startsWith("deck-") ? (banks.decks(id).decks[what.slice(5)] || { name: t("Flashcards") }).name : what === "hard" ? t("Hardest for me") : what === "missed" ? t("In questions I missed") : what === "mix" ? t("Any mix") : what.startsWith("ch-") ? (m.parts[what.slice(3)] || {}).t || t("One chapter") : t("Daily review"));
+    const nameOfRun = (id, m, what) => (what.startsWith("deck-") ? (banks.decks(id).decks[what.slice(5)] || { name: t("Flashcards") }).name : what === "hard" ? t("Hardest for me") : what === "missed" ? t("In questions I missed") : what === "weak" ? t("Terms to work on") : what === "mix" ? t("Any mix") : what.startsWith("ch-") ? (m.parts[what.slice(3)] || {}).t || t("One chapter") : t("Daily review"));
     async function runPage(id, what) {
       if (!ses || ses.id !== id || ses.what !== what) await beginCards(id, what);
       const m = await banks.material(id), at = new Map(deckFor(id, m).map((c) => [c.name, c]));
@@ -309,7 +315,7 @@
     const cardsStanding = (id, m) => { const deck = deckFor(id, m), by = new Map(deck.map((c) => [c.name, c])), names = C.cardNames(M.allTerms(m), (s) => by.has(s)); return new Map(M.allTerms(m).filter((x) => by.has(names.get(x.id))).map((x) => [x.id, by.get(names.get(x.id))])); };
     const coverTerm = (k) => shown.delete(k);
 
-    return { pages: { cards: (id, what) => (what ? runPage(id, what) : homePage(id)) }, row: rowFor, learned, todayLine, hasCards: async (id) => deckFor(id, await banks.material(id)).length > 0, test: testHtml, choice: cardChoice, book: bookOf, standing: cardsStanding, pictures: (id, m) => deckFor(id, m).filter((c) => c.pic), cover: coverTerm, does, changed: cardsChanged, left: cardsLeft };
+    return { pages: { cards: (id, what) => (what ? runPage(id, what) : homePage(id)) }, row: rowFor, learned, weak: weakTerms, todayLine, hasCards: async (id) => deckFor(id, await banks.material(id)).length > 0, test: testHtml, choice: cardChoice, book: bookOf, standing: cardsStanding, pictures: (id, m) => deckFor(id, m).filter((c) => c.pic), cover: coverTerm, does, changed: cardsChanged, left: cardsLeft };
   }
 
   window.TaskCenter = window.TaskCenter || {};

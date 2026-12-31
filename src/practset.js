@@ -11,7 +11,7 @@
     const live = $("prepLive"), home = $("prepHome"), box = $("pracBox"), none = $("explainNone");
     const showSel = $("prepShow"), nIn = $("prepN"), sizes = $("prepSize");
     // Which are on until they're turned off, and which the other way round.
-    const SWITCHES = [["termAsk", "explain", false], ["prepTopic", "topic", true], ["prepTimer", "timer", false], ["prepWhys", "whys", true], ["prepProposed", "proposed", true]];
+    const SWITCHES = [["termAsk", "explain", false], ["prepTopic", "topic", true], ["prepTimer", "timer", false], ["prepWhys", "whys", true], ["prepProposed", "proposed", true], ["prepSlips", "slips", true]];
 
     const win = createDialog(box, motion, { place, from: () => $("pracSet") });
     async function leavePrefs() {

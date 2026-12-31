@@ -8,6 +8,7 @@ require("../src/keel/github.js");
 window.Keel.syncguard = require("../src/keel/syncguard.js");
 window.TaskCenter.merge = require("../src/merge.js");
 window.TaskCenter.decks = require("../src/decks.js");
+window.TaskCenter.fresh = require("../src/fresh.js");
 window.TaskCenter.bank = require("../src/bank.js");
 window.TaskCenter.bankjoin = require("../src/bankjoin.js");
 require("../src/store.js");
