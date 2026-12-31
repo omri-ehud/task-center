@@ -571,7 +571,7 @@
     return out;
   }
 
-  const api = { linesOf, readFile: readExam, splitExams, examDates, sameDate, pairPast, pairUp, putTogether, joinSame, topicsIn, topicsFrom, sortBy, bareWords };
+  const api = { linesOf, isMostlyHebrew, readFile: readExam, splitExams, examDates, sameDate, pairPast, pairUp, putTogether, joinSame, topicsIn, topicsFrom, sortBy, bareWords };
   if (typeof window !== "undefined") { window.TaskCenter = window.TaskCenter || {}; window.TaskCenter.examRead = api; }
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })();
