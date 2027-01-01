@@ -55,6 +55,7 @@ function clone(dir) {
     return git(["rev-parse", "FETCH_HEAD"]).trim();
   };
   return {
+    git,
     async open() {
       const at = git(["symbolic-ref", "-q", "refs/remotes/origin/HEAD"], { may: true });
       if (at) branch = at.trim().replace("refs/remotes/origin/", "");
@@ -68,13 +69,13 @@ function clone(dir) {
       return tidy(Object.fromEntries(COLLECTIONS.map((c) => [c, json("tasks/" + c + ".json")])));
     },
     // One commit on exactly `parent`. The push is refused if the branch has moved.
-    async commit(files, parent) {
+    async commit(files, parent, message = "Update tasks (Claude)") {
       const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "tasks-")), env = { GIT_INDEX_FILE: path.join(tmp, "index") };
       try {
         git(["read-tree", parent], { env });
         for (const f of files) git(["update-index", "--add", "--cacheinfo", "100644," + git(["hash-object", "-w", "--stdin"], { input: f.text }).trim() + "," + f.path], { env });
         const who = git(["config", "user.email"], { may: true }) ? [] : ["-c", "user.name=Claude", "-c", "user.email=claude@noreply.invalid"];
-        const sha = git([...who, "commit-tree", git(["write-tree"], { env }).trim(), "-p", parent, "-m", "Update tasks (Claude)"]).trim();
+        const sha = git([...who, "commit-tree", git(["write-tree"], { env }).trim(), "-p", parent, "-m", message]).trim();
         try { git(["push", "-q", "origin", sha + ":refs/heads/" + branch]); }
         catch (e) {
           const now = await head();
@@ -280,4 +281,4 @@ if (require.main === module) {
     (e) => { console.error(e.plain || e.kind ? e.message : e.stack); process.exitCode = 1; });
 }
 
-module.exports = { main };
+module.exports = { main, clone };
