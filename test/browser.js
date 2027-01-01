@@ -3417,6 +3417,52 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
     await page.click("[data-prep=mother]");
     await until("the form again", () => page.isVisible("#nName"));
   });
+  it("reads a scan on the device: it can be left out, stopped and read again, and a reload doesn't read it twice", async () => {
+    const F = require("./fixtures/exam-files.js"), slowly = async (what, ok) => { for (let n = 0; n < 4; n++) try { return await until(what, ok); } catch (e) { if (n === 3) throw e; } };
+    await at("#prep/new");
+    await until("the form", () => page.isVisible("#nName"));
+    await page.fill("#nName", "Scanned");
+    const scan = Buffer.from(await F.scanPdf(page));
+    await page.setInputFiles("#mFiles", { name: "Climate 2023 second sitting.pdf", mimeType: "application/pdf", buffer: scan });
+    await until("the offer", () => page.isVisible(".scans"));
+    assert.ok(!(await page.locator("#makeForm [type=submit].go").count()), "a bank can be made of a scan nobody read");
+    await note(page);
+    await page.click("[data-prep=sleave]");
+    await until("left out", async () => !(await page.locator(".scans").count()) && (await page.isVisible("[data-prep=sread]")));
+    await page.click("[data-prep=sread]");
+    await until("the reading", () => page.isVisible("[data-prep=sstop]"));
+    await note(page);
+    await page.click("[data-prep=sstop]");
+    await until("the offer again", () => page.isVisible(".scans"));
+    assert.ok(!(await page.locator(".scans .msg").count()), "stopping is told as a failure");
+    await page.click("[data-prep=sread]");
+    await slowly("its questions", () => page.isVisible("#makeForm [type=submit].go"));
+    assert.deepStrictEqual(await page.locator("#stats .stat b").allTextContents(), ["1", "3"]);
+    // The device refuses to keep the exam, and the app is closed. Going on uses what was read.
+    await page.evaluate(() => {
+      const put = IDBObjectStore.prototype.put;
+      IDBObjectStore.prototype.put = function (v, k) { if (v && v.q && Object.keys(v.q.questions).length && v.q.info.bank.name === "Scanned") { window.refused = true; throw new DOMException("full", "QuotaExceededError"); } return put.call(this, v, k); };
+    });
+    await page.click("#makeForm [type=submit]");
+    await until("refused", () => page.evaluate(() => window.refused));
+    await until("the exam again", () => page.isVisible("#makeForm"));
+    await page.reload();
+    await until("the offer to go on", () => page.isVisible("[data-prep=mgoon]"));
+    await page.click("[data-prep=mgoon]");
+    await until("its topics", async () => /topics$/.test(await page.evaluate(() => location.hash)));
+    const mine = await page.evaluate(() => location.hash.split("/")[1]), kept = () => page.evaluate(async (id) => { const db = await new Promise((r) => { const a = indexedDB.open("task-center"); a.onsuccess = () => r(a.result); }), rec = await new Promise((r) => { const a = db.transaction("banks").objectStore("banks").get(id); a.onsuccess = () => r(a.result); }); db.close(); return rec && rec.q ? Object.values(rec.q.questions) : null; }, mine), qs = await kept();
+    assert.deepStrictEqual(qs.map((q) => [q.n, q.o.length]), [[1, 4], [2, 4], [3, 4]]);
+    assert.strictEqual(qs[0].t, F.HE[0][0]);
+    assert.ok(qs[1].doubt.includes("words"), "a word with a scratch over it isn't doubted");
+    await at("#prep/" + mine + "/check");
+    await until("the hard words underlined, by the page they're from", async () => (await page.locator("[data-check] .faint").count()) > 0 && (await page.locator("[data-check] img.mshot").count()) > 0);
+    await note(page);
+    await at("#prep/" + mine + "/set");
+    await until("its settings", () => page.isVisible("[data-prep=bdrop]"));
+    await page.click("[data-prep=bdrop]");
+    await sure(page, true);
+    await until("gone", async () => !(await page.evaluate(() => location.hash)).includes("/" + mine));
+  });
   it("leaves unsure questions out until they're checked, and each goes from the page once it's done with", async () => {
     const left = () => page.locator("[data-check]").count(), rows = () => page.locator(".qrow").count();
     await at("#prep/" + made + "/list");

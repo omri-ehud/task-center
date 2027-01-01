@@ -65,6 +65,7 @@ src/docx.js          opens a Word file: its lines, what's marked in them, and pi
 src/olddoc.js        opens an older Word file (.doc, Word 97 to 2003) the same way, without its pictures. No library
 src/pdfread.js       opens a PDF with pdf.js: its lines, what's highlighted or bold, and pictures of parts of its pages
 src/scanread.js      reads pages that are pictures: brings the readers, cuts out the pages and shares them between workers
+src/scanstep.js      New bank's part about scans: the box that offers to read them, and the page while they're read
 src/scanwork.js      a worker that finds the words in a picture of a page and says what they are
 src/scanlines.js     makes lines of those words, with option letters and question numbers put right by where they stand
 src/bankadd.js       works out what exam files add to a bank that's there: which exam each is, what's new, what stays. Draws and saves nothing
@@ -499,6 +500,12 @@ and marks.
   scanlines.js finds the ones that stand under each other and goes by their order.
   In tiny print only, a word no exam has that is one look-alike letter (ח and ה, ו
   and ר) from one that does is taken as that one.
+- What was read from a scan stays with its file (`scanned`), also in banks.aside,
+  so going on after a reload doesn't read it again. A word under 0.5 `sure` gives
+  its question the `words` doubt and is underlined while it's checked. A word
+  that's wrong but looks sure isn't caught, so the exam says it came from a scan.
+- The offer shows only when the app reads files itself. Where Claude reads them,
+  scans go to Claude as before.
 - What's marked in a reconstruction is a student's answer, never official.
 - Files that hold the same questions are one exam, unless they say different
   dates. A key goes with the exam whose date it names. The person can change

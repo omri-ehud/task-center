@@ -158,7 +158,7 @@
     function questionHtml(q, o, words = esc) {
       return `<div class="ask" dir="${way(q)}">${q.lead ? `<p class="lead">${words(q.lead)}</p>` : ""}<p class="qt">${words(q.t)}</p>${(q.pic || []).map((name) => `<img class="qpic" data-pic="${esc(name)}" alt="${esc(t("Picture of the question"))}">`).join("")}${q.gap ? `<p class="hint" dir="auto">${t("Part of this question is missing in the source.")}</p>` : ""}<div class="opts">${q.o.map(o).join("")}</div></div>`;
     }
-    const plainOption = (q, cls = () => "") => (text, n) => `<div class="opt ${cls(n)}"><i>${esc(letter(q, n))}</i><bdi>${esc(text)}</bdi></div>`;
+    const plainOption = (q, cls = () => "", words = esc) => (text, n) => `<div class="opt ${cls(n)}"><i>${esc(letter(q, n))}</i><bdi>${words(text)}</bdi></div>`;
     // Every answer the bank has for a question, each with its source.
     function givenHtml(q, answer) {
       const given = (answer || {}).given || [];

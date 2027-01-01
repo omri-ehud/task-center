@@ -95,10 +95,10 @@
       page.cleanup();
     }
     // Where there's anything on the canvas: { x, y, w, h }, with a little room around it.
-    function inkOf(canvas) {
+    function inkOf(canvas, dark) {
       const { width, height } = canvas, { data } = canvas.getContext("2d").getImageData(0, 0, width, height);
       let left = width, right = 0, top = height, end = 0;
-      for (let y = 0, i = 0; y < height; y++) for (let x = 0; x < width; x++, i += 4) if (data[i] + data[i + 1] + data[i + 2] < 700) { left = Math.min(left, x); right = Math.max(right, x); top = Math.min(top, y); end = y; }
+      for (let y = 0, i = 0; y < height; y++) for (let x = 0; x < width; x++, i += 4) if (data[i] + data[i + 1] + data[i + 2] < dark) { left = Math.min(left, x); right = Math.max(right, x); top = Math.min(top, y); end = y; }
       if (right < left) return { x: 0, y: 0, w: width, h: height };
       const x = Math.max(0, left - EDGE), y = Math.max(0, top - EDGE);
       return { x, y, w: Math.min(width, right + EDGE) - x, h: Math.min(height, end + EDGE) - y };
@@ -107,7 +107,8 @@
       const parts = [];
       for (const { page: n, col } of some.filter((l, i) => !i || l.page !== some[i - 1].page || l.col !== some[i - 1].col)) {
         const isBeside = (l) => l.page === n && l.col === col, mine = some.filter(isBeside), last = mine[mine.length - 1], next = all.filter((l) => isBeside(l) && l.y > last.y + 1)[0], page = await doc.getPage(n), view = page.getViewport({ scale: 1 });
-        const from = Math.max(0, mine[0].y - mine[0].size * 1.05), to = Math.min(view.height, next ? next.y - next.size * 1.1 : last.y + last.size * 1.5);
+        // On a scan a line can slope, so there's more room around it.
+        const more = bare.includes(n) ? 0.5 : 0, from = Math.max(0, mine[0].y - mine[0].size * (1.05 + more)), to = Math.min(view.height, next ? next.y - next.size * (1.1 - more) : last.y + last.size * (1.5 + more));
         const scale = WIDE / view.width, canvas = document.createElement("canvas");
         canvas.width = WIDE;
         canvas.height = Math.max(1, Math.round((to - from) * scale));
@@ -117,7 +118,8 @@
         parts.push(canvas);
         page.cleanup();
       }
-      const inks = parts.map(inkOf), from = Math.min(...inks.map((k) => k.x)), to = Math.max(...inks.map((k) => k.x + k.w));
+      // A scan's paper is gray, and only what's much darker is ink.
+      const inks = parts.map((c) => inkOf(c, some.some((l) => bare.includes(l.page)) ? 400 : 700)), from = Math.min(...inks.map((k) => k.x)), to = Math.max(...inks.map((k) => k.x + k.w));
       const whole = document.createElement("canvas"), draw = whole.getContext("2d");
       whole.width = to - from;
       whole.height = inks.reduce((n, k) => n + k.h, 0);

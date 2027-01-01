@@ -5925,6 +5925,17 @@ label.opt:has(input:checked) {
 .mexam .stack {
   padding: 4px 0 18px;
 }
+.scans {
+  margin: 16px 0 20px;
+}
+#prep .scans h2,
+.scans p {
+  margin: 0;
+}
+.faint {
+  text-decoration: underline dotted 2px var(--late);
+  text-underline-offset: 5px;
+}
 .mfile {
   display: grid;
   gap: 8px;

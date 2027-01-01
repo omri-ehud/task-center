@@ -8,7 +8,7 @@
 //   read(doc, { pages, known, onStep })   a promise of { lines, tiny } of these pages of a PDF
 //                         `doc` as pdfread.js gives it: draw(n, scale, from) and size(n) and dots(n)
 //                         tiny: the print is so small that letters pass for others; `known`, words from other exams, helps only then
-//   stop()                lets the workers go, and what they hold
+//   stop()                lets the workers go, and what they hold. What was still going on ends with an AbortError
 (function () {
   // The name goes up when one of the files changes, and sw.js keeps the one named here.
   const KEPT = "task-center-scan-reader-1", HERE = "src/vendor/";
@@ -24,14 +24,15 @@
     const kept = await shelf();
     return !!kept && (await Promise.all(Object.values(FILES).map(([f]) => kept.match(urlOf(f))))).every(Boolean);
   }
-  let bytes = null;
+  let bytes = null, halt = new AbortController();
   async function bring(onStep) {
-    const kept = await shelf(), got = {};
+    const { signal } = halt, kept = await shelf(), got = {};
     let done = 0;
     for (const [name, [f, size]] of Object.entries(FILES)) {
+      signal.throwIfAborted();
       const had = kept && (await kept.match(urlOf(f)));
       if (had) { got[name] = await had.arrayBuffer(); done += size; onStep(done / SIZE); continue; }
-      const res = await fetch(urlOf(f)), whole = new Uint8Array(size);
+      const res = await fetch(urlOf(f), { signal }), whole = new Uint8Array(size);
       if (!res.ok || !res.body) throw new Error("reader " + res.status);
       const from = res.body.getReader();
       let n = 0;
@@ -46,6 +47,7 @@
       got[name] = whole.buffer;
       if (kept) await kept.put(urlOf(f), new Response(whole)).catch(() => { /* no room: it's brought again next time */ });
     }
+    signal.throwIfAborted();
     return got;
   }
   function haveReaders(onStep = () => {}) {
@@ -62,12 +64,13 @@
     worker.postMessage({ files });
     return worker;
   }
-  const givePage = (worker, picture, onStep) => new Promise((done, fail) => {
+  const givePage = (worker, picture, signal, onStep) => new Promise((done, fail) => {
     worker.onmessage = ({ data }) => { if (data.page) done(data.page); else if (data.failed) fail(new Error(data.failed)); else onStep(data.step); };
     worker.onerror = (e) => fail(new Error(e.message || "worker"));
+    signal.addEventListener("abort", () => fail(signal.reason));
     worker.postMessage(picture, [picture.pixels.buffer]);
   });
-  function endWork() { for (const w of team) w.terminate(); team = []; bytes = null; }
+  function endWork() { halt.abort(); halt = new AbortController(); for (const w of team) w.terminate(); team = []; bytes = null; }
 
   // ---- The sheets of a page ----
   // The longest stretch where `is` holds, small breaks let through.
@@ -131,7 +134,7 @@
   }
 
   async function readPages(doc, { pages, known, onStep = () => {} }) {
-    const files = await haveReaders(), jobs = [], { linesOf } = window.TaskCenter.scanLines, { isMostlyHebrew } = window.TaskCenter.examRead;
+    const { signal } = halt, files = await haveReaders(), jobs = [], { linesOf } = window.TaskCenter.scanLines, { isMostlyHebrew } = window.TaskCenter.examRead;
     for (const n of pages) jobs.push({ n });
     const share = jobs.map(() => 0), got = [];
     let next = 0;
@@ -143,7 +146,9 @@
         got[i] = [];
         for (const [j, s] of sheets.entries()) {
           const box = { x: s.x * width, y: s.y * height, w: (s.to - s.x) * width, h: (s.end - s.y) * height }, scale = Math.min(WIDE / Math.min(box.w, box.h), MOST / Math.max(box.w, box.h));
-          const picture = await sheetPicture(doc, n, box, scale, dots), page = await givePage(worker, { pixels: picture.data, width: picture.width, height: picture.height }, (v) => report(i, (j + v) / sheets.length));
+          const picture = await sheetPicture(doc, n, box, scale, dots);
+          signal.throwIfAborted(); // its worker is gone, and would never answer
+          const page = await givePage(worker, { pixels: picture.data, width: picture.width, height: picture.height }, signal, (v) => report(i, (j + v) / sheets.length));
           // A sheet that's part of its page says where it is, so its pictures have nothing else in them.
           const isPart = s.x > 0 || s.to < 1;
           got[i].push({ ...page, page: n, per: scale, left: box.x, top: box.y, width: picture.width, tiny: dots > 0 && dots * Math.min(box.w, box.h) < TINY, ...(isPart ? { side: { x: box.x, to: s.to < 1 ? box.x + box.w : Infinity } } : {}) });
@@ -151,7 +156,7 @@
         report(i, 1);
       }
     };
-    try { await Promise.all(Array.from({ length: Math.min(teamSize(), jobs.length) }, (_, k) => work(k))); } finally { endWork(); }
+    await Promise.all(Array.from({ length: Math.min(teamSize(), jobs.length) }, (_, k) => work(k)));
     // Of two sheets side by side, Hebrew starts with the right one.
     const all = got.flatMap((sheets) => (sheets.length > 1 && !isMostlyHebrew(sheets.flatMap((s) => s.words.map((w) => w.text)).join(" ")) ? [...sheets].reverse() : sheets));
     const tiny = all.filter((s) => s.tiny).length * 2 > all.length;

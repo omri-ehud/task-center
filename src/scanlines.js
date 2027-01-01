@@ -199,7 +199,7 @@
           const y = p.top + (r.at + mid(r.words.map((w) => w.dy || 0)) + tall * 0.3) / p.per, faint = [];
           for (const w of r.words.filter((x) => x.text && !x.mark)) {
             if (known) w.text = w.text.replace(/[א-ת]+(?!["'״׳])/g, (x) => lookAlike(x, known));
-            if (w.sure < FAINT) faint.push(w.text);
+            if (w.sure < FAINT && /[\p{L}\d]/u.test(w.text)) faint.push(w.text);
             // A word ends where its box does, however close the next one is.
             const room = Math.min(tall * 0.22, (w.to - w.x) * 0.2);
             for (const x of bitsOf({ ...w, x: w.x + room, to: w.to - room })) items.push({ str: x.text, x: edge(x.x), y, w: (x.to - x.x) / p.per, size, lit: w.lit });

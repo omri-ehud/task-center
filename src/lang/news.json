@@ -713,5 +713,12 @@
  },
  "A mistake in a question Claude wrote can be reported, and it isn't asked again until that's settled.": {
   "he": "אפשר לדווח על טעות בשאלה ש־Claude כתב, והיא לא תישאל שוב עד שהדיווח יטופל."
+ },
+ "New bank reads scanned exams. When a PDF is only pictures, Read the scans reads its printed Hebrew and English on your device, with nothing sent anywhere. The first time brings a 43 MB reader, and after that it works offline.": {
+  "he": "מאגר חדש קורא גם מבחנים סרוקים, בעברית ובאנגלית, במכשיר שלך ובלי לשלוח כלום. בפעם הראשונה יורד קורא של 43 מ״ב, ואחר כך זה עובד גם בלי אינטרנט.",
+  "en": "New bank reads scanned exams on your device, with nothing sent anywhere."
+ },
+ "A scan gets a few words wrong, about 3 in 100 on a clean page and 6 on a rough one. Questions with a word that was hard to read wait under Check the questions, with that word underlined beside its page.": {
+  "he": "בסריקה יש כמה מילים שגויות, בערך 3 מכל 100 בעמוד נקי ו־6 בעמוד פחות ברור. שאלות עם מילה שהיה קשה לקרוא מחכות בבדיקת השאלות, עם קו מתחת למילה ולידה תמונת העמוד."
  }
 }
