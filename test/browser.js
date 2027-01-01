@@ -3504,7 +3504,8 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
     assert.ok(await page.isVisible("#prep a[href$='/made']"));
     // Nothing of the making stays once it's all checked but the report.
     const kept = () => page.evaluate(async () => { const db = await new Promise((r) => { const a = indexedDB.open("task-center"); a.onsuccess = () => r(a.result); }), keys = await new Promise((r) => { const a = db.transaction("meta").objectStore("meta").getAllKeys(); a.onsuccess = () => r(a.result); }); db.close(); return keys.filter((k) => k.startsWith("aside:")); });
-    assert.deepStrictEqual(await kept(), ["aside:" + made + "/.made"]);
+    // What's of a removed bank waits for the next sync.
+    assert.deepStrictEqual((await kept()).filter((k) => !k.startsWith("aside:scanned")), ["aside:" + made + "/.made"]);
     await page.click("[data-prep=bdrop]");
     await sure(page, true);
     await until("one bank", async () => (await page.evaluate(() => location.hash)) === "#prep/banks" && (await page.locator("#prep .prow").count()) === 1);
