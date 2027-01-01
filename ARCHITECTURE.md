@@ -117,6 +117,7 @@ test/bank.test.js    reading a bank, repeats, mocks and scores; test/bankstore.t
 test/bankadd.test.js adding exam files to a bank: which exam they are, what goes in, what stays, undo
 test/skills.test.js  what answering a skill's suggestion writes
 test/tasks-tool.test.js  tools/tasks.js beside the app's own sync, on one repo
+test/summary-tool.test.js  tools/summary.js on a real clone of a made-up data repo
 test/browser.js      uses the whole app in a browser, in both languages, and names any control no step used (BROWSER=webkit or android runs it there)
 test/private.test.js no email, Moodle address, token or real question bank in this public repo
 test/fixtures/       made-up tasks, a made-up question bank, and the stand-in for GitHub
@@ -129,6 +130,7 @@ test/keel.test.js    keel's files weren't edited here (from keel)
 server.js            the local server: this computer only (from keel)
 tools/               release.js, keel-sync.js, keel-checks.js, android-version.js (from keel)
 tools/tasks.js       reads and changes the tasks from a command line, for the Claude skills
+tools/summary.js     brings a newer version of a course summary into a question bank, for the Claude skill that writes them
 tools/build-www.js   copies sw.js's ASSETS into www/ (phones) or www-desktop/ (desktop), with app-build.json
 tools/android-manifest.js  what the app adds to Capacitor's AndroidManifest.xml
 tools/ios-project.js the iOS project's Info.plist keys and version
@@ -634,6 +636,15 @@ one thing: when the person changed the same field meanwhile, theirs wins.
 It reads `eff`, `isDone`, `movesOn` and `moveOn`'s rules over again, because
 tasks.js draws the page as it goes, so a change to one of those is made in
 both. It never writes `meta/prefs`.
+
+`tools/summary.js` does what "Bring in a newer version" does in the app
+(`addTo` in material.js), from a clone, so a skill that updates a course
+summary can update the bank's copy too. It writes only `material.json`. It
+differs from the app in what it stops for: a term listed twice, terms that
+would go, and a heading that explanations rest on, which `--renamed` carries
+over. A definition that was corrected in the app and not in the summary stays
+corrected: it's one whose wording in the summary is an older one in the
+repo's history.
 
 What they find while nobody is there to answer waits in `awaiting`; what was
 turned down or removed is in `skipped`, and deadlines that went by are in
