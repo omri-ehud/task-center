@@ -14,21 +14,22 @@
 //   log     the changes, { a, k, who, at, got: when it came here, was }
 //   gone    { <question>: { q, a } }, what was removed, to put back
 //   on      { <login>: { gist } }, who's on it now beside the owner; pics { <picture>: { gist, key, who } }, where each is (sharedbanks.js)
-//   without { material, claude, answers: true }, what the owner didn't share; alone { <question>: true }, own proposals kept to oneself
+//   without { material, claude, answers: true }, what the owner didn't share, and { fresh: false } once they did share Claude's new questions; alone { <question>: true }, own proposals kept to oneself
 //
 // A key is <kind>/<id>. A person sends only what their own marks are on (`sideOf`), and `takeSides` lets the later change of
 // two win. Who may do what is checked when a copy is read, so it holds whatever another app sends.
 (function () {
   const inNode = typeof module !== "undefined" && module.exports;
   const B = inNode ? require("./bank.js") : window.TaskCenter.bank, M = inNode ? require("./material.js") : window.TaskCenter.material;
-  const { bareWords } = inNode ? require("./examread.js") : window.TaskCenter.examRead;
+  const { bareWords, askedWords, asksSame } = inNode ? require("./examread.js") : window.TaskCenter.examRead;
   const { same: alikeAll, plain: isMap } = inNode ? require("./merge.js") : window.TaskCenter.merge;
   const DAY = 864e5, LOG_KEPT = 300, NONE = "-";
   const HOWS = ["hand", "files", "claude"];
   // In the order they're taken: a question needs its exam, and its answer needs the question.
-  const KINDS = ["name", "s", "t", "md", "mp", "mt", "q", "w", "c", "i", "g", "d", "a", "p", "y", "me", "mw", "r", "f", "n", "k"];
+  const KINDS = ["name", "s", "t", "md", "mp", "mt", "q", "w", "c", "i", "g", "d", "a", "p", "y", "me", "mw", "r", "f", "n", "k", "fs", "fq"];
   const OF_QUESTION = ["w", "c", "i", "g", "d", "a"], OWNERS = ["name", "md", "mp"], RECS = ["me", "mw", "r", "f", "n", "k"], OWN = ["me", "mw", "r"];
-  const MATERIAL = { md: "docs", mp: "parts", mt: "terms" };
+  const MATERIAL = { md: "docs", mp: "parts", mt: "terms" }, FRESH = { fs: "sets", fq: "qs" }; // FRESH: what fresh.js has
+  const SHARES = ["material", "claude", "answers", "fresh"];
   // Which fields of a question go under which kind; the rest go with the question itself.
   const WORDS = ["t", "o", "lead", "was"], GROUP = ["g", "w", "rel", "apart"], PLACE = ["s", "n", "neg", "clin", "gap", "note", "maybe"];
   const LOGGED = { q: "exam", w: "words", c: "topic", i: "pic", a: "answer", name: "name" };
@@ -59,6 +60,7 @@
     if (kind === "s") return f.sittings[id];
     if (kind === "t") return f.topics[id];
     if (MATERIAL[kind]) return material[MATERIAL[kind]][id];
+    if (FRESH[kind]) return parts.fresh && parts.fresh[FRESH[kind]][id];
     if (kind === "p") return q && p.claude[id];
     if (kind === "y") return q && (p.whys[id] || {}).by === "claude" ? p.whys[id] : null;
     if (RECS.includes(kind)) {
@@ -83,6 +85,7 @@
     else if (kind === "s") setOne(f.sittings, id);
     else if (kind === "t") setOne(f.topics, id);
     else if (MATERIAL[kind]) setOne(material[MATERIAL[kind]], id);
+    else if (FRESH[kind]) setOne(parts.fresh[FRESH[kind]], id);
     else if (kind === "p") setOne(p.claude, id);
     else if (kind === "y") { if ((p.whys[id] || {}).by !== "me") setOne(p.whys, id); } // an explanation of one's own stays in front
     else if (RECS.includes(kind)) {
@@ -107,7 +110,7 @@
       else delete q.has;
     }
   }
-  const isLeftOut = (shared, kind) => (shared.without.material && MATERIAL[kind]) || (shared.without.claude && (kind === "p" || kind === "y")) || (shared.without.answers && kind === "a");
+  const isLeftOut = (shared, kind) => (shared.without.material && MATERIAL[kind]) || (shared.without.claude && (kind === "p" || kind === "y")) || (shared.without.answers && kind === "a") || (!!FRESH[kind] && shared.without.fresh !== false);
   // Every key there's something under. What someone who isn't the owner has of their own beside the shared material isn't in it.
   function keysOf(parts) {
     const { questions: f, material, proposals: p, shared } = parts, { me, owner } = shared.it, out = [];
@@ -117,6 +120,7 @@
     addKeys("t", Object.keys(f.topics));
     for (const [kind, c] of Object.entries(MATERIAL)) addKeys(kind, Object.keys(material[c]));
     for (const kind of ["q", ...OF_QUESTION]) addKeys(kind, Object.keys(f.questions));
+    if (parts.fresh) for (const [kind, c] of Object.entries(FRESH)) addKeys(kind, Object.keys(parts.fresh[c]));
     addKeys("p", Object.keys(p.claude));
     addKeys("y", Object.keys(p.whys));
     addKeys("me", Object.keys(p.me).map((k) => me + "/" + k));
@@ -127,13 +131,15 @@
 
   // ---- Who may do what ----
   // Everyone adds, and fixes words, topic and picture. The answer that came with a question, and taking a question away, are for
-  // whoever added it and the owner; the bank's name and the course material are the owner's.
+  // whoever added it and the owner, and so is changing a new question by Claude; the bank's name and the course material are
+  // the owner's.
   function isAllowed(shared, who, key, v) {
     const kind = kindIn(key), id = idOf(key);
     if (who === shared.it.me && !shared.it.live) return true; // a copy from a file is one's own
     if (who === shared.it.owner) return !OWN.includes(kind) || id.startsWith(who + "/");
     if (OWNERS.includes(kind)) return false;
     if (OWN.includes(kind)) return id.startsWith(who + "/");
+    if (FRESH[kind]) return !shared.marks[key] || shared.marks[key][0] === who;
     return !(kind === "a" || (kind === "q" && v == null)) || !shared.added[id] || adderOf(shared, id) === who;
   }
 
@@ -209,6 +215,8 @@
     a: (v) => isMap(v) && Array.isArray(v.given) && v.given.length > 0 && v.given.every((g) => isMap(g) && B.FROM.includes(g.from) && isPick(g.pick) && (g.text == null || isWords(g.text))),
     p: isProposal, me: isProposal, y: (v) => isMap(v) && v.by === "claude" && isWords(v.text), mw: (v) => isMap(v) && isWords(v.text),
     r: (v) => isMap(v) && isWords(v.why) && isWords(v.text || ""), f: Number.isFinite, n: (v) => v === true, k: (v) => v === true,
+    fs: (v) => isMap(v) && Number.isFinite(v.at) && areWords(v.topics) && isMap(v.left),
+    fq: (v) => isMap(v) && ID.test(v.set) && (v.topic == null || ID.test(v.topic)) && [v.t, v.text].every(isWords) && !!v.t.trim() && areWords(v.o) && v.o.length > 1 && areWords(v.wrong) && areWords(v.from) && Number.isInteger(v.pick) && v.pick >= 0 && v.pick < v.o.length,
   };
   function isKey(key) {
     const kind = kindIn(key), ids = idOf(key).split(OWN.includes(kind) || kind === "mw" ? "/" : "|");
@@ -225,7 +233,7 @@
     for (const { side, from } of sides) {
       const trusted = !from || from === owner; // a file has no sender, and the owner passes on what others left
       if (trusted && side.people) for (const [p, x] of Object.entries(side.people)) if (LOGIN.test(p) && isMap(x) && !(shared.people[p] || {}).name) { shared.people[p] = { name: String(x.name || p).slice(0, 40) }; changed = true; }
-      if (trusted && me !== owner && side.without && !alikeAll(shared.without, side.without)) { shared.without = pickFields(side.without, ["material", "claude", "answers"]); changed = true; }
+      if (trusted && me !== owner && side.without && !alikeAll(shared.without, side.without)) { shared.without = pickFields(side.without, SHARES); changed = true; }
       const said = from && String(side.name || from).slice(0, 40);
       if (from && (shared.people[from] || {}).name !== said) { shared.people[from] = { name: said }; changed = true; }
       for (const [key, rec] of Object.entries(side.recs || {})) {
@@ -258,7 +266,8 @@
       if (kind === "c" && v && !f.topics[v]) { again = true; continue; }
       if (kind === "s" && !v && Object.values(f.questions).some((q) => q.s === id)) continue;
       if (kind === "t" && !v && Object.values(f.questions).some((q) => q.topic === id)) continue;
-      if (["p", "y", "me", "mw"].includes(kind) && v) v = noLooseLinks(v, parts.material);
+      if (FRESH[kind] && !parts.fresh) continue;
+      if (["p", "y", "me", "mw", "fq"].includes(kind) && v) v = noLooseLinks(v, parts.material);
       const had = !!m && m[2] !== NONE, was = had ? valueOf(parts, key) ?? null : null;
       if (kind === "q" && !v) {
         if (f.questions[id]) shared.gone[id] = structuredClone({ q: f.questions[id], a: parts.answers[id] });
@@ -311,21 +320,19 @@
     const groups = [...new Set(ids.map((id) => questions[id].g).filter(Boolean))].sort(), g = groups[0] || "g-" + [...ids].sort()[0];
     for (const [id, q] of Object.entries(questions)) if (ids.includes(id) || groups.includes(q.g)) q.g = g;
   }
-  const wordSet = (s) => new Set(bareWords(s).split(" ").filter(Boolean));
-  const overlap = (a, b) => { const both = [...a].filter((x) => b.has(x)).length; return both / (a.size + b.size - both || 1); };
   // Pairs from two people that may be one question: [{ a, b }], the closest first. `may` leaves out what can't be shown.
   function closePairs(parts, may = () => true) {
     const { questions: { questions }, shared } = parts, by = new Map(), out = [];
     for (const [id, q] of Object.entries(questions)) {
       if (!may({ ...q, id })) continue;
       const who = adderOf(shared, id);
-      by.set(who, [...(by.get(who) || []), { id, q, t: wordSet(q.t), o: wordSet(q.o.join(" ")) }]);
+      by.set(who, [...(by.get(who) || []), { id, q, words: askedWords(q) }]);
     }
     const lists = [...by.values()];
     for (const [i, list] of lists.entries()) for (const x of list) for (const y of lists.slice(i + 1).flat()) {
       if ((x.q.g && x.q.g === y.q.g) || shared.recs[pairKey("n", x.id, y.id)]) continue;
-      const near = overlap(x.t, y.t), opts = overlap(x.o, y.o);
-      if (near > 0.85 || (near > 0.5 && opts > 0.5)) out.push({ a: x.id, b: y.id, near: near + opts });
+      const near = asksSame(x.words, y.words);
+      if (near) out.push({ a: x.id, b: y.id, near });
     }
     return out.sort((x, y) => y.near - x.near);
   }
@@ -345,13 +352,16 @@
     }
     return out;
   }
-  // What the others reported about a term, an explanation or a proposal of Claude's, whose key (mistakes.js) stands in place of a
+  // What the others reported about a term, an explanation, a proposal or a new question of Claude's, whose key (mistakes.js) stands in place of a
   // question: [{ who, key, why, text, at, is }].
-  const mistakesIn = (shared) => Object.entries(shared.recs).filter(([key]) => kindIn(key) === "r" && /^[typ]_/.test(idOf(key).split("/")[1]) && idOf(key).split("/")[0] !== shared.it.me).map(([key, v]) => { const [who, k] = idOf(key).split("/"); return { ...v, who, key: k }; });
+  const mistakesIn = (shared) => Object.entries(shared.recs).filter(([key]) => kindIn(key) === "r" && /^[typm]_/.test(idOf(key).split("/")[1]) && idOf(key).split("/")[0] !== shared.it.me).map(([key, v]) => { const [who, k] = idOf(key).split("/"); return { ...v, who, key: k }; });
   // What the others proposed for a question: [{ who, pick, text, at }].
   const proposedBy = (shared, k, kind = "me") => Object.entries(shared.recs).filter(([key]) => kindIn(key) === kind && idOf(key).split("/")[1] === k).map(([key, v]) => ({ ...v, who: idOf(key).split("/")[0] }));
 
   // ---- Starting, and starting over ----
+  // The bank's `without`, from what was ticked. Claude's new questions are shared only when someone says so, also in a bank that
+  // was shared before there were any.
+  const withoutOf = (what) => ({ ...Object.fromEntries(["material", "claude", "answers"].filter((x) => what[x] === false).map((x) => [x, true])), ...(what.fresh ? { fresh: false } : {}) });
   // Makes a bank ready to be shared by `me`. Everything in it so far is theirs.
   function startShared(parts, { code, me, name, without = {}, keepMine = false }, now) {
     parts.shared = { ...blankShared(), it: { code, me, owner: me, seen: now }, people: { [me]: { name } }, without };
@@ -371,7 +381,7 @@
     for (const x of Object.values(shared.log)) if (x.who === from) x.who = to;
   }
 
-  const api = { HOWS, blankShared, hashOf, howOf, adderOf, typedAt, valueOf, putValue, mayChange: isAllowed, markOwn, sideOf: sentBy, takeSides, pairKey, sameQuestion, closePairs, changesIn, newIn, reportsIn, mistakesIn, proposedBy, startShared, renamePerson };
+  const api = { HOWS, blankShared, hashOf, howOf, adderOf, typedAt, valueOf, putValue, mayChange: isAllowed, markOwn, sideOf: sentBy, takeSides, pairKey, sameQuestion, closePairs, changesIn, newIn, reportsIn, mistakesIn, proposedBy, withoutOf, startShared, renamePerson };
   if (typeof window !== "undefined") { window.TaskCenter = window.TaskCenter || {}; window.TaskCenter.bankjoin = api; }
   if (inNode) module.exports = api;
 })();

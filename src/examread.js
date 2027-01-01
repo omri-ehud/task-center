@@ -573,7 +573,15 @@
     return out;
   }
 
-  const api = { linesOf, isMostlyHebrew, readFile: readExam, splitExams, examDates, sameDate, pairPast, pairUp, putTogether, joinSame, topicsIn, topicsFrom, sortBy, bareWords };
+  // Whether two questions ask the same in other words, by the words each has (`askedWords`): how close they are, or 0.
+  const wordSet = (s) => new Set(eachWord(s)), overlap = (a, b) => { const both = [...a].filter((x) => b.has(x)).length; return both / (a.size + b.size - both || 1); };
+  const askedWords = (q) => ({ t: wordSet(q.t), o: wordSet(q.o.join(" ")) });
+  function asksSame(a, b) {
+    const near = overlap(a.t, b.t), opts = overlap(a.o, b.o);
+    return near > 0.85 || (near > 0.5 && opts > 0.5) ? near + opts : 0;
+  }
+
+  const api = { linesOf, isMostlyHebrew, readFile: readExam, splitExams, examDates, sameDate, pairPast, pairUp, putTogether, joinSame, topicsIn, topicsFrom, sortBy, bareWords, askedWords, asksSame };
   if (typeof window !== "undefined") { window.TaskCenter = window.TaskCenter || {}; window.TaskCenter.examRead = api; }
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })();

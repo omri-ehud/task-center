@@ -19,7 +19,8 @@
 // first two count towards a score.
 //
 // What the person did is in the store's `practice`, apart from both: q:<bank>:<question> is
-// { s: "done" or "missed", at, due: when a missed one comes back, r: right answers since, note }.
+// { s: "done" or "missed", at, due: when a missed one comes back, r: right answers since, note,
+// slip: why it was missed, if the person said (progress.js) }.
 (function () {
   const FORMAT = 1, DAY = 864e5, BACK = [2, 4]; // days until a missed question returns, and again after one right answer
   const FROM = ["official", "marked", "student"], COUNTS = ["official", "marked"];
@@ -136,10 +137,10 @@
   const stateOf = (unit, did) => (lastOf(unit, did) || {}).s || "new";
   const isBack = (unit, did, now) => { const d = lastOf(unit, did); return !!d && d.s === "missed" && Date.parse(d.due) <= now; };
   function marked(was, right, now) {
-    const { note } = was || {}, at = new Date(now).toISOString(), keep = note ? { note } : {};
+    const { note, slip } = was || {}, at = new Date(now).toISOString(), keep = note ? { note } : {};
     const backAt = (n) => new Date(now + BACK[n] * DAY).toISOString();
     if (!right) return { ...keep, s: "missed", at, due: backAt(0), r: 0 };
-    if (was && was.s === "missed" && !was.r) return { ...keep, s: "missed", at, due: backAt(1), r: 1 };
+    if (was && was.s === "missed" && !was.r) return { ...keep, s: "missed", at, due: backAt(1), r: 1, ...(slip ? { slip } : {}) };
     return { ...keep, s: "done", at };
   }
   function countUnits(units, did) {
@@ -260,7 +261,7 @@
     return { all: list.length, units: units.length, answered: Object.values(by).reduce((a, b) => a + b, 0), by };
   }
 
-  const api = { FORMAT, FIELDS, FROM, DOUBTS, checkQuestions, checkAnswers, tells, isMisread, refit, kindsOf: sourcesOf, listQuestions, examsOf, gapsIn, placeIn, guessExams, isRecent, unitsOf, inTurn, stateOf, isBack, marked, countUnits, weakTopics, sortUnits, queueOf, mockOf, rightOf, disagrees, scoreOf, statsOf, answerCounts };
+  const api = { FORMAT, FIELDS, FROM, DOUBTS, checkQuestions, checkAnswers, tells, isMisread, refit, kindsOf: sourcesOf, listQuestions, examsOf, gapsIn, placeIn, guessExams, isRecent, unitsOf, inTurn, lastOf, stateOf, isBack, marked, countUnits, weakTopics, sortUnits, queueOf, mockOf, rightOf, disagrees, scoreOf, statsOf, answerCounts };
   if (typeof window !== "undefined") { window.TaskCenter = window.TaskCenter || {}; window.TaskCenter.bank = api; }
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })();

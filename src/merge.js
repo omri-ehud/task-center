@@ -7,6 +7,7 @@
 // task one side removed and the other changed stays: a change is never
 // lost to a removal. With no base (a device joining), the repo wins.
 // A flashcard both reviewed takes the later review whole: half of each would be a card nobody rated.
+// A day's practice (progress.js) that both began is both together, not the repo's.
 (function () {
   const plain = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
 
@@ -37,12 +38,12 @@
     return out;
   }
 
-  function doc(base, mine, theirs, isCard) {
+  function doc(base, mine, theirs, isCard, isDay) {
     if (same(mine, theirs) || same(theirs, base)) return mine;
     if (same(mine, base)) return theirs;
     if (mine === undefined || theirs === undefined) return mine === undefined ? theirs : mine;
     if (isCard) return laterCard(base, mine, theirs);
-    return base === undefined ? theirs : fields(base, mine, theirs);
+    return base === undefined && !isDay ? theirs : fields(base, mine, theirs);
   }
 
   // Everything the store holds: { collection: { id: doc } }.
@@ -52,7 +53,7 @@
       const b = base[c] || {}, m = mine[c] || {}, t = theirs[c] || {};
       out[c] = {};
       for (const id of new Set([...Object.keys(t), ...Object.keys(m)])) {
-        const v = doc(b[id], m[id], t[id], c === "practice" && id.startsWith("c:"));
+        const v = doc(b[id], m[id], t[id], c === "practice" && id.startsWith("c:"), c === "practice" && id.startsWith("l:"));
         if (v !== undefined) out[c][id] = v;
       }
     }

@@ -17,3 +17,8 @@ each: the idea, the date, and the reason.
   (Omri, 2026-12-26). A collaborator's narrow token can't reach someone else's
   private repo, so it would take a key to all their repos. Omri chose secret
   gists with everything in them locked, which need one more permission, once.
+- **Claude's questions among the bank's topics, or beside its past exams**
+  (Omri, 2026-12-30, who chose a page of their own). In the topics they'd sit
+  next to real questions, and beside the exams they'd look like one.
+- **New questions only as follow-ups to missed ones, or as a whole made-up
+  exam** (Omri, 2026-12-30, who chose a set ordered by topic and number).

@@ -691,5 +691,27 @@
  },
  "A change to a question bank made at the very moment a sync ends is no longer lost.": {
   "he": "שינוי במאגר שאלות שנעשה בדיוק כשהסנכרון מסתיים כבר לא הולך לאיבוד."
+ },
+ "Progress, a new part of an exam's page and of each question bank: what to do next and why, where you stand, what you do well, and every topic, kind of question and term with how it's going.": {
+  "he": "התקדמות, חלק חדש בעמוד המבחן ובכל מאגר שאלות: מה לעשות עכשיו ולמה, איפה הדברים עומדים, מה הולך טוב, וכל נושא, סוג שאלה ומונח עם המצב שלו."
+ },
+ "Every step Progress suggests opens the right practice, and can be added to your tasks, where it ticks itself.": {
+  "he": "כל צעד שההתקדמות מציעה פותח את התרגול המתאים, ואפשר להוסיף אותו למשימות, שם הוא מסומן לבד."
+ },
+ "Why did you miss it? Under a question you missed you can say whether you didn't know, mixed things up, misread or guessed, and Progress says what to change. It can be turned off in Settings, Exam prep.": {
+  "he": "למה זה התפספס? מתחת לשאלה שפספסת אפשר לומר אם לא ידעת, התבלבלת, קראת לא נכון או ניחשת, וההתקדמות אומרת מה לשנות. אפשר לכבות בהגדרות, הכנה למבחן."
+ },
+ "From now on the app keeps how each day's questions went, so Progress can compare the last 7 days with the 7 before. It's kept with your tasks, on this device and in your private repo.": {
+  "he": "מעכשיו האפליקציה שומרת איך הלכו השאלות של כל יום, כדי להשוות בין 7 הימים האחרונים ל־7 שלפניהם. זה נשמר עם המשימות, במכשיר הזה ובמאגר הפרטי שלך."
+ },
+ "Claude can write new questions for a question bank. Under More, Claude's questions, you pick the topics and how many, and a second Claude solves them without seeing the answers. Only the ones where both agree come in.": {
+  "en": "Claude's questions: Claude writes new ones for a bank on the topics you pick, and only those a second Claude answers the same come in.",
+  "he": "שאלות של Claude: אפשר לבקש שאלות חדשות למאגר בנושאים שבוחרים, ונכנסות רק אלה ש־Claude שני ענה עליהן אותו דבר."
+ },
+ "Every question Claude wrote says Written by Claude and Not from an exam, before you answer and after. They have counts and a mock score of their own, and join normal practice, mocks or a shared bank only if you say so.": {
+  "he": "על כל שאלה ש־Claude כתב כתוב שהיא לא ממבחן. יש להן ספירה וציון נפרדים, והן נכנסות לתרגול הרגיל, למבחני דמה או למאגר משותף רק אם בוחרים בכך."
+ },
+ "A mistake in a question Claude wrote can be reported, and it isn't asked again until that's settled.": {
+  "he": "אפשר לדווח על טעות בשאלה ש־Claude כתב, והיא לא תישאל שוב עד שהדיווח יטופל."
  }
 }
