@@ -4,6 +4,12 @@ Every release of Task Center, newest first, in words a person using it would
 use. Written only by `node tools/release.js x.y.z`, from the notes in
 `changes/`.
 
+## [0.52.0] - 2027-01-01
+
+### Added
+- New bank reads scanned exams. When a PDF is only pictures, Read the scans reads its printed Hebrew and English on your device, with nothing sent anywhere. The first time brings a 43 MB reader, and after that it works offline.
+- A scan gets a few words wrong, about 3 in 100 on a clean page and 6 on a rough one. Questions with a word that was hard to read wait under Check the questions, with that word underlined beside its page.
+
 ## [0.51.0] - 2026-12-31
 
 ### Added
