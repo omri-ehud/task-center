@@ -3435,6 +3435,8 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
     await page.click("[data-prep=sstop]");
     await until("the offer again", () => page.isVisible(".scans"));
     assert.ok(!(await page.locator(".scans .msg").count()), "stopping is told as a failure");
+    // Which words are hard differs from one computer's letters to another's, so one is made hard.
+    await page.evaluate(() => { const S = window.TaskCenter.scanLines, { linesOf } = S; S.linesOf = (pages, known) => { pages[0].words.find((w) => /^[א-ת]{4,}$/.test(w.text)).sure = 0.2; return linesOf(pages, known); }; });
     await page.click("[data-prep=sread]");
     await slowly("its questions", () => page.isVisible("#makeForm [type=submit].go"));
     assert.deepStrictEqual(await page.locator("#stats .stat b").allTextContents(), ["1", "3"]);
@@ -3453,7 +3455,7 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
     const mine = await page.evaluate(() => location.hash.split("/")[1]), kept = () => page.evaluate(async (id) => { const db = await new Promise((r) => { const a = indexedDB.open("task-center"); a.onsuccess = () => r(a.result); }), rec = await new Promise((r) => { const a = db.transaction("banks").objectStore("banks").get(id); a.onsuccess = () => r(a.result); }); db.close(); return rec && rec.q ? Object.values(rec.q.questions) : null; }, mine), qs = await kept();
     assert.deepStrictEqual(qs.map((q) => [q.n, q.o.length]), [[1, 4], [2, 4], [3, 4]]);
     assert.strictEqual(qs[0].t, F.HE[0][0]);
-    assert.ok(qs[1].doubt.includes("words"), "a word with a scratch over it isn't doubted");
+    assert.ok(qs.some((q) => (q.doubt || []).includes("words")), "a word that was hard to read isn't doubted");
     await at("#prep/" + mine + "/check");
     await until("the hard words underlined, by the page they're from", async () => (await page.locator("[data-check] .faint").count()) > 0 && (await page.locator("[data-check] img.mshot").count()) > 0);
     await note(page);

@@ -82,7 +82,7 @@ const SYLLABUS = [
 const syllabus = () => docx(SYLLABUS.flatMap(([t, words]) => [{ t, head: true }, words]));
 
 // The first questions as a scanner gives them: a PDF with a picture of a page and no words. The browser `page` draws it: gray paper,
-// a little askew, and a scratch over one word so that it's hard to read.
+// a little askew.
 async function scanPdf(page, list = HE.slice(0, 3), title = "") {
   const jpg = Buffer.from(await page.evaluate(async ([list, title]) => {
     await document.fonts.load("500 32px Rubik", "אבג");
@@ -101,7 +101,7 @@ async function scanPdf(page, list = HE.slice(0, 3), title = "") {
     for (const [i, [t, o]] of list.entries()) {
       say(i + 1 + ".", 1480);
       say(t, 1420);
-      o.forEach((x, n) => { y += 54; say("אבגד"[n] + ".", 1420); say(x, 1360); if (i === 1 && n === 2) { pen.lineWidth = 7; pen.strokeStyle = "#222"; pen.beginPath(); pen.moveTo(1362, y - 20); pen.lineTo(1360 - pen.measureText(x).width, y - 2); pen.stroke(); } });
+      o.forEach((x, n) => { y += 54; say("אבגד"[n] + ".", 1420); say(x, 1360); });
       y += 90;
     }
     return c.toDataURL("image/jpeg", 0.85).split(",")[1];
