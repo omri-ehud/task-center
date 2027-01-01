@@ -81,4 +81,36 @@ const SYLLABUS = [
 ];
 const syllabus = () => docx(SYLLABUS.flatMap(([t, words]) => [{ t, head: true }, words]));
 
-module.exports = { docx, pdf, heDoc, enPdf, enColumns, enKey, syllabus, examDoc, keyDoc, HE, EN, SYLLABUS };
+// The first questions as a scanner gives them: a PDF with a picture of a page and no words. The browser `page` draws it: gray paper,
+// a little askew.
+async function scanPdf(page, list = HE.slice(0, 3), title = "") {
+  const jpg = Buffer.from(await page.evaluate(async ([list, title]) => {
+    await document.fonts.load("500 32px Rubik", "אבג");
+    const c = document.createElement("canvas"), pen = c.getContext("2d");
+    c.width = 1654;
+    c.height = 1400;
+    pen.fillStyle = "#eceae4";
+    pen.fillRect(0, 0, c.width, c.height);
+    pen.rotate(0.008);
+    pen.fillStyle = "#222";
+    pen.direction = "rtl";
+    pen.font = "500 32px Rubik";
+    let y = 130;
+    const say = (words, x) => pen.fillText(words, x, y);
+    if (title) { say(title, 1480); y += 90; }
+    for (const [i, [t, o]] of list.entries()) {
+      say(i + 1 + ".", 1480);
+      say(t, 1420);
+      o.forEach((x, n) => { y += 54; say("אבגד"[n] + ".", 1420); say(x, 1360); });
+      y += 90;
+    }
+    return c.toDataURL("image/jpeg", 0.85).split(",")[1];
+  }, [list, title]), "base64").toString("latin1"), draw = "q 595 0 0 504 0 0 cm /I Do Q";
+  const objs = ["<</Type/Catalog/Pages 2 0 R>>", "<</Type/Pages/Count 1/Kids[3 0 R]>>", "<</Type/Page/Parent 2 0 R/MediaBox[0 0 595 504]/Resources<</XObject<</I 5 0 R>>>>/Contents 4 0 R>>", `<</Length ${draw.length}>>\nstream\n${draw}\nendstream`, `<</Type/XObject/Subtype/Image/Width 1654/Height 1400/ColorSpace/DeviceRGB/BitsPerComponent 8/Filter/DCTDecode/Length ${jpg.length}>>\nstream\n${jpg}\nendstream`];
+  let out = "%PDF-1.4\n";
+  const at = objs.map((o, i) => { const n = out.length; out += `${i + 1} 0 obj\n${o}\nendobj\n`; return n; }), xref = out.length;
+  out += `xref\n0 6\n0000000000 65535 f \n${at.map((n) => String(n).padStart(10, "0") + " 00000 n \n").join("")}trailer\n<</Size 6/Root 1 0 R>>\nstartxref\n${xref}\n%%EOF`;
+  return new Uint8Array(Buffer.from(out, "latin1"));
+}
+
+module.exports = { scanPdf, docx, pdf, heDoc, enPdf, enColumns, enKey, syllabus, examDoc, keyDoc, HE, EN, SYLLABUS };

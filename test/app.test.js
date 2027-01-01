@@ -22,6 +22,17 @@ test("everything index.html loads is kept for offline, and is there", () => {
   for (const f of [...assets, ...later]) if (f !== "./") assert.ok(fs.existsSync(path.join(ROOT, f)), f + " is in sw.js but missing");
 });
 
+test("what reads scans outlives a release, and is as big as the app says", () => {
+  const read = fs.readFileSync(path.join(ROOT, "src/scanread.js"), "utf8"), name = /const KEPT = "([^"]+)"/.exec(read)[1];
+  assert.ok(sw.includes(`const SCANS = "${name}"`) && /k !== CACHE && k !== SCANS/.test(sw), "sw.js would delete it");
+  const files = [...read.matchAll(/\["((?:scanread|ort)\/[^"]+)", (\d+)\]/g)];
+  assert.strictEqual(files.length, 5);
+  for (const [, f, size] of files) {
+    assert.strictEqual(fs.statSync(path.join(ROOT, "src/vendor", f)).size, Number(size), f);
+    assert.ok(later.includes("./src/vendor/" + f), f + " isn't in LATER, so the desktop and phone apps wouldn't have it");
+  }
+});
+
 test("the version is the same in src/app.js and on every ?v= tag", () => {
   const v = /const APP_VERSION = "([^"]+)"/.exec(app)[1];
   const tags = [...index.matchAll(/\?v=([^"]+)"/g)].map((m) => m[1]);
@@ -42,7 +53,8 @@ test("everything in src/vendor is in Credits", () => {
   const credits = /data-part="credits"[\s\S]*?<\/section>/.exec(index)[0].toLowerCase();
   for (const f of [...assets, ...later].filter((a) => a.startsWith("./src/vendor/"))) {
     // jsqr/jsQR.js is "jsqr"; pdfjs/pdf.worker.js is "pdf.js"; fonts/inter-tight-latin-wght-normal.woff2 is "inter-tight".
-    const name = f.includes("/pdfjs/") ? "pdf.js" : path.basename(f).split(/-(?:latin|hebrew)|\.js/)[0].toLowerCase();
+    // What reads scans is three things, by folder and by file.
+    const name = f.includes("/pdfjs/") ? "pdf.js" : f.includes("/ort/") ? "onnxruntime" : /latin\.onnx/.test(f) ? "en_pp-ocrv5_mobile_rec" : f.includes("/scanread/") ? "paddleocr-hebrew" : path.basename(f).split(/-(?:latin|hebrew)|\.js/)[0].toLowerCase();
     assert.ok(credits.includes("/" + name + '"'), f + " has no row in Credits");
   }
 });

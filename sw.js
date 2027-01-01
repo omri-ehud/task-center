@@ -8,10 +8,10 @@
 // CACHE goes up with every release (tools/release.js). A file added to or
 // removed from the app goes in or out of ASSETS (test/app.test.js checks).
 // LATER is what only some people need and is big: kept the first time it's used.
-const CACHE = "task-center-v57";
+const CACHE = "task-center-v58";
 const ASSETS = [
   "./", "./index.html", "./manifest.json", "./icon.svg",
-  "./src/styles.css", "./src/start.js", "./src/dom.js", "./src/merge.js", "./src/store.js", "./src/sync.js", "./src/bank.js", "./src/bankstore.js", "./src/mock.js", "./src/pastexams.js", "./src/bankpages.js", "./src/explain.js", "./src/practset.js", "./src/matpages.js", "./src/cards.js", "./src/cardpages.js", "./src/decks.js", "./src/deckpages.js", "./src/askprops.js", "./src/progress.js", "./src/progpages.js", "./src/mistakes.js", "./src/material.js", "./src/handover.js", "./src/byclaude.js", "./src/making.js", "./src/docx.js", "./src/olddoc.js", "./src/pdfread.js", "./src/examread.js", "./src/bankjoin.js", "./src/fresh.js", "./src/freshpages.js", "./src/bankadd.js", "./src/adding.js", "./src/sharedbanks.js", "./src/togetherpages.js", "./src/practice.js", "./src/locks.js", "./src/together.js", "./src/groups.js", "./src/sharing.js", "./src/repeat.js", "./src/week.js", "./src/quickadd.js", "./src/addlink.js", "./src/calendar.js", "./src/askclaude.js", "./src/templates.js", "./src/tags.js", "./src/lessons.js", "./src/boards.js", "./src/moves.js", "./src/menu.js", "./src/skills.js", "./src/tasks.js", "./src/scan.js", "./src/formats.js", "./src/apkg.js", "./src/xlsx.js", "./src/sheets.js", "./src/timetable.js", "./src/schedule.js", "./src/transfer.js", "./src/settings.js", "./src/features.js", "./src/setmenu.js", "./src/history.js", "./src/activity.js", "./src/report.js", "./src/welcome.js", "./src/guide.js", "./src/hints.js", "./src/invites.js", "./src/news.js", "./src/builds.js", "./src/testrun.js", "./src/testrun.css", "./src/app.js",
+  "./src/styles.css", "./src/start.js", "./src/dom.js", "./src/merge.js", "./src/store.js", "./src/sync.js", "./src/bank.js", "./src/bankstore.js", "./src/mock.js", "./src/pastexams.js", "./src/bankpages.js", "./src/explain.js", "./src/practset.js", "./src/matpages.js", "./src/cards.js", "./src/cardpages.js", "./src/decks.js", "./src/deckpages.js", "./src/askprops.js", "./src/progress.js", "./src/progpages.js", "./src/mistakes.js", "./src/material.js", "./src/handover.js", "./src/byclaude.js", "./src/making.js", "./src/docx.js", "./src/olddoc.js", "./src/pdfread.js", "./src/scanlines.js", "./src/scanread.js", "./src/scanstep.js", "./src/examread.js", "./src/bankjoin.js", "./src/fresh.js", "./src/freshpages.js", "./src/bankadd.js", "./src/adding.js", "./src/sharedbanks.js", "./src/togetherpages.js", "./src/practice.js", "./src/locks.js", "./src/together.js", "./src/groups.js", "./src/sharing.js", "./src/repeat.js", "./src/week.js", "./src/quickadd.js", "./src/addlink.js", "./src/calendar.js", "./src/askclaude.js", "./src/templates.js", "./src/tags.js", "./src/lessons.js", "./src/boards.js", "./src/moves.js", "./src/menu.js", "./src/skills.js", "./src/tasks.js", "./src/scan.js", "./src/formats.js", "./src/apkg.js", "./src/xlsx.js", "./src/sheets.js", "./src/timetable.js", "./src/schedule.js", "./src/transfer.js", "./src/settings.js", "./src/features.js", "./src/setmenu.js", "./src/history.js", "./src/activity.js", "./src/report.js", "./src/welcome.js", "./src/guide.js", "./src/hints.js", "./src/invites.js", "./src/news.js", "./src/builds.js", "./src/testrun.js", "./src/testrun.css", "./src/app.js",
   "./src/vendor/fonts/inter-latin-wght-normal.woff2", "./src/vendor/fonts/inter-tight-latin-wght-normal.woff2", "./src/vendor/fonts/rubik-hebrew-wght-normal.woff2",
   "./src/vendor/jsqr/jsQR.js", "./src/vendor/fzstd/fzstd.js",
   "./assets/icon-180.png", "./assets/icon-192.png", "./assets/icon-512.png",
@@ -19,7 +19,13 @@ const ASSETS = [
   "./src/keel/errlog.js", "./src/keel/platform.js", "./src/keel/i18n.js", "./src/keel/releases.js", "./src/keel/update.js", "./src/keel/changelog.js", "./src/keel/motion.js", "./src/keel/place.js", "./src/keel/github.js", "./src/keel/syncguard.js", "./src/keel/qr.js", "./src/keel/sw-preview.js",
 ];
 
-const LATER = ["./src/vendor/pdfjs/pdf.js", "./src/vendor/pdfjs/pdf.worker.js"];
+const LATER = [
+  "./src/vendor/pdfjs/pdf.js", "./src/vendor/pdfjs/pdf.worker.js", "./src/scanwork.js", "./src/vendor/ort/ort.js", "./src/vendor/ort/glue.js", "./src/vendor/scanread/letters.js",
+  "./src/vendor/ort/ort.wasm", "./src/vendor/scanread/find.onnx", "./src/vendor/scanread/hebrew-look.onnx", "./src/vendor/scanread/hebrew-step.onnx", "./src/vendor/scanread/latin.onnx",
+];
+// The last row of LATER is what reads scans: 43 MB that's the same in version after version, so scanread.js keeps it in a cache
+// of its own that a new release leaves alone. The name goes up, here and there, when one of those files changes.
+const SCANS = "task-center-scan-reader-1";
 
 // "reload" goes past the browser's own cache, which GitHub Pages lets keep a
 // file for ten minutes: without it a new release could be stored with the
@@ -34,7 +40,7 @@ self.addEventListener("message", (e) => { if (e.data === "guards builds?") e.por
 self.addEventListener("activate", (e) => {
   e.waitUntil(
     caches.keys()
-      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE && !k.startsWith(PREVIEW)).map((k) => caches.delete(k))))
+      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE && k !== SCANS && !k.startsWith(PREVIEW)).map((k) => caches.delete(k))))
       .then(() => self.clients.claim())
   );
 });
@@ -70,7 +76,7 @@ async function guarded(res) {
   return new Response(page, { headers: { "Content-Type": "text/html; charset=utf-8" } });
 }
 
-const isLater = (url) => LATER.some((f) => new URL(f, self.location).pathname === new URL(url).pathname);
+const isLater = (url) => !/\.(?:onnx|wasm)$/.test(new URL(url).pathname) && LATER.some((f) => new URL(f, self.location).pathname === new URL(url).pathname);
 // The ?v=x.y.z on index.html's tags isn't part of the stored names.
 function fromRelease(e) {
   return caches.open(CACHE)

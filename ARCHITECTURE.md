@@ -64,6 +64,10 @@ src/making.js        making a bank from exam files: the exams found, the topics 
 src/docx.js          opens a Word file: its lines, what's marked in them, and pictures. No library
 src/olddoc.js        opens an older Word file (.doc, Word 97 to 2003) the same way, without its pictures. No library
 src/pdfread.js       opens a PDF with pdf.js: its lines, what's highlighted or bold, and pictures of parts of its pages
+src/scanread.js      reads pages that are pictures: brings the readers, cuts out the pages and shares them between workers
+src/scanstep.js      New bank's part about scans: the box that offers to read them, and the page while they're read
+src/scanwork.js      a worker that finds the words in a picture of a page and says what they are
+src/scanlines.js     makes lines of those words, with option letters and question numbers put right by where they stand
 src/bankadd.js       works out what exam files add to a bank that's there: which exam each is, what's new, what stays. Draws and saves nothing
 src/adding.js        puts that into the bank in one save, with its pictures, and takes it out again on Undo
 src/examread.js      finds the questions, options and answers in those lines, pairs up an exam's files, sorts by topic; knows nothing of the page
@@ -90,6 +94,8 @@ src/scan.js          reads the setup QR code with the camera, on the device
 src/vendor/jsqr/     jsQR 1.4.0, the QR reader scan.js loads, with its licence
 src/vendor/fzstd/    fzstd 0.1.1, which unpacks Anki decks and deckpages.js loads, with its licence
 src/vendor/pdfjs/    PDF.js 6.5.438 (the legacy build, for older browsers), which pdfread.js loads, with its licence
+src/vendor/ort/      ONNX Runtime Web 1.31.1, which runs the readers of scans in scanwork.js, with its licence
+src/vendor/scanread/ the readers: paddleocr-hebrew and PP-OCRv5's English one, with their licence and what was changed (NOTICE.txt)
 src/vendor/fonts/    Inter, Inter Tight and Rubik (Hebrew), with their licences
 src/keel/github.js, syncguard.js, qr.js  the GitHub calls, the checks before a sync, the setup QR (from keel)
 src/styles.css       the tokens per theme ([data-theme]), then the styles
@@ -485,6 +491,21 @@ and marks.
   gets the `picture` doubt. An older kind or a locked file is left out.
 - White highlighting can't be seen, so it isn't a mark. A box hidden under
   another highlight counts, though it can't be seen either.
+- A scan has no words, only pictures. scanread.js draws its pages at 200 dots an
+  inch, cuts the page out of a picture of a screen, and parts two pages that stand
+  side by side. Small pictures are made bigger by its own cubic code, since the
+  browser's way is too blurred to read. In scanwork.js one reader finds the words
+  and two say what they are, Hebrew and English. Each word has `sure`.
+- The letters and numbers at the side of a scan are read worst and matter most.
+  scanlines.js finds the ones that stand under each other and goes by their order.
+  In tiny print only, a word no exam has that is one look-alike letter (ח and ה, ו
+  and ר) from one that does is taken as that one.
+- What was read from a scan stays with its file (`scanned`), also in banks.aside,
+  so going on after a reload doesn't read it again. A word under 0.5 `sure` gives
+  its question the `words` doubt and is underlined while it's checked. A word
+  that's wrong but looks sure isn't caught, so the exam says it came from a scan.
+- The offer shows only when the app reads files itself. Where Claude reads them,
+  scans go to Claude as before.
 - What's marked in a reconstruction is a student's answer, never official.
 - Files that hold the same questions are one exam, unless they say different
   dates. A key goes with the exam whose date it names. The person can change
@@ -803,6 +824,12 @@ person and bank, packed and locked, and invitations through the hello gist
 What the app gives up on purpose, said plainly. A change that adds one
 adds a line here.
 
+- **Reading scans runs WebAssembly**, which the page's own policy forbids. It
+  runs in a worker, which has no policy of its own on GitHub Pages, so the page's
+  stays strict. The worker gets pictures of pages and gives back words, and it
+  loads nothing but the app's own files.
+- **The readers of scans are 43 MB**, brought once when first needed, and they
+  misread about 3 words in 100 on a clean page and 6 on a rough one.
 - **The token is in localStorage**, readable by any page on the same
   address. That includes the owner's other GitHub Pages sites on
   omri-ehud.github.io, and not all of their code is the owner's: a copy of

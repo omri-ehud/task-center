@@ -478,7 +478,7 @@
   // ---- An exam's questions and answers ----
   const PICTURE = /תמונה|איור|תרשים|שרטוט|\bfigure\b|\bpicture\b|\bdiagram\b|\bimage\b|\bgraph\b/i, NOT = /\b(?:not|except|incorrect|false)\b|פרט ל|חוץ מ|למעט|אינ(?:ו|ה|ם|ן)(?![א-ת])|לא נכו/i, CASE = /\bpatient\b|year-old|מטופל|חולה(?![א-ת])|(?:בן|בת) \d/i;
   // { qs: [{ n, t, o, lead, pics, neg, clin, doubt, given, held, from: a file's place, lines }], missing: [numbers], told: how many were left out }
-  // doubt is a list of why: few, none, two, key, odd, picture. held is an answer that waits until the question is fixed.
+  // doubt is a list of why: few, none, two, key, odd, picture, words. `faint`: the words of a scan that were hard to read. held is an answer that waits until the question is fixed.
   function putTogether(exam, files) {
     const has = exam.files.map((x) => ({ ...x, file: files[x.at] })), withQs = has.filter((x) => x.file.qs.length && x.role !== "out");
     const base = withQs.find((x) => x.role === "questions") || withQs.find((x) => x.role === "both") || withQs[0];
@@ -490,6 +490,8 @@
       if (most > 1 && !o.length) doubt.add("none");
       else if (o.length < most || o.some((x) => !x)) doubt.add("few");
       if (q.odd || !q.t || [q.t, ...o].some((x) => /^[^(]*\)[^()]{0,3}\(/.test(x))) doubt.add("odd");
+      const faint = [...new Set(q.lines.flatMap((l) => l.faint || []))];
+      if (faint.length) doubt.add("words"); // an older app refuses a bank with a reason it doesn't know, so it's one that was there
       if (q.lost || (PICTURE.test(q.t + q.lead) && !q.pics.length)) doubt.add("picture");
       const addGiven = (from, picks) => {
         if (!picks.length || given.some((g) => g.from === from)) return;
@@ -511,7 +513,7 @@
       if ([q.t, q.lead, ...o].some(tells)) { told++; return; }
       // An answer nobody can place isn't kept as one. By its letter it may fit once the options are fixed.
       const isPlaced = (g) => g.pick.every((n) => n >= 0 && n < o.length);
-      out.push({ n: q.n, i, t: q.t || "?", o, lead: q.lead, pics: q.pics, neg: NOT.test(q.t), clin: CASE.test(q.lead + q.t), doubt: [...doubt], given: given.filter(isPlaced), held: given.filter((g) => !isPlaced(g) && g.pick.every((n) => n >= 0)), from: base.at, covered: q.lit != null && q.lit.length > 0, lines: q.lines });
+      out.push({ n: q.n, i, t: q.t || "?", o, lead: q.lead, pics: q.pics, neg: NOT.test(q.t), clin: CASE.test(q.lead + q.t), doubt: [...doubt], given: given.filter(isPlaced), held: given.filter((g) => !isPlaced(g) && g.pick.every((n) => n >= 0)), from: base.at, covered: q.lit != null && q.lit.length > 0, lines: q.lines, ...(faint.length ? { faint } : {}) });
     });
     const ns = list.map((q) => q.n), missing = [];
     for (let n = 1; n < Math.max(...ns, base.file.says <= Math.max(...ns) + 20 ? base.file.says + 1 : 0); n++) if (!ns.includes(n)) missing.push(n);
@@ -579,7 +581,7 @@
     return near > 0.85 || (near > 0.5 && opts > 0.5) ? near + opts : 0;
   }
 
-  const api = { linesOf, readFile: readExam, splitExams, examDates, sameDate, pairPast, pairUp, putTogether, joinSame, topicsIn, topicsFrom, sortBy, bareWords, askedWords, asksSame };
+  const api = { linesOf, isMostlyHebrew, readFile: readExam, splitExams, examDates, sameDate, pairPast, pairUp, putTogether, joinSame, topicsIn, topicsFrom, sortBy, bareWords, askedWords, asksSame };
   if (typeof window !== "undefined") { window.TaskCenter = window.TaskCenter || {}; window.TaskCenter.examRead = api; }
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })();
