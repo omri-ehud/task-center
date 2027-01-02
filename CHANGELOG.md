@@ -4,6 +4,11 @@ Every release of Task Center, newest first, in words a person using it would
 use. Written only by `node tools/release.js x.y.z`, from the notes in
 `changes/`.
 
+## [0.52.1] - 2027-01-02
+
+### Changed
+- Done tasks are listed by when you ticked them, the latest first.
+
 ## [0.52.0] - 2027-01-01
 
 ### Added

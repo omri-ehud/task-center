@@ -646,6 +646,29 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
     await until("no tick", async () => !(await data()).ticks.o1);
     assert.strictEqual(await kept(), "1");
   });
+  it("lists what's done by when it was ticked, last first, with what Moodle marked at the end", async () => {
+    const list = "#list details:not(.coming-classes)", box = (id) => `${list} input[data-id=${id}]`;
+    const order = async (...ids) => until("done: " + ids.join(", "), async () =>
+      JSON.stringify(await page.locator(list + " input[data-id]").evaluateAll((all) => all.map((c) => c.dataset.id))) === JSON.stringify(ids));
+    await tab("university");
+    await page.click(list + " summary");
+    await order("l3", "a7");
+    await page.click("#list input[data-id=l1]");
+    await order("l1", "l3", "a7");
+    await page.click("#list input[data-id=a1]");
+    await order("a1", "l1", "l3", "a7");
+    await page.click(box("l1"));
+    await order("a1", "l3", "a7");
+    await page.click("#list input[data-id=l1]");
+    await order("l1", "a1", "l3", "a7");
+    await page.reload();
+    await page.click(list + " summary");
+    await order("l1", "a1", "l3", "a7");
+    await page.click(box("l1"));
+    await page.click(box("a1"));
+    await until("no ticks", async () => { const { ticks } = await data(); return !ticks.l1 && !ticks.a1; });
+    await tab("today");
+  });
   it("takes the loading note away again when a reload was stopped", async () => {
     await page.evaluate(() => dispatchEvent(new Event("beforeunload")));
     assert.ok(await page.isVisible("#loading"));

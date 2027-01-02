@@ -484,6 +484,9 @@
       }
       return String(a.title).localeCompare(String(b.title));
     };
+    // What's done, last ticked first. Moodle doesn't say when a task was handed in, so those go last, by their latest date.
+    const doneAt = (i) => Date.parse(tickAt[i.id]) || 0;
+    const cmpDone = (a, b) => doneAt(b) - doneAt(a) || (b.due || "").localeCompare(a.due || "") || cmpS(a, b);
     const grpN = (i) =>
       sA === "prio"
         ? i.prio
@@ -581,7 +584,7 @@
       for (const i of gray) weekGray.add(i);
       return {
         hidden: hides ? gray.length : 0,
-        rows: ex.map(exCard).join("") + open.map(row).join("") + later.map(laterRow).join("") + its.filter(isDone).map(row).join(""),
+        rows: ex.map(exCard).join("") + open.map(row).join("") + later.map(laterRow).join("") + its.filter(isDone).sort(cmpDone).map(row).join(""),
         n: ex.length + open.length + later.length,
         titles: [...ex.map(exName), ...[...open, ...later].map((i) => i.title)],
       };
@@ -630,7 +633,7 @@
     function catSecs(open, vis) {
       const by = {};
       for (const i of open) (by[catOf(i)] = by[catOf(i)] || []).push(i);
-      const dd = vis.filter((i) => isRep(i) && isDone(i)).sort(cmpS);
+      const dd = vis.filter((i) => isRep(i) && isDone(i)).sort(cmpDone);
       return catKeys()
         .map((c) => {
           const o = by[c] || [],
@@ -649,7 +652,7 @@
         d = p((i) => parse(i.due) >= now && parse(i.due) < endDay()),
         m = p((i) => parse(i.due) >= endDay()),
         all = vis.filter(isDaily).sort(cmpS),
-        dl = [...all.filter((i) => !isDone(i)), ...all.filter(isDone)];
+        dl = [...all.filter((i) => !isDone(i)), ...all.filter(isDone).sort(cmpDone)];
       return (
         secH("over", i18n.t("Overdue"), o.length, R(o)) +
         secH("", i18n.t("Due today"), d.length, R(d)) +
@@ -758,7 +761,7 @@
       }
       const sec = (k, name) =>
         g[k].length ? `<section class="${k}"><h2>${name}<small>${g[k].length}</small></h2>${g[k].map(row).join("")}</section>` : "";
-      const done = (tab === "week" || tab === "boards") && !find ? [] : vis.filter((i) => isDone(i) && !isPrep(i) && !isRep(i));
+      const done = (tab === "week" || tab === "boards") && !find ? [] : vis.filter((i) => isDone(i) && !isPrep(i) && !isRep(i)).sort(cmpDone);
       const wasOpen = document.querySelector("#list details:not(.coming-classes)")?.open;
       let byG = "";
       if (sA !== "date") {
@@ -1153,7 +1156,7 @@
         [i18n.t("Allowed material"), inf.material],
         [i18n.t("What it covers"), inf.coverage],
       ].filter((r) => r[1]);
-      const prS = pr.slice().sort((a, b) => isDone(a) - isDone(b) || cmpS(a, b));
+      const prS = [...pr.filter((i) => !isDone(i)).sort(cmpS), ...pr.filter(isDone).sort(cmpDone)];
       $("exPrep").innerHTML = prS.length
         ? prS
             .map(
