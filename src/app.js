@@ -29,7 +29,7 @@
   }
   function watchVersion() {
     const sw = navigator.serviceWorker;
-    let had = !!sw.controller, checked = Date.now(), pressed = false;
+    let had = !!sw.controller, checked = Date.now(), pressed = false, leaving = false;
     const offer = (load) => {
       $("updateText").textContent = t("A new version is ready.");
       $("updateBtn").textContent = t("Reload");
@@ -38,7 +38,7 @@
       $("update").hidden = false;
     };
     const justOpened = () => plainStart && !touched && Date.now() - opened < JUST_OPENED;
-    const reload = () => location.reload();
+    const reload = () => { leaving = true; location.reload(); };
     const loaded = new Promise((done) => { if (document.readyState === "complete") done(); else window.addEventListener("load", done, { once: true }); });
     sw.addEventListener("controllerchange", () => {
       if (pressed || (had && justOpened())) reload();
@@ -59,7 +59,9 @@
       const ready = async () => {
         if (!reg.waiting || !reg.active) return;
         await loaded;
-        if (justOpened()) takeOver(byHand);
+        // While this page waits to load again, a still newer version is the next
+        // page's to bring: taking over now would leave this one waiting for good.
+        if (justOpened() && !leaving) takeOver(byHand);
         else byHand();
       };
       const follow = (worker) => { if (worker) worker.addEventListener("statechange", ready); };

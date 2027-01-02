@@ -723,5 +723,11 @@
  },
  "Done tasks are listed by when you ticked them, the latest first.": {
   "he": "משימות שבוצעו מסודרות לפי הזמן שבו סימנת אותן, האחרונה ראשונה."
+ },
+ "When two new versions come out close together, the app always keeps all of the newest one's files, so it still opens with no internet.": {
+  "he": "כשיוצאות שתי גרסאות חדשות סמוך זו לזו, האפליקציה תמיד שומרת את כל הקבצים של החדשה מביניהן, ולכן היא נפתחת גם בלי אינטרנט."
+ },
+ "When two new versions come out close together, the app no longer gets stuck while it loads the new one.": {
+  "he": "כשיוצאות שתי גרסאות חדשות סמוך זו לזו, האפליקציה כבר לא נתקעת בזמן שהיא טוענת את החדשה."
  }
 }
