@@ -202,6 +202,11 @@ shows only on a board, or in the days Week shows, with at least one (Today never
 lists them), and the boards it's ticked on are
 this device's own (`task-center-hide-gray` in localStorage), like the sort.
 
+What's done is listed last ticked first, by the tick's `at` (`cmpDone` in
+tasks.js), whatever the open tasks are sorted by. Moodle doesn't say when
+something was handed in, so a task only Moodle marked done has no time: those
+go last, by their latest date.
+
 A task turned into an exam has `was`, the fields to go back to. On a Moodle
 task the exam's `type`, `sittings` and `was` are all in its `mine`, so
 Moodle's own deadline stays. Its sittings stay when it's turned back.

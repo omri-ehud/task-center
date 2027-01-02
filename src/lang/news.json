@@ -720,5 +720,8 @@
  },
  "A scan gets a few words wrong, about 3 in 100 on a clean page and 6 on a rough one. Questions with a word that was hard to read wait under Check the questions, with that word underlined beside its page.": {
   "he": "בסריקה יש כמה מילים שגויות, בערך 3 מכל 100 בעמוד נקי ו־6 בעמוד פחות ברור. שאלות עם מילה שהיה קשה לקרוא מחכות בבדיקת השאלות, עם קו מתחת למילה ולידה תמונת העמוד."
+ },
+ "Done tasks are listed by when you ticked them, the latest first.": {
+  "he": "משימות שבוצעו מסודרות לפי הזמן שבו סימנת אותן, האחרונה ראשונה."
  }
 }
