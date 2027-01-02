@@ -5774,6 +5774,16 @@ async function newRelease(browser, android) {
     assert.ok(await page.isVisible(".edf"));
     await shown("1.4.0");
   });
+  // Another page of the site, which looks for the next release the moment one takes over, as the browser may at any time.
+  // The app's page can't: it's leaving just then, and the iPhone's engine loses a search whose page is gone.
+  const nextDuring = async (v) => {
+    const other = await context.newPage();
+    await other.goto(url + "CHANGELOG.md");
+    await other.evaluate(() => navigator.serviceWorker.addEventListener("controllerchange", () => navigator.serviceWorker.getRegistration().then((reg) => reg.update())));
+    await page.bringToFront();
+    site.version = v;
+    return other;
+  };
   // The version taking over once deleted the files of the one still being stored: the app then needed the internet to open.
   await check("a release found while another takes over is stored whole, and opens with no internet", async () => {
     site.hold = null;
@@ -5783,10 +5793,10 @@ async function newRelease(browser, android) {
     site.version = "1.6.0";
     await later(6);
     await page.waitForSelector("#update:not([hidden])");
-    site.version = "1.7.0";
-    await page.evaluate(() => navigator.serviceWorker.addEventListener("controllerchange", () => navigator.serviceWorker.getRegistration().then((reg) => reg.update())));
+    const other = await nextDuring("1.7.0");
     await page.click("#updateBtn");
     await arrives("1.7.0");
+    await other.close();
     site.down = true;
     try { await page.reload(); await shown("1.7.0"); } finally { site.down = false; }
   });
@@ -5795,10 +5805,10 @@ async function newRelease(browser, android) {
     site.version = "1.8.0";
     await later(6);
     await page.waitForSelector("#update:not([hidden])");
-    site.version = "1.9.0";
-    await page.addInitScript(() => navigator.serviceWorker.addEventListener("controllerchange", () => navigator.serviceWorker.getRegistration().then((reg) => reg.update())));
+    const other = await nextDuring("1.9.0");
     await page.reload();
     await arrives("1.9.0");
+    await other.close();
   });
   await context.close();
   server.close();
