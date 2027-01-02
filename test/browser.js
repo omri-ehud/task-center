@@ -5629,17 +5629,19 @@ async function tour(browser, base, { name, viewport, lang, scheme, touch, androi
 
 // The app from a server whose version a step can move on, as a release does.
 // It says to keep files for ten minutes, as GitHub Pages does, and turns the
-// service worker on, which the app does only over https. site.hold keeps a new sw.js back until it's done.
+// service worker on, which the app does only over https. site.hold keeps a new sw.js back until it's done,
+// and site.down is no internet.
 async function releases() {
-  const site = { version: "1.0.0", hold: null };
+  const site = { version: "1.0.0", hold: null, down: false };
   site.server = http.createServer(async (q, r) => {
+    if (site.down) return q.socket.destroy();
     if (site.hold && q.url.startsWith("/sw.js")) await site.hold;
     const f = path.join(ROOT, decodeURIComponent(q.url.split("?")[0]).replace(/\/$/, "/index.html"));
     fs.readFile(f, (e, body) => {
       r.writeHead(e ? 404 : 200, { "content-type": TYPES[path.extname(f)] || "text/plain", "cache-control": "max-age=600" });
       if (/index\.html$/.test(f)) body = String(body).replace(/\?v=[\d.]+/g, "?v=" + site.version);
       if (/src\/app\.js$/.test(f)) body = String(body).replace(/APP_VERSION = "[^"]+"/, `APP_VERSION = "${site.version}"`).replace('location.protocol === "https:"', "true");
-      if (/sw\.js$/.test(f)) body = String(body).replace(/CACHE = "[^"]+"/, `CACHE = "task-center-${site.version}"`);
+      if (/sw\.js$/.test(f)) body = String(body).replace(/CACHE = "[^"]+"/, `CACHE = "task-center-v${site.version.split(".")[1]}"`);
       r.end(body);
     });
   });
@@ -5662,9 +5664,11 @@ async function newRelease(browser, android) {
     return "Runs " + document.getElementById("version").textContent + ", bar " + (document.getElementById("update").hidden ? "hidden" : "shown") + ", " + location.hash
       + ", installing " + of(reg.installing) + ", waiting " + of(reg.waiting) + ", active " + of(reg.active) + ", stored " + (await caches.keys()).join(" ");
   }).catch((e) => e.message.split("\n")[0]);
+  // A page stuck on its way to the next one never answers.
+  const stateOr = () => Promise.race([state(), new Promise((done) => setTimeout(done, 5000, "The page doesn't answer"))]);
   const check = async (what, run) => {
     try { await run(); console.log("  ok - release: " + what); }
-    catch (e) { bad++; console.log("  FAIL - release: " + what + "\n    " + String(e.message).split("\n").slice(0, BROWSER === "android" ? 16 : 4).join("\n    ") + "\n    " + await state() + inFront()); }
+    catch (e) { bad++; console.log("  FAIL - release: " + what + "\n    " + String(e.message).split("\n").slice(0, BROWSER === "android" ? 16 : 4).join("\n    ") + "\n    " + await stateOr() + inFront()); }
   };
   const shown = (v) => page.waitForFunction((x) => { const el = document.getElementById("version"); return el && el.textContent.includes(x); }, v);
   // By itself, except on the slow virtual phone: Chrome can put the new version
@@ -5769,6 +5773,32 @@ async function newRelease(browser, android) {
     await page.waitForFunction(() => !document.getElementById("update").hidden);
     assert.ok(await page.isVisible(".edf"));
     await shown("1.4.0");
+  });
+  // The version taking over once deleted the files of the one still being stored: the app then needed the internet to open.
+  await check("a release found while another takes over is stored whole, and opens with no internet", async () => {
+    site.hold = null;
+    await page.goto("about:blank");
+    await page.goto(url);
+    await arrives("1.5.0");
+    site.version = "1.6.0";
+    await later(6);
+    await page.waitForSelector("#update:not([hidden])");
+    site.version = "1.7.0";
+    await page.evaluate(() => navigator.serviceWorker.addEventListener("controllerchange", () => navigator.serviceWorker.getRegistration().then((reg) => reg.update())));
+    await page.click("#updateBtn");
+    await arrives("1.7.0");
+    site.down = true;
+    try { await page.reload(); await shown("1.7.0"); } finally { site.down = false; }
+  });
+  // A page on its way to one release once let the next one in too, and never loaded again.
+  await check("two releases in a row bring themselves when nothing was touched", async () => {
+    site.version = "1.8.0";
+    await later(6);
+    await page.waitForSelector("#update:not([hidden])");
+    site.version = "1.9.0";
+    await page.addInitScript(() => navigator.serviceWorker.addEventListener("controllerchange", () => navigator.serviceWorker.getRegistration().then((reg) => reg.update())));
+    await page.reload();
+    await arrives("1.9.0");
   });
   await context.close();
   server.close();

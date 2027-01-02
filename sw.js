@@ -37,10 +37,15 @@ self.addEventListener("install", (e) => {
 self.addEventListener("message", (e) => { if (e.data === "take over") e.waitUntil(self.skipWaiting()); });
 self.addEventListener("message", (e) => { if (e.data === "guards builds?") e.ports[0].postMessage(true); });
 
+// A newer version can be storing its files just as this one takes over. Those
+// stay: deleting them would leave that version with nothing to open offline.
+const number = (name) => Number((/^task-center-v(\d+)$/.exec(name) || [])[1] || 0);
+const newer = (name) => number(name) > number(CACHE);
+
 self.addEventListener("activate", (e) => {
   e.waitUntil(
     caches.keys()
-      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE && k !== SCANS && !k.startsWith(PREVIEW)).map((k) => caches.delete(k))))
+      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE && k !== SCANS && !newer(k) && !k.startsWith(PREVIEW)).map((k) => caches.delete(k))))
       .then(() => self.clients.claim())
   );
 });

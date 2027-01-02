@@ -766,6 +766,11 @@ it's on screen, and on coming back to it. A version follows `CACHE` in sw.js,
 which only a release changes, so a merge without a version bump reaches new
 visitors only.
 
+Two releases can come close together, and then one is still being stored while
+the one before it takes over. So a version that takes over deletes only older
+versions' files, by the number in `CACHE`, and a page that's already loading
+again leaves the newer version to the next page.
+
 After the new version opens, news.js puts a card on Today with what changed
 since the version whose news this device last saw (`task-center.news` in
 localStorage). Opening What's new or closing the card marks it seen, so a few
